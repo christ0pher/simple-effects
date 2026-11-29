@@ -666,6 +666,25 @@ analytic).
   power of two in `32..=2048`, copies `1..=1024`, …), then one action per setting group.
   `curve PATH …` edits a property's curve by path (`EditorAction::EditCurve`) without touching
   the curve editor's selection.
+  **A reply line has a limit** (amended 2026-11-30: `ctl` read its reply lines without one,
+  so an endless line from whatever it had connected to grew its memory without end). `ctl`
+  reads each reply line, the first and every line of a `watch`, with `cli::reply_line`: at
+  most `cli::MAX_REPLY_LINE` bytes (64 MiB) without the line end. A longer line ends `ctl`
+  with the one line `{"ok":false,"error":…}` whose error names the limit in bytes
+  (`cli::too_long`) and the exit code `1`; nothing of that line is printed or read as a
+  reply, lines before it (a `watch`'s) stay printed. `reply_line` is the server's
+  `read_line` (SFX-037) over at most the limit and a line end's two bytes, so `ctl` never
+  holds more than that and does not wait for the end of a line that may have none.
+  The limit is not the server's `MAX_LINE`: `params` of a large effect is longer than a
+  request line may be. It stands far above what the editor sends, and tests hold that:
+  sixteen times the largest reply whose length no count of the caller's sets (`schema`,
+  `effects`, `list`, and for every shipped preset `params`, `get --ron`, `quick`, `status`,
+  `lights`, `text`, the default page of `particles`, the reply to showing it and the
+  `watch` lines of showing and of applying it) is within the limit, and so is eight times
+  every shipped preset's whole particle list four seconds after its start (`particles` with
+  a `--limit` above the count; such a list is as long as the caller asks, and a longer one
+  comes in pages, `--limit` and `--offset`). Measured on 2026-11-30: `params` of the
+  largest preset 1.25 MB, the largest whole particle list 4.3 MB.
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ### SFX-039 Every applied action has a source and can be watched

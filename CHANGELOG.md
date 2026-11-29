@@ -8,6 +8,15 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ## [Unreleased]
 
+### simple_effects_editor
+
+- **`ctl` reads the editor's reply with a limit** (SFX-038 amended): a reply line is at most
+  64 MiB (`control::cli::MAX_REPLY_LINE`); a longer one ends `ctl` with an error that names
+  the limit and a failure status, and nothing of it is printed. Before, an endless line from
+  whatever `ctl` had connected to grew its memory without end. The editor's longest replies
+  are far below the limit (`params` of the largest preset is 1.25 MB), and a test keeps them
+  there.
+
 ## [0.1.0] - 2026-11-29
 
 The first release: everything below is new. It is a signed tag in the repository; the crates

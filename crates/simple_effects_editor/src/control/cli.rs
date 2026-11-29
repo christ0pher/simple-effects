@@ -1,10 +1,12 @@
 //! `simple_effects_editor ctl …` (spec `simple_effects.md` SFX-038): a command line to the
 //! control server. [`request`] turns the arguments into the request's JSON (pure); [`main`]
-//! connects to `--addr` (or `SFX_CONTROL`), sends it and prints the reply lines. Every reply is
-//! JSON; an error is `{"ok":false,"error":…}` and a non-zero exit.
+//! connects to `--addr` (or `SFX_CONTROL`), sends it and prints the reply lines, each read
+//! with a limit ([`MAX_REPLY_LINE`], [`reply_line`]). Every reply is JSON; an error is
+//! `{"ok":false,"error":…}` and a non-zero exit.
 
+use super::server::{Line, read_line};
 use serde_json::{Value, json};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 
@@ -648,6 +650,29 @@ pub fn request(args: &[String]) -> Result<Value, String> {
     Ok(v)
 }
 
+/// The longest reply line `ctl` reads (64 MiB, SFX-038): whatever it connected to cannot make
+/// it hold more. Far above what the editor sends (a test holds the largest replies to a
+/// sixteenth of it), and not the server's `MAX_LINE`: `params` of a large effect is longer
+/// than a request may be.
+pub const MAX_REPLY_LINE: usize = 64 << 20;
+
+/// What `ctl` says of a reply line longer than `max` bytes (SFX-038).
+pub fn too_long(max: usize) -> String {
+    format!(
+        "a reply line of the editor is longer than {max} bytes, the most ctl reads \
+         (MAX_REPLY_LINE): not read (a long list of particles comes in pages: --limit, --offset)"
+    )
+}
+
+/// The next reply line of `r` without its line end, at most `max` bytes (SFX-038); `None` at
+/// the end of the stream. A longer one is [`Line::TooLong`] as soon as `max` bytes and a line
+/// end's two have come without its end: the rest is not read (it may have no end), and no
+/// more than that is ever held.
+pub fn reply_line(r: &mut impl BufRead, max: usize) -> std::io::Result<Option<Line>> {
+    let most = u64::try_from(max).unwrap_or(u64::MAX).saturating_add(2);
+    read_line(&mut r.take(most), max)
+}
+
 fn fail(e: impl std::fmt::Display) -> i32 {
     println!("{}", json!({"ok": false, "error": e.to_string()}));
     1
@@ -693,24 +718,27 @@ pub fn main(args: Vec<String>) -> i32 {
     if let Err(e) = writeln!(out, "{req}") {
         return fail(e);
     }
-    let mut lines = BufReader::new(stream).lines();
-    let first = match lines.next() {
-        Some(Ok(l)) => l,
-        Some(Err(e)) => return fail(e),
-        None => return fail("the editor closed the connection"),
+    // A line over the limit is neither printed nor read as a reply (SFX-038).
+    let mut replies = BufReader::new(stream);
+    let first = match reply_line(&mut replies, MAX_REPLY_LINE) {
+        Ok(Some(Line::Text(l))) => l,
+        Ok(Some(Line::TooLong)) => return fail(too_long(MAX_REPLY_LINE)),
+        Ok(None) => return fail("the editor closed the connection"),
+        Err(e) => return fail(e),
     };
     println!("{first}");
     let ok = serde_json::from_str::<Value>(&first)
         .map(|v| v["ok"] != json!(false))
         .unwrap_or(false);
     if watch && ok {
-        for line in lines {
-            match line {
-                Ok(l) => {
+        loop {
+            match reply_line(&mut replies, MAX_REPLY_LINE) {
+                Ok(Some(Line::Text(l))) => {
                     println!("{l}");
                     let _ = std::io::stdout().flush();
                 }
-                Err(_) => break,
+                Ok(Some(Line::TooLong)) => return fail(too_long(MAX_REPLY_LINE)),
+                Ok(None) | Err(_) => break,
             }
         }
     }

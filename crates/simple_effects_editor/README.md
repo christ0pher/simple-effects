@@ -295,7 +295,10 @@ Requests run between frames through the same `EditorAction` → `update` → eff
 windows, so the windows show what an agent changed and an agent's edits are undo steps. Every
 applied action is tagged `user` (windows, keys, command line) or `agent` (the control server).
 Every reply is JSON; an error is `{"ok":false,"error":"…"}` and `ctl` exits non-zero. A refused
-request changes nothing.
+request changes nothing. Lines have limits: the editor reads a request line of at most 1 MiB
+(`control::server::MAX_LINE`; a longer one is an error reply and the connection stays), and
+`ctl` reads a reply line of at most 64 MiB (`control::cli::MAX_REPLY_LINE`; a longer one is an
+error that names the limit and a non-zero exit, nothing of it printed).
 
 | Command | Request | Reply |
 |---|---|---|

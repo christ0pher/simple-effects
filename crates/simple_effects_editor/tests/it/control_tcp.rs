@@ -1016,3 +1016,177 @@ fn the_command_line_gets_its_answer_to_quit_every_time() {
         assert!(wait_exit(&mut child), "round {round}");
     }
 }
+
+/// A stand-in for the editor on a free local port: it takes one connection, reads its
+/// request line and hands the connection to `answer`. Its address, and the request line once
+/// `answer` returned.
+fn stand_in(
+    answer: impl FnOnce(&mut TcpStream) + Send + 'static,
+) -> (String, std::thread::JoinHandle<String>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let served = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = String::new();
+        BufReader::new(stream.try_clone().unwrap())
+            .read_line(&mut request)
+            .unwrap();
+        answer(&mut stream);
+        request
+    });
+    (addr, served)
+}
+
+/// `simple_effects_editor ctl --addr ADDR ARGS…` to its end: what it printed, as text, and its
+/// exit code. (Not [`ctl`]: what is printed here need not be JSON lines.)
+fn ctl_text(addr: &str, args: &[&str]) -> (String, Option<i32>) {
+    let out = Command::new(BIN)
+        .args(["ctl", "--addr", addr])
+        .args(args)
+        .stderr(Stdio::null())
+        .output()
+        .unwrap();
+    (
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        out.status.code(),
+    )
+}
+
+/// Writes `bytes` times `x` to `stream`, no line end; whether all of it was taken.
+fn write_xs(stream: &mut TcpStream, bytes: usize) -> bool {
+    let chunk = [b'x'; 1 << 16];
+    let mut left = bytes;
+    while left > 0 {
+        let n = left.min(chunk.len());
+        if stream.write_all(&chunk[..n]).is_err() {
+            return false;
+        }
+        left -= n;
+    }
+    stream.flush().is_ok()
+}
+
+/// Waits until the other end of `stream` has closed it, at most 20 s; whether it has.
+fn closed_by_the_other_end(stream: &mut TcpStream) -> bool {
+    stream
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .unwrap();
+    let mut byte = [0u8; 1];
+    match std::io::Read::read(stream, &mut byte) {
+        Ok(0) => true,
+        Ok(_) => false,
+        // Still open after the wait; any other error is the reset of a client that left
+        // with bytes unread.
+        Err(e) => !matches!(
+            e.kind(),
+            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+        ),
+    }
+}
+
+/// Asserts that a `ctl` printed exactly `expected` and failed. The lengths first: what was
+/// printed instead may be as long as the limit.
+fn assert_refused(what: &str, (printed, code): (String, Option<i32>), expected: &str) {
+    assert_eq!(
+        printed.len(),
+        expected.len(),
+        "{what}: nothing else is printed, nothing of the long line"
+    );
+    assert!(printed == expected, "{what}: {printed}");
+    assert_eq!(code, Some(1), "{what}");
+}
+
+// spec: SFX-038
+#[test]
+fn the_command_line_refuses_a_reply_line_over_its_limit() {
+    use simple_effects_editor::control::cli::{MAX_REPLY_LINE, too_long};
+    let refusal = format!(
+        "{}\n",
+        json!({"ok": false, "error": too_long(MAX_REPLY_LINE)})
+    );
+    assert!(refusal.contains(&MAX_REPLY_LINE.to_string()), "{refusal}");
+
+    // A line that does not end: the limit's bytes and two more, and then the stand-in keeps
+    // the connection open. The command line leaves without the line's end.
+    let (left_tx, left) = mpsc::channel();
+    let (addr, served) = stand_in(move |stream| {
+        let sent = write_xs(stream, MAX_REPLY_LINE + 2);
+        left_tx
+            .send(sent && closed_by_the_other_end(stream))
+            .unwrap();
+    });
+    assert_refused("a line without end", ctl_text(&addr, &["status"]), &refusal);
+    assert!(served.join().unwrap().contains(r#""cmd":"status""#));
+    assert!(
+        left.recv().unwrap(),
+        "the command line took the limit's bytes and left before the stand-in closed"
+    );
+
+    // One byte over the limit, with its line end and an ok reply after it: refused as well,
+    // and what follows is not read as the reply.
+    let (addr, served) = stand_in(|stream| {
+        write_xs(stream, MAX_REPLY_LINE + 1);
+        let _ = writeln!(stream, "\n{}", json!({"ok": true}));
+        closed_by_the_other_end(stream);
+    });
+    assert_refused("one byte over", ctl_text(&addr, &["status"]), &refusal);
+    served.join().unwrap();
+
+    // In a watch: the lines before it stay printed, then the refusal and the failure.
+    let ack = json!({"ok": true, "watching": "all"}).to_string();
+    let event = json!({"event": "action", "frame": 1, "source": "user"}).to_string();
+    let lines = format!("{ack}\n{event}\n");
+    let (addr, served) = stand_in(move |stream| {
+        stream.write_all(lines.as_bytes()).unwrap();
+        write_xs(stream, MAX_REPLY_LINE + 2);
+        closed_by_the_other_end(stream);
+    });
+    assert_refused(
+        "in a watch",
+        ctl_text(&addr, &["watch"]),
+        &format!("{ack}\n{event}\n{refusal}"),
+    );
+    assert!(served.join().unwrap().contains(r#""cmd":"watch""#));
+}
+
+// spec: SFX-038
+#[test]
+fn the_command_line_prints_a_reply_within_its_limit() {
+    use simple_effects_editor::control::cli::MAX_REPLY_LINE;
+    use simple_effects_editor::control::server::MAX_LINE;
+    // A reply longer than a request may be, as `params` of a large effect is: printed whole.
+    let long = json!({"ok": true, "pad": "p".repeat(2 * MAX_LINE)}).to_string();
+    assert!(long.len() > MAX_LINE && long.len() < MAX_REPLY_LINE);
+    let line = long.clone();
+    let (addr, served) = stand_in(move |stream| {
+        writeln!(stream, "{line}").unwrap();
+        closed_by_the_other_end(stream);
+    });
+    let (printed, code) = ctl_text(&addr, &["status"]);
+    assert_eq!(code, Some(0));
+    assert!(printed == format!("{long}\n"), "{} bytes", printed.len());
+    served.join().unwrap();
+
+    // A refusal of the editor's: printed, and the failure.
+    let no = json!({"ok": false, "error": "no"}).to_string();
+    let line = no.clone();
+    let (addr, served) = stand_in(move |stream| {
+        writeln!(stream, "{line}").unwrap();
+    });
+    assert_eq!(ctl_text(&addr, &["status"]), (format!("{no}\n"), Some(1)));
+    served.join().unwrap();
+
+    // The real editor's longest kind of reply, every parameter of the shown effect.
+    let (mut child, addr) = start(&["--headless", "--effect", "thruster_flame"]);
+    let (printed, code) = ctl_text(&addr, &["params"]);
+    assert_eq!(code, Some(0));
+    assert_eq!(printed.lines().count(), 1);
+    let params: Value = serde_json::from_str(printed.trim_end()).unwrap();
+    assert!(
+        params["params"].as_array().unwrap().len() > 100,
+        "{}",
+        printed.len()
+    );
+    assert!(ctl(&addr, &["quit"]).1);
+    assert!(wait_exit(&mut child));
+}

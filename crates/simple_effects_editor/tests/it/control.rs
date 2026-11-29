@@ -536,6 +536,198 @@ fn a_request_line_is_bounded() {
     );
 }
 
+// spec: SFX-038
+#[test]
+fn a_reply_line_is_bounded_and_a_longer_one_is_not_read_to_its_end() {
+    use simple_effects_editor::control::server::Line;
+    use std::io::{BufReader, Read};
+    // Lines within the limit, with either line end and without one at the stream's end.
+    let text = format!("{}\r\n{}\nlast", "y".repeat(16), "z".repeat(15));
+    let mut r = BufReader::with_capacity(7, text.as_bytes());
+    for line in ["y".repeat(16), "z".repeat(15), "last".to_string()] {
+        assert_eq!(cli::reply_line(&mut r, 16).unwrap(), Some(Line::Text(line)));
+    }
+    assert_eq!(cli::reply_line(&mut r, 16).unwrap(), None);
+    // A line that does not end: refused once the limit's bytes and a line end's two have
+    // come, without a read for more (which may never come).
+    struct NotRead;
+    impl Read for NotRead {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            panic!("a read past the limit's bytes and a line end's two");
+        }
+    }
+    let unending = std::io::repeat(b'x').take(18).chain(NotRead);
+    let mut r = BufReader::with_capacity(7, unending);
+    assert_eq!(cli::reply_line(&mut r, 16).unwrap(), Some(Line::TooLong));
+    // One byte over with its line end, and much more: refused, and of the stream only the
+    // limit's bytes and a line end's two were taken.
+    for over in [
+        format!("{}\nnext\n", "x".repeat(17)),
+        format!("{}\nnext\n", "x".repeat(40)),
+    ] {
+        let mut r = BufReader::with_capacity(7, over.as_bytes());
+        assert_eq!(cli::reply_line(&mut r, 16).unwrap(), Some(Line::TooLong));
+        let mut rest = String::new();
+        r.read_to_string(&mut rest).unwrap();
+        assert_eq!(rest, over[18..]);
+    }
+    // The limit is a constant of its own, not the server's for requests, and the message
+    // names it in bytes.
+    assert_eq!(cli::MAX_REPLY_LINE, 64 << 20);
+    let said = cli::too_long(cli::MAX_REPLY_LINE);
+    assert!(said.contains("longer than 67108864 bytes"), "{said}");
+    assert!(said.contains("MAX_REPLY_LINE"), "{said}");
+}
+
+/// Every shipped preset, by name.
+fn presets() -> BTreeMap<String, bevy_simple_effects::simple_effects::EffectDef> {
+    let mut found = BTreeMap::new();
+    for entry in std::fs::read_dir(bevy_simple_effects::effects::DIR).unwrap() {
+        let path = entry.unwrap().path();
+        if !path.to_string_lossy().ends_with(".effect.ron") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let def = bevy_simple_effects::simple_effects::io::from_ron(&text)
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        found.insert(def.name.clone(), def);
+    }
+    found
+}
+
+/// The longest line of those noted, with what it was.
+#[derive(Default)]
+struct Longest(usize, String);
+
+impl Longest {
+    fn note(&mut self, what: impl FnOnce() -> String, line: &Value) {
+        let bytes = line.to_string().len();
+        if bytes > self.0 {
+            *self = Longest(bytes, what());
+        }
+    }
+}
+
+// spec: SFX-038
+#[test]
+fn the_editors_longest_replies_are_far_below_the_command_lines_limit() {
+    use bevy_simple_effects::simple_effects::{EffectInstance, Inputs, glam::Affine3A};
+    let library = presets();
+    assert!(library.len() > 7, "the shipped presets: {}", library.len());
+    let mut s = EditorState::new(&EditorConfig::default(), library);
+    let none = Stats::default();
+    // The replies whose length no count of the caller's sets.
+    let mut reply_line = Longest::default();
+    // Every particle of a preset, four seconds after its start.
+    let mut particle_list = Longest::default();
+    for (what, request) in [
+        ("schema", Request::Schema),
+        ("effects", Request::Effects),
+        ("list", Request::List),
+    ] {
+        reply_line.note(|| what.to_string(), &reply(plan(&s, &none, request)));
+    }
+    for i in 0..s.names.len() {
+        let name = s.names[i].clone();
+        // Showing it: the reply and the watch line, each with every parameter that changed.
+        let before = snapshot(&s);
+        update(&mut s, A::SelectEffect(i));
+        assert_eq!(s.working.name, name);
+        let changed = diff(&before, &snapshot(&s));
+        reply_line.note(
+            || format!("select {name}"),
+            &reply_after(&before, &s, &After::Changed, None),
+        );
+        reply_line.note(
+            || format!("the watch line of select {name}"),
+            &event(
+                u64::MAX,
+                Source::Agent,
+                &A::SelectEffect(i),
+                changed.clone(),
+            ),
+        );
+        let ron = reply(plan(&s, &none, Request::Ron { emitter: None }));
+        // Applying it as text: the watch line holds the text and the changes.
+        let apply = A::ApplyRon {
+            emitter: None,
+            text: ron["ron"].as_str().unwrap().to_string(),
+        };
+        reply_line.note(
+            || format!("the watch line of apply ({name})"),
+            &event(u64::MAX, Source::Agent, &apply, changed),
+        );
+        reply_line.note(|| format!("get --ron ({name})"), &ron);
+
+        let mut fx = EffectInstance::new(std::sync::Arc::new(s.working.clone()), 0);
+        for _ in 0..240 {
+            fx.update(1.0 / 60.0, &Inputs::default(), Affine3A::IDENTITY);
+        }
+        let stats = Stats {
+            batches: fx.batches().to_vec(),
+            lights: fx.lights().to_vec(),
+            frame: u64::MAX,
+            age: fx.age(),
+            ..Stats::default()
+        };
+        for (what, request) in [
+            (
+                "params",
+                Request::Params {
+                    emitter: None,
+                    filter: None,
+                },
+            ),
+            ("quick", Request::Quick),
+            ("status", Request::Status),
+            ("lights", Request::Lights),
+            (
+                "text effect.description",
+                Request::Text {
+                    path: "effect.description".into(),
+                    text: None,
+                },
+            ),
+            (
+                "particles",
+                parse_request(r#"{"cmd":"particles"}"#).unwrap(),
+            ),
+        ] {
+            reply_line.note(
+                || format!("{what} ({name})"),
+                &reply(plan(&s, &stats, request)),
+            );
+        }
+        particle_list.note(
+            || format!("particles --limit 1000000000 ({name})"),
+            &reply(plan(
+                &s,
+                &stats,
+                parse_request(r#"{"cmd":"particles","limit":1000000000}"#).unwrap(),
+            )),
+        );
+    }
+    let Longest(reply_bytes, reply_of) = reply_line;
+    let Longest(list_bytes, list_of) = particle_list;
+    println!("the longest reply line: {reply_bytes} bytes, {reply_of}");
+    println!("the longest whole particle list: {list_bytes} bytes, {list_of}");
+    // They are real replies: a preset's parameters, a list of thousands of particles.
+    assert!(reply_bytes > 100_000, "{reply_of}: {reply_bytes}");
+    assert!(list_bytes > 100_000, "{list_of}: {list_bytes}");
+    assert!(
+        reply_bytes * 16 <= cli::MAX_REPLY_LINE,
+        "{reply_of} is {reply_bytes} bytes: more than a sixteenth of ctl's limit of {} bytes \
+         (cli::MAX_REPLY_LINE); a reply that grows needs a higher limit before it reaches it",
+        cli::MAX_REPLY_LINE
+    );
+    assert!(
+        list_bytes * 8 <= cli::MAX_REPLY_LINE,
+        "{list_of} is {list_bytes} bytes: more than an eighth of ctl's limit of {} bytes \
+         (cli::MAX_REPLY_LINE)",
+        cli::MAX_REPLY_LINE
+    );
+}
+
 /// The probe's turns and its burst refresh through `view`: set, listed with their allowed
 /// values, set back; the toggle action's form reads (SFX-101).
 // spec: SFX-101

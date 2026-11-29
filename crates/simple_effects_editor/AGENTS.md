@@ -15,7 +15,10 @@ user sees the change live. `sfx save` writes the user's (and your) edits back to
 
 Every reply is one JSON line. Success has `"ok": true`; an error is
 `{"ok":false,"error":"…"}` and the command exits non-zero. A request that is refused changes
-nothing (`set` and `view` are all or none).
+nothing (`set` and `view` are all or none). The command line reads a reply line of at most
+64 MiB and fails on a longer one with an error that names the limit; the editor's replies are
+far shorter, and only a list of very many particles can come near it (page it: `--limit`,
+`--offset`).
 
 ## 1. Start the editor in the background
 
