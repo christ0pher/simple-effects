@@ -269,6 +269,8 @@ tag.
 
 ### simple_effects_editor
 
+- **`ctl quit` always gets its answer** (SFX-037): the editor exits only when the reply is
+  written to its connection; before, the exit could win and `ctl quit` failed once in a while.
 - **The guide travels with the binary** (REL2, SFX-250): `simple_effects_editor ctl guide` prints the
   agents' guide (`AGENTS.md`) without an editor or the repository; a test keeps the guide and
   `ctl --help` naming the same commands (`control::cli::COMMANDS`); the repository's root has an `AGENTS.md` for agents

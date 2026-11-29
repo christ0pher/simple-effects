@@ -31,7 +31,12 @@ pub struct Incoming {
 pub struct ControlServer {
     pub addr: SocketAddr,
     rx: Mutex<mpsc::Receiver<Incoming>>,
+    /// A connection reports here when it has written the reply to a `quit` (SFX-037).
+    written: Mutex<mpsc::Receiver<()>>,
 }
+
+/// How long the editor waits for the reply to `quit` to be written before it exits (SFX-037).
+pub const QUIT_REPLY_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl ControlServer {
     /// Binds `addr` (port 0 picks one) and accepts connections on a thread of its own.
@@ -39,19 +44,39 @@ impl ControlServer {
         let listener = TcpListener::bind(addr)?;
         let addr = listener.local_addr()?;
         let (tx, rx) = mpsc::channel();
+        let (written_tx, written) = mpsc::channel();
         std::thread::Builder::new()
             .name("simple_effects_editor control".into())
             .spawn(move || {
                 for stream in listener.incoming() {
                     let Ok(stream) = stream else { continue };
-                    let tx = tx.clone();
-                    std::thread::spawn(move || serve(stream, tx));
+                    let (tx, written) = (tx.clone(), written_tx.clone());
+                    std::thread::spawn(move || serve(stream, tx, written));
                 }
             })?;
         Ok(ControlServer {
             addr,
             rx: Mutex::new(rx),
+            written: Mutex::new(written),
         })
+    }
+
+    /// The requests that have arrived since the last call, in their order.
+    pub fn incoming(&self) -> Vec<Incoming> {
+        match self.rx.lock() {
+            Ok(rx) => rx.try_iter().collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    /// SFX-037: waits until a connection has written the reply to a `quit` it was handed, at
+    /// most `wait`; whether it has. The editor exits only after this, so the reply is never
+    /// lost to the exit.
+    pub fn reply_written(&self, wait: std::time::Duration) -> bool {
+        match self.written.lock() {
+            Ok(written) => written.recv_timeout(wait).is_ok(),
+            Err(_) => false,
+        }
     }
 
     /// The line the editor prints first on stdout.
@@ -66,7 +91,7 @@ impl ControlServer {
 
 /// One connection: a request per line, its reply line(s) back; `watch` streams until its count
 /// or the connection ends.
-fn serve(stream: TcpStream, tx: mpsc::Sender<Incoming>) {
+fn serve(stream: TcpStream, tx: mpsc::Sender<Incoming>, written: mpsc::Sender<()>) {
     let Ok(read) = stream.try_clone() else { return };
     let mut out = stream;
     let mut read = BufReader::new(read);
@@ -97,6 +122,8 @@ fn serve(stream: TcpStream, tx: mpsc::Sender<Incoming>) {
             }
         };
         let watch = matches!(request, Request::Watch { .. });
+        // The editor waits for a `quit`'s reply to be on the connection before it exits.
+        let quit = matches!(request, Request::Quit);
         let (reply, replies) = mpsc::channel();
         if tx.send(Incoming { request, reply }).is_err() {
             let _ = writeln!(out, "{}", error("the editor quit"));
@@ -112,7 +139,12 @@ fn serve(stream: TcpStream, tx: mpsc::Sender<Incoming>) {
         }
         match replies.recv() {
             Ok(line) => {
-                if writeln!(out, "{line}").is_err() {
+                let wrote = writeln!(out, "{line}").and_then(|()| out.flush());
+                if quit {
+                    // Written or not (a client that left): the editor need not wait longer.
+                    let _ = written.send(());
+                }
+                if wrote.is_err() {
                     return;
                 }
             }
@@ -374,11 +406,7 @@ pub fn receive(
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
-    let incoming: Vec<Incoming> = match server.rx.lock() {
-        Ok(rx) => rx.try_iter().collect(),
-        Err(_) => return,
-    };
-    for Incoming { request, reply } in incoming {
+    for Incoming { request, reply } in server.incoming() {
         let cost = matches!(request, Request::Status);
         let batches = matches!(request, Request::Particles { .. });
         match protocol::plan(&model.0, &stats.stats_with(cost, batches), request) {
@@ -405,6 +433,9 @@ pub fn receive(
             } => screenshot(&shot, path, viewport, crop, reply, &mut commands),
             Plan::Quit => {
                 let _ = reply.send(json!({"ok": true, "quit": true}).to_string());
+                // The reply first, then the exit: the connection's thread writes it, and a
+                // process that exits before that would leave `ctl quit` without its answer.
+                server.reply_written(QUIT_REPLY_WAIT);
                 exit.write(AppExit::Success);
             }
         }

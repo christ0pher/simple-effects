@@ -961,3 +961,58 @@ fn the_editor_opens_the_folder_of_the_place_it_starts_in() {
     let _ = std::fs::remove_dir_all(&project);
     let _ = std::fs::remove_dir_all(&empty);
 }
+
+// spec: SFX-037
+#[test]
+fn the_reply_to_quit_is_on_its_connection_before_the_editor_may_exit() {
+    let server = ControlServer::bind("127.0.0.1:0").unwrap();
+    let mut client = TcpStream::connect(server.addr).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    // The next request of the connection, as the editor's frame takes it.
+    let next = |server: &ControlServer| {
+        let start = Instant::now();
+        loop {
+            if let Some(one) = server.incoming().pop() {
+                return one;
+            }
+            assert!(start.elapsed() < Duration::from_secs(10), "no request");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    writeln!(client, "{}", json!({"cmd": "quit"})).unwrap();
+    let quit = next(&server);
+    // Nothing is reported written before the editor has answered.
+    assert!(!server.reply_written(Duration::from_millis(50)));
+    quit.reply
+        .send(json!({"ok": true, "quit": true}).to_string())
+        .unwrap();
+    // The editor waits here before it exits: the reply is on the connection then.
+    assert!(server.reply_written(Duration::from_secs(10)));
+    let mut read = BufReader::new(client.try_clone().unwrap());
+    let mut line = String::new();
+    read.read_line(&mut line).unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&line).unwrap()["quit"], true);
+
+    // Only `quit` is waited for: another request's reply reports nothing.
+    writeln!(client, "{}", json!({"cmd": "status"})).unwrap();
+    let status = next(&server);
+    status.reply.send(json!({"ok": true}).to_string()).unwrap();
+    line.clear();
+    read.read_line(&mut line).unwrap();
+    assert_eq!(serde_json::from_str::<Value>(&line).unwrap()["ok"], true);
+    assert!(!server.reply_written(Duration::from_millis(50)));
+}
+
+// spec: SFX-037
+#[test]
+fn the_command_line_gets_its_answer_to_quit_every_time() {
+    // The reply raced the exit: `ctl quit` failed once in a while, mostly on a busy machine.
+    for round in 0..10 {
+        let (mut child, addr) = start(&["--headless"]);
+        let (lines, ok) = ctl(&addr, &["quit"]);
+        assert!(ok && lines[0]["quit"] == true, "round {round}: {lines:?}");
+        assert!(wait_exit(&mut child), "round {round}");
+    }
+}

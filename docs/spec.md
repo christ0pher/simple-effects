@@ -640,7 +640,10 @@ analytic).
   frames with the effect's age; `screenshot` saves the next frame (offscreen or windowed; a
   headless editor refuses); `act` takes any `EditorAction` in its JSON form (serde, snake case,
   externally tagged; `schema` lists them all, `wrote` and `loaded` refused); `quit` replies and
-  exits. `--headless` runs the core, the effects' simulation and the server without rendering;
+  exits, in this order: the editor exits only when the connection has written the reply
+  (`ControlServer::reply_written`, which waits at most `server::QUIT_REPLY_WAIT`, 2 s, for a
+  client that left), so `ctl quit` never sees its connection end without the answer (amended
+  2026-11-29: the reply raced the exit and was lost once on Linux in CI). `--headless` runs the core, the effects' simulation and the server without rendering;
   a controlled offscreen run lasts until `quit`. A request line is at most
   `server::MAX_LINE` (1 MiB): a longer one is skipped to its end with an error reply and the
   connection stays (`server::read_line`, which never holds more than the limit).
