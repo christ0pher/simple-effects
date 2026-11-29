@@ -18,8 +18,9 @@ https://github.com/christ0pher/simple-effects/blob/develop/CONTRIBUTING.md
 - [ ] A visual change comes with pictures from before and after it, attached below.
 - [ ] `CHANGELOG.md` has a line under `Unreleased` for what a user of the crates will notice,
       and the READMEs and the guide say what the code now does.
-- [ ] No third-party data: nothing taken from a game's data files or from another effect
-      library (numbers, names, textures, effect definitions, text).
+- [ ] No copied third-party content: nothing copied from a game's files or from another
+      library's assets or sources (textures, meshes, effect definitions, data tables, code,
+      text). Where an idea came from is said (a preset's `provenance`, a rule's `Source:`).
 - [ ] No new dependency, or the maintainer agreed to it in an issue. No `unsafe`.
 
 ## Pictures and notes

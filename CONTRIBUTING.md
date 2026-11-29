@@ -82,16 +82,18 @@ GPU.
 
 ## What does not go in
 
-- **No third-party data.** Nothing taken from a game's data files or from another effect
-  library or its assets: no numbers, no names, no textures or meshes, no effect definitions,
-  no text. That holds for effects, tests, documentation and pictures alike. Knowing how
-  something works and building it anew is fine; copying its data is not. A preset is original
-  work, and its `provenance` line says how it was made. Keep reference material of your own
-  under `local/`, which is ignored.
+- **No copied third-party content.** Nothing is copied from a game's files or from another
+  library's assets or sources: no textures, meshes, effect definitions or data tables, no
+  code or text taken over. Inspiration is welcome and expected: how an effect looks in a
+  game, a technique from a book, a paper or a talk, how another engine solves a problem.
+  Build it anew and say where the idea came from (a preset's `provenance`, a rule's
+  `Source:` line). Keep reference material of your own under `local/`, which is ignored.
 - **No new dependency without the maintainer's yes.** Ask in an issue first. The library
-  uses Bevy's own concepts and no other Bevy plugin or engine crate; egui is in the editor
-  and nowhere else.
-- **No `unsafe`** (the workspace denies it) and no code for one platform only.
+  uses Bevy's own concepts; Avian only behind the optional `avian` feature, for particles as
+  physics bodies and obstacles; egui in the editor and nowhere else.
+- **No `unsafe`** (the workspace denies it) and no platform-specific code in the three
+  crates (the repository's scripts are bash and Python, and the tests that run them are
+  Unix-only).
 - **No personal data.** No e-mail address, no home path, no machine name in a file.
 
 ## Branches and pull requests
@@ -117,7 +119,7 @@ Contributions made with coding agents are welcome, under the same rules as any o
 library and its editor are built to be worked on that way. [AGENTS.md](AGENTS.md) is where an
 agent starts: it leads to the rules in [CLAUDE.md](CLAUDE.md), to the skills under
 `.claude/skills/` and to the editor's command line. Whoever opens the pull request answers for
-it: read what the agent wrote, run the checks, and make sure it copied no third-party data.
+it: read what the agent wrote, run the checks, and make sure it copied nothing from others.
 
 ## Licence
 

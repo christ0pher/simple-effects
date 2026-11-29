@@ -18,8 +18,14 @@ cargo build -p simple_effects_editor
 target/debug/simple_effects_editor --effect smoke_trail --scene pbr --control 127.0.0.1:0
 ```
 
-Outside this repository (the editor installed with `cargo install --locked
-simple_effects_editor`) call `simple_effects_editor` wherever this text says
+Outside this repository, install the editor.
+The crates are not on crates.io yet: take them from a release's tag.
+
+```sh
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+```
+
+Then call `simple_effects_editor` wherever this text says
 `target/debug/simple_effects_editor`, and start it in the project: it opens the project's
 `assets/effects` (name another folder with `--effects-dir DIR`; without either there is no
 folder to save into). The command reference is in the binary: `simple_effects_editor ctl
@@ -90,13 +96,15 @@ The user judges the look. Offer one or two directions at a time, not a list. Whe
 A new effect file is committed only with **its own texts and controls**:
 
 - `effect.description` (what it shows, what intensity does), each emitter's `description`,
-  `provenance` ("original, made live in the editor from X, inspired by …; no data or numbers
-  copied from anywhere").
+  `provenance` ("original, made live in the editor from X, inspired by …": what it was
+  built from and where the idea came from).
 - Named controls for what a user of the effect will tune (`sfx control add …`, see AGENTS.md
   §8), whose descriptions name their targets. Controls copied from the source effect must be
   re-read: a "density" that misses the new emitters is wrong.
-- **No third-party data**: no values read from a game's files or any other effect library go
-  into a committed effect, test or doc (keep such references under the ignored `local/`).
+- **No copied third-party content**: nothing copied from a game's files or from another
+  library's assets or sources goes into a committed effect, test or doc. Inspiration is
+  welcome: build it anew and name it in `provenance` (keep reference material of your own
+  under the ignored `local/`).
 - Check it loads: `target/debug/simple_effects_editor --load FILE --set control.NAME=X
   --offscreen --frames 90 --screenshot /tmp/check.png`.
 - In this repository: `just check`; then commit the file. In another project: its own checks.

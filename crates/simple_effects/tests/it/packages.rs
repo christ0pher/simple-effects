@@ -118,9 +118,23 @@ fn the_changelog_has_the_coming_version() {
     let workspace = read(&root().join("Cargo.toml"));
     let ours = value(&workspace, "version").unwrap().trim_matches('"');
     let log = read(&root().join("CHANGELOG.md"));
+    // Amended 2026-11-29 with the first release: what is not released yet, then the
+    // workspace's version with its date, as the release workflow looks for it (SFX-258).
+    let sections: Vec<&str> = log.lines().filter(|l| l.starts_with("## [")).collect();
+    assert_eq!(sections[0], "## [Unreleased]");
+    let (released, date) = sections[1]
+        .split_once(" - ")
+        .unwrap_or_else(|| panic!("a version and its date: {}", sections[1]));
+    assert_eq!(released, format!("## [{ours}]"), "the workspace's version");
+    let parts: Vec<&str> = date.split('-').collect();
+    assert_eq!(
+        parts.iter().map(|p| p.len()).collect::<Vec<_>>(),
+        [4, 2, 2],
+        "{date}"
+    );
     assert!(
-        log.contains("## [Unreleased]") || log.contains(&format!("## [{ours}]")),
-        "a section for {ours} or Unreleased"
+        date.chars().all(|c| c.is_ascii_digit() || c == '-'),
+        "{date}"
     );
     // Every preset file is named in it.
     for path in preset_files() {
@@ -1357,8 +1371,9 @@ fn program(before: &str) -> Program {
     }
 }
 
-/// Cargo's own flags the guide uses (`cargo run --example`, `cargo install --locked --git`).
-const CARGO_FLAGS: [&str; 3] = ["--example", "--locked", "--git"];
+/// Cargo's own flags the guide uses (`cargo run --example`, `cargo install --locked --git
+/// URL --tag TAG`; the last amended with the installation from a release's tag, SFX-199).
+const CARGO_FLAGS: [&str; 4] = ["--example", "--locked", "--git", "--tag"];
 
 // spec: SFX-251
 #[test]
@@ -3537,7 +3552,10 @@ fn contributing_says_how_a_change_is_made_with_commands_that_exist() {
         "What does not go in",
         section(&text, "## What does not go in"),
         &[
-            "- **No third-party data.**",
+            // Amended 2026-11-29: what is copied stays out; inspiration is welcome.
+            "- **No copied third-party content.**",
+            "Inspiration is welcome and expected",
+            "`provenance`",
             "`local/`",
             "- **No new dependency without the maintainer's yes.**",
             "- **No `unsafe`**",
@@ -3801,7 +3819,7 @@ fn the_pull_request_template_is_contributings_checklist() {
             "`just test-gpu`",
             "- [ ] A visual change comes with pictures",
             "- [ ] `CHANGELOG.md`",
-            "- [ ] No third-party data",
+            "- [ ] No copied third-party content",
             "- [ ] No new dependency",
             "No `unsafe`.",
         ],
@@ -4440,7 +4458,10 @@ fn the_release_workflow_publishes_in_dependency_order_without_a_secret() {
     assert_eq!(job_value(verify, "needs"), None);
     assert_eq!(job_value(package, "needs"), Some("verify"));
     assert_eq!(job_value(publish, "needs"), Some("package"));
-    assert_eq!(job_value(release, "needs"), Some("publish"));
+    // Amended 2026-11-29: the release needs the packages and the publication, and its own
+    // condition lets it go on where the publication was skipped
+    // (`nothing_reaches_crates_io_unless_the_repository_says_so`).
+    assert_eq!(job_value(release, "needs"), Some("[package, publish]"));
     // Only the publication runs in the protected environment.
     assert_eq!(job_value(publish, "environment"), Some("release"));
     assert_eq!(text.matches("environment:").count(), 1);
@@ -4570,10 +4591,388 @@ fn the_release_workflow_publishes_in_dependency_order_without_a_secret() {
             "group: release-${{ github.ref_name }}",
             "CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}",
             "CRATES: ${{ steps.todo.outputs.crates }}",
+            "if: ${{ !cancelled() && needs.package.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}",
             "GH_TOKEN: ${{ github.token }}",
             "GH_REPO: ${{ github.repository }}",
         ]
     );
+}
+
+/// The names of a manifest's dependencies: the keys of its `[dependencies]` section.
+fn dependencies(manifest: &str) -> Vec<&str> {
+    between(manifest, "\n[dependencies]\n", "\n[")
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .map(|l| l.split([' ', '.', '=']).next().unwrap())
+        .collect()
+}
+
+// spec: SFX-253
+#[test]
+fn what_contributing_says_of_dependencies_and_platforms_is_what_the_crates_hold() {
+    let text = read(&root().join("CONTRIBUTING.md"));
+    let said = unwrapped(section(&text, "## What does not go in"));
+    let manifest = |name: &str| read(&root().join("crates").join(name).join("Cargo.toml"));
+
+    // Dependencies: Bevy's own concepts; Avian behind an optional feature; egui in the
+    // editor alone.
+    assert!(said.contains(
+        "The library uses Bevy's own concepts; Avian only behind the optional `avian` feature, \
+         for particles as physics bodies and obstacles; egui in the editor and nowhere else."
+    ));
+    let (core, adapter, editor) = (
+        manifest("simple_effects"),
+        manifest("bevy_simple_effects"),
+        manifest("simple_effects_editor"),
+    );
+    // The core has no engine at all.
+    assert_eq!(dependencies(&core), ["glam", "serde", "ron"]);
+    // The adapter: the core, Bevy, and Avian as an option that is off unless asked for.
+    assert_eq!(
+        dependencies(&adapter),
+        ["simple_effects", "bevy", "avian3d"]
+    );
+    let avian = adapter
+        .lines()
+        .find(|l| l.starts_with("avian3d = "))
+        .expect("the adapter's avian3d");
+    assert!(avian.ends_with("optional = true }"), "{avian}");
+    assert_eq!(value(&adapter, "avian"), Some("[\"dep:avian3d\"]"));
+    assert_eq!(value(&adapter, "default"), Some("[]"));
+    // The editor: its `avian` is the adapter's, on by default; egui is its own.
+    assert_eq!(
+        value(&editor, "avian"),
+        Some("[\"bevy_simple_effects/avian\"]")
+    );
+    assert_eq!(value(&editor, "default"), Some("[\"avian\"]"));
+    assert!(dependencies(&editor).contains(&"bevy_egui"));
+    assert!(!dependencies(&editor).contains(&"avian3d"));
+    // No other manifest names egui or Avian as a dependency.
+    let workspace = read(&root().join("Cargo.toml"));
+    for (name, text) in [
+        ("the workspace", &workspace),
+        ("simple_effects", &core),
+        ("bevy_simple_effects", &adapter),
+    ] {
+        assert!(
+            !text
+                .lines()
+                .any(|l| l.starts_with("bevy_egui") || l.starts_with("egui")),
+            "{name} depends on egui"
+        );
+    }
+    for (name, text) in [("the workspace", &workspace), ("simple_effects", &core)] {
+        assert!(
+            !text.lines().any(|l| l.starts_with("avian")),
+            "{name} depends on Avian"
+        );
+    }
+
+    // Platforms: the crates' sources hold nothing for one platform only.
+    assert!(said.contains(
+        "no platform-specific code in the three crates (the repository's scripts are bash and \
+         Python, and the tests that run them are Unix-only)"
+    ));
+    let mut sources = Vec::new();
+    for name in CRATES {
+        files_under(
+            &root().join("crates").join(name).join("src"),
+            &[".rs"],
+            &mut sources,
+        );
+    }
+    assert!(sources.len() > 60, "{} source files", sources.len());
+    for file in sources {
+        for line in read(&file).lines() {
+            for platform in [
+                "target_os",
+                "target_family",
+                "target_arch",
+                "cfg(windows",
+                "cfg(unix",
+                "cfg!(windows",
+                "cfg!(unix",
+                "(not(windows",
+                "(not(unix",
+            ] {
+                assert!(
+                    !line.contains(platform),
+                    "{}: `{platform}` in `{}`",
+                    file.display(),
+                    line.trim()
+                );
+            }
+        }
+    }
+    // The scripts are bash and Python.
+    for script in folder(&root().join("scripts")) {
+        let first = read(&root().join("scripts").join(&script));
+        let first = first.lines().next().unwrap_or_default();
+        if script.ends_with(".sh") {
+            assert_eq!(first, "#!/usr/bin/env bash", "{script}");
+        } else {
+            assert!(script.ends_with(".py"), "{script}");
+            assert_eq!(first, "#!/usr/bin/env python3", "{script}");
+        }
+    }
+}
+
+// spec: SFX-253
+#[test]
+fn what_is_copied_stays_out_and_inspiration_is_welcome_wherever_the_rule_stands() {
+    // The rule, in the contributors' file.
+    let contributing = read(&root().join("CONTRIBUTING.md"));
+    let said = unwrapped(section(&contributing, "## What does not go in"));
+    assert!(said.contains(
+        "**No copied third-party content.** Nothing is copied from a game's files or from \
+         another library's assets or sources: no textures, meshes, effect definitions or data \
+         tables, no code or text taken over. Inspiration is welcome and expected: how an \
+         effect looks in a game, a technique from a book, a paper or a talk, how another \
+         engine solves a problem. Build it anew and say where the idea came from (a preset's \
+         `provenance`, a rule's `Source:` line). Keep reference material of your own under \
+         `local/`, which is ignored."
+    ));
+    // And in a sentence each where else it stands.
+    for (file, sentence) in [
+        (
+            ".github/PULL_REQUEST_TEMPLATE.md",
+            "- [ ] No copied third-party content: nothing copied from a game's files or from \
+             another library's assets or sources",
+        ),
+        (
+            "docs/guide/src/determinism.md",
+            "- **No copied third-party content.** Nothing is copied from a game's files or from \
+             another library's assets or sources. Inspiration is welcome",
+        ),
+        ("AGENTS.md", "no copied third-party content in git"),
+        ("README.md", "what stays out (copied third-party content,"),
+        (
+            ".claude/skills/effect-live-session/SKILL.md",
+            "- **No copied third-party content**: nothing copied from a game's files or from \
+             another library's assets or sources goes into a committed effect, test or doc. \
+             Inspiration is welcome",
+        ),
+    ] {
+        assert!(
+            unwrapped(&read(&root().join(file))).contains(&unwrapped(sentence)),
+            "{file}: {sentence}"
+        );
+    }
+    // A preset says where it came from, and a rule can.
+    for def in preset_defs() {
+        assert!(!def.provenance.trim().is_empty(), "{}", def.name);
+    }
+    assert!(read(&root().join("docs/spec.md")).contains("\n- **Source:** "));
+
+    // The old wording is gone, and nothing calls the decompilation public domain: in every
+    // Markdown file but the spec (which quotes the old rule where it amends it), CLAUDE.md
+    // and the records, and in .gitignore.
+    let kept = [
+        "docs/spec.md",
+        "docs/HISTORY.md",
+        "docs/STATUS.md",
+        "CLAUDE.md",
+    ];
+    let mut files = 0;
+    for file in repository_files() {
+        let name = file.to_string_lossy().replace('\\', "/");
+        if !(name.ends_with(".md") || name.ends_with(".gitignore"))
+            || kept.iter().any(|k| name.ends_with(k))
+        {
+            continue;
+        }
+        files += 1;
+        let text = unwrapped(&read(&file)).to_lowercase();
+        for old in [
+            "third-party data",
+            "no numbers, no names",
+            "public-domain",
+            "public domain",
+        ] {
+            assert!(!text.contains(old), "{name} still says `{old}`");
+        }
+    }
+    assert!(files > 35, "{files} files");
+    // The citations into the decompilation are said to be for information.
+    let guide = unwrapped(&read(&guide_src().join("determinism.md")));
+    assert!(guide.contains(
+        "Those point into the Freelancer decompilation the library was modelled on. They are \
+         there for information only."
+    ));
+}
+
+// spec: SFX-258
+#[test]
+fn nothing_reaches_crates_io_unless_the_repository_says_so() {
+    let text = read(&root().join(".github/workflows/release.yml"));
+    let all = jobs(&text);
+    let job = |id: &str| -> &str {
+        all.iter()
+            .find(|(job, _)| job == id)
+            .map(|(_, block)| block.as_str())
+            .unwrap_or_else(|| panic!("release.yml's job {id}"))
+    };
+    let code = |text: &str| -> Vec<String> {
+        text.lines()
+            .filter(|l| !l.trim_start().starts_with('#'))
+            .map(str::to_string)
+            .collect()
+    };
+    // The publication is decided by a repository variable, where the job is decided: a
+    // variable that is not set reads as an empty string, so the job is skipped.
+    let publish = job("publish");
+    assert_eq!(
+        job_value(publish, "if"),
+        Some("vars.PUBLISH_TO_CRATES_IO == 'true'")
+    );
+    // The variable is read there and nowhere else (no script reads it: SFX-253 holds that
+    // no script holds an expression).
+    let reads: Vec<String> = code(&text)
+        .into_iter()
+        .filter(|l| l.contains("vars.") || l.contains("PUBLISH_TO_CRATES_IO"))
+        .collect();
+    assert_eq!(reads, ["    if: vars.PUBLISH_TO_CRATES_IO == 'true'"]);
+    // Everything that can reach crates.io stands in that job: the environment, the
+    // identity, the token's action and variable, the index and the upload.
+    for part in [
+        "environment: release",
+        "id-token: write",
+        "rust-lang/crates-io-auth-action@",
+        "CARGO_REGISTRY_TOKEN",
+        "cargo publish",
+        "crates.io",
+    ] {
+        let everywhere = code(&text).iter().filter(|l| l.contains(part)).count();
+        let in_publish = code(publish).iter().filter(|l| l.contains(part)).count();
+        assert!(in_publish >= 1, "release.yml's publish: {part}");
+        assert_eq!(everywhere, in_publish, "`{part}` outside the job publish");
+    }
+    // The other jobs run for every tag: none of them has a condition of the repository's.
+    for id in ["verify", "package"] {
+        assert_eq!(job_value(job(id), "if"), None, "{id}");
+    }
+
+    // The release does not depend on the publication having run. GitHub skips a job that
+    // needs a skipped job unless its own condition lets it go on: the packages were built,
+    // and the publication succeeded or was skipped; not one that failed or was cancelled.
+    let release = job("github-release");
+    assert_eq!(job_value(release, "needs"), Some("[package, publish]"));
+    assert_eq!(
+        job_value(release, "if"),
+        Some(
+            "${{ !cancelled() && needs.package.result == 'success' && \
+             (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}"
+        )
+    );
+    // And what comes before stays as strict: the packages need the tag to be a release of
+    // main, so a tag that is none makes no release either.
+    assert_eq!(job_value(job("package"), "needs"), Some("verify"));
+    assert_eq!(job_value(publish, "needs"), Some("package"));
+}
+
+/// The one sentence of every text that says how to get the crates (SFX-199).
+const NOT_ON_CRATES_IO: &str =
+    "The crates are not on crates.io yet: take them from a release's tag.";
+
+// spec: SFX-199
+#[test]
+fn the_texts_take_the_crates_from_the_tag_of_the_workspaces_version() {
+    let workspace = read(&root().join("Cargo.toml"));
+    let version = value(&workspace, "version").unwrap().trim_matches('"');
+    assert!(is_exact_version(version), "{version}");
+    let dependency =
+        |name: &str| format!("{name} = {{ git = \"{REPOSITORY_URL}\", tag = \"v{version}\" }}");
+    let install = format!(
+        "cargo install --locked --git {REPOSITORY_URL} --tag v{version} simple_effects_editor"
+    );
+    // The texts that say how to get the crates: each says that they are not on crates.io,
+    // and has its lines, each a line of its own.
+    let adapter = dependency("bevy_simple_effects");
+    for (file, lines) in [
+        ("README.md", vec![&adapter, &install]),
+        (
+            "crates/simple_effects/README.md",
+            vec![&dependency("simple_effects")],
+        ),
+        ("crates/bevy_simple_effects/README.md", vec![&adapter]),
+        (
+            "crates/simple_effects_editor/README.md",
+            vec![&dependency("simple_effects_editor"), &install],
+        ),
+        ("docs/guide/src/getting-started.md", vec![&adapter]),
+        ("docs/guide/src/agents.md", vec![&install]),
+        ("crates/simple_effects_editor/AGENTS.md", vec![&install]),
+        ("AGENTS.md", vec![&install]),
+        (
+            ".claude/skills/effect-live-session/SKILL.md",
+            vec![&install],
+        ),
+    ] {
+        let text = read(&root().join(file));
+        assert!(
+            unwrapped(&text).contains(NOT_ON_CRATES_IO),
+            "{file} does not say: {NOT_ON_CRATES_IO}"
+        );
+        for line in lines {
+            assert!(
+                text.lines().any(|l| l == line),
+                "{file} has no line `{line}`"
+            );
+        }
+    }
+    // The site's front page shows the guide's block (SFX-252 holds that it is the guide's).
+    let page = read(&root().join("site/index.html"));
+    assert!(page.contains(&adapter), "site/index.html: {adapter}");
+    // The compatibility tables name the version.
+    for name in ["bevy_simple_effects", "simple_effects_editor"] {
+        let readme = read(&root().join("crates").join(name).join("README.md"));
+        assert!(
+            readme.contains(&format!("\n| {version} | 0.20 (")),
+            "{name}'s compatibility table names {version}"
+        );
+    }
+
+    // Nowhere else is another form: no line of a Markdown or HTML file names the
+    // repository as a git dependency without that tag, installs the editor with cargo
+    // otherwise, or gives a crate as a dependency from the registry. (The spec writes
+    // VERSION; the history and the status are records.)
+    let records = ["docs/spec.md", "docs/HISTORY.md", "docs/STATUS.md"];
+    let (mut files, mut git_lines, mut install_lines) = (0, 0, 0);
+    for file in repository_files() {
+        let name = file.to_string_lossy().replace('\\', "/");
+        if !(name.ends_with(".md") || name.ends_with(".html"))
+            || records.iter().any(|record| name.ends_with(record))
+        {
+            continue;
+        }
+        files += 1;
+        for line in read(&file).lines() {
+            if line.contains(&format!("git = \"{REPOSITORY_URL}\"")) {
+                assert!(
+                    line.contains(&format!("\", tag = \"v{version}\"")),
+                    "{name}: a git dependency without the tag v{version}: {line}"
+                );
+                git_lines += 1;
+            }
+            if line.contains("cargo install") && line.contains("simple_effects_editor") {
+                assert_eq!(line.trim(), install, "{name}");
+                install_lines += 1;
+            }
+            for crate_name in CRATES {
+                assert!(
+                    !line.trim_start().starts_with(&format!("{crate_name} = \"")),
+                    "{name}: {crate_name} as a dependency from the registry: {line}"
+                );
+                assert!(
+                    !(line.contains("cargo add") && line.contains(crate_name))
+                        || line.contains("--git"),
+                    "{name}: {line}"
+                );
+            }
+        }
+    }
+    assert!(files > 100, "{files} Markdown and HTML files");
+    assert_eq!((git_lines, install_lines), (7, 6));
 }
 
 /// The names GitHub reports for the jobs that run for a pull request: `ci.yml`'s and
@@ -5795,10 +6194,11 @@ fn releasing_names_commands_and_files_that_exist() {
     assert_eq!(
         headings,
         [
-            "## Once, before the first release",
+            "## A release",
+            "## Signing a tag",
+            "## Once the repository is public",
             "## What the rules mean for the work",
-            "## Every release",
-            "## The first publication of a crate",
+            "## Publishing to crates.io, later",
             "## Afterwards",
             "## A fix for a released version",
         ]
@@ -5806,33 +6206,119 @@ fn releasing_names_commands_and_files_that_exist() {
     // Its recipes are the justfile's.
     let just = read(&root().join("justfile"));
     let commands = just_commands(&text);
-    assert_eq!(commands, ["pages", "check", "test-gpu", "package"]);
+    assert_eq!(commands, ["check", "pages", "check", "test-gpu", "package"]);
     for command in commands {
         assert!(
             recipes(&just).contains(&command),
             "no recipe `just {command}`"
         );
     }
-    // Once: the branch on GitHub, the repository public, the settings script (a dry run,
-    // the application, a dry run again to read back), Pages, what no script sets.
-    let once = section(&text, "## Once, before the first release");
+    // A release is a signed tag; crates.io is a later step of its own.
+    assert!(unwrapped(&text).contains(
+        "A release is a signed tag `vX.Y.Z` on `main`. The tag starts \
+         [release.yml](../.github/workflows/release.yml), which checks it, builds every crate \
+         from its package and makes the GitHub release. The crates are not published to \
+         crates.io with it"
+    ));
+
+    // A release: the steps in their order; `develop` into `main` both ways.
+    let checks = pull_request_checks().len();
+    let release = section(&text, "## A release");
     in_order(
-        "Once, before the first release",
+        "A release",
+        release,
+        &[
+            "1. **On `develop`: the version.**",
+            "cargo update --workspace",
+            "2. **On `develop`: the changelog and the texts.**",
+            "`## [Unreleased]` becomes `## [X.Y.Z] - YYYY-MM-DD`",
+            "just pages",
+            "3. **On `develop`: the checks.**",
+            "just check",
+            "4. **`develop` into `main`.**",
+            // While the rulesets are not applied: a push that only moves main forward.
+            "git merge --ff-only develop",
+            "git push origin main",
+            // Once they are: a pull request.
+            "open a pull request from `develop` into `main`",
+            "5. **The tag**",
+            "git tag -s vX.Y.Z",
+            "git tag -v vX.Y.Z",
+            "git push origin vX.Y.Z",
+            "6. **The workflow**",
+            "*the tag is a release of main*",
+            "*every crate builds from its package*",
+            "*publish to crates.io*",
+            "*the GitHub release*",
+            "7. **Back to `develop`**",
+            "git merge main",
+        ],
+    );
+    let said = unwrapped(release);
+    assert!(said.contains(&format!(
+        "Every check must pass: all {checks} are required, and nobody bypasses them on `main`."
+    )));
+    // The jobs it names are the workflow's, all of them, in their order; the publication is
+    // skipped unless the variable the workflow reads says otherwise.
+    let workflow = read(&root().join(".github/workflows/release.yml"));
+    let names: Vec<String> = jobs(&workflow)
+        .iter()
+        .flat_map(|(id, block)| job_names(id, block))
+        .collect();
+    let named: Vec<&str> = release
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("- *"))
+        .map(|l| &l[..l.find('*').unwrap()])
+        .collect();
+    assert_eq!(named, names);
+    assert!(said.contains(
+        "*publish to crates.io*: skipped. It runs only when the repository's variable \
+         `PUBLISH_TO_CRATES_IO` is `true`"
+    ));
+    assert!(said.contains("It does not wait for a publication."));
+    assert!(workflow.contains("    if: vars.PUBLISH_TO_CRATES_IO == 'true'\n"));
+    // The version's section as the workflow looks for it, and as the changelog has one.
+    assert!(workflow.contains("grep -q \"^## \\[$version\\]\" CHANGELOG.md"));
+
+    // Signing: the key told to git (SSH or GPG), a tag made and verified, the key on GitHub.
+    let signing = section(&text, "## Signing a tag");
+    in_order(
+        "Signing a tag",
+        signing,
+        &[
+            "git config gpg.format ssh\n",
+            "git config user.signingkey ~/.ssh/KEY.pub\n",
+            "git config --unset gpg.format\n",
+            "git config user.signingkey KEYID\n",
+            "`git tag -v vX.Y.Z` verifies a tag.",
+            "`gpg.ssh.allowedSignersFile`",
+            "git config gpg.ssh.allowedSignersFile ",
+            "GitHub shows the tag as verified when the public key is on the maintainer's account",
+        ],
+    );
+    let said = unwrapped(signing);
+    assert!(said.contains("an SSH key in the same place, added as a signing key"));
+    assert!(said.contains("Nothing in the repository or the workflow checks the signature"));
+
+    // Once public: the branch on GitHub, the settings script (a dry run, the application,
+    // a dry run again to read back), Pages, what no script sets.
+    let once = section(&text, "## Once the repository is public");
+    in_order(
+        "Once the repository is public",
         once,
         &[
-            "1. **`develop` is on GitHub.**",
+            "1. **`develop` is on GitHub**",
             "git push -u origin develop",
-            "2. **The repository is public.**",
-            "3. **The settings.**",
+            "2. **The settings.**",
             "scripts/github-settings.sh christ0pher/simple-effects ",
             "scripts/github-settings.sh christ0pher/simple-effects --apply",
             "scripts/github-settings.sh christ0pher/simple-effects ",
             "every ruleset must read \"as its file\"",
-            "4. **Pages.**",
-            "5. **What no script sets.**",
+            "3. **Pages.**",
+            "4. **What no script sets.**",
         ],
     );
-    let (shown, _) = fenced_in_lists(&text);
+    let (shown, _) = fenced_in_lists(once);
     let calls: Vec<&str> = shown
         .iter()
         .filter(|l| l.contains("scripts/github-settings.sh"))
@@ -5856,7 +6342,7 @@ fn releasing_names_commands_and_files_that_exist() {
         let in_tree = [".github/", "scripts/", "docs/", "crates/"]
             .iter()
             .any(|dir| path.starts_with(dir))
-            || ["Cargo.toml", "CHANGELOG.md", "release.yml"].contains(&path);
+            || ["Cargo.toml", "CHANGELOG.md", "release.yml", "AGENTS.md"].contains(&path);
         if in_tree {
             let path = if path == "release.yml" {
                 ".github/workflows/release.yml"
@@ -5876,7 +6362,6 @@ fn releasing_names_commands_and_files_that_exist() {
     }
 
     // What the rules mean: as many required checks as the rulesets have, and no bypass.
-    let checks = pull_request_checks().len();
     let means = unwrapped(section(&text, "## What the rules mean for the work"));
     for want in [
         "**A red `develop` freezes `main`.**".to_string(),
@@ -5896,50 +6381,16 @@ fn releasing_names_commands_and_files_that_exist() {
             .is_empty()
     );
 
-    // Every release: the steps in their order; the first publication comes before the tag.
-    let every = section(&text, "## Every release");
-    in_order(
-        "Every release",
-        every,
-        &[
-            "cargo update --workspace",
-            "`## [Unreleased]` becomes `## [X.Y.Z]`",
-            "just check",
-            "4. **The pull request** from `develop` into `main`",
-            "5. **Only for a crate's first version:** do \"The first publication of a crate\" below now,\n   before the tag.",
-            "6. **The tag**",
-            "git tag -s vX.Y.Z",
-            "git push origin vX.Y.Z",
-            "7. **The workflow**",
-            "*the tag is a release of main*",
-            "*every crate builds from its package*",
-            "*publish to crates.io*",
-            "*the GitHub release*",
-            "8. **Back to `develop`.**",
-            "git merge main",
-        ],
-    );
-    assert!(unwrapped(every).contains(&format!(
-        "Every check must pass: all {checks} are required, and nobody bypasses them on `main`."
-    )));
-    // The jobs it names are the workflow's, all of them, in their order.
-    let release = read(&root().join(".github/workflows/release.yml"));
-    let names: Vec<String> = jobs(&release)
-        .iter()
-        .flat_map(|(id, block)| job_names(id, block))
-        .collect();
-    let named: Vec<&str> = every
-        .lines()
-        .filter_map(|l| l.trim().strip_prefix("- *"))
-        .map(|l| &l[..l.find('*').unwrap()])
-        .collect();
-    assert_eq!(named, names);
-
-    // By hand the first time, before the tag: the crates in the order the workflow
-    // publishes them, with the lock file; then trusted publishing for that workflow and
-    // its environment, and after that crates.io's setting that takes nothing else.
-    let first = section(&text, "## The first publication of a crate");
-    let (shown, _) = fenced_in_lists(first);
+    // crates.io, later and in this order: each crate's first version by hand, in the order
+    // the workflow publishes them, with the lock file; trusted publishing for that workflow
+    // and its environment; crates.io's setting that takes nothing else; and only then the
+    // variable that switches the workflow's publication on.
+    let later = section(&text, "## Publishing to crates.io, later");
+    assert!(unwrapped(later).contains(
+        "Nothing reaches crates.io while the repository's variable `PUBLISH_TO_CRATES_IO` is \
+         not `true`, and it is not set."
+    ));
+    let (shown, _) = fenced_in_lists(later);
     let by_hand: Vec<&str> = shown
         .iter()
         .filter_map(|l| l.strip_prefix("cargo publish -p "))
@@ -5950,29 +6401,29 @@ fn releasing_names_commands_and_files_that_exist() {
         .collect();
     assert_eq!(by_hand, expected);
     in_order(
-        "The first publication of a crate",
-        first,
+        "Publishing to crates.io, later",
+        later,
         &[
-            "after step 4 above",
+            "before\nits tag is pushed",
+            "1. **Each crate's first version, by hand.**",
             "`cargo login`",
             "cargo publish -p ",
-            "\"Trusted Publishing\"",
+            "2. **The trusted publishers.**",
             "the repository owner `christ0pher`",
-            "the repository `simple-effects`",
-            "the workflow\n   `release.yml`",
-            "the environment `release`",
-            "\"Require trusted publishing for all new\n   versions\"",
-            "Only\n   after step 3",
+            "repository `simple-effects`",
+            "the workflow `release.yml` and the environment `release`",
+            "3. **Nothing but trusted publishing.**",
+            "\"Require\n   trusted publishing for all new versions\"",
+            "Only after step 2",
             "`cargo logout`",
-            "6. The tag, as in step 6 above.",
+            "5. **The variable**",
+            "gh variable set PUBLISH_TO_CRATES_IO --body true --repo christ0pher/simple-effects",
+            "6. **The texts.**",
+            "(SFX-199)",
+            "7. The tag, as in step 5 of a release.",
         ],
     );
-    assert!(release.contains("    environment: release\n"));
-    // The order of the first time, said at the top.
-    assert!(unwrapped(&text).contains(
-        "The first time, in this order: the repository public, the settings applied, the \
-         crates published by hand, then the tag."
-    ));
+    assert!(workflow.contains("    environment: release\n"));
 }
 
 // spec: SFX-259
@@ -5993,8 +6444,8 @@ fn the_security_policy_says_what_the_payloads_hold() {
     // The settings are in force once the script is applied, and it says so: at the top,
     // and over each list of them.
     assert!(protects.contains(
-        "they are in force only once the maintainer has applied the script, which happens at \
-         the first release"
+        "they are in force only once the maintainer has applied the script, which needs a \
+         public repository"
     ));
     assert!(
         protects.contains("Until then this section says what is set up, not what GitHub enforces.")
@@ -6103,6 +6554,19 @@ fn the_security_policy_says_what_the_payloads_hold() {
     assert!(protects.contains("only `main` deploys the site"));
     assert!(protects.contains("only for a tag `v*` and only after the maintainer approved"));
     assert!(protects.contains("no API token is stored"));
+    // A release is a tag; nothing is published while the variable the workflow reads is
+    // not `true`.
+    assert!(protects.contains(
+        "A release is a signed tag. `release.yml` checks it (its commit is on `main`, it is \
+         the workspace's version, the changelog has that version), builds every crate from \
+         its package and makes the GitHub release. It publishes nothing to crates.io while \
+         the repository's variable `PUBLISH_TO_CRATES_IO` is not `true`, and the variable is \
+         not set"
+    ));
+    assert!(
+        read(&root().join(".github/workflows/release.yml"))
+            .contains("    if: vars.PUBLISH_TO_CRATES_IO == 'true'\n")
+    );
 
     // And of the workflows: the four jobs that ask for more, the job with the identity
     // that compiles nothing, the two jobs without the lock file, the two toolchains that
@@ -6166,7 +6630,10 @@ fn the_security_policy_says_what_the_payloads_hold() {
     // that is not on main, and the last gate is the maintainer's own approval.
     for want in [
         "The admin role may put a tag `v*` on any commit",
-        "refuses a tag whose commit is not on `main`, but a commit can carry another workflow",
+        "refuses a tag whose commit is not on `main` and publishes only when the variable says \
+         so, but a commit can carry another workflow of that name, without either",
+        "While no trusted publisher is set up on crates.io, no workflow can publish there at all",
+        "The variable itself can be set by anyone with collaborator access to the repository",
         "the maintainer must approve the run, and may approve their own",
     ] {
         assert!(unenforced.contains(want), "SECURITY.md: {want}");

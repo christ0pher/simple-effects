@@ -3668,11 +3668,32 @@ Publishing itself is the user's step.
   each dependency on another crate of the workspace names its version as well as its path (the
   workspace's version); Bevy is required at `0.20.1` or later in 0.20 (the storage-buffer fix,
   CLAUDE.md rule 8). `rust-version` is at least that of Bevy 0.20.1 (1.97.1). Each crate holds
-  its licence files; `CHANGELOG.md` at the root has a section for the workspace's version (or
-  `Unreleased`). Packages leave out the tests (`exclude = ["tests/"]`): they read the
+  its licence files; `CHANGELOG.md` at the root has the section of the workspace's version,
+  `## [VERSION] - YYYY-MM-DD`, as its first below `## [Unreleased]` (amended 2026-11-29 with
+  the first release: it read "a section for the workspace's version or `Unreleased`"; the
+  release workflow refuses a tag whose version has no section, SFX-258). Packages leave out
+  the tests (`exclude = ["tests/"]`): they read the
   repository's spec and need its GPU setup. `cargo doc --workspace --no-deps` with
   `RUSTDOCFLAGS="-D warnings"` passes (`just doc`, part of `just check`), and `cargo package
   --workspace` builds every crate from its package (`just package`).
+  **Installing** (amended 2026-11-29: 0.1.0 is released as a signed tag, without crates.io).
+  The crates are not on crates.io yet, and every text that says how to get them says so
+  with one sentence, "The crates are not on crates.io yet: take them from a release's tag.", and
+  gives the lines for the workspace's version `VERSION`: a dependency as `NAME = { git =
+  "https://github.com/christ0pher/simple-effects", tag = "vVERSION" }`, and the editor's
+  binary as `cargo install --locked --git https://github.com/christ0pher/simple-effects
+  --tag vVERSION simple_effects_editor` on a line of its own. These texts and their lines:
+  the top-level `README.md` (the adapter's dependency, the editor's installation); each
+  crate's `README.md` (its own dependency; the editor's also its installation); the guide's
+  "Getting started" (the adapter's dependency: the site's front page shows that block,
+  SFX-252) and "Working with an agent" (the installation); the editor's `AGENTS.md`
+  (SFX-250), the root's `AGENTS.md` and the skill `effect-live-session` (the installation).
+  The compatibility tables of the adapter's and the editor's READMEs name `VERSION`. In the
+  repository's Markdown and HTML files (but the spec, which writes `VERSION`, and the
+  records `docs/HISTORY.md` and `docs/STATUS.md`) no line names the repository as a git
+  dependency without `tag = "vVERSION"`, no line installs the editor with cargo but that
+  one, and none gives one of the crates as a registry dependency (`NAME = "…"`): a release
+  that changes the version changes every one of these lines, or a test fails.
 - **Tests:** crates/simple_effects/tests/it/packages.rs
 
 ### SFX-200 CI without the repository's tooling
@@ -5269,7 +5290,7 @@ files claim, so that an edit which breaks a claim fails a test.
 ## The agents' guide travels with the editor (REL2)
 
 REL2 makes the editor's command line usable by an agent that has only the installed binary
-(`cargo install simple_effects_editor`) and not this repository: the binary prints its own
+(`cargo install`, SFX-199) and not this repository: the binary prints its own
 guide, and a test keeps the guide and the help naming the same commands.
 
 ### SFX-250 The command line carries its guide
@@ -5286,7 +5307,9 @@ guide, and a test keeps the guide and the help naming the same commands.
   exactly that list, and every entry starts with one; every command of the list appears in
   the guide as `sfx COMMAND`. (A command's sub-forms, such as `curve … tangent`, are not
   compared.) The guide says how to call the command line from a checkout and from an
-  installed editor (`cargo install --locked simple_effects_editor`), which opens the
+  installed editor (the installation line of SFX-199, with the version the binary was built
+  as; amended 2026-11-29: it was `cargo install --locked simple_effects_editor`, which
+  needs the crate on crates.io), which opens the
   `assets/effects` of the project it is started in (SFX-083) or the folders it is given; the
   `raw` and `act` examples that set a value are accepted on
   the editor's default effect. The repository's root has an `AGENTS.md` for agents that read
@@ -5352,7 +5375,8 @@ of its prose is true is a reviewer's work, not these tests'.
   in the help text of the program it stands with on its line: the editor's
   (`config::HELP`; also for a flag named alone in the prose and after `cargo run … --`),
   the command line's (`control::cli::CTL_HELP`, after `sfx` or `ctl`; `--help` too), or one
-  of cargo's that the test names (`--example`, `--locked`, `--git`). A parameter path it
+  of cargo's that the test names (`--example`, `--locked`, `--git`, `--tag`; the last
+  amended 2026-11-29 with the installation line of SFX-199). A parameter path it
   shows, in a code span of its prose (`control.size`, `embers.quick.size`) or as what
   `sfx set` and `sfx get` are given, is a parameter (`param::params`) of one of the two
   effects it walks through, the built-in `thruster_flame` and its own `embers`, with
@@ -5563,13 +5587,38 @@ the forms and `CODEOWNERS` is seen on GitHub, not here.
   change is made" (the rule in `docs/spec.md` first, tests that name their rules with
   `// spec: SFX-NNN`, a test is never loosened, a new field is opt-in with `serde(default)`,
   a visual change comes with pictures from before and after, `CHANGELOG.md`), "What does
-  not go in" (no third-party data, no new dependency without the maintainer's agreement, no
-  `unsafe`, no personal data), "Branches and pull requests" (against `develop`; what `main`
-  is), "Commits", "Working with agents" (welcome under the same rules; `AGENTS.md`), and
+  not go in" (amended 2026-11-29, see below: no copied third-party content, no new
+  dependency without the maintainer's agreement, no `unsafe` and no platform-specific code
+  in the crates, no personal data), "Branches and pull requests" (against `develop`; what
+  `main` is), "Commits", "Working with agents" (welcome under the same rules; `AGENTS.md`), and
   "Licence" (`MIT OR Apache-2.0`, with the sentence Rust projects use: a contribution is
   dual licensed as the work is, without additional terms). Every `just NAME` it shows is a
   recipe of the `justfile` (the word stands in it for nothing else). It links the code of
   conduct, `SECURITY.md` and each crate's own `CONTRIBUTING.md`.
+  **What does not go in** (amended 2026-11-29, the user's decision: the rule read "no
+  third-party data: no numbers, no names, …", which also forbade what every effect library
+  does, taking an idea and building it anew). *No copied third-party content*: nothing is
+  copied from a game's files or from another library's assets or sources (no textures,
+  meshes, effect definitions or data tables, no code or text taken over); inspiration is
+  welcome and expected (how an effect looks in a game, a technique from a book, a paper or
+  a talk, how another engine solves a problem), built anew, with where the idea came from
+  said in a preset's `provenance` or a rule's `Source:` line; reference material of one's
+  own stays under `local/`, which is ignored. The same rule, in a sentence each, stands in
+  the pull-request template, the guide's chapter on determinism, the root's `AGENTS.md`, the
+  top-level `README.md` and the skill `effect-live-session`; none of them, and no other
+  Markdown file but this spec (which quotes it here), `CLAUDE.md` and the records
+  `docs/HISTORY.md` and `docs/STATUS.md`, still says "third-party data". *Dependencies*, as the manifests have them: the library uses Bevy's
+  own concepts; Avian only behind the optional `avian` feature, for particles as physics
+  bodies and obstacles (the adapter's `avian3d` is `optional`, behind its feature `avian`,
+  which is not among its defaults, and is its only dependency besides `bevy` and the core;
+  the editor's `avian` feature is the adapter's and is among its defaults); egui in the
+  editor and nowhere else (`bevy_egui` stands in the editor's manifest alone). *Platforms*:
+  the three crates hold no platform-specific code (no `cfg(target_os`, `cfg(windows)`,
+  `cfg(unix)`, `target_family` or `target_arch`, as an attribute or as `cfg!`, under
+  `crates/*/src`); the repository's scripts are bash and Python, and the tests that run
+  them are Unix-only. A citation `src/…` in a rule's Source line points into the Freelancer
+  decompilation the library was modelled on, for information; no Markdown file but this
+  spec, `CLAUDE.md` and the records calls it public domain.
   **`CODE_OF_CONDUCT.md`** at the root adopts the Contributor Covenant, version 2.1, by
   reference (`https://www.contributor-covenant.org/version/2/1/code_of_conduct/`): the
   Covenant's text is not in the file, which is at most 40 lines long and says in the
@@ -5595,7 +5644,7 @@ the forms and `CODEOWNERS` is seen on GitHub, not here.
   repository's private vulnerability reporting (`…/security/advisories/new`; SFX-201).
   `.github/PULL_REQUEST_TEMPLATE.md` is a checklist that says what `CONTRIBUTING.md` says:
   the target `develop`, the rule and its tests, `just check`, `just test-gpu` when drawing
-  changed, pictures for a visual change, `CHANGELOG.md`, no third-party data; every
+  changed, pictures for a visual change, `CHANGELOG.md`, no copied third-party content; every
   `just NAME` it shows is a recipe.
   **Owners.** `.github/CODEOWNERS` has one rule, `* @christ0pher`.
   **Links.** In `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and the top-level `README.md` and
@@ -5797,30 +5846,42 @@ payload is seen only once it is applied.
 - **Rule:** `.github/workflows/release.yml` runs for a pushed tag `v*` and for nothing
   else. Each tag is a concurrency group of its own (`release-${{ github.ref_name }}`, nothing
   cancelled), so a release is never cancelled by another tag's and never waits for it (in
-  one group, a third run would cancel the second while it waits). Four jobs, each needing
-  the one before:
+  one group, a third run would cancel the second while it waits). Four jobs:
   `verify` checks the tag out with every branch's history (`fetch-depth: 0`) and fails
   unless the tag's commit is on `main` (`git merge-base --is-ancestor HEAD origin/main`), the
   tag without its `v` is the workspace's `version` in `Cargo.toml`, and `CHANGELOG.md` has a
   section `## [VERSION]`.
-  `package` builds every crate from its package (`cargo package --workspace --locked`). It
-  is the job that compiles the dependencies, their build scripts and procedural macros, so
-  it has the workflow's read-only token, no environment and no `permissions` of its own.
-  `publish` runs in the environment `release` with `id-token: write` and compiles nothing:
-  its only cargo command is `cargo publish … --no-verify`. It lists the crates whose
-  version is not in crates.io's index yet, in the order `simple_effects`,
-  `bevy_simple_effects`, `simple_effects_editor`, which is the order of their dependencies on
-  each other in the crates' manifests. For each it reads `https://index.crates.io/PREFIX/NAME`
-  (a line per version): the answer 200 with a line of that version is a version that is
-  there; 200 without one and 404 (no such crate) are versions to publish; any other answer,
-  and a read that fails, ends the job. When there is a crate to publish it asks crates.io for
-  a token with the pinned `rust-lang/crates-io-auth-action` (trusted publishing) and
-  publishes each listed crate with `cargo publish -p NAME --locked --no-verify`, the token
-  given as `CARGO_REGISTRY_TOKEN`. When there is none, as at the first release, whose crates
-  are published by hand (trusted publishing needs a crate that exists), it publishes
-  nothing.
+  `package` needs `verify` and builds every crate from its package (`cargo package
+  --workspace --locked`). It is the job that compiles the dependencies, their build scripts
+  and procedural macros, so it has the workflow's read-only token, no environment and no
+  `permissions` of its own.
+  `publish` needs `package` and runs only when the repository says so (amended 2026-11-29:
+  0.1.0 is released as a tag, without crates.io): its `if` is `vars.PUBLISH_TO_CRATES_IO ==
+  'true'`, a repository variable read where the job is decided, never in a script. A
+  variable that is not set reads as an empty string, so without it the job is skipped.
+  Everything that can reach crates.io stands in this job and nowhere else in the workflow:
+  the environment `release`, `id-token: write`, the auth action, `CARGO_REGISTRY_TOKEN` and
+  `cargo publish`. The job compiles nothing: its only cargo command is `cargo publish …
+  --no-verify`. It lists the crates whose version is not in crates.io's index yet, in the
+  order `simple_effects`, `bevy_simple_effects`, `simple_effects_editor`, which is the order
+  of their dependencies on each other in the crates' manifests. For each it reads
+  `https://index.crates.io/PREFIX/NAME` (a line per version): the answer 200 with a line of
+  that version is a version that is there; 200 without one and 404 (no such crate) are
+  versions to publish; any other answer, and a read that fails, ends the job. When there is
+  a crate to publish it asks crates.io for a token with the pinned
+  `rust-lang/crates-io-auth-action` (trusted publishing) and publishes each listed crate
+  with `cargo publish -p NAME --locked --no-verify`, the token given as
+  `CARGO_REGISTRY_TOKEN`. When there is none, as after a first publication by hand (trusted
+  publishing needs a crate that exists), it publishes nothing.
   `github-release` makes the release for the tag with `gh release create --verify-tag` and
-  the changelog's section of that version as its notes, unless the release exists.
+  the changelog's section of that version as its notes, unless the release exists. It
+  needs `package` and `publish` and does not depend on `publish` having run: GitHub skips a
+  job whose needed job was skipped unless its own condition lets it go on, so its `if` is
+  `${{ !cancelled() && needs.package.result == 'success' && (needs.publish.result ==
+  'success' || needs.publish.result == 'skipped') }}`: the packages were built, and the
+  publication either succeeded or was not asked for; a publication that failed or was
+  cancelled makes no release. (`package` needs `verify`, so a tag that `verify` refuses
+  makes none either.)
   The workflow names no secret (`secrets.` stands nowhere in it; the tokens are
   `github.token` and the auth step's output), restores no cache, and takes the tag's name
   from `GITHUB_REF_NAME` in its scripts, never from an expression.
@@ -5829,33 +5890,46 @@ payload is seen only once it is applied.
 ### SFX-259 The release checklist and the security policy say what the files do
 
 - **Oracle:** derived
-- **Rule:** `docs/RELEASING.md` is the maintainer's checklist, with these sections: what is
-  done once (`develop` pushed, the repository public, `scripts/github-settings.sh` in a dry
-  run, with `--apply` and again to read back, Pages, what no script sets), what the rules
-  mean for the work (a red `develop` freezes `main`: as many required checks as the
-  rulesets have, no bypass; CodeQL's first run; a renamed job), every release (the version
-  and `cargo update --workspace`, the changelog, the checks, the pull request from `develop`
-  into `main` whose every check must pass, the first publication where a crate has none
-  yet, the signed tag, what `release.yml`'s four jobs do, `main` back into `develop`), the
-  first publication of a crate (by hand with a token, `cargo publish -p NAME --locked` for
-  the three crates in the order of SFX-258, then trusted publishing set up with the workflow
-  `release.yml` and the environment `release`, then crates.io's "Require trusted publishing
-  for all new versions", all of it before the tag), what to check afterwards, and a fix for
-  a released version. Every `just NAME` it shows is a recipe, every path of the repository
-  it names in a code span or a link exists, the jobs it names are the workflow's, and the
-  script is called as SFX-254 says.
+- **Rule:** `docs/RELEASING.md` is the maintainer's checklist. A release is a signed tag
+  `vVERSION` on `main` (amended 2026-11-29: the crates are not published to crates.io with
+  it; that is a later section of its own). Its sections, in this order: "A release" (the
+  version and `cargo update --workspace`; the changelog and the texts, the installation
+  lines among them, which `just check` holds to the version; the checks; `develop` into
+  `main`, by a fast-forward push while the rulesets are not applied and by a pull request
+  whose every check must pass once they are; the signed tag; what `release.yml`'s jobs do,
+  with the publication skipped; `main` back into `develop` after a merge commit); "Signing
+  a tag" (the key told to git, an SSH key with `gpg.format` `ssh` or a GPG key, both with
+  `user.signingkey`; `git tag -s` and `git tag -v`, which for an SSH key needs
+  `gpg.ssh.allowedSignersFile`; the public key on the GitHub account, an SSH key as a
+  signing key, for the tag to show as verified); "Once the repository is public" (`develop`
+  pushed, `scripts/github-settings.sh` in a dry run, with `--apply` and again to read back,
+  Pages, what no script sets); "What the rules mean for the work" (a red `develop` freezes
+  `main`: as many required checks as the rulesets have, no bypass; CodeQL's first run; a
+  renamed job); "Publishing to crates.io, later" (each crate's first version by hand with a
+  token, `cargo publish -p NAME --locked` for the three crates in the order of SFX-258;
+  then trusted publishing set up with the workflow `release.yml` and the environment
+  `release`; then crates.io's "Require trusted publishing for all new versions"; then, and
+  only then, the repository variable `PUBLISH_TO_CRATES_IO` set to `true`, from which on
+  the workflow publishes; and the installation lines changed to the registry's form, with
+  SFX-199); "Afterwards"; and "A fix for a released version". Every `just NAME` it shows is
+  a recipe, every path of the repository it names in a code span or a link exists, the jobs
+  it names are the workflow's, and the script is called as SFX-254 says.
   `SECURITY.md` says which versions get fixes, how to report a problem (SFX-201), what
   protects the repository and what does not. It says that the settings are in force only
   once the script is applied. It names every payload file of SFX-254, and what it says of
   one is what the file holds: `main`, `develop`'s deletion and forced pushes and the tags
   have no bypass, `main` is merged as a merge commit, the admin role bypasses `develop`'s
   pull requests and the creation of tags, no approving review is required, a fork's
-  workflows wait for approval; Dependabot's days are the `cooldown`'s. Under "What it does
-  not enforce" it says so of: reviews by a second person; direct pushes to `develop`; a
-  release, which a rule does not gate but the maintainer's approval of the run (the admin
-  role can tag any commit, and a commit can carry another workflow); the maintainer's own
-  account or token, against which nothing holds; signatures; the first publication by hand;
-  the GPU tests; what CI downloads unpinned (the image, the system libraries, the
-  toolchain, the cargo-deny action's container, the advisory database, CodeQL's tools,
-  Bevy's `main`); and a private repository.
+  workflows wait for approval; Dependabot's days are the `cooldown`'s. Of a release it says
+  what SFX-258 holds: a release is a tag that the workflow checks and makes a GitHub
+  release of; nothing is published to crates.io while the variable `PUBLISH_TO_CRATES_IO`
+  is not `true`, and it is not set. Under "What it does not enforce" it says so of: reviews
+  by a second person; direct pushes to `develop`; a release, which a rule does not gate but
+  the maintainer's word (the admin role can tag any commit, a commit can carry another
+  workflow, and whoever may set the repository's variables can switch the publication on;
+  the maintainer's approval of the run is the last gate); the maintainer's own account or
+  token, against which nothing holds; signatures; the first publication by hand; the GPU
+  tests; what CI downloads unpinned (the image, the system libraries, the toolchain, the
+  cargo-deny action's container, the advisory database, CodeQL's tools, Bevy's `main`); and
+  a private repository.
 - **Tests:** crates/simple_effects/tests/it/packages.rs

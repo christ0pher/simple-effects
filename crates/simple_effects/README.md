@@ -221,6 +221,15 @@ let def = EffectDef::new("flame")
     );
 ```
 
+## Install
+
+The crates are not on crates.io yet: take them from a release's tag.
+
+```toml
+[dependencies]
+simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+```
+
 ## Use
 
 ```rust

@@ -1417,7 +1417,20 @@ fn the_help_the_command_list_and_the_guide_name_the_same_commands() {
 #[test]
 fn the_guide_and_the_repository_serve_an_installed_editor_and_other_agents() {
     // From a checkout and from an installed binary.
-    assert!(cli::GUIDE.contains("cargo install --locked simple_effects_editor"));
+    // Amended 2026-11-29 (SFX-199): the crates are not on crates.io yet, so the editor is
+    // installed from the tag of the version this binary is.
+    let install = format!(
+        "cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v{} \
+         simple_effects_editor",
+        env!("CARGO_PKG_VERSION")
+    );
+    assert!(
+        cli::GUIDE.lines().any(|l| l == install),
+        "the guide has no line `{install}`"
+    );
+    assert!(
+        cli::GUIDE.contains("The crates are not on crates.io yet: take them from a release's tag.")
+    );
     assert!(cli::GUIDE.contains("target/debug/simple_effects_editor"));
     assert!(cli::GUIDE.contains("sfx guide"));
     // An installed editor opens its project's folder, or the folders it is given.

@@ -69,6 +69,20 @@ fn main() {
 }
 ```
 
+## Install
+
+The crates are not on crates.io yet: take them from a release's tag. The adapter in your
+game's `Cargo.toml`, and the editor as a program on your path:
+
+```toml
+[dependencies]
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+```
+
+```sh
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+```
+
 ## Try it
 
 ```sh
@@ -103,8 +117,8 @@ Agents: [CLAUDE.md](CLAUDE.md). Built on Bevy 0.20.1.
 Changes are welcome, from people and from the agents they work with. The work happens on the
 `develop` branch and pull requests go there; `main` holds releases.
 [CONTRIBUTING.md](CONTRIBUTING.md) says how a change is made (its rule in the spec first, tests
-that name the rule) and what stays out (third-party data, `unsafe`, a new dependency nobody
-agreed to). The [code of conduct](CODE_OF_CONDUCT.md) is the Contributor Covenant. A security
+that name the rule) and what stays out (copied third-party content, `unsafe`, a new
+dependency nobody agreed to). The [code of conduct](CODE_OF_CONDUCT.md) is the Contributor Covenant. A security
 problem is reported privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Licence

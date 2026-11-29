@@ -66,8 +66,8 @@ just spec SFX-012        # one rule: its title and the tests that name it
 ```
 
 Some rules carry a `Source` line that cites a path starting with `src/`. Those point into
-the public-domain Freelancer decompilation the library was modelled on, for its code's
-defaults and semantics and not for data. They are there for information only.
+the Freelancer decompilation the library was modelled on. They are there for information
+only.
 
 Two habits of the code base follow from the rules and are worth knowing when you read it:
 
@@ -96,8 +96,9 @@ just test-gpu            # the rendering tests, offscreen
 - **Effects are data.** A new value an author can tune goes into the definition with a
   default, so older files read the same, and gets its explanation.
 - **The core stays free of the engine.** No Bevy and no editor code in `simple_effects`.
-- **No third-party data.** No values read from a game's data files or from another effect
-  library go into committed effects, tests or docs.
+- **No copied third-party content.** Nothing is copied from a game's files or from another
+  library's assets or sources. Inspiration is welcome: build it anew and say where the idea
+  came from, in a preset's `provenance` or a rule's source line.
 - Run `just check` before you send a change.
 
 How a change is made, the two branches and what a pull request needs are in
