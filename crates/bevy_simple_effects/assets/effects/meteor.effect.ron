@@ -1,0 +1,1368 @@
+EffectDef(
+    name: "meteor",
+    description: "A comet-like meteor streak to follow a moving asteroid: a small white-hot head, a bright core ribbon cooling from white through ice blue to violet and widening behind it, a wide faint veil around it (teal near the head, blue-violet behind), thin filaments fanning out along the tail, a compact glare at the head and a few fine sparkles (off by default); all additive. The ribbons breathe slowly: their widths cycle a little over the effect's time (outer node_age, repeating, each its own period) and the core's and veil's colours swing between their blue-white-violet gradient and a green one and back (ping-pong, 1.8 s each way). The tail is left behind as the effect moves (emission by distance); move the emitter (the editor's motion, M) to see it.",
+    provenance: "original, made live in the editor (first from missile_trail, then rebuilt), inspired by comets and meteors in a night sky; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "aura",
+            description: "The faint outer haze: a very wide, very dim blue-violet ribbon the whole tail sits in, widening as it fades over about 3 s and drifting slowly down with the tail (field 0); additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.75,
+                radius: 0.0,
+            ),
+            rate: Const(0.0),
+            per_distance: Const(6.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.6,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 3.6,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.5, [
+                            Key(
+                                t: 0.0,
+                                value: 0.69,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 4.14,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (3.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.6,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 3.6,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.25, 0.35, 0.7, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.25, 0.3, 0.7, 0.3),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.55,
+                        value: Vec4(0.25, 0.15, 0.55, 0.14),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: Vec4(0.0, 0.0, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.1, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "veil",
+            description: "The outer veil: a wide, faint ribbon around the tail, blue-white near the head and violet behind it, widening as it fades over about 3 s; additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            per_distance: Const(8.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.336,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 2.464,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.2, [
+                            Key(
+                                t: 0.0,
+                                value: 0.3,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 2.2,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (2.4, [
+                            Key(
+                                t: 0.0,
+                                value: 0.336,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 2.464,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.8, 1.2, 1.5, 0.45),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.12,
+                                value: Vec4(0.25, 1.4, 1.6, 0.55),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.3,
+                                value: Vec4(0.35, 0.9, 1.8, 0.4),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.5, 0.4, 1.5, 0.22),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.72,
+                                value: Vec4(0.25, 0.15, 0.7, 0.02),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.8, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.4, 1.4, 0.6, 0.45),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.12,
+                                value: Vec4(0.2, 1.5, 0.6, 0.55),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.3,
+                                value: Vec4(0.25, 1.2, 0.5, 0.4),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.2, 0.8, 0.3, 0.22),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.72,
+                                value: Vec4(0.08, 0.35, 0.12, 0.02),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": PingPong,
+                },
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.1, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "filament_a",
+            description: "A filament: a thin bright ribbon just above the core, drifting slowly up (field 0) so the tail fans out; ice blue cooling to violet over about 2.4 s; additive.",
+            offset: Vec3(0.0, 0.05, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            per_distance: Const(12.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(2.6),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.3,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.36,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (2.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.3,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.4, 1.76, 2.11, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(1.4, 1.76, 2.11, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.7, 0.82, 1.64, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.35, 0.23, 0.82, 0.1),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.0, 0.0, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.05, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "filament_b",
+            description: "A filament: a thin bright ribbon just below the core, drifting slowly down (field 0) so the tail fans out; ice blue cooling to violet over about 2.4 s; additive.",
+            offset: Vec3(0.0, -0.05, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            per_distance: Const(12.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(2.2),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.36,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.1, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.3,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (2.2, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.36,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.73, 2.16, 2.59, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(1.73, 2.16, 2.59, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.86, 1.01, 2.02, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.43, 0.29, 1.01, 0.1),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.0, 0.0, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.15, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "filament_c",
+            description: "An outer filament: a fainter thin ribbon above the core, drifting down only a little (field 0), so it stays the upper edge inside the veil; additive.",
+            offset: Vec3(0.0, 0.1, 0.05),
+            shape: Point,
+            rate: Const(0.0),
+            per_distance: Const(12.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(2.9),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.48,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.2, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.4,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (2.4, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.48,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.78, 0.97, 1.16, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.78, 0.97, 1.16, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.38, 0.46, 0.91, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.19, 0.13, 0.46, 0.1),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.0, 0.0, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.02, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "filament_d",
+            description: "An outer filament: a fainter thin ribbon below the core, drifting down faster (field 0), the lower edge of the gentle fan; additive.",
+            offset: Vec3(0.0, -0.1, -0.05),
+            shape: Point,
+            rate: Const(0.0),
+            per_distance: Const(12.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(2.4),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.4,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.3, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.48,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (2.6, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.4,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.98, 1.22, 1.46, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.98, 1.22, 1.46, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.48, 0.57, 1.14, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.24, 0.17, 0.57, 0.1),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.0, 0.0, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.26, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "filament_e",
+            description: "An inner filament: a fine faint ribbon just above the core's centre line, drifting very slowly up (field 0); additive.",
+            offset: Vec3(0.0, 0.02, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            per_distance: Const(12.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(2.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.24,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.4, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.2,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (2.8, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.24,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.4, 1.76, 2.11, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(1.4, 1.76, 2.11, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.7, 0.82, 1.64, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.35, 0.23, 0.82, 0.1),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.0, 0.0, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.07, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "filament_f",
+            description: "An inner filament: a fine faint ribbon just below the core's centre line, drifting very slowly down (field 0); additive.",
+            offset: Vec3(0.0, -0.02, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            per_distance: Const(12.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(2.7),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.2,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.5, [
+                            Key(
+                                t: 0.0,
+                                value: 0.06,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.24,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (3.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.05,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.2,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.73, 2.16, 2.59, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(1.73, 2.16, 2.59, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.86, 1.01, 2.02, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.43, 0.29, 1.01, 0.1),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.0, 0.0, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.13, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The bright core of the tail: one ribbon through particles dropped along the path, white-hot at the head, cooling through ice blue to violet and widening a little over about 2 s; additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            per_distance: Const(12.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(2.4),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: 0.12,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.6,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.2, [
+                            Key(
+                                t: 0.0,
+                                value: 0.1344,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.672,
+                                interp: Linear,
+                            ),
+                        ]),
+                        (2.4, [
+                            Key(
+                                t: 0.0,
+                                value: 0.12,
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.6,
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": Repeat,
+                },
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: ParticleAgeNorm,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(9.0, 9.0, 9.5, 1.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.2,
+                                value: Vec4(8.0, 8.2, 8.6, 0.95),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.45,
+                                value: Vec4(3.0, 4.2, 5.4, 0.8),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.7,
+                                value: Vec4(1.2, 1.1, 2.8, 0.4),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.88,
+                                value: Vec4(0.45, 0.3, 1.2, 0.12),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                        (1.8, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(7.0, 9.0, 7.0, 1.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.2,
+                                value: Vec4(3.5, 8.0, 4.0, 0.95),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.45,
+                                value: Vec4(1.4, 4.6, 1.8, 0.8),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.7,
+                                value: Vec4(0.4, 1.8, 0.7, 0.4),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.88,
+                                value: Vec4(0.12, 0.6, 0.2, 0.12),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": PingPong,
+                },
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -0.1, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glitter",
+            description: "Fine sparkles left along the tail (off by default: the sparkle control sets how many): tiny white points that twinkle and fade over about 2.5 s; additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.15,
+                surface: false,
+            ),
+            rate: Const(6.0),
+            bursts: [],
+            capacity: 1024,
+            lifetime: Const(2.5),
+            lifetime_jitter: 0.4,
+            speed: Const(0.25),
+            speed_jitter: 0.7,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.0, 2.0, 2.4, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.4, 1.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(0.5),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                facing: Camera,
+                blend: Add,
+            ),
+            quick: Quick(
+                density: 0.0,
+            ),
+        ),
+        EmitterDef(
+            name: "coma",
+            description: "The head: a short white-hot streak lying back from the asteroid into the tail (a small backward speed, the quad drawn from the particle along it, so no light runs ahead); additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(40.0),
+            bursts: [],
+            capacity: 128,
+            lifetime: Const(0.15),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: -0.3,
+            size: Const(0.8),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.4, 3.6, 4.2, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 1.5, 2.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 2.0,
+                    "tail": 1.0,
+                    "whiten": 0.8,
+                    "width": 0.1,
+                },
+                facing: Velocity(
+                    stretch: 2.0,
+                ),
+                blend: Add,
+                velocity_axis: VelocityAxis(
+                    world: false,
+                    anchor: Tail,
+                    end_on_fade: None,
+                ),
+            ),
+        ),
+        EmitterDef(
+            name: "halo",
+            description: "The head's glare: a compact, soft, bright blue-white glow centred on the tip and moving with it; additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(60.0),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(0.06),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 1.0,
+            size: Const(1.6),
+            color: Const(Vec4(2.2, 2.5, 3.0, 0.5)),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "whiten": 0.3,
+                    "width": 0.16,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.75, 0.85, 1.0)),
+            intensity: Const(8000.0),
+            range: Const(6.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "glow",
+            title: "Glow",
+            description: "How bright the meteor burns: multiplies the brightness of its head, glare, core, veil, haze, filaments and sparkles (coma, halo, core, veil, aura, filament_a..f, glitter .quick.brightness).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "coma.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "halo.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "veil.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "aura.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_a.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_b.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_c.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_d.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_e.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_f.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glitter.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "tail",
+            title: "Tail length",
+            description: "How long the tail lasts behind the meteor: multiplies the core's, veil's, haze's, filaments' and sparkles' lifetimes (core, veil, aura, filament_a..f, glitter .quick.lifetime).",
+            unit: "×",
+            kind: Slider(
+                min: 0.2,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "veil.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "aura.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_a.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_b.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_c.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_d.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_e.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "filament_f.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glitter.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparkle",
+            title: "Sparkle",
+            description: "How many sparkles the meteor leaves along its tail: sets the glitter's density (glitter.quick.density): 0, the default, none; 1 a few; 4 many.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glitter.quick.density",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,525 @@
+EffectDef(
+    name: "pickup_sparkle",
+    description: "An item or a coin collected, one shot of about a second: the effect's origin at the item, its +Y up. A four-pointed glint pops where the item was, a thin ring of light runs outward around it (facing the camera, so it reads from any side), star glints burst out and rise, and a scatter of tiny twinkling sparks follows them. The idle control turns the same file into the shimmer of an item waiting to be picked up: at 1 the burst is off, the effect never ends, and glints keep appearing around the item. Spawn the burst where the item is collected with DespawnWhenFinished; controls belong to the definition, so for the shimmer set control.idle to 1 on a copy registered under its own name, and despawn it with the item. Additive, unlit: it glows in the dark. Intensity is not used. Controls: color, size, amount, idle.",
+    provenance: "original: made in the editor for EP3 (the feedback pack), played offscreen and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "pop",
+            description: "The glint where the item was: one four-pointed star with a white-hot core that flares up and shrinks away within a fifth of a second.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lifetime: Const(0.24),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.25,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 1.3,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.35,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(5.0, 3.9, 1.3, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(4.0, 3.0, 0.9, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.5, 1.0, 0.25, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "core": 2.5,
+                    "core_width": 0.14,
+                    "fringe": 0.05,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 30.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ring",
+            description: "The ring: one thin circle of light around the item (a quad facing the camera; the glow look's rim is the ring), running outward and fading within a third of a second; soft where it meets the ground (a camera with a depth prepass).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lifetime: Const(0.36),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.2,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 2.3, 0.75, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 0.8, 0.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 9.0,
+                    "whiten": 0.0,
+                    "width": 0.02,
+                },
+                facing: Camera,
+                blend: Add,
+                soft: 0.1,
+            ),
+        ),
+        EmitterDef(
+            name: "glints",
+            description: "The glints: four-pointed stars thrown out of a small ball around the item, slowed at once by drag (field 0) and lifted (field 1, an upward pull), each swelling and shrinking away within a second.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.12,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 12,
+                    repeat: None,
+                    count_jitter: 0.2,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(0.75),
+            lifetime_jitter: 0.3,
+            speed: Const(2.2),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.05,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.34,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.5, 3.5, 1.1, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(3.6, 2.5, 0.6, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(2.0, 1.2, 0.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (-1.2, 1.2),
+            fields: [
+                LinearDrag(3.4),
+                Gravity(Vec3(0.0, 3.2, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "core": 2.0,
+                    "core_width": 0.12,
+                    "fringe": 0.05,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 30.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "The scatter: tiny twinkling sparks thrown wider than the glints, slowed by drag (field 0), drifting up (field 1) and blinking out.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.16,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 26,
+                    repeat: None,
+                    count_jitter: 0.2,
+                ),
+            ],
+            capacity: 128,
+            lifetime: Const(0.85),
+            lifetime_jitter: 0.3,
+            speed: Const(3.0),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.0, 3.1, 1.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(3.0, 2.0, 0.5, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.5, 0.8, 0.15, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(4.2),
+                Gravity(Vec3(0.0, 1.6, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.85,
+                    "peak": 3.0,
+                    "rate": 7.0,
+                    "sharpness": 3.0,
+                    "spread": 0.5,
+                    "white": 0.6,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "shimmer",
+            description: "The idle shimmer (off until the idle control turns it up): four-pointed glints appearing now and then in a ball around the waiting item, each swelling, drifting up a little and shrinking away.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.3,
+                surface: false,
+            ),
+            rate: Const(9.0),
+            bursts: [],
+            capacity: 48,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.3,
+            speed: Const(0.12),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: 0.26,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.6, 2.8, 0.9, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(2.4, 1.6, 0.35, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (-0.8, 0.8),
+            fields: [
+                Gravity(Vec3(0.0, 0.35, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "core": 2.0,
+                    "core_width": 0.12,
+                    "fringe": 0.05,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 30.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+            quick: Quick(
+                density: 0.0,
+            ),
+        ),
+    ],
+    duration: Some(1.2),
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The sparkle's colour, e.g. gold for a coin, green for health, blue for mana: every emitter's colour at its own brightness (effect.quick.color); the white-hot cores stay white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.78, 0.26),
+                value: Vec3(1.0, 0.78, 0.26),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The sparkle's scale, for a larger item: every emitter's size and reach (effect.quick.size and effect.quick.length) and the idle shimmer's ball (shimmer.shape.radius).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "effect.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "shimmer.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "idle",
+            title: "Idle shimmer",
+            description: "0 the burst of an item collected (the default), 1 the endless shimmer of an item waiting; use 0 or 1. It turns the shimmer on (shimmer.quick.density set to the value), the burst off (pop.quick.brightness, ring.quick.brightness, glints.quick.density and sparks.quick.density times 1 - value) and at 1 makes the effect endless (effect.duration times 1 - value: 0 is forever).",
+            unit: "burst..idle",
+            kind: Slider(
+                min: 0.0,
+                max: 1.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "shimmer.quick.density",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "pop.quick.brightness",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+                ControlTarget(
+                    path: "ring.quick.brightness",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+                ControlTarget(
+                    path: "glints.quick.density",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+                ControlTarget(
+                    path: "effect.duration",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many glints and sparks, after the idle control chose between the burst and the shimmer: glints.quick.density, sparks.quick.density and shimmer.quick.density.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glints.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "shimmer.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

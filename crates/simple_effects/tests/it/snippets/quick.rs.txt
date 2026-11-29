@@ -1,0 +1,217 @@
+/// `flame`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "flame".into(),
+        description: String::new(),
+        emitters: vec![
+            EmitterDef {
+                name: "core".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::cone(0.1, 0.1),
+                rate: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 50.0, Interp::Linear),
+                        Key::with(1.0, 600.0, Interp::Linear),
+                    ]),
+                },
+                bursts: vec![
+                    Burst { time: 0.0, count: 40, repeat: Some(0.25), ..Default::default() },
+                ],
+                capacity: 512,
+                lifetime: Prop::Const(0.3),
+                lifetime_jitter: 0.2,
+                speed: Prop::Const(10.0),
+                speed_jitter: 0.1,
+                inherit_velocity: 0.0,
+                size: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.4, Interp::Hermite),
+                        Key::with(0.5, 0.5, Interp::Hermite),
+                        Key::with(1.0, 0.2, Interp::Hermite),
+                    ]),
+                },
+                color: Prop::Curve2 {
+                    outer: Input::Intensity,
+                    inner: Input::ParticleAgeNorm,
+                    curves: Curve2::new(vec![
+                        (
+                            0.0,
+                            Curve::new(vec![
+                                Key::with(0.0, Vec4::new(0.7, 0.9, 2.0, 0.7), Interp::Linear),
+                                Key::with(0.5, Vec4::new(1.2, 0.5, 0.12, 0.35), Interp::Linear),
+                                Key::with(1.0, Vec4::new(0.5, 0.1, 0.0, 0.0), Interp::Linear),
+                            ]),
+                        ),
+                        (
+                            1.0,
+                            Curve::new(vec![
+                                Key::with(0.0, Vec4::new(3.2, 3.6, 5.5, 1.0), Interp::Linear),
+                                Key::with(0.25, Vec4::new(1.8, 2.1, 4.5, 0.9), Interp::Linear),
+                                Key::with(0.6, Vec4::new(3.2, 1.1, 0.22, 0.45), Interp::Linear),
+                                Key::with(1.0, Vec4::new(1.0, 0.2, 0.0, 0.0), Interp::Linear),
+                            ]),
+                        ),
+                    ]),
+                },
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                quick: Quick {
+                    color: Vec3::new(1.0, 1.0, 1.0),
+                    color_strength: 0.0,
+                    hue: 0.0,
+                    saturation: 1.0,
+                    brightness: 1.0,
+                    size: 1.0,
+                    length: 1.0,
+                    length_lifetime: 0.0,
+                    density: 0.5,
+                    lifetime: 1.0,
+                    light: 1.0,
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "glow".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Const(80.0),
+                bursts: Vec::new(),
+                capacity: 128,
+                lifetime: Prop::Const(0.5),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(4.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(0.8),
+                color: Prop::Const(Vec4::new(1.0, 0.4, 0.1, 0.3)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: vec![
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 0.55, 0.25)),
+                intensity: Prop::Const(10000.0),
+                range: Prop::Const(10.0),
+                count: 3,
+                spread: LightSpread::Bins {
+                    emitter: 0,
+                    binning: Binning::EqualCount,
+                    weight: BinWeight::Mean,
+                    radius_scale: 0.5,
+                },
+                radius: Prop::Const(0.0),
+                smoothing: 0.0,
+            },
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec3::new(1.0, 0.5, 0.2), Interp::Linear),
+                        Key::with(1.0, Vec3::new(0.7, 0.8, 1.0), Interp::Linear),
+                    ]),
+                },
+                intensity: Prop::Const(50000.0),
+                range: Prop::Const(10.0),
+                count: 1,
+                spread: LightSpread::Point,
+                radius: Prop::Const(0.0),
+                smoothing: 0.0,
+            },
+        ],
+        light_budget: 32,
+        quick: Quick {
+            color: Vec3::new(1.0, 1.0, 1.0),
+            color_strength: 0.0,
+            hue: -30.0,
+            saturation: 1.0,
+            brightness: 1.0,
+            size: 1.0,
+            length: 1.0,
+            length_lifetime: 0.0,
+            density: 1.0,
+            lifetime: 1.0,
+            light: 1.5,
+        },
+        controls: vec![
+            Control {
+                name: "color".into(),
+                title: "Colour".into(),
+                description: "The flame's colour.".into(),
+                unit: String::new(),
+                kind: ControlKind::Color { default: Vec3::new(1.0, 0.5, 0.2), value: Vec3::new(1.0, 0.5, 0.2) },
+                targets: vec![
+                    ControlTarget { path: "effect.quick.color".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "length".into(),
+                title: "Length".into(),
+                description: "The plume's length.".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.25, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "core.quick.length".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                    ControlTarget { path: "glow.quick.length".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "rate".into(),
+                title: "Rate".into(),
+                description: String::new(),
+                unit: "shots/s".into(),
+                kind: ControlKind::Slider { min: 1.0, max: 12.0, default: 6.0, value: 6.0 },
+                targets: vec![
+                    ControlTarget { path: "glow.quick.density".into(), mode: MapMode::Multiply, scale: 0.16666667, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "cool".into(),
+                title: "Cooling".into(),
+                description: String::new(),
+                unit: String::new(),
+                kind: ControlKind::Slider { min: 0.5, max: 3.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "glow.lifetime".into(), mode: MapMode::Divide, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "speed".into(),
+                title: "Speed".into(),
+                description: String::new(),
+                unit: String::new(),
+                kind: ControlKind::Slider { min: 0.0, max: 20.0, default: 4.0, value: 4.0 },
+                targets: vec![
+                    ControlTarget { path: "glow.speed".into(), mode: MapMode::Set, scale: 2.0, offset: 1.0 },
+                ],
+            },
+        ],
+        ..Default::default()
+    }
+}

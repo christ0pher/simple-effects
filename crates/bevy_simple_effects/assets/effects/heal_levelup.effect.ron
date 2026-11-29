@@ -1,0 +1,822 @@
+EffectDef(
+    name: "heal_levelup",
+    description: "A heal or a level-up on a character, one shot of about three and a half seconds: the effect's origin on the ground under the character, its +Y up. A ring of light runs out along the ground and a soft glow stays under the feet, a pillar of light rises around the character with streaks rushing up inside it, two ribbons of light wind up around it as a double helix (a vortex field), motes spiral up with them, and a light in its colour shines on the character and the ground; after two seconds it thins out and fades. The particles live in the effect's own frame (space: Local), so the whole effect stays on a character that walks or turns: make it the character's child. The color control makes it a heal (green, the default) or a level-up (gold, e.g. 1, 0.78, 0.25). Additive, unlit. Spawn it with DespawnWhenFinished. Intensity is not used. Controls: color, height, amount.",
+    provenance: "original: made in the editor for EP3 (the feedback pack), played offscreen and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "ground_glow",
+            description: "The glow under the feet: one soft disc of light lying on the ground (a quad in the effect's XZ plane, facing Axis) that comes up at once, holds for two seconds and fades.",
+            offset: Vec3(0.0, 0.03, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.6,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: 2.6,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.3, 1.5, 0.6, 0.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.3, 1.5, 0.6, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.22, 1.1, 0.45, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.1, 0.5, 0.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 0.6,
+                    "rim_power": 6.0,
+                    "whiten": 0.25,
+                    "width": 0.42,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ground_ring",
+            description: "The rings on the ground: two thin circles of light (flat quads, facing Axis; the glow look's rim is the ring), one at the start and one a third of a second later, running outward from the feet and fading.",
+            offset: Vec3(0.0, 0.04, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.35,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 4,
+            lifetime: Const(0.75),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.4,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.7, 3.2, 1.3, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 1.0, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 9.0,
+                    "whiten": 0.0,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "pillar",
+            description: "The pillar of light: a soft band from the ground straight up (a beam ribbon of 12 segments to strip.to, facing the camera), wide and bright at the feet, thinning and fading toward its top (size and colour over the input Strip); it comes up in a quarter of a second, holds, and fades after two seconds (the colour's outer curve over the effect's age).",
+            offset: Vec3(0.0, 0.02, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 3.0, 0.0),
+                segments: 12,
+            ),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.3,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.7,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 1.5, 0.6, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 1.5, 0.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.25, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 1.5, 0.6, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.1,
+                            value: Vec4(0.3, 1.5, 0.6, 0.55),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: Vec4(0.25, 1.25, 0.5, 0.3),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.2, 1.0, 0.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (2.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 1.5, 0.6, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.1,
+                            value: Vec4(0.3, 1.5, 0.6, 0.45),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: Vec4(0.25, 1.25, 0.5, 0.25),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.2, 1.0, 0.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (2.7, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 1.5, 0.6, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 1.5, 0.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "rays",
+            description: "The streaks inside the pillar: thin lines of light born on a disc at the feet and rushing straight up for two seconds, drawn along their motion.",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 0.38,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 34.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.7,
+                        value: 34.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 2.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 192,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.3,
+            speed: Const(3.2),
+            speed_jitter: 0.35,
+            inherit_velocity: 0.0,
+            size: Const(0.06),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 3.0, 1.2, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.7, 3.4, 1.4, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 1.6, 0.6, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.5,
+                    "width": 8.0,
+                },
+                facing: Velocity(
+                    stretch: 0.45,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "helix_a",
+            description: "One ribbon of the double helix: a band through particles all born at one point on the circle around the feet and thrown along it, so they follow one path, a spiral up around the pillar: field 0 (a vortex around +Y) turns them and pulls them to the axis, field 1 (drag) sets their speed, field 2 lifts them. Brightest and widest where it is born, thinning to nothing at its top.",
+            offset: Vec3(0.55, 0.06, 0.0),
+            orientation: Vec3(38.7, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.0,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 45.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.6,
+                        value: 45.0,
+                        interp: Step,
+                    ),
+                    Key(
+                        t: 1.61,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 128,
+            lifetime: Const(1.6),
+            lifetime_jitter: 0.0,
+            speed: Const(2.56),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.11,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 3.8, 1.8, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.5, 2.6, 1.0, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 1.2, 0.45, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    strength: Const(6.0),
+                    pull: Const(7.3),
+                    radius: 2.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(3.0),
+                Gravity(Vec3(0.0, 4.8, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "helix_b",
+            description: "The other ribbon of the double helix, born across the circle from the first one (half a turn apart).",
+            offset: Vec3(-0.55, 0.06, 0.0),
+            orientation: Vec3(-38.7, 180.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.0,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 45.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.6,
+                        value: 45.0,
+                        interp: Step,
+                    ),
+                    Key(
+                        t: 1.61,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 128,
+            lifetime: Const(1.6),
+            lifetime_jitter: 0.0,
+            speed: Const(2.56),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.11,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 3.8, 1.8, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.5, 2.6, 1.0, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 1.2, 0.45, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    strength: Const(6.0),
+                    pull: Const(7.3),
+                    radius: 2.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(3.0),
+                Gravity(Vec3(0.0, 4.8, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "The motes: twinkling points of light born on a ring around the feet and carried up in the same swirl as the ribbons (field 0 the vortex, field 1 drag, field 2 the lift), each its own distance from the axis.",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 0.8,
+                inner_radius: 0.3,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 36.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.5,
+                        value: 36.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.8,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 320,
+            lifetime: Const(1.5),
+            lifetime_jitter: 0.25,
+            speed: Const(0.8),
+            speed_jitter: 0.5,
+            response_jitter: 0.25,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.11,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.7, 3.2, 1.3, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: Vec4(0.8, 3.6, 1.5, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.5, 2.6, 1.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 1.2, 0.45, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    strength: Const(4.4),
+                    pull: Const(6.0),
+                    radius: 2.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(2.2),
+                Gravity(Vec3(0.0, 2.9, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.75,
+                    "peak": 2.6,
+                    "rate": 5.0,
+                    "sharpness": 3.0,
+                    "spread": 0.5,
+                    "white": 0.6,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(2.2),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 1.1, 0.0),
+            color: Const(Vec3(0.3, 1.0, 0.45)),
+            intensity: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.25,
+                        value: 26000.0,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 2.0,
+                        value: 22000.0,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 2.7,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(7.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.3),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 2,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "What it is: green for a heal (the default), gold for a level-up (e.g. 1, 0.78, 0.25), blue for mana. Every emitter's colour at its own brightness and the light's colour (effect.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.2, 1.0, 0.4),
+                value: Vec3(0.2, 1.0, 0.4),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "height",
+            title: "Height",
+            description: "How tall it stands, for a taller or smaller character: the pillar's top (pillar.strip.to.y), the streaks' reach (rays.quick.length) and the lift that carries the ribbons and the motes up (helix_a, helix_b and motes fields[2].y), so the helix stretches with it.",
+            unit: "×",
+            kind: Slider(
+                min: 0.5,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "pillar.strip.to.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rays.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "helix_a.fields[2].y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "helix_b.fields[2].y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[2].y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many streaks and motes rise (rays.quick.density, motes.quick.density); the ribbons, the pillar and the rings stay.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rays.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

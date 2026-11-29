@@ -1,0 +1,479 @@
+EffectDef(
+    name: "underwater_bubbles",
+    description: "Bubbles rising under water, looping until it is despawned: bubbles of many sizes wobble up from a point or a small patch, the large ones faster, a fizz of tiny ones at the source, and each is gone at the surface, where it leaves a small ring. The effect's origin is the source (a crack in the sea floor, a pipe, a diver), its +Y up; the surface is the plane 3 units over it by default (the `depth` control, in units along the effect's +Y). The column widens as it rises: at the surface the bubbles are up to about 0.9 units from the axis at the default depth, 1.4 at a depth of 8. It starts full, the column reaching the surface (a prewarm of 4 s: 0.625 s and 1.125 s for each unit of depth). EffectInputs::intensity is how hard it bubbles (0..1): about a third of the bubbles and the fizz (0) to all (1). Every emitter is in the world (space: World: `bubbles`, `pops`, `fizz`) with none of the entity's velocity: the bubbles belong to the water, not to the entity; a source that moves leaves a trail of bubbles rising where it was. The surface alone is the entity's (a plane in its frame): it turns with a tilted entity and rises and sinks with it, so for a diver give each entity its own `depth` through EffectControls. Additive, unlit, no light; about 40 bubbles and 30 of the fizz at a time at the default depth, so twenty sources are about 1,600 particles and 60 draws. A despawn takes all bubbles at once. Controls: `depth`, `spread`, `amount`, `size`, `color`, `rings`.",
+    provenance: "original: made for EP11 (the ambience pack) as a file, played offscreen in the editor and tuned by eye from screenshots in the point-lit scene with its lamp off; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "bubbles",
+            description: "The bubbles: thin-walled rings of light (the glow look's rim) born on a disc 0.25 units in radius at the source and sent up the effect's +Y at 1.2 units a second, each lifted by its own buoyancy (field 0, times 0.7 to 1.3 from its seed: response_jitter 0.3) against the water's drag (field 1, 2 a second), so each settles at its own speed, 0.84 to 1.56 units a second, and wobbles on its way (field 2, turbulence, which also hurries and slows it: its rise over a stretch of its way is between 0.5 and 2 units a second); a bubble's size follows its speed, 0.055 to 0.13 units, the fast ones the large ones. Each is gone where it reaches the surface (field 3, a plane 3 units over the source that removes it) and leaves a ring there (see pops); its lifetime, 5.3 seconds, is longer than the slowest one's way up. 5 a second at intensity 0, 14 at 1. In the world (space: World) with none of the entity's velocity: a bubble belongs to the water, and a source that moves leaves a trail of them rising where it was. The surface alone is the entity's.",
+            offset: Vec3(0.0, 0.03, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.25,
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.12,
+                ),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 5.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 14.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(5.3),
+            lifetime_jitter: 0.0,
+            speed: Const(1.2),
+            speed_jitter: 0.0,
+            response_jitter: 0.3,
+            inherit_velocity: 0.0,
+            speed_range: (0.8, 1.6),
+            size: Curve2(
+                outer: Speed,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.02,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.05,
+                            value: 0.055,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.055,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.04,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.05,
+                            value: 0.13,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.13,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 0.85, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: Vec4(0.6, 0.85, 1.0, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.85, 1.0, 0.7),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, 2.4, 0.0)),
+                LinearDrag(2.0),
+                Noise(
+                    strength: Const(0.7),
+                    frequency: 1.5,
+                    scroll: Vec3(0.0, 0.4, 0.0),
+                ),
+                Plane(
+                    point: Vec3(0.0, 3.0, 0.0),
+                    normal: Vec3(0.0, -1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 2.4,
+                    "rim_power": 4.0,
+                    "whiten": 0.2,
+                    "width": 0.35,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "pops",
+            description: "A bubble reaching the surface: one ring spreading from 0.06 to 0.4 units and fading within 0.36 to 0.54 seconds where the bubble ended (a child of bubbles at their death; a flat quad in the surface's plane, facing Axis along the effect's +Y; the glow look's rim is the ring). One ring a bubble at any level of detail (lod_scale 1). In the world (space: World): it stays where the bubble surfaced.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 48,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.45),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.7, 0.9, 1.0, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.7, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 2.5,
+                    "rim_power": 4.0,
+                    "whiten": 0.1,
+                    "width": 0.3,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+            trigger: Some(Trigger(
+                parent: "bubbles",
+                event: Death,
+                count: 1,
+            )),
+        ),
+        EmitterDef(
+            name: "fizz",
+            description: "The fizz at the source: tiny bubbles born on the same disc and thrown up within 0.4 radians of the effect's +Y at 0.3 to 0.7 units a second, lifted (field 0, each by its own share), slowed (field 1) and jostled (field 2), dissolving within 0.98 to 1.82 seconds, about a unit up; none passes the surface (field 3, the same plane). 8 a second at intensity 0, 22 at 1. In the world (space: World) with none of the entity's velocity.",
+            offset: Vec3(0.0, 0.03, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.25,
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.4,
+                ),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 8.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 22.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 160,
+            lifetime: Const(1.4),
+            lifetime_jitter: 0.3,
+            speed: Const(0.5),
+            speed_jitter: 0.4,
+            response_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.024,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.012,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.7, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.7, 0.9, 1.0, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.7, 0.9, 1.0, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.7, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, 1.3, 0.0)),
+                LinearDrag(2.0),
+                Noise(
+                    strength: Const(1.2),
+                    frequency: 2.5,
+                ),
+                Plane(
+                    point: Vec3(0.0, 3.0, 0.0),
+                    normal: Vec3(0.0, -1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 4.0,
+    lights: [],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "depth",
+            title: "Depth",
+            description: "How far over the source the surface lies, in units along the effect's +Y, 3 by default: the plane that takes the bubbles (bubbles.fields[3].point.y) and stops the fizz (fizz.fields[3].point.y), and so where the rings appear; the bubbles' lifetime, 0.8 s and 1.5 s for each unit, enough for the slowest to arrive (bubbles.lifetime); and the prewarm, 0.625 s and 1.125 s for each unit, so the column is full to the surface and the first rings are there on the first frame (effect.prewarm). What does not follow: the bubbles' speed, size and number a second (a deeper column holds more of them).",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 8.0,
+                default: 3.0,
+                value: 3.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bubbles.fields[3].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fizz.fields[3].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "bubbles.lifetime",
+                    mode: Set,
+                    scale: 1.5,
+                    offset: 0.8,
+                ),
+                ControlTarget(
+                    path: "effect.prewarm",
+                    mode: Set,
+                    scale: 1.125,
+                    offset: 0.625,
+                ),
+            ],
+        ),
+        Control(
+            name: "spread",
+            title: "Spread",
+            description: "The source's radius, in units: the disc the bubbles and the fizz are born on (bubbles.shape.radius, fizz.shape.radius), from a point (0: a crack, a diver's mouthpiece) over the default 0.25 to a patch of sea floor (1.5). Their number stays.",
+            unit: "units",
+            kind: Slider(
+                min: 0.0,
+                max: 1.5,
+                default: 0.25,
+                value: 0.25,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bubbles.shape.radius",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fizz.shape.radius",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many bubbles: times the number of bubbles and of the fizz (bubbles.quick.density, fizz.quick.density); each bubble still leaves its ring.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bubbles.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fizz.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The bubbles' size: times the size of the bubbles, their rings and the fizz (bubbles.quick.size, pops.quick.size, fizz.quick.size). Their speed stays.",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bubbles.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "pops.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fizz.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The bubbles' colour, a pale blue by default (e.g. 0.5, 1, 0.6 in a swamp, 1, 0.8, 0.5 in a cauldron): bubbles.quick.color, pops.quick.color and fizz.quick.color.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.6, 0.85, 1.0),
+                value: Vec3(0.6, 0.85, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bubbles.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "pops.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fizz.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "rings",
+            title: "Rings",
+            description: "How bright the rings on the surface are: times their brightness (pops.quick.brightness). 0 where the surface is out of sight or the level draws its own.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "pops.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

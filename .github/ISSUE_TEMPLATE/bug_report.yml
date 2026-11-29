@@ -1,0 +1,88 @@
+# A bug report, as a GitHub issue form (spec docs/spec.md SFX-253).
+name: Bug report
+description: Something the library, the editor or its command line does wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. A security problem does not belong here: go back one page
+        and choose "Report a security problem", which is private.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: The version of the crates in your `Cargo.lock`, or the commit of a checkout.
+      placeholder: 0.1.0, or a commit's hash
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - simple_effects (the core)
+        - bevy_simple_effects (the Bevy adapter and the presets)
+        - simple_effects_editor (the editor and its command line)
+        - The guide, the site or other documentation
+        - I do not know
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: The operating system and its version, and Bevy's version.
+      placeholder: Linux (Wayland), macOS or Windows, with the version; Bevy 0.20.1
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and backend
+      description: >-
+        Bevy logs both when it starts, in a line that begins with `AdapterInfo`. Write "none"
+        where nothing is drawn (the core alone, a headless app).
+      placeholder: The GPU's name and Vulkan, Metal or DX12
+    validations:
+      required: true
+  - type: textarea
+    id: effect
+    attributes:
+      label: The effect
+      description: >-
+        The effect file (`NAME.effect.ron`) or the Rust that builds the `EffectDef`, cut down
+        to the smallest one that still shows the problem, in a code block. For a shipped
+        preset its name is enough. Add the seed and the inputs (intensity, controls) where the
+        problem depends on them.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: >-
+        How to see it: the code that spawns the effect, or how the editor was started and what
+        you did in it. Commands of `simple_effects_editor ctl` are exact steps.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: With the panic message or the log lines, if there are any.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Pictures
+      description: >-
+        A screenshot or a short clip, where the problem can be seen; drag the files in here.
+        The editor writes one with `simple_effects_editor ctl screenshot FILE --viewport`.

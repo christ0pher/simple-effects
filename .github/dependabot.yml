@@ -1,0 +1,28 @@
+# Weekly updates of the Cargo dependencies and the actions (spec docs/spec.md SFX-201).
+# Bevy's crates move together, so they come as one pull request. The pull requests go to
+# develop, where the work happens (SFX-253); main receives them with the next release.
+# A version is proposed once it is a week old (SFX-201): a release that turns out to be
+# broken or malicious is usually withdrawn within days. Security updates do not wait.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      bevy:
+        patterns: ["bevy", "bevy_*"]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,1203 @@
+EffectDef(
+    name: "tractor_beam",
+    description: "A tractor beam, looping until it is despawned: a cone of soft light from a projector to what it holds, a bright thread down its middle, rings of light that leave the far end one after another and travel down the beam into the projector, streaks of matter drawn along with them, twinkling motes swirling in around the far end, and a glow and a light at each end. The effect's origin is the projector (the source). The far end follows target 0 of the effect's instance: give the entity EffectTargets (a point in the world, or an entity to follow) and the beam, the place the rings, the stream and the motes are born, the glow and its light run to it, wherever the entity is turned and however the target moves. The rings, the stream, the motes and the glows live in the effect's own frame (space Local), so they ride along with a projector that flies or turns; when the target moves across the beam, what is already on its way keeps heading down the line from where the target was when it was born. Everything drawn in is drawn to the origin by fields whose pull is a share of the distance left, so the rings take the same time and keep their spacing along a beam of any length. Without a target the far end is 6 units along the effect's +Z (the length control). EffectInputs::intensity is the beam's power (0..1): the brightness of the bands, the rings and the glows, the amount of matter drawn in and the lights, from a faint beam (0) to the full one (1); the rings come as often at any power (a burst of one ring cannot be thinned). It starts as a beam switched on: the bands are there at once, the glows within a fifth of a second, the first ring leaves the far end in the first frame and the beam is full after 2.4 seconds (no prewarm). Additive, unlit. Controls: color, length, width, pull, rings, motes, light.",
+    provenance: "original: made for EP15 (the sci-fi pack) as a file, played offscreen in the editor and tuned by eye from screenshots in the point-lit and the metal scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "haze",
+            description: "The beam's body: a wide, faint, straight band of light from the origin to strip.to (a beam ribbon of 12 segments, facing the camera), 0.3 units wide at the source and 1.2 at the far end, so it reads as a cone opening toward what it holds; it fades out over the first 5 % and the last 15 % of its length (colour over the input Strip), its brightness follows the intensity. Its far end follows target 0.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 0.0, 6.0),
+                segments: 12,
+            ),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.48, 1.6, 1.28, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.05,
+                            value: Vec4(0.48, 1.6, 1.28, 0.081),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.85,
+                            value: Vec4(0.48, 1.6, 1.28, 0.0567),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.48, 1.6, 1.28, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.48, 1.6, 1.28, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.05,
+                            value: Vec4(0.48, 1.6, 1.28, 0.27),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.85,
+                            value: Vec4(0.48, 1.6, 1.28, 0.189),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.48, 1.6, 1.28, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: BeamEnd,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The bright thread down the middle of the beam: a thin band with the same ends as haze (0.07 units wide at the source, 0.16 at the far end; the glow look's white middle) that sways slowly off the straight line by up to 0.05 units (strip.jitter: wander only, no crackle and no branches), so the beam is not dead still. Its far end follows target 0.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 0.0, 6.0),
+                segments: 12,
+            ),
+            beam_jitter: Some(BeamJitter(
+                amplitude: 0.0,
+                flicker: 0.0,
+                taper: 0.2,
+                wander: 0.05,
+                wander_scale: 2.5,
+                wander_speed: 0.6,
+                seed: 3,
+                branches: BeamBranches(
+                    count: 0,
+                    length: 0.3,
+                    angle: 30.0,
+                    segments: 6,
+                    width: 0.5,
+                    brightness: 0.5,
+                ),
+            )),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.16,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.05,
+                            value: Vec4(0.78, 2.6, 2.08, 0.24),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.85,
+                            value: Vec4(0.78, 2.6, 2.08, 0.168),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.05,
+                            value: Vec4(0.78, 2.6, 2.08, 0.8),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.85,
+                            value: Vec4(0.78, 2.6, 2.08, 0.56),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 1.5,
+                    "profile": 0.0,
+                    "whiten": 0.8,
+                    "width": 0.5,
+                },
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: BeamEnd,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "rings",
+            description: "The rings that travel down the beam to the source: every 0.45 seconds one ring is born at the far end (a repeating burst of one; its offset follows target 0) and is drawn to the origin by field 0, a radial field there whose velocity is 1.1 times the way still to go, eased in at 6 a second: the ring starts from rest, is fastest a third of a second later and slows as it closes in, with 0.61 of the way left after 0.55 seconds, a third after 1 second, a tenth after 1.9 and a twentieth when it fades at 2.4 seconds, whatever the beam's length. It lies across its motion, so around the beam (facing Perp; the glow look's rim is the ring), and shrinks as it goes from 1.5 to 0.43 units across, a quarter wider than the beam where it is. Five or six are on the beam at a time. One particle a burst at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 6.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: Some(0.45),
+                ),
+            ],
+            capacity: 32,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(2.4),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.5,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: 1.364,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: 1.139,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: 0.852,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 0.662,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: 0.519,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.426,
+                        interp: Smooth,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.08,
+                            value: Vec4(0.78, 2.6, 2.08, 0.255),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.55,
+                            value: Vec4(0.78, 2.6, 2.08, 0.204),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.08,
+                            value: Vec4(0.78, 2.6, 2.08, 0.85),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.55,
+                            value: Vec4(0.78, 2.6, 2.08, 0.68),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    strength: Const(-1.1),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 6.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.5,
+                    "rim_power": 5.0,
+                    "whiten": 0.3,
+                    "width": 0.02,
+                },
+                facing: Perp(
+                    viewing_angle_fade: 0.0,
+                ),
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: Offset,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "stream",
+            description: "The matter drawn along the beam: thin streaks born at rest in a ball of 0.75 units around the far end (16 to 36 a second with the intensity; the offset follows target 0) and drawn to the origin by the same field as the rings, so their straight paths close in on the source and fill the cone. Drawn along their motion (0.3 units long at their fastest on a beam of 6 units), fading in after their birth and out before the source, 2.2 seconds later.",
+            offset: Vec3(0.0, 0.0, 6.0),
+            space: Local,
+            shape: Sphere(
+                radius: 0.75,
+                surface: false,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 16.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 36.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(2.2),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.045),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: Vec4(0.78, 2.6, 2.08, 0.18),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.8,
+                            value: Vec4(0.78, 2.6, 2.08, 0.144),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: Vec4(0.78, 2.6, 2.08, 0.6),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.8,
+                            value: Vec4(0.78, 2.6, 2.08, 0.48),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    strength: Const(-1.1),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 6.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.5,
+                    "taper": 0.8,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 1.2,
+                ),
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: Offset,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "The motes gathered at the far end: twinkling points born at rest in a shell 1.1 to 1.8 units around it (20 to 44 a second with the intensity) and drawn in to it by field 0 (a radial field at the far end: their velocity toward it is 1.6 times their distance, eased in at 3 a second) while field 1 swirls them about the effect's +Z, the way the beam runs without a target; they shrink and fade as they arrive, 1.7 seconds later. The offset and both fields' centres follow target 0 (the swirl's axis stays the effect's +Z).",
+            offset: Vec3(0.0, 0.0, 6.0),
+            space: Local,
+            shape: Sphere(
+                radius: 1.8,
+                surface: false,
+                inner_radius: 1.1,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 20.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 44.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(1.7),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.025,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: Vec4(0.78, 2.6, 2.08, 0.3),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.75,
+                            value: Vec4(0.78, 2.6, 2.08, 0.24),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: Vec4(0.78, 2.6, 2.08, 1.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.75,
+                            value: Vec4(0.78, 2.6, 2.08, 0.8),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.78, 2.6, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, 6.0),
+                    strength: Const(-1.6),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 3.0,
+                ),
+                Vortex(
+                    center: Vec3(0.0, 0.0, 6.0),
+                    axis: Vec3(0.0, 0.0, 1.0),
+                    strength: Const(2.2),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.7,
+                    "peak": 2.4,
+                    "rate": 6.0,
+                    "sharpness": 3.0,
+                    "spread": 0.5,
+                    "white": 0.6,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: Offset,
+                    target: 0,
+                ),
+                Follow(
+                    point: FieldCenter(0),
+                    target: 0,
+                ),
+                Follow(
+                    point: FieldCenter(1),
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "grip",
+            description: "The glow where the beam holds: soft glows at the far end, nine born a second and each swelling from 0.8 to 1.25 units and fading within 0.35 seconds, so the spot flickers gently and hides the bands' ends; its offset follows target 0, and light layer 1 follows its particles there.",
+            offset: Vec3(0.0, 0.0, 6.0),
+            space: Local,
+            shape: Point,
+            rate: Const(9.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(0.35),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.8,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.25,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.72, 2.4, 1.92, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.2,
+                            value: Vec4(0.72, 2.4, 1.92, 0.1925),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.72, 2.4, 1.92, 0.154),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.72, 2.4, 1.92, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.72, 2.4, 1.92, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.2,
+                            value: Vec4(0.72, 2.4, 1.92, 0.55),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.72, 2.4, 1.92, 0.44),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.72, 2.4, 1.92, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 1.0,
+                    "profile": 1.0,
+                    "whiten": 0.6,
+                    "width": 0.2,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: Offset,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "source",
+            description: "The glow at the projector: small white-hot glows at the origin (the glow look's core), nine born a second, each 0.4 to 0.62 units across and gone within 0.3 seconds: where the rings and the stream arrive; light layer 0 stands here.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(9.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(0.3),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.4,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.62,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.84, 2.8, 2.24, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.2,
+                            value: Vec4(0.84, 2.8, 2.24, 0.28),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.84, 2.8, 2.24, 0.224),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.84, 2.8, 2.24, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.84, 2.8, 2.24, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.2,
+                            value: Vec4(0.84, 2.8, 2.24, 0.8),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.84, 2.8, 2.24, 0.64),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.84, 2.8, 2.24, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 1.8,
+                    "profile": 1.0,
+                    "whiten": 0.8,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.3, 1.0, 0.8)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 4000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 26000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(6.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.15),
+            smoothing: 0.0,
+        ),
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.3, 1.0, 0.8)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 6000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 40000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(7.0),
+            count: 1,
+            spread: Particles(
+                emitter: 5,
+            ),
+            radius: Const(0.2),
+            smoothing: 0.05,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The beam's colour, a sea green by default: every emitter's colour at its own brightness and both lights' (effect.quick.color); the middle of the thread and of the glows stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.3, 1.0, 0.8),
+                value: Vec3(0.3, 1.0, 0.8),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "length",
+            title: "Length",
+            description: "The distance from the source to the far end without a target, in units along the effect's +Z: the far end of both bands (haze.strip.to.z, core.strip.to.z), the place where the rings, the stream, the motes and the glow are born (rings.offset.z, stream.offset.z, motes.offset.z, grip.offset.z) and the centres the motes are drawn to and swirl about (motes.fields[0].center.z, motes.fields[1].center.z); the light on the glow goes with it. The rings and the stream take the same time for a longer beam (they are faster). While the instance has its target 0 (EffectTargets) the far end is at the target and this length does nothing.",
+            unit: "units",
+            kind: Slider(
+                min: 2.0,
+                max: 20.0,
+                default: 6.0,
+                value: 6.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "haze.strip.to.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.strip.to.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.offset.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "stream.offset.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.offset.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "grip.offset.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].center.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[1].center.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "width",
+            title: "Width",
+            description: "How wide the beam is: times the width of both bands, the rings and the glow at the far end (haze.quick.size, core.quick.size, rings.quick.size, grip.quick.size) and the ball the stream is born in (stream.shape.radius), so the whole cone widens. The motes' shell and the lights stay.",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "haze.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "grip.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "stream.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "pull",
+            title: "Pull",
+            description: "How fast everything is drawn in: times the pull and its easing of the rings, the stream and the motes (rings.fields[0].strength, rings.fields[0].approach, stream.fields[0].strength, stream.fields[0].approach, motes.fields[0].strength, motes.fields[0].approach), their lifetimes divided by it (rings.quick.lifetime, stream.quick.lifetime, motes.quick.lifetime), so each travels the same path in that much less time, and as many more born (rings.bursts[0].repeat divided by it, stream.quick.density, motes.quick.density), so as many are on the beam as before. The motes' swirl keeps its strength.",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rings.fields[0].strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.fields[0].approach",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.lifetime",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.bursts[0].repeat",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "stream.fields[0].strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "stream.fields[0].approach",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "stream.quick.lifetime",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "stream.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].approach",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.lifetime",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "rings",
+            title: "Rings",
+            description: "How many rings travel the beam: the time between two rings is 0.45 seconds over this (rings.bursts[0].repeat), so five or six are on the beam at 1, sixteen at 3 and one or two at 0.25; the pool (32) holds them at the largest.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rings.bursts[0].repeat",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "motes",
+            title: "Motes",
+            description: "How much matter the beam draws: the rates of the motes at the far end and of the stream along the beam (motes.quick.density, stream.quick.density); 0 leaves the beam, its rings and its glows.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "stream.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the beam lights its surroundings: the intensity of the light at the source and of the one on the glow at the far end (effect.quick.light); the particles' own glow stays.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,43 @@
+# cargo-deny (spec docs/spec.md SFX-201), run by CI's `deny` job: `cargo deny check`.
+
+[graph]
+all-features = true
+
+[advisories]
+# RustSec advisories for every crate; a yanked crate in the lock file fails.
+yanked = "deny"
+# Unmaintained notices only for our direct dependencies: Bevy's tree is Bevy's to change.
+unmaintained = "workspace"
+
+[licenses]
+confidence-threshold = 0.9
+# Ours (MIT OR Apache-2.0) and the permissive licences the dependencies use.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+# egui's default fonts, in the editor only.
+exceptions = [
+    { allow = ["OFL-1.1", "Ubuntu-font-1.0"], crate = "epaint_default_fonts" },
+]
+
+[bans]
+# Bevy's tree holds a few crates twice (e.g. foldhash); a warning, not a failure.
+multiple-versions = "warn"
+wildcards = "deny"
+# A path-only dependency (the core's dev-dependency on itself) is not a wildcard.
+allow-wildcard-paths = true
+
+[sources]
+# crates.io only: no git dependencies, no other registries.
+unknown-registry = "deny"
+unknown-git = "deny"

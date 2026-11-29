@@ -1,0 +1,606 @@
+EffectDef(
+    name: "debuff_aura",
+    description: "A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion: a dark ring of shifting shadow on the ground around the feet over a dark stain, thin rings of cold light that close in on the feet one after another, motes that wind down the body on a narrowing spiral and a dark haze hanging on it, in a cold violet. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls); the dark ring is 1.7 times the radius. Every emitter lives in the effect's space (space: Local): the whole aura rides on the character however it moves, turns and jumps (the stain and the rings lie in the effect's XZ plane, so they leave the ground in a jump), and nothing is left behind. It starts full (prewarm 3.5 s), two rings on their way. EffectInputs::intensity is the curse's strength (0..1): brighter rings and more motes. The stain, the dark ring and the gloom are alpha blended and darken what is behind them; the closing rings and the motes are additive; no light. Controls: height, radius, color, amount, rings, gloom.",
+    provenance: "original: made for EP10 (the status effects pack) as a file, played offscreen in the editor around a stand-in body (a grey ellipsoid 1.8 units tall) and tuned by eye from screenshots in the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "stain",
+            description: "The dark ring's ground: a soft dark disc under the feet that darkens the ground, darkest in its middle and gone a unit and a half out (alpha blended; flat quads in the effect's XZ plane, facing Axis). Each quad fades in for a second and out for a second and a new one comes every second, so together they are all but steady. In the effect's space (space: Local). One quad a second at any level of detail (lod_scale 1) and any intensity.",
+            offset: Vec3(0.0, 0.02, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(1.0),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(2.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(2.975),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.02, 0.0, 0.04, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.02, 0.0, 0.04, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.02, 0.0, 0.04, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Alpha,
+            ),
+        ),
+        EmitterDef(
+            name: "dark_ring",
+            description: "The dark ring: dark soft puffs lying flat on the ground at rest on a circle around the feet, 0.595 units in radius (alpha blended; flat quads, facing Axis), each swelling and fading within 1.6 to 2.4 seconds, so the ring is a band of shadow that keeps shifting. 22 a second at any intensity. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.025, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 0.595,
+                inner_radius: 0.595,
+            ),
+            rate: Const(22.0),
+            bursts: [],
+            capacity: 96,
+            lifetime: Const(2.0),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.03, 0.0, 0.06, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.03, 0.0, 0.06, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.03, 0.0, 0.06, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Alpha,
+            ),
+        ),
+        EmitterDef(
+            name: "closing",
+            description: "The rings that close in: every 0.8 seconds one thin ring appears faintly 1.43 units out and tightens onto the feet within its 1.6 seconds, to 0.33 units, brightest shortly before it is gone (flat quads, facing Axis; the glow look's rim is the ring; a repeating burst of one), so two are on the ground at a time. Twice as bright at intensity 1 as at 0. In the effect's space (space: Local). One ring a burst at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.035, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: Some(0.8),
+                ),
+            ],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(1.6),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.9292426,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.6712848,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 0.6, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(1.5, 0.6, 2.6, 0.25),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.8,
+                            value: Vec4(1.5, 0.6, 2.6, 0.3),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 0.6, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 0.6, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(1.5, 0.6, 2.6, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.8,
+                            value: Vec4(1.5, 0.6, 2.6, 0.6),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 0.6, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 7.0,
+                    "whiten": 0.2,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "The motes: short streaks of cold light born at rest on a band around the head, 0.35 to 0.56 units out and 1.71 units up, that sink at half a unit a second (field 1, air) while field 0 (a vortex around the effect's +Y) winds them around the body and draws them in, from 1.3 body radii out to about 0.9, so each comes down the body on a narrowing spiral within 2.55 to 3.45 seconds and ends a fifth of the body's height over the ground, drawn along its path. 14 a second at intensity 0, 30 at 1. In the effect's space (space: Local): they wind down the body however it moves.",
+            offset: Vec3(0.0, 1.7099999, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 0.56,
+                inner_radius: 0.35,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 14.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 30.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 400,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.15,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.06),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.3, 0.6, 2.2, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(1.3, 0.6, 2.2, 0.85),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.75,
+                        value: Vec4(1.3, 0.6, 2.2, 0.85),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.3, 0.6, 2.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    strength: Const(-1.2),
+                    pull: Const(0.6),
+                    radius: 10.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                Air(
+                    wind: Vec3(0.0, -0.5, 0.0),
+                    rate: Const(3.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 1.2,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "gloom",
+            description: "The gloom on the body: dark soft puffs (alpha blended, unlit) born at rest in a box around it (0.27 to 1.71 units up) and sinking at about a quarter of a unit a second (field 0, air; field 1 turbulence) within 1.44 to 2.16 seconds, so the body stands in a dark haze. 7 a second at any intensity. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.99, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(0.385, 0.71999997, 0.385),
+            ),
+            rate: Const(7.0),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(1.8),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.5,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.85,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.05, 0.01, 0.09, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(0.05, 0.01, 0.09, 0.45),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.05, 0.01, 0.09, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.3, 0.3),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, -0.25, 0.0),
+                    rate: Const(2.0),
+                ),
+                Noise(
+                    strength: Const(0.2),
+                    frequency: 1.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 3.5,
+    lights: [],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "height",
+            title: "Body height",
+            description: "The height of the body, in units (1.8 by default), the effect's origin at its feet: the height the motes are born at, 0.95 of it, and the speed they sink at, 0.278 times it a second (motes.offset.y, motes.fields[1].wind.y); the box the gloom is born in, from 0.15 to 0.95 of it (gloom.offset.y, gloom.shape.half_extents.y). The motes' lifetime stays, so they sink down a taller body in the same time (faster, so their streaks are longer: 1 + 1.2 times their speed times their size); the stain, the dark ring and the closing rings stay on the ground.",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 6.0,
+                default: 1.8,
+                value: 1.8,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.offset.y",
+                    mode: Set,
+                    scale: 0.95,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[1].wind.y",
+                    mode: Set,
+                    scale: -0.2777778,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "gloom.offset.y",
+                    mode: Set,
+                    scale: 0.55,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "gloom.shape.half_extents.y",
+                    mode: Set,
+                    scale: 0.4,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Body radius",
+            description: "The body's radius, its half width, in units (0.35 by default): the band the motes are born on, from 1 to 1.6 times it (motes.shape.inner_radius, motes.shape.radius); the swirl and the pull of the vortex that winds them down, 3.43 and 1.71 times it, so the spiral is the same shape around any body (motes.fields[0].strength, motes.fields[0].pull); the gloom's box (gloom.shape.half_extents.x, gloom.shape.half_extents.z); the circle the dark ring's puffs lie on, 1.7 times it (dark_ring.shape.radius, dark_ring.shape.inner_radius); and, times the radius over 0.35, the size of the stain, of the dark ring's puffs, of the closing rings and of the gloom (stain.quick.size, dark_ring.quick.size, closing.quick.size, gloom.quick.size). The motes keep their size (their streaks lengthen with their speed around a wider body).",
+            unit: "units",
+            kind: Slider(
+                min: 0.1,
+                max: 2.0,
+                default: 0.35,
+                value: 0.35,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.shape.inner_radius",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.shape.radius",
+                    mode: Set,
+                    scale: 1.6,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].strength",
+                    mode: Set,
+                    scale: -3.4285715,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].pull",
+                    mode: Set,
+                    scale: 1.7142857,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "gloom.shape.half_extents.x",
+                    mode: Set,
+                    scale: 1.1,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "gloom.shape.half_extents.z",
+                    mode: Set,
+                    scale: 1.1,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "dark_ring.shape.radius",
+                    mode: Set,
+                    scale: 1.7,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "dark_ring.shape.inner_radius",
+                    mode: Set,
+                    scale: 1.7,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "stain.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "dark_ring.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "closing.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "gloom.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Curse colour",
+            description: "The curse's colour, a cold violet by default (e.g. 0.5, 1, 0.2 for a sickly green, 1, 0.15, 0.1 for a blood curse): the closing rings and the motes at their own brightness (closing.quick.color, motes.quick.color). The stain, the dark ring and the gloom stay dark.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.6, 0.3, 1.0),
+                value: Vec3(0.6, 0.3, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "closing.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Motes",
+            description: "How many motes wind down the body: their number (motes.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "rings",
+            title: "Closing rings",
+            description: "How bright the rings that close in on the feet are: their brightness (closing.quick.brightness). 0 leaves the dark ring and its stain.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "closing.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "gloom",
+            title: "Gloom",
+            description: "How much dark haze hangs on the body: its puffs' number (gloom.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "gloom.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,51 @@
+# CodeQL (spec docs/spec.md SFX-257): GitHub's code scanning over the workflows (`actions`)
+# and the Rust sources (`rust`), on every push and pull request to develop and main and once a
+# week, so a query that is new finds what is old. Rust is analysed without a build
+# (`build-mode: none`). Code scanning is free for public repositories only, so while the
+# repository is private the two analysing steps are skipped and the job passes. The
+# condition stands on the steps, not on the job: a job's `if` is evaluated before its matrix,
+# and a job skipped that way reports one name, not the two the rulesets require.
+name: CodeQL
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  schedule:
+    - cron: "41 5 * * 3"
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run. A push to develop or main and a
+# scheduled run are not cancelled once they run; of those that wait, only the newest is kept.
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write # uploading the findings as code scanning alerts
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, rust]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        if: ${{ !github.event.repository.private }}
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        if: ${{ !github.event.repository.private }}
+        with:
+          category: /language:${{ matrix.language }}

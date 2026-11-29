@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fl_particle_burst · simple-effects</title>
+  <meta name="description" content="A soft camera-facing flash per particle that swells and fades over its life (spec effects.md ALE-095): the look the port gives each particle of an alchemy particle appearance, which in the game draws a whole child effect per particle.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#fl_particle_burst">All presets</a>
+    <a rel="prev" href="fl_beam.html">← <code>fl_beam</code></a>
+    <a rel="next" href="fountain.html"><code>fountain</code> →</a>
+  </nav>
+  <header>
+    <h1><code>fl_particle_burst</code></h1>
+    <p>Loops.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/fl_particle_burst.webp" alt="A soft camera-facing flash per particle that swells and fades over its life (spec effects.md ALE-095)" width="960" height="540">
+  </figure>
+  <p class="description">A soft camera-facing flash per particle that swells and fades over its life (spec effects.md ALE-095): the look the port gives each particle of an alchemy particle appearance, which in the game draws a whole child effect per particle. Its size peaks at 1 and its colour is white: the conversion scales both by the child effect's measured size and colour. The emitter here is a demonstration only; the conversion keeps the alchemy stream's own emitter.</p>
+
+  <h2>Controls</h2>
+  <p>This preset has no named controls.</p>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns fl_particle_burst"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectInputs, ParticleEffect};
+
+fn spawn_fl_particle_burst(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("fl_particle_burst"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>7 <span>of 32 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>1</dd></div>
+    <div><dt>Lights</dt><dd>0</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 0.6 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#fl_particle_burst">All presets</a>
+    <a rel="prev" href="fl_beam.html">← <code>fl_beam</code></a>
+    <a rel="next" href="fountain.html"><code>fountain</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

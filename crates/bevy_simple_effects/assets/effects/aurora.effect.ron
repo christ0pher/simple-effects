@@ -1,0 +1,814 @@
+EffectDef(
+    name: "aurora",
+    description: "An aurora: two curtains of light hanging in the sky, each a faint band with thin vertical rays that are brightest along their lower edge and fade upward, green below and violet above. The curtains fold and wander slowly, bands of brightness travel along them, and their colours shift along their length and over time. The effect's +Y is up and its origin is on the ground under the near curtain, which hangs 8 units up and runs about 30 units along the effect's Z, from 13 units on the origin's -Z side to 17 on its +Z side; the far one hangs 3 higher and 4 units further along +X. Look at them from the effect's -X side, from 15 units or more; turn and scale the entity for another direction and a larger sky. It loops and starts with both curtains fully hung (a prewarm of 10 s, the longest there is; 0 lets them grow out from their left ends). Additive and unlit: it shows against a dark sky. A soft light of the aurora's colour falls on the ground under it. EffectInputs::intensity is the aurora's activity, from a pale glow with faint rays (0) to bright rays (1): the rays' brightness and the light. Controls: brightness, hue, rays, ray_length, folds, height.",
+    provenance: "original: made for EP14 (the weather and sky pack) by an agent, played offscreen in the editor and tuned by eye from screenshots in the point-lit scene with the lamp turned down; every number invented, no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "curtain",
+            description: "The near curtain's body and the path its rays hang on: a faint band three units high (a ribbon through its particles, facing the camera) that starts 8 units up and 13 units from the origin along the effect's -Z and runs about 30 units along +Z, over the origin. Its particles are born at one point, three a second, and all take the same path: they leave fast and the air (field 0) slows them to 2.6 units a second along +Z, so the rays they leave stand far apart at the curtain's start and close up within a few units, and curl noise (field 1, its pattern drifting slowly) bends the path into slow folds that travel and change. They live 6 to 10 seconds (lifetime_jitter), so the curtain thins out toward its far end instead of stopping. Its colour runs along the band (the inner curve over Strip: green to teal to violet) and shifts over time (the outer curve over the effect's age, back and forth over 34 seconds). The rays and the fringe are its children.",
+            offset: Vec3(0.0, 8.0, -13.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            field_space: Effect,
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.0,
+            ),
+            rate: Const(3.0),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(8.0),
+            lifetime_jitter: 0.25,
+            speed: Const(16.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.5,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: 3.0,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: 3.0,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.12, 1.0, 0.42, 0.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.1,
+                                value: Vec4(0.12, 1.0, 0.42, 0.16),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.1, 0.8, 0.85, 0.16),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.88,
+                                value: Vec4(0.55, 0.2, 1.0, 0.16),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.55, 0.2, 1.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                        (9.0, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.1, 0.8, 0.85, 0.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.1,
+                                value: Vec4(0.1, 0.8, 0.85, 0.12),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.12, 1.0, 0.42, 0.12),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.88,
+                                value: Vec4(0.12, 1.0, 0.42, 0.12),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.12, 1.0, 0.42, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                        (17.0, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.55, 0.2, 1.0, 0.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.1,
+                                value: Vec4(0.55, 0.2, 1.0, 0.176),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.1, 0.8, 0.85, 0.176),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.88,
+                                value: Vec4(0.12, 1.0, 0.42, 0.176),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.12, 1.0, 0.42, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": PingPong,
+                },
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 0.0, 2.6),
+                    rate: Const(1.5),
+                ),
+                Noise(
+                    strength: Const(1.5),
+                    frequency: 0.13,
+                    scroll: Vec3(0.03, 0.0, 0.0),
+                    seed: 3,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "rays_green",
+            description: "The near curtain's green rays: every 0.07 s each particle of curtain leaves one thin vertical streak where it is (a child, trigger every 0.07 s), about 3 units tall, brightest at its lower end and fading upward (the streak look's head and taper; the quad is stretched along the ray's slow fall), fading in and out over about 2.4 seconds. Bands of brightness sweep along the curtain (the glow wave, measured from an axis 47 units before the curtain's start (60 before the effect's origin)): where a band is, the rays light up. EffectInputs::intensity is their brightness (the colour's outer curve).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(-90.0, 0.0, 0.0),
+            shape: Box(
+                half_extents: Vec3(0.3, 0.12, 0.3),
+            ),
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(2.4),
+            lifetime_jitter: 0.3,
+            speed: Const(0.25),
+            speed_jitter: 0.15,
+            inherit_velocity: 0.0,
+            size: Const(0.42),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.12, 1.0, 0.42, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.12, 1.0, 0.42, 0.09),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.12, 1.0, 0.42, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.12, 1.0, 0.42, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.12, 1.0, 0.42, 0.3),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.12, 1.0, 0.42, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "rate": 0.0,
+                    "taper": 1.3,
+                    "width": 4.0,
+                },
+                facing: Velocity(
+                    stretch: 24.6,
+                ),
+                blend: Add,
+            ),
+            wave: GlowWave(
+                depth: 0.85,
+                peak: 1.5,
+                sharpness: 2.0,
+                rate: 0.07,
+                radial: 0.085,
+                turns: 0.0,
+                center: Vec3(0.0, 0.0, -60.0),
+                axis: Vec3(0.0, 1.0, 0.0),
+            ),
+            trigger: Some(Trigger(
+                parent: "curtain",
+                event: Every(
+                    interval: 0.07,
+                ),
+                count: 1,
+            )),
+        ),
+        EmitterDef(
+            name: "rays_violet",
+            description: "The near curtain's upper fringe: taller, fainter violet rays born 1.6 units above the curtain's path (the emitter's offset) every 0.11 s, about 5.5 units tall, fading evenly upward. Their glow wave is half a band out of step with the green rays', so the curtain's colour shifts along it between green and violet as the bands pass.",
+            offset: Vec3(0.0, 1.6, 0.0),
+            orientation: Vec3(-90.0, 0.0, 0.0),
+            shape: Box(
+                half_extents: Vec3(0.3, 0.12, 0.3),
+            ),
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(2.8),
+            lifetime_jitter: 0.3,
+            speed: Const(0.25),
+            speed_jitter: 0.15,
+            inherit_velocity: 0.0,
+            size: Const(0.5),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.55, 0.2, 1.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.55, 0.2, 1.0, 0.051),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.55, 0.2, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.55, 0.2, 1.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.55, 0.2, 1.0, 0.17),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.55, 0.2, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 0.6,
+                    "rate": 0.0,
+                    "taper": 1.6,
+                    "width": 4.0,
+                },
+                facing: Velocity(
+                    stretch: 40.0,
+                ),
+                blend: Add,
+            ),
+            wave: GlowWave(
+                depth: 0.85,
+                peak: 1.5,
+                sharpness: 2.0,
+                rate: 0.07,
+                radial: 0.085,
+                turns: 0.0,
+                center: Vec3(0.0, 0.0, -54.1),
+                axis: Vec3(0.0, 1.0, 0.0),
+            ),
+            trigger: Some(Trigger(
+                parent: "curtain",
+                event: Every(
+                    interval: 0.11,
+                ),
+                count: 1,
+            )),
+        ),
+        EmitterDef(
+            name: "far_curtain",
+            description: "The far curtain: a second, fainter band 3 units higher and 4 units further along the effect's +X, on a path of its own (another noise pattern), teal to violet along it, shifting over time as curtain does. The far rays are its children.",
+            offset: Vec3(4.0, 11.0, -14.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            field_space: Effect,
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.0,
+            ),
+            rate: Const(3.0),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(8.0),
+            lifetime_jitter: 0.25,
+            speed: Const(16.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.7,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: 3.4,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: 3.4,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.7,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: {
+                    "curves": [
+                        (0.0, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.1, 0.8, 0.85, 0.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.1,
+                                value: Vec4(0.1, 0.8, 0.85, 0.11),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.55, 0.2, 1.0, 0.11),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.88,
+                                value: Vec4(0.9, 0.2, 0.6, 0.11),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.9, 0.2, 0.6, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                        (9.0, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.12, 1.0, 0.42, 0.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.1,
+                                value: Vec4(0.12, 1.0, 0.42, 0.0825),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.1, 0.8, 0.85, 0.0825),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.88,
+                                value: Vec4(0.55, 0.2, 1.0, 0.0825),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.55, 0.2, 1.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                        (17.0, [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.9, 0.2, 0.6, 0.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.1,
+                                value: Vec4(0.9, 0.2, 0.6, 0.121),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.55, 0.2, 1.0, 0.121),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 0.88,
+                                value: Vec4(0.1, 0.8, 0.85, 0.121),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.1, 0.8, 0.85, 0.0),
+                                interp: Linear,
+                            ),
+                        ]),
+                    ],
+                    "blend": Smooth,
+                    "outer_after": PingPong,
+                },
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 0.0, 2.9),
+                    rate: Const(1.5),
+                ),
+                Noise(
+                    strength: Const(1.7),
+                    frequency: 0.13,
+                    scroll: Vec3(0.03, 0.0, 0.0),
+                    seed: 11,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "rays_far",
+            description: "The far curtain's rays: teal streaks about 3.8 units tall left every 0.09 s by each particle of far_curtain, with their own bands of brightness sweeping along.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(-90.0, 0.0, 0.0),
+            shape: Box(
+                half_extents: Vec3(0.3, 0.12, 0.3),
+            ),
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(2.6),
+            lifetime_jitter: 0.3,
+            speed: Const(0.25),
+            speed_jitter: 0.15,
+            inherit_velocity: 0.0,
+            size: Const(0.46),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.1, 0.8, 0.85, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.1, 0.8, 0.85, 0.066),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.1, 0.8, 0.85, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.1, 0.8, 0.85, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.1, 0.8, 0.85, 0.22),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.1, 0.8, 0.85, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.4,
+                    "rate": 0.0,
+                    "taper": 1.3,
+                    "width": 4.0,
+                },
+                facing: Velocity(
+                    stretch: 29.0,
+                ),
+                blend: Add,
+            ),
+            wave: GlowWave(
+                depth: 0.85,
+                peak: 1.5,
+                sharpness: 2.0,
+                rate: 0.07,
+                radial: 0.085,
+                turns: 0.0,
+                center: Vec3(4.0, 0.0, -70.0),
+                axis: Vec3(0.0, 1.0, 0.0),
+            ),
+            trigger: Some(Trigger(
+                parent: "far_curtain",
+                event: Every(
+                    interval: 0.09,
+                ),
+                count: 1,
+            )),
+        ),
+    ],
+    duration: None,
+    prewarm: 10.0,
+    lights: [
+        LightDef(
+            offset: Vec3(1.5, 9.0, 0.0),
+            color: Curve(
+                input: NodeAge,
+                curve: {
+                    "keys": [
+                        Key(
+                            t: 0.0,
+                            value: Vec3(0.2, 1.0, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 9.0,
+                            value: Vec3(0.2, 0.8, 0.9),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 17.0,
+                            value: Vec3(0.5, 0.4, 1.0),
+                            interp: Linear,
+                        ),
+                    ],
+                    "before": Clamp,
+                    "after": PingPong,
+                    "bake": 0,
+                },
+            ),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 60000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 320000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(40.0),
+            count: 1,
+            spread: Point,
+            radius: Const(2.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "brightness",
+            title: "Brightness",
+            description: "How bright the whole aurora is: every emitter's colour (effect.quick.brightness) and the light it casts on the ground (effect.quick.light). Fit it to the sky behind it: it is additive and shows only against a dark sky.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "hue",
+            title: "Hue",
+            description: "Turns every colour of the aurora around the colour wheel, in degrees (effect.quick.hue): 0 is green under a violet fringe with a teal curtain behind; 150 is rose under a yellow fringe.",
+            unit: "°",
+            kind: Slider(
+                min: -180.0,
+                max: 180.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.hue",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "rays",
+            title: "Rays",
+            description: "How many rays hang in the curtains: divides the time between two rays a particle of a curtain leaves (rays_green.trigger.interval, rays_violet.trigger.interval, rays_far.trigger.interval). Below 1 a sparse curtain of single rays, above 1 a dense one; the cost follows (the rays are simulated on the CPU).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rays_green.trigger.interval",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rays_violet.trigger.interval",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rays_far.trigger.interval",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "ray_length",
+            title: "Ray length",
+            description: "How tall the rays are: the stretch of their quads along their fall (rays_green.facing.stretch, rays_violet.facing.stretch, rays_far.facing.stretch).",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rays_green.facing.stretch",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rays_violet.facing.stretch",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rays_far.facing.stretch",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "folds",
+            title: "Folds",
+            description: "How strongly the curtains fold and wander: the strength of the noise that bends their paths (curtain.fields[1].strength, far_curtain.fields[1].strength). 0 is two straight bands.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "curtain.fields[1].strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "far_curtain.fields[1].strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "height",
+            title: "Height",
+            description: "How high the curtains hang over the effect's origin, in units: the near curtain's path (curtain.offset.y) and the far one's 3 above it (far_curtain.offset.y); the light is not moved.",
+            unit: "units",
+            kind: Slider(
+                min: 3.0,
+                max: 40.0,
+                default: 8.0,
+                value: 8.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "curtain.offset.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "far_curtain.offset.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 3.0,
+                ),
+            ],
+        ),
+    ],
+)

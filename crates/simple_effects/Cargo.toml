@@ -1,0 +1,41 @@
+[package]
+name = "simple_effects"
+description = "A small, deterministic particle/VFX core: curves, curve-of-curve properties, emitters, fields, a stable-order particle pool and packed render batches. No engine dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# The library's own licence (ADR 0011), not the repository's Unlicense.
+license = "MIT OR Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/simple_effects"
+readme = "README.md"
+# The tests read the repository's spec and need its GPU setup (SFX-199).
+exclude = ["tests/"]
+keywords = ["particles", "vfx", "effects", "gamedev"]
+categories = ["game-development", "graphics"]
+
+[features]
+default = []
+# Serialize/deserialize the effect definitions (custom fields excepted: they hold a fn pointer).
+serde = ["dep:serde", "glam/serde"]
+# Read and write definitions as RON files (`simple_effects::io`).
+ron = ["serde", "dep:ron"]
+
+[dependencies]
+glam.workspace = true
+serde = { workspace = true, optional = true }
+ron = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
+# The tests read and write RON files.
+simple_effects = { path = ".", features = ["ron"] }
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+# Every feature documented (serde, ron).
+all-features = true

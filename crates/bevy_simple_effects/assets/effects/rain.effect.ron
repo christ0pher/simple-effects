@@ -1,0 +1,493 @@
+EffectDef(
+    name: "rain",
+    description: "Rain over an area: thin streaks falling from a slab above the effect and leaning with the wind, small splashes thrown up where the near drops hit the ground, and flat rings spreading there. The effect's +Y is up and its origin is on the ground; the near drops (with their splashes and rings) cover 8 by 8 units around it, a fainter sheet of streaks simulated on the GPU 20 by 20. Wind blows along the effect's +X. It loops; a drop reaches the ground after about a second, and the effect starts with the rain already falling and splashing (a prewarm of 2 s; 0 starts with an empty sky). EffectInputs::intensity is how hard it rains, from a light drizzle (0) to a downpour (1). The streaks are additive: effect.quick.brightness fits them to a brighter or darker scene. Controls: amount, wind, drop_length, splashes, ground.",
+    provenance: "original: made in the editor for EP2 (the weather pack), driven over its control server and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "drops",
+            description: "The near drops: streaks born in a slab 7.5 units up over 8 by 8 units, falling at 8.5 units a second, leaning with the wind (field 0, the air: its wind is their fall and the wind control's sideways speed) and removed at the ground (field 1, a kill plane). 140 a second in a drizzle to 2200 in a downpour. Each one that lands makes the splashes and a ring (its child emitters), which keeps it on the CPU. Quads stretched along their velocity: width = size, length = size × (1 + stretch × speed).",
+            offset: Vec3(-0.855, 7.5, 0.0),
+            orientation: Vec3(-90.0, 0.0, 0.0),
+            field_space: Effect,
+            shape: Box(
+                half_extents: Vec3(4.0, 4.0, 0.4),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 140.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 700.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2200.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 8192,
+            lifetime: Const(1.7),
+            lifetime_jitter: 0.0,
+            speed: Const(8.5),
+            speed_jitter: 0.12,
+            inherit_velocity: 0.0,
+            size: Const(0.016),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.55, 0.64, 0.8, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: Vec4(0.55, 0.64, 0.8, 0.55),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.55, 0.64, 0.8, 0.55),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(1.5, -8.5, 0.0),
+                    rate: Const(3.0),
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 0.6,
+                    "taper": 0.5,
+                    "width": 5.0,
+                },
+                facing: Velocity(
+                    stretch: 2.6,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sheet",
+            description: "The sheet of rain around and behind the near drops: many more, fainter and wider streaks over 20 by 20 units, falling and leaning the same way and removed at the ground, with no splashes; they fade out within a few units of the camera (the near fade), where the near drops are. Simulated on the GPU: 500 a second in a drizzle to 9000 in a downpour.",
+            offset: Vec3(-1.11, 9.0, 0.0),
+            orientation: Vec3(-90.0, 0.0, 0.0),
+            field_space: Effect,
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(10.0, 10.0, 0.5),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 500.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 2600.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 32768,
+            lifetime: Const(1.9),
+            lifetime_jitter: 0.0,
+            speed: Const(8.5),
+            speed_jitter: 0.12,
+            inherit_velocity: 0.0,
+            size: Const(0.022),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.5, 0.58, 0.74, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: Vec4(0.5, 0.58, 0.74, 0.2),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 0.58, 0.74, 0.2),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(1.5, -8.5, 0.0),
+                    rate: Const(3.0),
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 0.4,
+                    "taper": 0.5,
+                    "width": 3.5,
+                },
+                facing: Velocity(
+                    stretch: 2.1,
+                ),
+                blend: Add,
+                near_fade: NearFade(
+                    start: 60.0,
+                    length: 100.0,
+                ),
+            ),
+        ),
+        EmitterDef(
+            name: "splashes",
+            description: "The splashes: where a near drop lands (a child of drops, at its death on the kill plane), four droplets thrown up in a wide crown, falling back within a fifth of a second. Field 2 (a plane) puts them on the ground: a drop dies where its last step ended, a little below it.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            field_space: Effect,
+            shape: Cone(
+                half_angle: 1.2,
+                radius: 0.012,
+                inner_angle: 0.5,
+            ),
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 12288,
+            lifetime: Const(0.2),
+            lifetime_jitter: 0.35,
+            speed: Const(1.5),
+            speed_jitter: 0.45,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.022,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.01,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.75, 0.84, 1.0, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.7, 0.9, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(1.2),
+                Plane(
+                    point: Vec3(0.0, 0.004, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    friction: 1.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.6,
+                ),
+                blend: Add,
+            ),
+            trigger: Some(Trigger(
+                parent: "drops",
+                event: Death,
+                count: 4,
+            )),
+        ),
+        EmitterDef(
+            name: "ripples",
+            description: "The rings: where a near drop lands (a child of drops), one flat ring lying on the ground (a quad in the effect's XZ plane, facing Axis; the glow look's rim is the ring), spreading to a hand's width and fading within half a second. Field 0 (a plane) puts it just above the ground.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            field_space: Effect,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(0.45),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.03,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.24,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 0.7, 0.9, 0.9),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.5, 0.7, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Plane(
+                    point: Vec3(0.0, 0.012, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    friction: 1.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 8.0,
+                    "whiten": 0.0,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+            trigger: Some(Trigger(
+                parent: "drops",
+                event: Death,
+                count: 1,
+            )),
+        ),
+    ],
+    duration: None,
+    prewarm: 2.0,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How much rain falls at any intensity: the near drops' and the sheet's rate (drops.quick.density, sheet.quick.density); the splashes and rings follow the near drops.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "drops.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sheet.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "wind",
+            title: "Wind",
+            description: "The wind along the effect's +X, which slants the rain: the sideways speed the drops take on (the air fields' wind, drops.fields[0].wind.x and sheet.fields[0].wind.x); the slabs they are born in move upwind (drops.offset.x, sheet.offset.x) so that they still land around the origin. Turn the effect about its Y for another direction.",
+            unit: "units/s",
+            kind: Slider(
+                min: 0.0,
+                max: 6.0,
+                default: 1.5,
+                value: 1.5,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "drops.fields[0].wind.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drops.offset.x",
+                    mode: Set,
+                    scale: -0.57,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sheet.fields[0].wind.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sheet.offset.x",
+                    mode: Set,
+                    scale: -0.74,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "drop_length",
+            title: "Drop length",
+            description: "How long the streaks are drawn: the stretch along the velocity of the near drops and the sheet (drops.facing.stretch, sheet.facing.stretch). Short for a slow, fine drizzle; long for a fast camera shutter.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "drops.facing.stretch",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sheet.facing.stretch",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "splashes",
+            title: "Splashes",
+            description: "How much the ground answers: the droplets thrown up per drop (splashes.quick.density, four at 1, in whole droplets) and the rings' brightness (ripples.quick.brightness). 0 for rain on grass or far from the camera.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "splashes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ripples.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "ground",
+            title: "Ground",
+            description: "The ground's height relative to the effect's origin, for an effect that rides on the camera or a player: the planes that end the drops (drops.fields[1].point.y, sheet.fields[1].point.y) and that put the splashes and the rings on the ground (splashes.fields[2].point.y, ripples.fields[0].point.y).",
+            unit: "units",
+            kind: Slider(
+                min: -4.0,
+                max: 2.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "drops.fields[1].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sheet.fields[1].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "splashes.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.004,
+                ),
+                ControlTarget(
+                    path: "ripples.fields[0].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.012,
+                ),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,622 @@
+EffectDef(
+    name: "cloak_shimmer",
+    description: "A cloaking field around a body, looping until it is despawned: a body-sized volume that bends the picture behind it with a slow, subtle wobble (the emitter `bend`, the distortion look; the control `bend` scales it, down to none), and over it a shimmer: fine points of light hanging in a loose shell, bands of brightness climbing through them, thin rings of light rising from the feet to the head, and now and then a small glint on the surface. The effect's origin is the body's middle, its +Y up; the volume is 1.5 units tall and about a unit across (the size control); every emitter lives in the effect's space and rides on the body. EffectInputs::intensity is how much of the cloak shows (0..1): at 0 fully cloaked, only the bending, no light at all; toward 1 the points, the rings and the glints come in, more of them and brighter. The bending is the same at any intensity and shows only against a background with detail: over a plain wall there is nothing to see. It starts full (prewarm 3.5 s). The shimmer is additive and unlit; no light. Controls: bend, color, size, glints, sheen.",
+    provenance: "original: made for EP15 (the sci-fi pack) as a file, played offscreen in the editor and tuned by eye from screenshots in the point-lit and the metal scene and over a textured floor; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "sheen",
+            description: "The shimmer: fine twinkling points born on the body's axis (a line from 0.75 units below the origin to 0.75 above) and thrown outward from it at 1 to 2 units a second against a drag of 3.2 a second, so each comes to rest 0.3 to 0.63 units out and hangs there until it fades (motion Closed: the same distance at any frame rate): a loose shell the size of a body. A glow wave measured from an axis 30 units below sends bands of brightness up through them, 0.45 units apart, climbing at 0.55 units a second: only the points a band is passing shine. None at intensity 0, 200 a second at 1 (about 360 alive, each 1.35 to 2.25 seconds); their brightness follows the intensity too. In the effect's space: it rides on the body.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Line(
+                start: Vec3(0.0, -0.75, 0.0),
+                end: Vec3(0.0, 0.75, 0.0),
+                aim: Outward,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 200.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 800,
+            lifetime: Const(1.8),
+            lifetime_jitter: 0.25,
+            speed: Const(1.5),
+            speed_jitter: 0.35,
+            inherit_velocity: 0.0,
+            motion: Closed,
+            size: Const(0.03),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.9, 1.6, 2.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.9, 1.6, 2.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.75,
+                            value: Vec4(0.9, 1.6, 2.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 1.6, 2.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.9, 1.6, 2.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.9, 1.6, 2.0, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.75,
+                            value: Vec4(0.9, 1.6, 2.0, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 1.6, 2.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(3.2),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.8,
+                    "peak": 2.2,
+                    "rate": 3.0,
+                    "sharpness": 3.0,
+                    "spread": 0.6,
+                    "white": 0.5,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+            wave: GlowWave(
+                depth: 0.97,
+                peak: 3.0,
+                sharpness: 3.0,
+                rate: 1.2,
+                radial: 2.2,
+                turns: 0.0,
+                center: Vec3(0.0, -30.0, 0.0),
+                axis: Vec3(1.0, 0.0, 0.0),
+            ),
+        ),
+        EmitterDef(
+            name: "rings",
+            description: "Rings of light climbing the body: flat rings 1.05 units across lying level (facing Axis, the effect's Y; the glow look's rim is the ring), born 0.9 units below the origin and rising at 0.55 units a second for 3.2 seconds, to 0.86 units above it, fading in and out at the ends. None at intensity 0, 1.3 a second at 1: four on the body at a time, 0.42 units apart.",
+            offset: Vec3(0.0, -0.9, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.0,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(3.2),
+            lifetime_jitter: 0.0,
+            speed: Const(0.55),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(1.05),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.99, 1.76, 2.2, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: Vec4(0.99, 1.76, 2.2, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.8,
+                            value: Vec4(0.99, 1.76, 2.2, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.99, 1.76, 2.2, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.99, 1.76, 2.2, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: Vec4(0.99, 1.76, 2.2, 0.38),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.8,
+                            value: Vec4(0.99, 1.76, 2.2, 0.38),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.99, 1.76, 2.2, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 9.0,
+                    "whiten": 0.2,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glints",
+            description: "The glints: small four-pointed stars (the spikes look) thrown from the body's axis at 4.4 units a second against a drag of 10 a second, so each is 0.36 to 0.48 units out, all but at rest on the body's surface, when it flashes over the second half of its 0.5 to 0.9 seconds (motion Closed: the same distance at any frame rate). None at intensity 0, 8 a second at 1 (five or six at a time).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Line(
+                start: Vec3(0.0, -0.75, 0.0),
+                end: Vec3(0.0, 0.75, 0.0),
+                aim: Outward,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 8.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 40,
+            lifetime: Const(0.7),
+            lifetime_jitter: 0.3,
+            speed: Const(4.4),
+            speed_jitter: 0.1,
+            inherit_velocity: 0.0,
+            motion: Closed,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 0.05,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.72,
+                        value: 0.3,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.2, 1.9, 2.8, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(1.2, 1.9, 2.8, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.72,
+                            value: Vec4(1.2, 1.9, 2.8, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.2, 1.9, 2.8, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.2, 1.9, 2.8, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(1.2, 1.9, 2.8, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.72,
+                            value: Vec4(1.2, 1.9, 2.8, 0.8),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.2, 1.9, 2.8, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 1.5707964),
+            spin: (-1.5, 1.5),
+            fields: [
+                LinearDrag(10.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "bar": 0.0,
+                    "core": 2.0,
+                    "core_width": 0.1,
+                    "fringe": 0.12,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 70.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "bend",
+            description: "The cloak itself: about twelve unseen camera-facing particles, 1 to 1.3 units across, born in a box of 0.6 by 1.5 by 0.4 units around the origin (5 a second, each 1.9 to 2.9 seconds), that bend the picture behind them (the distortion look: a drifting wobble with a slight magnifying pull, no colour of their own), each fading its bending in and out over its life so the wobble never jumps. bend.look.strength (0.045) is the most one shifts the picture, in its half sizes; where several overlap their shifts add. It does not follow the intensity: at 0 it is all there is. The control `bend` scales it, down to none. The last emitter: nothing else depends on it.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(0.3, 0.75, 0.2),
+            ),
+            rate: Const(5.0),
+            bursts: [],
+            capacity: 32,
+            lifetime: Const(2.4),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(1.0, 1.0, 1.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(1.0, 1.0, 1.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "distortion",
+                params: {
+                    "noise": 1.0,
+                    "radial": -0.35,
+                    "radius": 0.5,
+                    "scale": 2.4,
+                    "speed": 0.9,
+                    "strength": 0.045,
+                    "width": 0.45,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 3.5,
+    lights: [],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "bend",
+            title: "Bend",
+            description: "How strongly the cloak bends the picture behind it: the strength of the bending particles (bend.look.strength) times this. 0 turns it off: the effect then draws exactly as it does without them (at intensity 0, nothing at all); 2 is a plain wobble.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bend.look.strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The shimmer's colour, a pale blue by default: the points, the rings and the glints at their own brightness (sheen.quick.color, rings.quick.color, glints.quick.color); the middle of a glint stays white. The bending has no colour.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.45, 0.8, 1.0),
+                value: Vec3(0.45, 0.8, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sheen.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The size of the body the cloak covers, as a multiple of one 1.5 units tall and about a unit across: the axis the points and the glints leave (sheen.shape.start.y, sheen.shape.end.y, glints.shape.start.y, glints.shape.end.y) and how far out they come to rest (sheen.quick.length, glints.quick.length), the box and the size of the bending particles (bend.shape.half_extents.x, bend.shape.half_extents.y, bend.shape.half_extents.z, bend.quick.size), and the rings' start below the origin, their width and their speed (rings.offset.y, rings.quick.size, rings.quick.length), so they climb the taller body in the same time. The points and the glints keep their own size and the shimmer's bands their spacing.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sheen.shape.start.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sheen.shape.end.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sheen.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.shape.start.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.shape.end.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "bend.shape.half_extents.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "bend.shape.half_extents.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "bend.shape.half_extents.z",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "bend.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "glints",
+            title: "Glints",
+            description: "How many glints: glints.quick.density, 8 a second at 1 and full intensity, none at 0; the pool (40) holds three times as many.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glints.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sheen",
+            title: "Sheen",
+            description: "The brightness of the shimmer: the points and the rings (sheen.quick.brightness, rings.quick.brightness); 0 leaves the glints and the bending.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sheen.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,49 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/christ0pher/simple-effects"
+homepage = "https://github.com/christ0pher/simple-effects"
+# Publishing is allowed; nothing reaches crates.io until `cargo publish` is run (SE6a).
+publish = true
+
+[workspace.dependencies]
+# 0.20.1: it holds the fix bevyengine/bevy#26090 the particle storage buffers need.
+bevy = { version = "0.20.1", default-features = false }
+# The glam Bevy 0.20 uses, so the adapter passes Bevy's own `Affine3A`/`Vec3` straight through
+# (docs/decisions/0011-simple-effects.md).
+glam = "0.33"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ron = "0.12"
+proptest = "1.12"
+
+# Path and version: the version is what a published crate depends on (SFX-199).
+simple_effects = { path = "crates/simple_effects", version = "0.0.1" }
+bevy_simple_effects = { path = "crates/bevy_simple_effects", version = "0.0.1" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Bevy dev profile: our crates at opt-level 1, dependencies at 3, no debug info (user,
+# 2026-11-24: smaller artifacts, faster links; panics still name their file and line,
+# backtraces do not).
+[profile.dev]
+opt-level = 1
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>buff_aura · simple-effects</title>
+  <meta name="description" content="A blessing on a character, looping until it is despawned: a bright ring on the ground around the feet with three lights circling on it, a soft pool of light inside it, motes rising along the body and a glow on the legs, in a welcoming gold, with a light of that colour 0.4 units over the ground.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#buff_aura">All presets</a>
+    <a rel="prev" href="aurora.html">← <code>aurora</code></a>
+    <a rel="next" href="bullet_impact.html"><code>bullet_impact</code> →</a>
+  </nav>
+  <header>
+    <h1><code>buff_aura</code></h1>
+    <p>Loops, and starts full: as if it had already played 3.5 s.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/buff_aura.webp" alt="A blessing on a character, looping until it is despawned" width="960" height="540">
+  </figure>
+  <p class="description">A blessing on a character, looping until it is despawned: a bright ring on the ground around the feet with three lights circling on it, a soft pool of light inside it, motes rising along the body and a glow on the legs, in a welcoming gold, with a light of that colour 0.4 units over the ground. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls); the ring is 1.7 times the radius. Every emitter lives in the effect's space (space: Local) and the light stands in it: the whole aura rides on the character however it moves, turns and jumps (the ring lies in the effect's XZ plane, so it leaves the ground in a jump), and nothing is left behind. It starts full (prewarm 3.5 s). EffectInputs::intensity is the blessing's strength (0..1): a brighter ring, more points on it and more motes, a brighter light (20000 to 45000 lumens). Additive and unlit. Controls: height, radius, color, amount, ring, light.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of buff_aura">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>height</code></td><td>slider</td><td>0.5 to 6 units</td><td>1.8</td><td>The height of the body, in units (1.8 by default), the effect's origin at its feet: the motes' speed, 0.306 times it a second, so they rise 0.92 of it in their three seconds (motes.speed); the box of the glow on the legs (shine.offset.y, shine.shape.half_extents.y). The motes' lifetime stays, so they climb a taller body in the same time; the ring, the light on the ground and the light 0.4 units over it stay on the ground.</td></tr>
+        <tr><td><code>radius</code></td><td>slider</td><td>0.1 to 2 units</td><td>0.35</td><td>The body's radius, its half width, in units (0.35 by default): the circle the ring's lights lie on, 1.7 times it (runners.shape.radius, runners.shape.inner_radius); the band the motes are born on, from 0.9 to 1.5 times it (motes.shape.inner_radius, motes.shape.radius); the glow's box (shine.shape.half_extents.x, shine.shape.half_extents.z); and, times the radius over 0.35, the size of the ring, of the light on the ground inside it and of the glow (ring.quick.size, ground.quick.size, shine.quick.size). The motes and the points of the ring's lights keep their size; the light stays where it is.</td></tr>
+        <tr><td><code>color</code></td><td>color</td><td>linear RGB</td><td>1, 0.78, 0.25</td><td>The aura's colour, gold by default (e.g. 0.3, 1, 0.5 for a blessing of nature, 0.4, 0.7, 1 for a ward): every emitter's colour at its own brightness and the light's colour (effect.quick.color).</td></tr>
+        <tr><td><code>amount</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How many motes rise along the body: their number (motes.quick.density).</td></tr>
+        <tr><td><code>ring</code></td><td>slider</td><td>0 to 2 ×</td><td>1</td><td>How bright the ring on the ground is: the brightness of the ring, of the light inside it and of the lights circling on it (ring.quick.brightness, ground.quick.brightness, runners.quick.brightness). 0 leaves the motes and the glow on the legs.</td></tr>
+        <tr><td><code>light</code></td><td>slider</td><td>0 to 4 ×</td><td>1</td><td>How brightly the aura lights the ground and what stands near: the light's intensity (effect.quick.light). 0 casts none.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns buff_aura"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_buff_aura(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("buff_aura"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .slider("height", 1.8)
+            .slider("radius", 0.35)
+            .color("color", Vec3::new(1.0, 0.78, 0.25))
+            .slider("amount", 1.0)
+            .slider("ring", 1.0)
+            .slider("light", 1.0),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>199 <span>of 680 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>5</dd></div>
+    <div><dt>Lights</dt><dd>1</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 1 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#buff_aura">All presets</a>
+    <a rel="prev" href="aurora.html">← <code>aurora</code></a>
+    <a rel="next" href="bullet_impact.html"><code>bullet_impact</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

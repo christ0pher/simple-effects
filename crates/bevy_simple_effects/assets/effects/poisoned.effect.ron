@@ -1,0 +1,695 @@
+EffectDef(
+    name: "poisoned",
+    description: "A poisoned body, looping until it is despawned: sickly green bubbles rise along it and burst into droplets, drips fall from it and leave small rings where they land, a low mist lies around the feet and the body glows faintly in the poison's colour. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). What belongs to the character rides on it (space: Local: the emitters bubbles, pops and aura); what it sheds is left to the world (`drips`, `splats`, `mist`): a drip falls beside a body that moves, held back by the air (by 0.12 to 0.29 of the body's speed in units when it lands, on a body of the default height; less on a short one, more on a tall one), its ring and the mist stay where they are. The ground is taken to lie at the effect's origin: in a jump the drips end at the feet. EffectInputs::intensity is how bad the poisoning is (0..1): more bubbles, drips and mist. It starts as the poison sets in: a frame's births on its first frame, full within three and a half seconds. Additive and unlit; no light. Controls: height, radius, color, amount, drips, mist.",
+    provenance: "original: made for EP10 (the status effects pack) as a file, played offscreen in the editor around a stand-in body (a grey ellipsoid 1.8 units tall) and tuned by eye from screenshots in the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "bubbles",
+            description: "The bubbles: thin-walled rings of light (the glow look's rim) born in a cylinder around the body, 0.42 units in radius from 0.1 to 1.18 units up, rising at 0.21 to 0.43 units a second and wobbling (field 0, turbulence), the faster ones larger (their size over their speed, 0.05 to 0.16 units), each swelling and flaring in the last tenth of its 1.05 to 1.95 seconds before it bursts (see pops). 10 a second at intensity 0, 28 at 1. In the effect's space (space: Local): they rise along the body however it moves.",
+            offset: Vec3(0.0, 0.1, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.42000002,
+                max_distance: 1.08,
+                sampling: Linear,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 10.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 28.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 220,
+            lifetime: Const(1.5),
+            lifetime_jitter: 0.3,
+            speed: Const(0.32),
+            speed_jitter: 0.35,
+            inherit_velocity: 0.0,
+            speed_range: (0.2, 0.44),
+            size: Curve2(
+                outer: Speed,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.03,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: 0.05,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: 0.06,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.085,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.07,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: 0.14,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: 0.16,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.22,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.4, 0.9, 0.12, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: Vec4(0.4, 0.9, 0.12, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(0.4, 0.9, 0.12, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.97,
+                        value: Vec4(0.9, 1.6, 0.5, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.9, 1.6, 0.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Noise(
+                    strength: Const(0.5),
+                    frequency: 2.5,
+                    scroll: Vec3(0.0, 0.3, 0.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 2.4,
+                    "rim_power": 4.0,
+                    "whiten": 0.2,
+                    "width": 0.35,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "pops",
+            description: "A bubble bursting: four droplets thrown from where each bubble ends (a child of bubbles at their death) at 0.45 to 1.35 units a second, falling (field 0) and gone within 0.17 to 0.31 seconds. In the effect's space (space: Local), as the bubbles. Its count is whole: two a bubble at half the level of detail, none below a quarter.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 240,
+            lifetime: Const(0.24),
+            lifetime_jitter: 0.3,
+            speed: Const(0.9),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.028,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.008,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.7, 1.5, 0.3, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 1.0, 0.15, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -3.0, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+            trigger: Some(Trigger(
+                parent: "bubbles",
+                event: Death,
+                count: 4,
+            )),
+        ),
+        EmitterDef(
+            name: "drips",
+            description: "The drips: drops that swell on the body (born at rest in a cylinder 0.37 units in radius, 0.63 to 1.44 units up) and fall under gravity against the air's drag (fields 0 and 1: 7 units a second squared, 1.5 a second) to the ground at the feet, where field 2 (a plane 0.09 units up) removes them (see splats), drawn along their fall. In the world (space: World), born with all of the body's velocity (inherit_velocity 1): a drip falls beside a body that moves and the air holds it back, by 0.12 (a drip from low on the body, which lands soonest) to 0.29 (one from high up) of the body's speed in units when it lands (at most 0.45 units at a walk of 1.5 units a second, 1.8 at a run of 6); that is for the default height: a short body's drips land almost under it, a body 6 units tall's up to about its speed in units behind. The ground is the effect's: it lies at the feet and jumps with them. 3 a second at intensity 0, 9 at 1.",
+            offset: Vec3(0.0, 0.63, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.36749998,
+                max_distance: 0.80999994,
+                sampling: Linear,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 96,
+            lifetime: Const(0.84599996),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 1.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Const(Vec4(0.4, 1.0, 0.12, 0.9)),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -7.0, 0.0)),
+                LinearDrag(1.5),
+                Plane(
+                    point: Vec3(0.0, 0.09, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.12,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "splats",
+            description: "Where a drip lands: one small ring spreading on the ground and fading within 0.32 to 0.48 seconds (a child of drips at their death; a flat quad in the effect's XZ plane, facing Axis; the glow look's rim is the ring). In the world (space: World): it stays where the drip fell while the body moves on. One ring a drip at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 64,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.4),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.32,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.45, 1.1, 0.15, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.45, 1.1, 0.15, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 2.5,
+                    "rim_power": 4.0,
+                    "whiten": 0.1,
+                    "width": 0.3,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+            trigger: Some(Trigger(
+                parent: "drips",
+                event: Death,
+                count: 1,
+            )),
+        ),
+        EmitterDef(
+            name: "mist",
+            description: "The mist around the feet: large torn puffs (the wisp look) born 0.14 units up on a ring around the body, 0.18 to 0.77 units out, drifting outward at 0.05 to 0.15 units a second and fading within 1.95 to 3.25 seconds, soft where they meet the ground. In the world (space: World), with none of the body's velocity: it lies where it was shed, so a body that walks leaves it behind as a wake as long as the way it goes in that time. 5 a second at intensity 0, 9 at 1.",
+            offset: Vec3(0.0, 0.14, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.77,
+                inner_radius: 0.175,
+                aim: Outward,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 5.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 128,
+            lifetime: Const(2.6),
+            lifetime_jitter: 0.25,
+            speed: Const(0.1),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.55,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.1,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.16, 0.36, 0.06, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.25,
+                        value: Vec4(0.16, 0.36, 0.06, 0.2),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.16, 0.36, 0.06, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.3, 0.3),
+            fields: [
+                Noise(
+                    strength: Const(0.12),
+                    frequency: 0.8,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "wisp",
+                params: {
+                    "scale": 2.0,
+                    "speed": 0.35,
+                    "texture": 0.5,
+                    "warp": 0.35,
+                },
+                facing: Camera,
+                blend: Add,
+                soft: 0.3,
+            ),
+        ),
+        EmitterDef(
+            name: "aura",
+            description: "The sickly glow on the body: a few large faint glows born at rest in a box at the body's middle, fading in and out within 0.96 to 1.44 seconds, so the body is tinted by the poison. 6 a second at any intensity. In the effect's space (space: Local): it rides on the body.",
+            offset: Vec3(0.0, 0.9, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(0.21000001, 0.63, 0.21000001),
+            ),
+            rate: Const(6.0),
+            bursts: [],
+            capacity: 24,
+            lifetime: Const(1.2),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.9,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.15,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.2, 0.8, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.2, 0.8, 0.1, 0.07),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 0.8, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "height",
+            title: "Body height",
+            description: "The height of the poisoned body, in units (1.8 by default), the effect's origin at its feet: the height of the cylinder the bubbles are born in, 0.6 of it (bubbles.shape.max_distance); the cylinder the drips let go in, from 0.35 to 0.8 of it, and their lifetime, long enough to reach the ground from there (drips.offset.y, drips.shape.max_distance, drips.lifetime); the box of the glow on the body (aura.offset.y, aura.shape.half_extents.y). The bubbles' start a tenth of a unit over the ground, the ground the drips end on, every speed and number and the mist stay.",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 6.0,
+                default: 1.8,
+                value: 1.8,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bubbles.shape.max_distance",
+                    mode: Set,
+                    scale: 0.6,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drips.offset.y",
+                    mode: Set,
+                    scale: 0.35,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drips.shape.max_distance",
+                    mode: Set,
+                    scale: 0.45,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drips.lifetime",
+                    mode: Set,
+                    scale: 0.22,
+                    offset: 0.45,
+                ),
+                ControlTarget(
+                    path: "aura.offset.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "aura.shape.half_extents.y",
+                    mode: Set,
+                    scale: 0.35,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Body radius",
+            description: "The body's radius, its half width, in units (0.35 by default): the cylinders' radii, 1.2 times it for the bubbles and 1.05 for the drips (bubbles.shape.radius, drips.shape.radius); the ring the mist is born on, from half of it to 2.2 times it, and, times the radius over 0.35, the mist's size (mist.shape.inner_radius, mist.shape.radius, mist.quick.size); the glow's box and its size (aura.shape.half_extents.x, aura.shape.half_extents.z, aura.quick.size). The bubbles, their droplets, the drips and the rings where they land keep their size.",
+            unit: "units",
+            kind: Slider(
+                min: 0.1,
+                max: 2.0,
+                default: 0.35,
+                value: 0.35,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bubbles.shape.radius",
+                    mode: Set,
+                    scale: 1.2,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drips.shape.radius",
+                    mode: Set,
+                    scale: 1.05,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.shape.inner_radius",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.shape.radius",
+                    mode: Set,
+                    scale: 2.2,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "aura.shape.half_extents.x",
+                    mode: Set,
+                    scale: 0.6,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "aura.shape.half_extents.z",
+                    mode: Set,
+                    scale: 0.6,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "aura.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Poison colour",
+            description: "The poison's colour, a sickly green by default (e.g. 0.7, 0.3, 1 for a violet venom): every emitter's colour at its own brightness (effect.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.4, 1.0, 0.15),
+                value: Vec3(0.4, 1.0, 0.15),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Bubbles",
+            description: "How many bubbles rise: their number (bubbles.quick.density). Each still bursts into its droplets.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bubbles.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "drips",
+            title: "Drips",
+            description: "How many drips fall: their number (drips.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "drips.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "mist",
+            title: "Mist",
+            description: "How much mist lies around the feet: its puffs' number (mist.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "mist.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

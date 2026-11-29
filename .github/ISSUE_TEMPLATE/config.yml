@@ -1,0 +1,10 @@
+# The page GitHub shows before a new issue (spec docs/spec.md SFX-253): the two forms, a
+# blank issue, and these links.
+blank_issues_enabled: true
+contact_links:
+  - name: Read the guide
+    url: https://christ0pher.github.io/simple-effects/guide/
+    about: Getting started, the concepts, the presets, effect files, the editor, working with an agent.
+  - name: Report a security problem
+    url: https://github.com/christ0pher/simple-effects/security/advisories/new
+    about: Privately, through GitHub's vulnerability reporting, and never in a public issue (SECURITY.md).

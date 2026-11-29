@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sandstorm_dust_devil · simple-effects</title>
+  <meta name="description" content="A dust devil: a whirling column of sand-coloured dust about six units tall, under a unit wide at the ground and about three units wide at its top, with grit whipped round its foot, a few scraps carried up in it and a skirt of dust torn off the ground around it.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#sandstorm_dust_devil">All presets</a>
+    <a rel="prev" href="rock_impact.html">← <code>rock_impact</code></a>
+    <a rel="next" href="shield_bubble.html"><code>shield_bubble</code> →</a>
+  </nav>
+  <header>
+    <h1><code>sandstorm_dust_devil</code></h1>
+    <p>Loops, and starts full: as if it had already played 5 s.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/sandstorm_dust_devil.webp" alt="A dust devil" width="960" height="540">
+  </figure>
+  <p class="description">A dust devil: a whirling column of sand-coloured dust about six units tall, under a unit wide at the ground and about three units wide at its top, with grit whipped round its foot, a few scraps carried up in it and a skirt of dust torn off the ground around it. The column wanders slowly within about half a unit of the effect's origin on its own; move the entity to let it travel (the dust stays behind in the world). The effect's +Y is up and its origin is on the ground; keep the entity upright. It loops and starts fully formed (a prewarm of 5 s; 0 lets it wind up from nothing). Alpha-blended and lit by the scene's lights, so it is dark in the dark. EffectInputs::intensity is the devil's strength, from a faint whirl (0) to a dense column (1). Controls: amount, height, width, grit, dust_color.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of sandstorm_dust_devil">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>amount</code></td><td>slider</td><td>0.25 to 2 ×</td><td>1</td><td>How much dust the devil carries at any intensity: the rate of the column's puffs, of its strands and of the skirt's puffs (dust.quick.density, ropes.quick.density, skirt.quick.density).</td></tr>
+        <tr><td><code>height</code></td><td>slider</td><td>0.5 to 1.8 ×</td><td>1</td><td>How tall the column stands: times the speed the air lifts the dust, the strands and the scraps at (dust.fields[1].wind.y, ropes.fields[1].wind.y, scraps.fields[1].wind.y; about six units tall at 1). The grit stays low.</td></tr>
+        <tr><td><code>width</code></td><td>slider</td><td>0.5 to 2 ×</td><td>1</td><td>How wide the funnel is: divides the pull toward the axis that the swirl balances against, at every age (the three keys of dust.fields[0].pull, ropes.fields[0].pull, grit.fields[0].pull and scraps.fields[0].pull), and widens the ring the skirt's dust is born on (skirt.shape.radius, skirt.shape.inner_radius). The column's radius follows it at every height.</td></tr>
+        <tr><td><code>grit</code></td><td>slider</td><td>0 to 2 ×</td><td>1</td><td>How much grit and how many scraps fly in it (grit.quick.density, scraps.quick.density); 0 is dust alone.</td></tr>
+        <tr><td><code>dust_color</code></td><td>color</td><td>linear RGB</td><td>0.74, 0.62, 0.44</td><td>The colour of the dust, e.g. pale sand (the default), red earth or grey ash: the column's puffs, its strands and the skirt (dust.quick.color, ropes.quick.color, skirt.quick.color; the strands a shade paler); the grit and the scraps keep theirs.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns sandstorm_dust_devil"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_sandstorm_dust_devil(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("sandstorm_dust_devil"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .slider("amount", 1.0)
+            .slider("height", 1.0)
+            .slider("width", 1.0)
+            .slider("grit", 1.0)
+            .color("dust_color", Vec3::new(0.74, 0.62, 0.44)),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>3249 <span>of 10112 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>5</dd></div>
+    <div><dt>Lights</dt><dd>0</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 4 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#sandstorm_dust_devil">All presets</a>
+    <a rel="prev" href="rock_impact.html">← <code>rock_impact</code></a>
+    <a rel="next" href="shield_bubble.html"><code>shield_bubble</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

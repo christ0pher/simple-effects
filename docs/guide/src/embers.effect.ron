@@ -1,0 +1,55 @@
+EffectDef(
+    name: "embers",
+    description: "Embers thrown along the effect's -Z and bent upward. Intensity: how many.",
+    provenance: "original: written for the guide",
+    emitters: [
+        EmitterDef(
+            name: "embers",
+            description: "The embers: thin streaks along their motion, cooling as they rise.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            // A cone opens along the emitter's -Z.
+            shape: Cone(half_angle: 0.4, radius: 0.1),
+            // A curve over an input: no embers at intensity 0, forty a second at 1.
+            rate: Curve(input: Intensity, curve: [(t: 0.0, value: 0.0), (t: 1.0, value: 40.0)]),
+            bursts: [],
+            capacity: 128,
+            // A constant, and how much each particle's own value varies around it.
+            lifetime: Const(2.0),
+            lifetime_jitter: 0.3,
+            speed: Const(1.5),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            // Curves over the particle's age, 0 at its birth to 1 at its death.
+            size: Curve(input: ParticleAgeNorm, curve: [(t: 0.0, value: 0.08), (t: 1.0, value: 0.02)]),
+            color: Curve(input: ParticleAgeNorm, curve: [
+                (t: 0.0, value: Vec4(4.0, 1.6, 0.4, 1.0)),
+                (t: 1.0, value: Vec4(1.0, 0.1, 0.0, 0.0)),
+            ]),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            // A pull that points up in the world: the embers bend upward.
+            fields: [Gravity(Vec3(0.0, 0.8, 0.0))],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {"width": 10.0, "head": 2.0},
+                facing: Velocity(stretch: 0.1),
+                blend: Add,
+            ),
+        ),
+    ],
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "size",
+            title: "Ember size",
+            description: "How big the embers are: their size times this.",
+            unit: "×",
+            kind: Slider(min: 0.25, max: 4.0, default: 1.0, value: 1.0),
+            targets: [
+                ControlTarget(path: "embers.quick.size", mode: Multiply, scale: 1.0, offset: 0.0),
+            ],
+        ),
+    ],
+)

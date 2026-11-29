@@ -1,0 +1,188 @@
+/// `smoke_trail`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "smoke_trail".into(),
+        description: "An exhaust trail: a hot glow at the nozzle and grey smoke left behind as the emitter moves, as dense however fast it flies (emission by distance), drifting, slowed by the air and rising, stirred more and more by curl-noise turbulence as it ages. Intensity 0..1 is the throttle. Move the emitter (the editor's motion, M) to see the trail. Test preset: an original effect, no external data.".into(),
+        provenance: "original (SE2), inspired by engine exhaust and smoke trails behind moving vehicles; no data or numbers copied from anywhere.".into(),
+        emitters: vec![
+            EmitterDef {
+                name: "smoke".into(),
+                description: "The smoke: puffs from a small ball, three per unit at idle up to ten per unit at full throttle along the emitter's path (plus a few per second when it stands still), growing from 0.2 to 1.6 units and fading over about 3 s; alpha-blended. Field 0 is the turbulence (curl noise, growing with the smoke's age), field 1 the air (drag toward a slow upward wind).".into(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::sphere(0.12, false),
+                rate: Prop::Const(3.0),
+                per_distance: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 3.0, Interp::Linear),
+                        Key::with(1.0, 10.0, Interp::Linear),
+                    ]),
+                },
+                bursts: Vec::new(),
+                capacity: 2048,
+                lifetime: Prop::Const(3.2),
+                lifetime_jitter: 0.3,
+                speed: Prop::Const(0.35),
+                speed_jitter: 0.6,
+                inherit_velocity: 0.0,
+                size: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.18, Interp::EaseOut),
+                        Key::with(1.0, 1.6, Interp::Linear),
+                    ]),
+                },
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(0.62, 0.6, 0.58, 0.0), Interp::Smooth),
+                        Key::with(0.08, Vec4::new(0.6, 0.58, 0.56, 0.42), Interp::Smooth),
+                        Key::with(0.6, Vec4::new(0.5, 0.5, 0.52, 0.24), Interp::Smooth),
+                        Key::with(1.0, Vec4::new(0.45, 0.46, 0.5, 0.0), Interp::Linear),
+                    ]),
+                },
+                rotation: (0.0, 6.2831855),
+                spin: (-0.6, 0.6),
+                fields: vec![
+                    Field::Noise {
+                        strength: Prop::Curve {
+                            input: Input::ParticleAgeNorm,
+                            curve: Curve::new(vec![
+                                Key::with(0.0, 0.3, Interp::Linear),
+                                Key::with(1.0, 1.6, Interp::Linear),
+                            ]),
+                        },
+                        frequency: 0.55,
+                        scroll: Vec3::new(0.0, 0.2, 0.0),
+                        seed: 0,
+                        bounds: Bounds::Everywhere,
+                    },
+                    Field::Air {
+                        wind: Vec3::new(0.0, 0.35, 0.0),
+                        rate: Prop::Const(0.9),
+                    },
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Alpha,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "exhaust".into(),
+                description: "The hot exhaust at the nozzle: short-lived orange glow along the emitter's -Z, more with the throttle and along its path, slowed quickly by the air (field 0); additive.".into(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::cone(0.12, 0.05),
+                rate: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 20.0, Interp::Linear),
+                        Key::with(1.0, 120.0, Interp::Linear),
+                    ]),
+                },
+                per_distance: Prop::Const(6.0),
+                bursts: Vec::new(),
+                capacity: 512,
+                lifetime: Prop::Const(0.35),
+                lifetime_jitter: 0.2,
+                speed: Prop::Const(3.0),
+                speed_jitter: 0.2,
+                inherit_velocity: 0.0,
+                size: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.22, Interp::EaseOut),
+                        Key::with(1.0, 0.06, Interp::Linear),
+                    ]),
+                },
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(3.0, 1.6, 0.5, 1.0), Interp::Linear),
+                        Key::with(0.5, Vec4::new(1.2, 0.35, 0.08, 0.7), Interp::EaseOut),
+                        Key::with(1.0, Vec4::new(0.2, 0.05, 0.02, 0.0), Interp::Linear),
+                    ]),
+                },
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::Air {
+                        wind: Vec3::new(0.0, 0.0, 0.0),
+                        rate: Prop::Const(4.0),
+                    },
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: Vec::new(),
+        light_budget: 8,
+        controls: vec![
+            Control {
+                name: "density".into(),
+                title: "Density".into(),
+                description: "How much smoke and glow: multiplies both emitters' rates and per-distance emission (smoke.quick.density, exhaust.quick.density).".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.0, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "smoke.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                    ControlTarget { path: "exhaust.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "turbulence".into(),
+                title: "Turbulence".into(),
+                description: "How hard the curl noise stirs the smoke: multiplies its strength at birth and at death (smoke.fields[0].strength's keys).".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.0, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "smoke.fields[0].strength.keys[0].value".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                    ControlTarget { path: "smoke.fields[0].strength.keys[1].value".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "rise".into(),
+                title: "Rise".into(),
+                description: "How fast the smoke drifts up: multiplies the air's upward wind (smoke.fields[1].wind.y); below 0 it sinks.".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: -2.0, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "smoke.fields[1].wind.y".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "lifetime".into(),
+                title: "Trail length".into(),
+                description: "How long the smoke lingers, so how long the trail is: multiplies its lifetime (smoke.quick.lifetime).".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.25, max: 3.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "smoke.quick.lifetime".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "tint".into(),
+                title: "Smoke colour".into(),
+                description: "The smoke's colour, keeping each key's brightness and fade (smoke.quick.color).".into(),
+                unit: String::new(),
+                kind: ControlKind::Color { default: Vec3::new(0.5, 0.5, 0.5), value: Vec3::new(0.5, 0.5, 0.5) },
+                targets: vec![
+                    ControlTarget { path: "smoke.quick.color".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+        ],
+        ..Default::default()
+    }
+}

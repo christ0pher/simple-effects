@@ -1,0 +1,385 @@
+EffectDef(
+    name: "snow",
+    description: "Snow over an area: small flakes sinking from a slab above the effect, swaying in slow turbulence and drifting with a gentle wind, a few large soft flakes among them, all settling on the ground, lying there for a few seconds and fading. The effect's +Y is up and its origin is on the ground; the air over 12 by 12 units around it is full of flakes, and with wind they also land further downwind. Wind blows along the effect's +X. It loops; a flake reaches the ground after about six seconds, and the effect starts with the air full and flakes already lying (a prewarm of 9 s; 0 starts with an empty sky). EffectInputs::intensity is how hard it snows, from flurries (0) to heavy snow (1). Both emitters are simulated on the GPU; the flakes are half lit by the scene's lights and half their own white. Controls: amount, wind, flake_size, ground.",
+    provenance: "original: made in the editor for EP2 (the weather pack), driven over its control server and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "flakes",
+            description: "The flakes: born in a slab 6.5 units up, 12 units deep and wider upwind (so the flakes that drift in fill the air over the origin), sinking at about 1.1 units a second with the air (field 0: its wind is their fall and the wind control's drift), stirred by slow curl noise (field 1), stopped by the ground (field 2: a plane without bounce and with full friction, so they stay where they land) and fading out there at the end of their 8.5 seconds. 90 a second in flurries to 2000 in heavy snow. Alpha-blended soft dots, simulated on the GPU.",
+            offset: Vec3(-1.3, 6.5, 0.0),
+            orientation: Vec3(-90.0, 0.0, 0.0),
+            field_space: Effect,
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(7.3, 6.0, 0.6),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 90.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 550.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 60000,
+            lifetime: Const(8.5),
+            lifetime_jitter: 0.08,
+            speed: Const(1.1),
+            speed_jitter: 0.3,
+            response_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.034,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: 0.034,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.95, 0.97, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.05,
+                        value: Vec4(0.95, 0.97, 1.0, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.78,
+                        value: Vec4(0.95, 0.97, 1.0, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.95, 0.97, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-1.0, 1.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.5, -1.1, 0.0),
+                    rate: Const(1.6),
+                ),
+                Noise(
+                    strength: Const(0.9),
+                    frequency: 0.45,
+                    scroll: Vec3(0.04, 0.0, 0.03),
+                    seed: 11,
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.012, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    friction: 1.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                lit: 0.5,
+                rounded: 0.8,
+                near_fade: NearFade(
+                    start: 10.0,
+                    length: 20.0,
+                ),
+            ),
+        ),
+        EmitterDef(
+            name: "big_flakes",
+            description: "A few large, soft flakes among the small ones: clumps that sink a little faster and sway wider (stronger, slower noise), settle on the ground like the others and fade. Like the small ones they fade out within about a unit of the camera (the near fade), so none fills the view. Simulated on the GPU.",
+            offset: Vec3(-1.1, 6.5, 0.0),
+            orientation: Vec3(-90.0, 0.0, 0.0),
+            field_space: Effect,
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(7.1, 6.0, 0.6),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 4.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 34.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 130.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(8.0),
+            lifetime_jitter: 0.08,
+            speed: Const(1.3),
+            speed_jitter: 0.3,
+            response_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.055,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: 0.055,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.95, 0.97, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.05,
+                        value: Vec4(0.95, 0.97, 1.0, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.78,
+                        value: Vec4(0.95, 0.97, 1.0, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.95, 0.97, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-1.0, 1.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.5, -1.3, 0.0),
+                    rate: Const(1.4),
+                ),
+                Noise(
+                    strength: Const(1.5),
+                    frequency: 0.3,
+                    scroll: Vec3(0.03, 0.0, 0.05),
+                    seed: 23,
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.02, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    friction: 1.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                lit: 0.5,
+                rounded: 0.8,
+                near_fade: NearFade(
+                    start: 8.0,
+                    length: 16.0,
+                ),
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 9.0,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How much snow falls at any intensity: the small and the large flakes' rate (flakes.quick.density, big_flakes.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flakes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "big_flakes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "wind",
+            title: "Wind",
+            description: "The wind along the effect's +X that the flakes drift with: the air fields' sideways wind (flakes.fields[0].wind.x, big_flakes.fields[0].wind.x). So that the air over the ground around the origin stays full of flakes at every height, the slabs they are born in reach further upwind (flakes.shape.half_extents.x and flakes.offset.x, the same of big_flakes) and the rates grow with the slabs (flakes.quick.density, big_flakes.quick.density); the snow then also lands further downwind. Turn the effect about its Y for another direction.",
+            unit: "units/s",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 0.5,
+                value: 0.5,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flakes.fields[0].wind.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flakes.shape.half_extents.x",
+                    mode: Set,
+                    scale: 2.6,
+                    offset: 6.0,
+                ),
+                ControlTarget(
+                    path: "flakes.offset.x",
+                    mode: Set,
+                    scale: -2.6,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flakes.quick.density",
+                    mode: Multiply,
+                    scale: 0.356,
+                    offset: 0.822,
+                ),
+                ControlTarget(
+                    path: "big_flakes.fields[0].wind.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "big_flakes.shape.half_extents.x",
+                    mode: Set,
+                    scale: 2.2,
+                    offset: 6.0,
+                ),
+                ControlTarget(
+                    path: "big_flakes.offset.x",
+                    mode: Set,
+                    scale: -2.2,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "big_flakes.quick.density",
+                    mode: Multiply,
+                    scale: 0.31,
+                    offset: 0.845,
+                ),
+            ],
+        ),
+        Control(
+            name: "flake_size",
+            title: "Flake size",
+            description: "The size of every flake, small and large (flakes.quick.size, big_flakes.quick.size): small for dry powder in the cold, large for wet clumps near freezing.",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flakes.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "big_flakes.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "ground",
+            title: "Ground",
+            description: "The ground's height relative to the effect's origin, for an effect that rides on the camera or a player: the planes the flakes settle on (flakes.fields[2].point.y, big_flakes.fields[2].point.y). Lower ground is reached later, so the flakes lie there for a shorter time; below about −2 many fade out before they land.",
+            unit: "units",
+            kind: Slider(
+                min: -2.0,
+                max: 2.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flakes.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.012,
+                ),
+                ControlTarget(
+                    path: "big_flakes.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.02,
+                ),
+            ],
+        ),
+    ],
+)

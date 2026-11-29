@@ -1,0 +1,82 @@
+# The project's pages (spec docs/spec.md SFX-203, SFX-251, SFX-252): the site as committed
+# (site/: the front page, a page per preset, stills and clips by scripts/gallery.sh, pages by
+# scripts/gallery-page.py), the guide (docs/guide, an mdBook) under guide/ and the API docs of
+# the three crates under api/. The site is built on
+# every push to main; it is deployed only while the repository is public (GitHub Pages of a
+# private repository needs a paid plan). Settings → Pages → Source: "GitHub Actions".
+# main holds releases only (SFX-253), so the site shows the released library, not develop.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time: a running one finishes; of those that wait, the newest is kept.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  build:
+    name: build the site
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bevy's system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+      # The guide first (it is quick): mdBook at the version devenv gives (the justfile's
+      # mdbook_version). mdBook only logs a broken include and exits 0, so a WARN or ERROR
+      # line fails the step, as mdBook's own failure does (pipefail).
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: mdbook@0.5.4
+      - name: The guide
+        run: |
+          set -eo pipefail
+          mdbook build docs/guide 2>&1 | tee guide.log
+          if grep -Eq 'WARN|ERROR' guide.log; then exit 1; fi
+      # No build cache here: this job's output is published, and a run on main may restore a
+      # cache that a run on the default branch, develop, wrote. The site is built at
+      # releases, so the time does not matter.
+      - run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - name: The site's files
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          cp -r target/guide _site/guide
+          cp -r target/doc _site/api
+          cp _site/api-index.html _site/api/index.html
+          rm _site/api-index.html
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    name: deploy
+    needs: build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    # More than the workflow's read-only token, each with its reason on its line (SFX-201).
+    permissions:
+      pages: write # publishing the site
+      id-token: write # the deployment proves to Pages which workflow it comes from
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

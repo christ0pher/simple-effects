@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>aurora · simple-effects</title>
+  <meta name="description" content="An aurora: two curtains of light hanging in the sky, each a faint band with thin vertical rays that are brightest along their lower edge and fade upward, green below and violet above.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#aurora">All presets</a>
+    <a rel="next" href="buff_aura.html"><code>buff_aura</code> →</a>
+  </nav>
+  <header>
+    <h1><code>aurora</code></h1>
+    <p>Loops, and starts full: as if it had already played 10 s.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/aurora.webp" alt="An aurora" width="960" height="540">
+  </figure>
+  <p class="description">An aurora: two curtains of light hanging in the sky, each a faint band with thin vertical rays that are brightest along their lower edge and fade upward, green below and violet above. The curtains fold and wander slowly, bands of brightness travel along them, and their colours shift along their length and over time. The effect's +Y is up and its origin is on the ground under the near curtain, which hangs 8 units up and runs about 30 units along the effect's Z, from 13 units on the origin's -Z side to 17 on its +Z side; the far one hangs 3 higher and 4 units further along +X. Look at them from the effect's -X side, from 15 units or more; turn and scale the entity for another direction and a larger sky. It loops and starts with both curtains fully hung (a prewarm of 10 s, the longest there is; 0 lets them grow out from their left ends). Additive and unlit: it shows against a dark sky. A soft light of the aurora's colour falls on the ground under it. EffectInputs::intensity is the aurora's activity, from a pale glow with faint rays (0) to bright rays (1): the rays' brightness and the light. Controls: brightness, hue, rays, ray_length, folds, height.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of aurora">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>brightness</code></td><td>slider</td><td>0 to 4 ×</td><td>1</td><td>How bright the whole aurora is: every emitter's colour (effect.quick.brightness) and the light it casts on the ground (effect.quick.light). Fit it to the sky behind it: it is additive and shows only against a dark sky.</td></tr>
+        <tr><td><code>hue</code></td><td>slider</td><td>-180 to 180 °</td><td>0</td><td>Turns every colour of the aurora around the colour wheel, in degrees (effect.quick.hue): 0 is green under a violet fringe with a teal curtain behind; 150 is rose under a yellow fringe.</td></tr>
+        <tr><td><code>rays</code></td><td>slider</td><td>0.25 to 3 ×</td><td>1</td><td>How many rays hang in the curtains: divides the time between two rays a particle of a curtain leaves (rays_green.trigger.interval, rays_violet.trigger.interval, rays_far.trigger.interval). Below 1 a sparse curtain of single rays, above 1 a dense one; the cost follows (the rays are simulated on the CPU).</td></tr>
+        <tr><td><code>ray_length</code></td><td>slider</td><td>0.4 to 2.5 ×</td><td>1</td><td>How tall the rays are: the stretch of their quads along their fall (rays_green.facing.stretch, rays_violet.facing.stretch, rays_far.facing.stretch).</td></tr>
+        <tr><td><code>folds</code></td><td>slider</td><td>0 to 2.5 ×</td><td>1</td><td>How strongly the curtains fold and wander: the strength of the noise that bends their paths (curtain.fields[1].strength, far_curtain.fields[1].strength). 0 is two straight bands.</td></tr>
+        <tr><td><code>height</code></td><td>slider</td><td>3 to 40 units</td><td>8</td><td>How high the curtains hang over the effect's origin, in units: the near curtain's path (curtain.offset.y) and the far one's 3 above it (far_curtain.offset.y); the light is not moved.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns aurora"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_aurora(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("aurora"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .slider("brightness", 1.0)
+            .slider("hue", 0.0)
+            .slider("rays", 1.0)
+            .slider("ray_length", 1.0)
+            .slider("folds", 1.0)
+            .slider("height", 8.0),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>2158 <span>of 12416 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>5</dd></div>
+    <div><dt>Lights</dt><dd>1</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 6 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#aurora">All presets</a>
+    <a rel="next" href="buff_aura.html"><code>buff_aura</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

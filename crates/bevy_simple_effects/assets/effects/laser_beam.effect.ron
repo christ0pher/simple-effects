@@ -1,0 +1,264 @@
+EffectDef(
+    name: "laser_beam",
+    description: "Laser bolts: intensity is the trigger (0 holds fire, 1 fires 6 shots/s). Each bolt is a long, thin additive streak along -Z with a white-hot head, a soft coloured glow and a tail fading behind, growing out of the muzzle; a flash at the gun per shot; a light travels with each bolt. Test preset: an original effect inspired by Freelancer's laser munition effects; no retail data copied.",
+    provenance: "original (SE1b), inspired by Freelancer's laser munition effects (a long, thin additive streak with a white-hot head, a coloured glow and a tail fading behind it, growing out of the muzzle, with a flash at the gun); no retail data copied: every number is tuned by eye.",
+    emitters: [
+        EmitterDef(
+            name: "bolt",
+            description: "The bolts: one per shot (the rate is shots per second), flying straight along -Z. Each is a quad stretched along its velocity: width = size, length = size × (1 + stretch × speed). Its shader draws a narrow HDR core whitening toward the head, a soft glow in the colour around it, and a tail fading behind (the beam look's numbers, bolt.look.*).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.0,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 6.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.0,
+            speed: Const(70.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 1.0,
+            size: Const(0.45),
+            color: Const(Vec4(0.5, 1.6, 6.0, 1.0)),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [
+                CustomChannel(
+                    name: "beam",
+                    value: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(1.0, 0.12, 0.0, 0.0),
+                                interp: EaseOut,
+                            ),
+                            Key(
+                                t: 0.12,
+                                value: Vec4(1.0, 1.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.85,
+                                value: Vec4(1.0, 1.0, 0.0, 0.0),
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 1.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    description: "beam.x is the bolt's brightness (1, fading to 0 over the last part of its life); beam.y the share of the quad's length the tail has grown to (from the head back), so a new bolt grows out of the muzzle. z, w unused. The beam look reads both.",
+                ),
+            ],
+            appearance: Appearance(
+                look: "beam",
+                params: {
+                    "core_width": 0.2,
+                    "glow": 0.5,
+                    "tail": 1.8,
+                    "white": 0.8,
+                },
+                facing: Velocity(
+                    stretch: 0.13,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "flare",
+            description: "A short flash at the muzzle per shot (the same rate as the bolts: keep the two rate curves equal).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 6.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 8,
+            lifetime: Const(0.06),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 1.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.9,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.35,
+                        interp: EaseOut,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.5, 4.5, 9.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.8, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(1.0, 1.0, 1.0)),
+            intensity: Const(140000.0),
+            range: Const(6.0),
+            count: 4,
+            spread: PerParticle(
+                emitter: 0,
+                every: 1,
+                radius_scale: 0.2,
+            ),
+            radius: Const(0.05),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "color",
+            title: "Laser colour",
+            description: "Recolours the bolts, the muzzle flash and the travelling lights (which follow the bolts), keeping each colour's peak and alpha. It sets the bolt's and flare's colour modifiers (bolt.quick.color, flare.quick.color); the Whole effect colour applies over it. At the default (the laser's own blue) the laser keeps its colours.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.3, 0.6, 1.0),
+                value: Vec3(0.3, 0.6, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bolt.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flare.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "length",
+            title: "Bolt length",
+            description: "How long each bolt is drawn: multiplies the bolt's velocity stretch (bolt.facing.stretch), so the streak grows without changing its speed.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bolt.facing.stretch",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "width",
+            title: "Bolt width",
+            description: "How thick each bolt is: multiplies the bolt's size (its quad's width; the length grows with it, as length = size × (1 + stretch × speed)).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bolt.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "fire_rate",
+            title: "Fire rate",
+            description: "Shots per second at full trigger: the bolts' and the muzzle flashes' density, so both stay one per shot.",
+            unit: "shots/s",
+            kind: Slider(
+                min: 1.0,
+                max: 20.0,
+                default: 6.0,
+                value: 6.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bolt.quick.density",
+                    mode: Multiply,
+                    scale: 0.16666667,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flare.quick.density",
+                    mode: Multiply,
+                    scale: 0.16666667,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

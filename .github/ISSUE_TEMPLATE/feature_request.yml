@@ -1,0 +1,44 @@
+# A feature request, as a GitHub issue form (spec docs/spec.md SFX-253).
+name: Feature request
+description: Something the library, the editor or its command line cannot do yet
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        What is planned, and the open items of what is done, are in `docs/STATUS.md`:
+        https://github.com/christ0pher/simple-effects/blob/develop/docs/STATUS.md
+  - type: textarea
+    id: use-case
+    attributes:
+      label: The use case
+      description: >-
+        The effect you want to make, or the situation in your game, and what stops you today.
+        A picture or a clip of your own that shows the kind of effect helps.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: How it could look to someone who uses it, if you have an idea.
+  - type: dropdown
+    id: data
+    attributes:
+      label: Is it data in the effect definition?
+      description: >-
+        Effects are data first: what an author tunes is a field of `EffectDef`, written in the
+        effect file, with a default that keeps existing files as they are.
+      options:
+        - "Yes: a new field or value of EffectDef (a shape, a field, a look, a property)"
+        - "No: the Bevy adapter (how effects are spawned, loaded or drawn)"
+        - "No: the editor or its command line"
+        - "No: the guide, the site or other documentation"
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead
+      description: A way around it that you use now, or other ways you thought of.

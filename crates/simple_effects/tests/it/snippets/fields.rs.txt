@@ -1,0 +1,247 @@
+/// `se2`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "se2".into(),
+        description: String::new(),
+        emitters: vec![
+            EmitterDef {
+                name: "shell".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Sphere { radius: 2.0, surface: false, inner_radius: 1.0, sampling: Sampling::Linear },
+                rate: Prop::Const(20.0),
+                per_distance: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 1.0, Interp::Linear),
+                        Key::with(1.0, 4.0, Interp::Linear),
+                    ]),
+                },
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                speed_range: (2.0, 12.0),
+                size: Prop::Curve {
+                    input: Input::Speed,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 1.0, Interp::Linear),
+                        Key::with(1.0, 2.0, Interp::Linear),
+                    ]),
+                },
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::Air {
+                        wind: Vec3::new(1.0, 0.0, 0.0),
+                        rate: Prop::Const(2.0),
+                    },
+                    Field::Radial {
+                        center: Vec3::new(0.0, 1.0, 0.0),
+                        strength: Prop::Const(-3.0),
+                        radius: 4.0,
+                        falloff: Curve::new(vec![
+                            Key::with(0.0, 1.0, Interp::Linear),
+                            Key::with(1.0, 0.001, Interp::Linear),
+                        ]),
+                        approach: 1.2,
+                        bounds: Bounds::Sphere { center: Vec3::new(0.0, 0.0, 0.0), radius: 6.0 },
+                    },
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "cone".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Cone { half_angle: 0.5, radius: 0.0, inner_angle: 0.1, min_distance: 0.5, max_distance: 1.0, sampling: Sampling::Linear },
+                rate: Prop::Const(20.0),
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::Vortex {
+                        center: Vec3::new(0.0, 0.0, 0.0),
+                        axis: Vec3::new(0.0, 1.0, 0.0),
+                        strength: Prop::Const(4.0),
+                        pull: Prop::Curve {
+                            input: Input::NodeAge,
+                            curve: Curve::new(vec![
+                                Key::with(0.0, 0.0, Interp::Linear),
+                                Key::with(2.0, 1.0, Interp::Linear),
+                            ]),
+                        },
+                        radius: 3.0,
+                        falloff: Curve::new(vec![
+                            Key::with(0.0, 1.0, Interp::Linear),
+                            Key::with(1.0, 0.0, Interp::Linear),
+                        ]),
+                        bounds: Bounds::Box { center: Vec3::new(0.0, 0.0, 0.0), half_extents: Vec3::new(4.0, 4.0, 4.0) },
+                    },
+                    Field::Noise {
+                        strength: Prop::Const(2.0),
+                        frequency: 0.7,
+                        scroll: Vec3::new(0.0, 0.3, 0.0),
+                        seed: 5,
+                        bounds: Bounds::Everywhere,
+                    },
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "box".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Box { half_extents: Vec3::new(1.0, 2.0, 3.0), surface: true, aim: Aim::Outward },
+                rate: Prop::Const(20.0),
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::Jitter {
+                        strength: Prop::Const(1.5),
+                        rate: Prop::Const(3.0),
+                    },
+                    Field::Plane { point: Vec3::new(0.0, -1.0, 0.0), normal: Vec3::new(0.0, 1.0, 0.0), restitution: 0.6, friction: 0.2, kill: false },
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "ring".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Disc { radius: 2.0, inner_radius: 1.5, aim: Aim::Cone { min_angle: 0.2, max_angle: 0.4, sampling: Sampling::Linear } },
+                rate: Prop::Const(20.0),
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::Kill { bounds: Bounds::Sphere { center: Vec3::new(0.0, 0.0, 0.0), radius: 8.0 }, inside: false },
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "line".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Line { start: Vec3::new(0.0, 0.0, 0.0), end: Vec3::new(0.0, 0.0, -3.0), aim: Aim::Cone { min_angle: 0.0, max_angle: 3.1415927, sampling: Sampling::Uniform } },
+                rate: Prop::Const(20.0),
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "mesh".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Mesh {
+                    mesh: "models/hull.glb#Mesh0/Primitive0".into(),
+                    surface: MeshSurface::new(vec![
+                        [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)],
+                    ]),
+                    aim: Aim::Outward,
+                },
+                rate: Prop::Const(20.0),
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: Vec::new(),
+        light_budget: 32,
+        ..Default::default()
+    }
+}

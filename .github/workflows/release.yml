@@ -1,0 +1,157 @@
+# A release (spec docs/spec.md SFX-258; the checklist is docs/RELEASING.md): a pushed tag
+# `vX.Y.Z` is checked (its commit is on main, it is the workspace's version, the changelog has
+# that version), the three crates are published to crates.io in the order they depend on each
+# other, and a GitHub release is made from the changelog's section.
+#
+# No token is stored anywhere: crates.io's trusted publishing exchanges this workflow's
+# identity (the repository, this file's name, the environment `release`) for a token that
+# lives half an hour. Trusted publishing needs a crate that exists, so the first version of
+# each crate is published by hand (RELEASING.md); a version that is on crates.io already is
+# left alone here, which is also what makes a failed run safe to run again.
+# No cache is restored in this workflow: what is published is built from the tag alone.
+# The job that holds the identity compiles nothing: a build script or a procedural macro of
+# a dependency runs in `package`, which has neither the identity nor the environment;
+# `publish` only reads the index, asks for the token and uploads.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# A group for each tag: a release is never cancelled and never waits for another tag's (in
+# one group for all, a third run would cancel the second while that one waits; GitHub's
+# `queue: max` would keep them all, but the pinned actionlint does not know that key yet).
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  verify:
+    name: the tag is a release of main
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every branch's history: the tag's commit is looked for on main.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tag's commit is on main, its name is the version, the changelog has it
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::the tag's commit is not on main"
+            exit 1
+          fi
+          workspace=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [ "$workspace" != "$version" ]; then
+            echo "::error::the tag and the workspace's version in Cargo.toml differ"
+            exit 1
+          fi
+          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for this version"
+            exit 1
+          fi
+
+  # Every crate built from its package, as crates.io gets it, before any is uploaded. This
+  # job compiles the dependencies, so it has the workflow's read-only token and nothing else.
+  package:
+    name: every crate builds from its package
+    needs: verify
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bevy's system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+      - run: cargo package --workspace --locked
+
+  # Nothing is compiled here: `cargo publish --no-verify` makes the packages again from the
+  # same commit and uploads them.
+  publish:
+    name: publish to crates.io
+    needs: package
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    # The maintainer approves the run before this job starts; only tags `v*` may use the
+    # environment (scripts/github-settings.sh).
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # crates.io exchanges this job's identity for a short-lived token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # crates.io's index, the file cargo itself reads: a crate's file has a line per version.
+      # Any answer but "here it is" and "no such crate" stops the release.
+      - name: The crates whose version is not on crates.io yet
+        id: todo
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          todo=""
+          for crate in simple_effects bevy_simple_effects simple_effects_editor; do
+            path="$(printf '%s' "$crate" | cut -c1-2)/$(printf '%s' "$crate" | cut -c3-4)/$crate"
+            status=$(curl -sS -o index.txt -w '%{http_code}' "https://index.crates.io/$path")
+            if [ "$status" = 200 ] && grep -qF "\"vers\":\"$version\"" index.txt; then
+              echo "$crate $version is on crates.io already"
+            elif [ "$status" = 200 ] || [ "$status" = 404 ]; then
+              todo="$todo $crate"
+            else
+              echo "::error::index.crates.io answered $status for $crate"
+              exit 1
+            fi
+          done
+          rm -f index.txt
+          echo "crates=${todo# }" >> "$GITHUB_OUTPUT"
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+        if: steps.todo.outputs.crates != ''
+      # In the order of their dependencies; cargo waits for each to be in the index before it
+      # returns. `--no-verify`: the job before this one built them.
+      - name: Publish, the core first
+        if: steps.todo.outputs.crates != ''
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          CRATES: ${{ steps.todo.outputs.crates }}
+        run: |
+          for crate in $CRATES; do
+            cargo publish -p "$crate" --locked --no-verify
+          done
+
+  github-release:
+    name: the GitHub release
+    needs: publish
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # creating the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The release, with the changelog's section as its notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v head="## [$version]" 'index($0, head) == 1 { on = 1; next } on && /^## \[/ { exit } on { print }' CHANGELOG.md > notes.md
+          if ! [ -s notes.md ]; then
+            echo "::error::CHANGELOG.md has nothing under this version"
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "the release $GITHUB_REF_NAME exists already"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+          fi

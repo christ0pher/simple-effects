@@ -1,0 +1,148 @@
+/// `lit`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "lit".into(),
+        description: String::new(),
+        emitters: vec![
+            EmitterDef {
+                name: "e".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::cone(0.2, 0.1),
+                rate: Prop::Const(400.0),
+                bursts: Vec::new(),
+                capacity: 256,
+                lifetime: Prop::Const(0.5),
+                lifetime_jitter: 0.2,
+                speed: Prop::Const(4.0),
+                speed_jitter: 0.1,
+                inherit_velocity: 0.0,
+                size: Prop::Const(0.5),
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(0.0, 0.0, 4.0, 1.0), Interp::Linear),
+                        Key::with(1.0, Vec4::new(2.0, 1.0, 0.0, 0.2), Interp::Linear),
+                    ]),
+                },
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: vec![
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 1.0, 1.0)),
+                intensity: Prop::Const(10000.0),
+                range: Prop::Const(3.0),
+                count: 1,
+                spread: LightSpread::Point,
+                radius: Prop::Const(0.0),
+                smoothing: 0.0,
+            },
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 1.0, 1.0)),
+                intensity: Prop::Const(10000.0),
+                range: Prop::Const(3.0),
+                count: 3,
+                spread: LightSpread::Axis {
+                    length: Prop::Const(2.0),
+                },
+                radius: Prop::Const(0.0),
+                smoothing: 0.0,
+            },
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 1.0, 1.0)),
+                intensity: Prop::Const(10000.0),
+                range: Prop::Const(3.0),
+                count: 2,
+                spread: LightSpread::Particles { emitter: 0 },
+                radius: Prop::Const(0.0),
+                smoothing: 0.0,
+            },
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 1.0, 1.0)),
+                intensity: Prop::Const(10000.0),
+                range: Prop::Const(3.0),
+                count: 3,
+                spread: LightSpread::Emitter {
+                    emitter: 0,
+                    shape: LightShape::Cone,
+                    softness: Prop::Const(0.2),
+                    falloff: Prop::Const(0.1),
+                    reach: true,
+                },
+                radius: Prop::Const(0.0),
+                smoothing: 0.0,
+            },
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 1.0, 1.0)),
+                intensity: Prop::Const(10000.0),
+                range: Prop::Const(3.0),
+                count: 3,
+                spread: LightSpread::Emitter {
+                    emitter: 0,
+                    shape: LightShape::Tube,
+                    softness: Prop::Const(0.2),
+                    falloff: Prop::Const(0.1),
+                    reach: true,
+                },
+                radius: Prop::Const(0.0),
+                smoothing: 0.0,
+            },
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 1.0, 1.0)),
+                intensity: Prop::Const(10000.0),
+                range: Prop::Const(3.0),
+                count: 4,
+                spread: LightSpread::Bins {
+                    emitter: 0,
+                    binning: Binning::EqualLength,
+                    weight: BinWeight::Sum,
+                    radius_scale: 1.0,
+                },
+                radius: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.1, Interp::Linear),
+                        Key::with(1.0, 0.4, Interp::Linear),
+                    ]),
+                },
+                smoothing: 0.08,
+            },
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 1.0, 1.0)),
+                intensity: Prop::Const(10000.0),
+                range: Prop::Const(3.0),
+                count: 5,
+                spread: LightSpread::PerParticle {
+                    emitter: 0,
+                    every: 3,
+                    radius_scale: 0.25,
+                },
+                radius: Prop::Const(0.0),
+                smoothing: 0.0,
+            },
+        ],
+        light_budget: 40,
+        ..Default::default()
+    }
+}

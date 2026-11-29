@@ -1,0 +1,425 @@
+EffectDef(
+    name: "storm_cloud",
+    description: "A thunderstorm cloud hanging in the air: dense, nearly opaque puffs billowing upwards, dark and blue-grey underneath and lit pale at their tops, a darker underbelly drifting below them, lightning flickering inside, lighting the puffs from within (they are lit particles) and the scene around, and rain falling from its base. The puffs are alpha-blended and drawn back to front (sort), so the near ones cover the far ones wherever the camera is. The effect's +Y is up, its origin the ground below the cloud (the cloud hangs about 3.5 to 5 units up). EffectInputs::intensity is how hard it rains (0..1). Controls: size, rain, lightning.",
+    provenance: "original: made for SE5 (back-to-front sorting) to show alpha-blended particles layering by depth on the CPU and the GPU; tuned by eye, no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "tops",
+            description: "The cloud's body: large, nearly opaque puffs forming low and dark, billowing up and turning pale as they rise, then thinning out. Simulated on the GPU and drawn back to front, so the puffs nearer the camera cover the ones behind them.",
+            offset: Vec3(0.0, 4.2, 0.0),
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(3.2, 0.3, 1.8),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 3.1415927,
+                ),
+            ),
+            rate: Const(34.0),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(8.0),
+            lifetime_jitter: 0.25,
+            speed: Const(0.08),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.9,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: 1.9,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.015, 0.017, 0.025, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.02, 0.022, 0.032, 0.95),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.45,
+                        value: Vec4(0.07, 0.075, 0.1, 0.95),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: Vec4(0.32, 0.34, 0.4, 0.85),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.42, 0.48, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.08, 0.08),
+            fields: [
+                Air(
+                    wind: Vec3(0.15, 0.1, 0.0),
+                    rate: Const(0.6),
+                ),
+                Noise(
+                    strength: Const(0.25),
+                    frequency: 0.35,
+                    scroll: Vec3(0.0, 0.1, 0.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                lit: 0.8,
+                rounded: 0.6,
+                self_shadow: Some(SelfShadow(
+                    density: 0.5,
+                    light: Direction(Vec3(0.0, 1.0, 0.0)),
+                    cells: 32,
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "underbelly",
+            description: "The dark base of the cloud: wide, slate-grey puffs drifting slowly sideways under the body, never rising. Simulated on the CPU and drawn back to front.",
+            offset: Vec3(0.0, 3.6, 0.0),
+            shape: Box(
+                half_extents: Vec3(3.2, 0.12, 1.9),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 3.1415927,
+                ),
+            ),
+            rate: Const(16.0),
+            bursts: [],
+            capacity: 160,
+            lifetime: Const(7.0),
+            lifetime_jitter: 0.2,
+            speed: Const(0.05),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.6,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.008, 0.009, 0.013, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.01, 0.011, 0.016, 0.95),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.75,
+                        value: Vec4(0.016, 0.018, 0.024, 0.95),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.02, 0.022, 0.03, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.05, 0.05),
+            fields: [
+                Air(
+                    wind: Vec3(0.18, 0.0, 0.05),
+                    rate: Const(0.5),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                lit: 0.8,
+                rounded: 0.6,
+                self_shadow: Some(SelfShadow(
+                    density: 0.5,
+                    light: Direction(Vec3(0.0, 1.0, 0.0)),
+                    cells: 32,
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "lightning",
+            description: "Lightning inside the cloud: short blue-white flashes at irregular times, a few at once, glowing through the puffs (added on top) and lighting the scene through the effect's lights.",
+            offset: Vec3(0.0, 4.0, 0.0),
+            shape: Box(
+                half_extents: Vec3(2.4, 0.4, 1.2),
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.4,
+                    count: 2,
+                    repeat: Some(1.6),
+                    repeat_jitter: 0.9,
+                    count_jitter: 0.5,
+                ),
+            ],
+            capacity: 16,
+            lifetime: Const(0.22),
+            lifetime_jitter: 0.4,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.2,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.4, 2.6, 3.4, 1.0),
+                        interp: Step,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.6, 0.65, 0.9, 1.0),
+                        interp: Step,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(2.0, 2.2, 3.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.0, 0.0, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "rain",
+            description: "Rain: thin, faint streaks falling from the cloud's base, quickly reaching their falling speed and stretched along it. Simulated on the GPU.",
+            offset: Vec3(0.0, 3.4, 0.0),
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(2.8, 0.05, 1.6),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 60.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 420.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.25,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            motion: Closed,
+            size: Const(0.02),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.5, 0.58, 0.7, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.5, 0.58, 0.7, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.45, 0.52, 0.65, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -16.0, 0.0)),
+                LinearDrag(2.2),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 2.5,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.75, 0.82, 1.0)),
+            intensity: Const(2500000.0),
+            range: Const(20.0),
+            count: 2,
+            spread: PerParticle(
+                emitter: 2,
+                every: 1,
+                radius_scale: 0.2,
+            ),
+            radius: Const(0.5),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The storm's scale: every emitter's size (tops, underbelly, lightning, rain quick.size).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "tops.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "underbelly.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lightning.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rain.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "rain",
+            title: "Rain",
+            description: "How hard it rains: rain.quick.density.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rain.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "lightning",
+            title: "Lightning",
+            description: "How often lightning flashes: lightning.quick.density (the flashes per burst).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "lightning.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

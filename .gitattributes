@@ -1,0 +1,6 @@
+# Text files with LF everywhere (Windows runners check out with CRLF otherwise; tests read
+# the workflows and effect files as text).
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.mp4 binary

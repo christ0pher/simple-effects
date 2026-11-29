@@ -1,0 +1,736 @@
+EffectDef(
+    name: "missile_trail",
+    description: "A missile's drive: a blue jet at the nozzle (a glowing core, a diffuse flickering flame cone that is white-hot near the nozzle, a soft glow and a halo of tiny bloomy sparks, all drawn together toward the cone's tip) and grey smoke left behind as the emitter moves, as dense however fast it flies (emission by distance), drifting, slowed by the air and rising, stirred by curl-noise turbulence as it ages. Intensity 0..1 is the throttle. Move the emitter (the editor's motion, M) to see the trail. Test preset: an original effect, no external data.",
+    provenance: "original (SE2e), made live in the editor from smoke_trail: the jet's flames and bloom added, inspired by rocket and jet exhaust; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "smoke",
+            description: "The smoke: puffs from a small ball, three per unit at idle up to ten per unit at full throttle along the emitter's path (plus a few per second when it stands still), growing from 0.2 to 1.6 units and fading over about 3 s; alpha-blended. Field 0 is the turbulence (curl noise, growing with the smoke's age), field 1 the air (drag toward a slow upward wind).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.03,
+                radius: 0.03,
+            ),
+            rate: Const(90.0),
+            per_distance: Const(10.0),
+            bursts: [],
+            capacity: 2048,
+            lifetime: Const(2.6),
+            lifetime_jitter: 0.1,
+            speed: Const(3.0),
+            speed_jitter: 0.05,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.08,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.62, 0.6, 0.58, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.36,
+                        value: Vec4(0.72, 0.72, 0.75, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.48,
+                        value: Vec4(0.72, 0.72, 0.76, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.75,
+                        value: Vec4(0.6, 0.6, 0.64, 0.35),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.45, 0.46, 0.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [
+                Noise(
+                    strength: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 0.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 0.03,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    frequency: 0.55,
+                    scroll: Vec3(0.0, 0.2, 0.0),
+                ),
+                Air(
+                    wind: Vec3(0.0, 0.0, 0.0),
+                    rate: Const(0.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+            ),
+        ),
+        EmitterDef(
+            name: "exhaust",
+            description: "The hot exhaust at the nozzle: short-lived blue glow along the emitter's -Z, more with the throttle and along its path, slowed quickly by the air (field 0); additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.16,
+            ),
+            rate: Const(1400.0),
+            per_distance: Const(6.0),
+            bursts: [],
+            capacity: 2048,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.2,
+            speed: Const(7.0),
+            speed_jitter: 0.15,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.05,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.015,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.6, 2.4, 5.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.25, 0.7, 3.2, 0.85),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.03, 0.1, 0.8, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, -3.0),
+                    strength: Const(-2.6),
+                    radius: 100.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 25.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "width": 10.0,
+                },
+                facing: Velocity(
+                    stretch: 0.04,
+                ),
+                blend: Add,
+            ),
+            quick: Quick(
+                brightness: 2.2,
+                size: 0.9,
+            ),
+        ),
+        EmitterDef(
+            name: "flames",
+            description: "The diffuse inner flame: large soft flickering blue flame particles that fill the jet's cone and converge with it (field 0), white-hot when young (heat); additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.13,
+            ),
+            rate: Const(240.0),
+            per_distance: Const(2.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(0.75),
+            lifetime_jitter: 0.25,
+            speed: Const(5.5),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.16,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: 0.24,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.9, 1.5, 4.0, 0.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: Vec4(0.8, 1.4, 4.0, 0.5),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.55,
+                        value: Vec4(0.2, 0.5, 2.6, 0.3),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.02, 0.06, 0.6, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.28),
+            spin: (-2.0, 2.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, -3.0),
+                    strength: Const(-2.0),
+                    radius: 100.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 25.0,
+                ),
+            ],
+            custom: [
+                CustomChannel(
+                    name: "heat",
+                    value: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.9, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    description: "heat.x from 0.9 at birth to 0: young flame particles are sharper with a whiter centre, old ones soft blue.",
+                ),
+            ],
+            appearance: Appearance(
+                look: "flame",
+                params: {
+                    "core": 3.0,
+                    "flicker": 0.35,
+                    "noise": 0.45,
+                    "white": 0.55,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+            quick: Quick(
+                brightness: 1.3,
+            ),
+        ),
+        EmitterDef(
+            name: "glow",
+            description: "A soft blue glow along the jet, a few large faint additive puffs that follow the same converging stream and blur the single sparks together.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.12,
+            ),
+            rate: Const(180.0),
+            per_distance: Const(6.0),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.2,
+            speed: Const(7.0),
+            speed_jitter: 0.1,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.42,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.12,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.25, 0.45, 1.4, 0.35),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.12, 0.3, 1.0, 0.25),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.02, 0.06, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, -3.0),
+                    strength: Const(-2.6),
+                    radius: 100.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 25.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+            quick: Quick(
+                brightness: 2.6,
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The glowing nozzle: soft, bright blue puffs at the emitter, stretched along the jet's direction (-Z), so the emitter itself glows into the cone.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.05,
+            ),
+            rate: Const(70.0),
+            per_distance: Const(6.0),
+            bursts: [],
+            capacity: 128,
+            lifetime: Const(0.35),
+            lifetime_jitter: 0.2,
+            speed: Const(1.4),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.2, 3.0, 6.0, 0.55),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.6, 1.2, 4.0, 0.35),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.05, 0.15, 1.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 1.2,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "bloom",
+            description: "The bloomy halo: many tiny soft blue sparks around the jet, from a wider disc, drawn loosely toward the cone's tip (field 0) and drifting on a little noise (field 1); additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.3,
+            ),
+            rate: Const(650.0),
+            per_distance: Const(4.0),
+            bursts: [],
+            capacity: 1024,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.45,
+            speed: Const(5.0),
+            speed_jitter: 0.35,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.012,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 1.2, 3.5, 0.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.6, 1.2, 3.5, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.05, 0.15, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, -3.4),
+                    strength: Const(-1.1),
+                    radius: 100.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 25.0,
+                ),
+                Noise(
+                    strength: Const(0.5),
+                    frequency: 2.5,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+            quick: Quick(
+                brightness: 2.0,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.35, 0.6, 1.0)),
+            intensity: Const(22000.0),
+            range: Const(6.0),
+            count: 3,
+            spread: Axis(
+                length: Const(2.6),
+            ),
+            radius: Const(0.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 8,
+    controls: [
+        Control(
+            name: "density",
+            title: "Density",
+            description: "How much smoke and exhaust: multiplies both emitters' rates and per-distance emission (smoke.quick.density, exhaust.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "exhaust.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "jet",
+            title: "Jet brightness",
+            description: "How bright the blue jet burns: multiplies the brightness of its core, flames, glow, exhaust and sparks (core, flames, glow, exhaust, bloom .quick.brightness).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flames.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "exhaust.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "bloom.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparks",
+            title: "Sparks",
+            description: "How many tiny bloomy sparks surround the jet: multiplies the halo's rate and per-distance emission (bloom.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "bloom.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "turbulence",
+            title: "Turbulence",
+            description: "How hard the curl noise stirs the smoke: multiplies its strength at birth and at death (smoke.fields[0].strength's keys).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.fields[0].strength.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "smoke.fields[0].strength.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "rise",
+            title: "Rise",
+            description: "How fast the smoke drifts up: multiplies the air's upward wind (smoke.fields[1].wind.y); below 0 it sinks.",
+            unit: "×",
+            kind: Slider(
+                min: -2.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.fields[1].wind.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "lifetime",
+            title: "Trail length",
+            description: "How long the smoke lingers, so how long the trail is: multiplies its lifetime (smoke.quick.lifetime).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "tint",
+            title: "Smoke colour",
+            description: "The smoke's colour, keeping each key's brightness and fade (smoke.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.5, 0.5, 0.5),
+                value: Vec3(0.5, 0.5, 0.5),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.quick.color",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

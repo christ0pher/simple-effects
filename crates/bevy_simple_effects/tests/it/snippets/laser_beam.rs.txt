@@ -1,0 +1,176 @@
+/// `laser_beam`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "laser_beam".into(),
+        description: "Laser bolts: intensity is the trigger (0 holds fire, 1 fires 6 shots/s). Each bolt is a long, thin additive streak along -Z with a white-hot head, a soft coloured glow and a tail fading behind, growing out of the muzzle; a flash at the gun per shot; a light travels with each bolt. Test preset: an original effect inspired by Freelancer's laser munition effects; no retail data copied.".into(),
+        provenance: "original (SE1b), inspired by Freelancer's laser munition effects (a long, thin additive streak with a white-hot head, a coloured glow and a tail fading behind it, growing out of the muzzle, with a flash at the gun); no retail data copied: every number is tuned by eye.".into(),
+        emitters: vec![
+            EmitterDef {
+                name: "bolt".into(),
+                description: "The bolts: one per shot (the rate is shots per second), flying straight along -Z. Each is a quad stretched along its velocity: width = size, length = size × (1 + stretch × speed). Its shader draws a narrow HDR core whitening toward the head, a soft glow in the colour around it, and a tail fading behind (the beam look's numbers, bolt.look.*).".into(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::cone(0.0, 0.0),
+                rate: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.0, Interp::Linear),
+                        Key::with(1.0, 6.0, Interp::Linear),
+                    ]),
+                },
+                bursts: Vec::new(),
+                capacity: 16,
+                lifetime: Prop::Const(0.6),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(70.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 1.0,
+                size: Prop::Const(0.45),
+                color: Prop::Const(Vec4::new(0.5, 1.6, 6.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: vec![
+                    CustomChannel {
+                        name: "beam".into(),
+                        value: Prop::Curve {
+                            input: Input::ParticleAgeNorm,
+                            curve: Curve::new(vec![
+                                Key::with(0.0, Vec4::new(1.0, 0.12, 0.0, 0.0), Interp::EaseOut),
+                                Key::with(0.12, Vec4::new(1.0, 1.0, 0.0, 0.0), Interp::Linear),
+                                Key::with(0.85, Vec4::new(1.0, 1.0, 0.0, 0.0), Interp::Smooth),
+                                Key::with(1.0, Vec4::new(0.0, 1.0, 0.0, 0.0), Interp::Linear),
+                            ]),
+                        },
+                        description: "beam.x is the bolt's brightness (1, fading to 0 over the last part of its life); beam.y the share of the quad's length the tail has grown to (from the head back), so a new bolt grows out of the muzzle. z, w unused. The beam look reads both.".into(),
+                    },
+                ],
+                appearance: Appearance {
+                    look: "beam".into(),
+                    params: [
+                        ("core_width", 0.2),
+                        ("glow", 0.5),
+                        ("tail", 1.8),
+                        ("white", 0.8),
+                    ]
+                    .into_iter()
+                    .map(|(k, v)| (k.to_string(), v))
+                    .collect(),
+                    facing: Facing::Velocity { stretch: 0.13 },
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "flare".into(),
+                description: "A short flash at the muzzle per shot (the same rate as the bolts: keep the two rate curves equal).".into(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.0, Interp::Linear),
+                        Key::with(1.0, 6.0, Interp::Linear),
+                    ]),
+                },
+                bursts: Vec::new(),
+                capacity: 8,
+                lifetime: Prop::Const(0.06),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(0.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 1.0,
+                size: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.9, Interp::EaseOut),
+                        Key::with(1.0, 0.35, Interp::EaseOut),
+                    ]),
+                },
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(2.5, 4.5, 9.0, 1.0), Interp::Linear),
+                        Key::with(1.0, Vec4::new(0.3, 0.8, 3.0, 0.0), Interp::Linear),
+                    ]),
+                },
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: vec![
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 1.0, 1.0)),
+                intensity: Prop::Const(140000.0),
+                range: Prop::Const(6.0),
+                count: 4,
+                spread: LightSpread::PerParticle {
+                    emitter: 0,
+                    every: 1,
+                    radius_scale: 0.2,
+                },
+                radius: Prop::Const(0.05),
+                smoothing: 0.0,
+            },
+        ],
+        light_budget: 32,
+        controls: vec![
+            Control {
+                name: "color".into(),
+                title: "Laser colour".into(),
+                description: "Recolours the bolts, the muzzle flash and the travelling lights (which follow the bolts), keeping each colour's peak and alpha. It sets the bolt's and flare's colour modifiers (bolt.quick.color, flare.quick.color); the Whole effect colour applies over it. At the default (the laser's own blue) the laser keeps its colours.".into(),
+                unit: String::new(),
+                kind: ControlKind::Color { default: Vec3::new(0.3, 0.6, 1.0), value: Vec3::new(0.3, 0.6, 1.0) },
+                targets: vec![
+                    ControlTarget { path: "bolt.quick.color".into(), mode: MapMode::Set, scale: 1.0, offset: 0.0 },
+                    ControlTarget { path: "flare.quick.color".into(), mode: MapMode::Set, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "length".into(),
+                title: "Bolt length".into(),
+                description: "How long each bolt is drawn: multiplies the bolt's velocity stretch (bolt.facing.stretch), so the streak grows without changing its speed.".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.25, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "bolt.facing.stretch".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "width".into(),
+                title: "Bolt width".into(),
+                description: "How thick each bolt is: multiplies the bolt's size (its quad's width; the length grows with it, as length = size × (1 + stretch × speed)).".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.25, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "bolt.quick.size".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "fire_rate".into(),
+                title: "Fire rate".into(),
+                description: "Shots per second at full trigger: the bolts' and the muzzle flashes' density, so both stay one per shot.".into(),
+                unit: "shots/s".into(),
+                kind: ControlKind::Slider { min: 1.0, max: 20.0, default: 6.0, value: 6.0 },
+                targets: vec![
+                    ControlTarget { path: "bolt.quick.density".into(), mode: MapMode::Multiply, scale: 0.16666667, offset: 0.0 },
+                    ControlTarget { path: "flare.quick.density".into(), mode: MapMode::Multiply, scale: 0.16666667, offset: 0.0 },
+                ],
+            },
+        ],
+        ..Default::default()
+    }
+}

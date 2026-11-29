@@ -1,0 +1,591 @@
+EffectDef(
+    name: "magic_projectile",
+    description: "A bolt of magic in flight, looping until it is despawned: the effect's origin is the orb and it travels along the effect's +Z. Move the entity yourself (the effect does not move it); the trail and the motes are left behind in the world along the path it took. A white-hot core in a soft halo with a slowly turning star glint (all three in the effect's own frame, so they ride on the entity), a bright ribbon and a wider faint one behind it (trails through the entity's own path), twinkling motes shed along the way (emission by distance: none while it stands still) that drift, sink a little and blink out, and a light in its colour on what it passes. Intensity is the orb's power: 1 in flight, lower dims the orb and its light, 0 puts them out. At the hit, spawn magic_impact there, stop the entity, set its intensity to 0 and despawn it about a second later, so the trail and the motes die away instead of vanishing. Additive, unlit. In the editor, judge it with motion=line. Controls: color, size, trail_length, sparkles.",
+    provenance: "original: made in the editor for EP4 (the magic pack), played offscreen with the node moving on a line and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "halo",
+            description: "The orb's halo: soft round glows at the origin in the effect's own frame, each fading in and out within a quarter of a second while the next ones come, so together they are one steady, slightly breathing glow about half a unit across. Its brightness follows the intensity (the colour's outer curve).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(24.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(0.25),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.0,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.32, 0.22, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.32, 0.22, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.32, 0.22, 1.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.32, 0.22, 1.0, 0.24),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.32, 0.22, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The orb's core: compact glows at the origin in the effect's own frame with a white-hot centre (the glow look's core and whitening), swelling a little as each fades, so the core flickers faintly. Its brightness follows the intensity (the colour's outer curve).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(30.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(0.16),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.5,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.72,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.7, 0.55, 2.2, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.7, 0.55, 2.2, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.7, 0.55, 2.2, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.4,
+                            value: Vec4(0.7, 0.55, 2.2, 0.6),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.35, 1.8, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.5,
+                    "profile": 0.0,
+                    "rim": 0.0,
+                    "whiten": 0.8,
+                    "width": 0.34,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glint",
+            description: "The orb's glint: thin four-pointed stars at the origin in the effect's own frame, each at its own angle, swelling, turning slowly and shrinking away within a third of a second. Its brightness follows the intensity (the colour's outer curve).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(7.0),
+            bursts: [],
+            capacity: 8,
+            lifetime: Const(0.34),
+            lifetime_jitter: 0.25,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: 1.05,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.8, 0.65, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.8, 0.65, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.8, 0.65, 2.4, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.4,
+                            value: Vec4(0.8, 0.65, 2.4, 0.8),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.6, 0.45, 2.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 1.5707964),
+            spin: (-1.6, 1.6),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "core": 1.0,
+                    "core_width": 0.08,
+                    "fringe": 0.06,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 55.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "trail",
+            description: "The ribbon behind the orb: a band through the path the origin took over the last 0.6 seconds (strip Trail: left behind in the world), as wide as the core where it leaves the orb and tapering to a point at its end (size over the input Strip), white-violet fading to deep violet with each joint's age. One joint is recorded a frame at most, and the pool holds two seconds of them at 240 frames a second.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Trail(
+                length: 0.6,
+                spacing: 0.04,
+            ),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.36,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 0.22,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.2, 1.9, 4.6, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(0.9, 0.6, 3.2, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.25, 0.1, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "trail_glow",
+            description: "The glow around the ribbon: a second, wider and fainter band through the origin's path over the last second (strip Trail), narrow where it leaves the orb (inside the halo), then wide, tapering and fading to nothing.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Trail(
+                length: 1.0,
+                spacing: 0.06,
+            ),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.2,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.14,
+                        value: 0.85,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.15,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.3, 0.2, 1.0, 0.65),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 0.08, 0.8, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "The motes shed along the way: twelve twinkling points for every unit the origin travels (emission by distance, none while it stands still), born in a small ball around the orb and pushed outward, slowed by drag (field 0), stirred by turbulence (field 1) and sinking slowly (field 2) while they shrink and blink out. The pool holds a flight of 30 units a second with every control at its largest.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.1,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            per_distance: Const(12.0),
+            bursts: [],
+            capacity: 2048,
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.3,
+            speed: Const(0.7),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.13,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.3, 1.1, 3.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.7, 0.45, 2.4, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.12, 1.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(2.6),
+                Noise(
+                    strength: Const(1.1),
+                    frequency: 1.4,
+                ),
+                Gravity(Vec3(0.0, -0.5, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.8,
+                    "peak": 2.6,
+                    "rate": 6.0,
+                    "sharpness": 3.0,
+                    "spread": 0.5,
+                    "white": 0.6,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.5, 0.4, 1.0)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 30000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(6.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.15),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 2,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The spell's colour, e.g. violet for arcane (the default), orange for fire, pale blue for frost, green for poison: every emitter's colour at its own brightness and the light's colour (effect.quick.color); the white-hot centre stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.5, 0.4, 1.0),
+                value: Vec3(0.5, 0.4, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The bolt's scale: the orb's, the ribbons' and the motes' sizes (effect.quick.size), and the ball the motes are born in and how far they are pushed (motes.shape.radius, motes.quick.length).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "trail_length",
+            title: "Trail length",
+            description: "How long the trail stays behind the orb, in time: the seconds the two ribbons reach back (trail.strip.length, trail_glow.strip.length) and how long the motes live (motes.quick.lifetime). The trail's length in units is this times the entity's speed.",
+            unit: "×",
+            kind: Slider(
+                min: 0.3,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "trail.strip.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "trail_glow.strip.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparkles",
+            title: "Sparkles",
+            description: "How many motes the bolt sheds per unit travelled (motes.quick.density); 0 leaves the orb and its ribbons only.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

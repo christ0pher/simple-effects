@@ -1,0 +1,154 @@
+/// `muzzle_flash`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "muzzle_flash".into(),
+        description: "A gun's muzzle flash every 0.5 s: a star-shaped flare with a white-hot core drawn from signed distances (the star look), a few embers along -Z, and a bright warm light that pulses with the flare. Point -Z out of the barrel. Test preset: an original effect, no external data.".into(),
+        provenance: "original (SE1b), inspired by muzzle flashes in space shooters (a star-shaped flare with a hot core and a few embers); no data or numbers copied from anywhere. The star look's signed distance is after Inigo Quilez's sdStar (MIT; the crate's THIRD_PARTY.md).".into(),
+        emitters: vec![
+            EmitterDef {
+                name: "flare".into(),
+                description: "The flare: one star-shaped particle per shot at the muzzle (a burst repeating every 0.5 s), growing and fading within its life, turned at random. Its look is the star: points, sharpness, core and halo are flare.look.rays, .sharpness, .core and .halo.".into(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Const(0.0),
+                bursts: vec![
+                    Burst { time: 0.0, count: 1, repeat: Some(0.5), ..Default::default() },
+                ],
+                capacity: 4,
+                lifetime: Prop::Const(0.07),
+                lifetime_jitter: 0.15,
+                speed: Prop::Const(0.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 1.0,
+                size: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.5, Interp::EaseOut),
+                        Key::with(1.0, 1.25, Interp::EaseOut),
+                    ]),
+                },
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(6.0, 4.6, 2.8, 1.0), Interp::EaseIn),
+                        Key::with(0.5, Vec4::new(4.0, 2.0, 0.7, 0.7), Interp::EaseIn),
+                        Key::with(1.0, Vec4::new(2.0, 0.6, 0.1, 0.0), Interp::EaseIn),
+                    ]),
+                },
+                rotation: (0.0, 6.2831855),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "star".into(),
+                    params: [
+                        ("core", 2.5),
+                        ("halo", 0.35),
+                        ("rays", 6.0),
+                        ("sharpness", 4.2),
+                    ]
+                    .into_iter()
+                    .map(|(k, v)| (k.to_string(), v))
+                    .collect(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "embers".into(),
+                description: "A few hot embers per shot thrown forward along -Z, slowed by drag: short velocity-stretched streaks.".into(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::cone(0.3, 0.02),
+                rate: Prop::Const(0.0),
+                bursts: vec![
+                    Burst { time: 0.0, count: 8, repeat: Some(0.5), ..Default::default() },
+                ],
+                capacity: 64,
+                lifetime: Prop::Const(0.16),
+                lifetime_jitter: 0.4,
+                speed: Prop::Const(14.0),
+                speed_jitter: 0.35,
+                inherit_velocity: 1.0,
+                size: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.05, Interp::Linear),
+                        Key::with(1.0, 0.015, Interp::Linear),
+                    ]),
+                },
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(8.0, 5.0, 2.0, 1.0), Interp::Linear),
+                        Key::with(1.0, Vec4::new(2.0, 0.4, 0.05, 0.0), Interp::Linear),
+                    ]),
+                },
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::LinearDrag(4.0),
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Velocity { stretch: 0.03 },
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: vec![
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 0.72, 0.42)),
+                intensity: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 60000.0, Interp::EaseOut),
+                        Key::with(1.0, 0.0, Interp::EaseOut),
+                    ]),
+                },
+                range: Prop::Const(7.0),
+                count: 1,
+                spread: LightSpread::PerParticle {
+                    emitter: 0,
+                    every: 1,
+                    radius_scale: 0.1,
+                },
+                radius: Prop::Const(0.05),
+                smoothing: 0.0,
+            },
+        ],
+        light_budget: 32,
+        controls: vec![
+            Control {
+                name: "size".into(),
+                title: "Flash size".into(),
+                description: "How big the flash is: multiplies the flare's and embers' size.".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.25, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "effect.quick.size".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "color".into(),
+                title: "Flash colour".into(),
+                description: "Recolours the flare, the embers and the light pulse (which follows the flare), keeping each colour's peak and alpha. It sets the flare's and embers' colour modifiers (flare.quick.color, embers.quick.color); the Whole effect colour applies over it. At the default (the flash's own warm orange) it keeps its colours.".into(),
+                unit: String::new(),
+                kind: ControlKind::Color { default: Vec3::new(1.0, 0.72, 0.42), value: Vec3::new(1.0, 0.72, 0.42) },
+                targets: vec![
+                    ControlTarget { path: "flare.quick.color".into(), mode: MapMode::Set, scale: 1.0, offset: 0.0 },
+                    ControlTarget { path: "embers.quick.color".into(), mode: MapMode::Set, scale: 1.0, offset: 0.0 },
+                ],
+            },
+        ],
+        ..Default::default()
+    }
+}

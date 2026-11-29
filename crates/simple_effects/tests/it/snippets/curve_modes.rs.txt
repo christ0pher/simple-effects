@@ -1,0 +1,75 @@
+/// `modes`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "modes".into(),
+        description: String::new(),
+        emitters: vec![
+            EmitterDef {
+                name: "e".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Curve {
+                    input: Input::NodeAge,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 10.0, Interp::EaseByRise),
+                        Key::with(0.5, 30.0, Interp::Bezier).with_tangents(Tangents { in_slope: 0.5, out_slope: -1.5, in_weight: 0.25, out_weight: 0.75 }),
+                        Key::with(1.0, 20.0, Interp::Hermite).with_tangents(Tangents { in_slope: 2.0, out_slope: -2.0, in_weight: 0.33333334, out_weight: 0.33333334 }),
+                        Key::with(1.5, 25.0, Interp::EaseByFall),
+                    ]).with_loops(Loop::PingPong, Loop::RepeatOffset).with_bake(128),
+                },
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Curve2 {
+                    outer: Input::Intensity,
+                    inner: Input::ParticleAgeNorm,
+                    curves: Curve2::new(vec![
+                        (
+                            0.0,
+                            Curve::new(vec![
+                                Key::with(0.0, 0.1, Interp::Hermite),
+                                Key::with(1.0, 0.3, Interp::Hermite),
+                            ]),
+                        ),
+                        (
+                            1.0,
+                            Curve::new(vec![
+                                Key::with(0.0, 0.5, Interp::Linear),
+                                Key::with(1.0, 0.2, Interp::Linear),
+                            ]).with_loops(Loop::Extrapolate, Loop::Repeat),
+                        ),
+                    ]).with_blend(Interp::EaseByFall),
+                },
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(1.0, 1.0, 1.0, 1.0), Interp::Hermite).with_tangents(Tangents { in_slope: Vec4::new(0.0, 0.0, 0.0, 0.0), out_slope: Vec4::new(1.0, -1.0, 0.0, -2.0), in_weight: 0.33333334, out_weight: 0.33333334 }),
+                        Key::with(1.0, Vec4::new(0.0, 0.0, 0.0, 0.0), Interp::Linear),
+                    ]).with_loops(Loop::Clamp, Loop::Extrapolate),
+                },
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: Vec::new(),
+        light_budget: 32,
+        ..Default::default()
+    }
+}

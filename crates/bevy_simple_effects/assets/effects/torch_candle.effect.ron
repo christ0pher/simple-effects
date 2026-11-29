@@ -1,0 +1,713 @@
+EffectDef(
+    name: "torch_candle",
+    description: "A small steady flame for a torch, a candle or a brazier, looping until it is despawned: a soft flame with a white-hot heart, a faint halo, a rare ember and one warm light that flickers. The effect's origin is the wick (the torch's head), its +Y up. It starts full (a prewarm of 1.6 s). EffectInputs::intensity is how high it burns (0..1): from a low flame two thirds as tall with half the light and a third of the embers (0) to the full flame (1). What belongs to the torch rides on it (space: Local: the emitters core and glow, and the light, which stands on a particle of the glow and follows it with a time constant of 0.05 s); the `flame` is in the world with all of the torch's velocity and a drag of 1.2 a second, so on a torch that is carried it starts on the wick and leans back: its tip is up to 0.17 units behind at a walk of 1.5 units a second and 0.68 at a run of 6 (the same at any `size`: a candle's flame lies flat at a walk); the `embers` are left where they were shed. The flame bends toward the world's up whatever the entity's tilt (on a torch tilted 30 degrees its tip stands about 20 degrees off the plumb line over the wick), only its heart leaves along the entity's +Y: put the effect on a tilted wall torch's head as it is. A move of many units in one frame throws that frame's tongues out as a streak (they take the frame's velocity); a despawn ends the flame at once. Cheap enough for a room full: about 40 particles, four draws and one point light without shadows each, so twenty torches are about 800 particles, 80 draws and 20 lights (the lights are the cost where many overlap in one room; `light` at 0, or EffectLightSettings, makes one dark, but its entity stays and is still a light for the renderer). Additive, unlit. Controls: `size`, `color`, `embers`, `light`.",
+    provenance: "original: made for EP11 (the ambience pack) as a file, played offscreen in the editor on a stand-in torch and tuned by eye from screenshots in the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "flame",
+            description: "The flame: soft tongues (the flame look, stretched along their motion) born on a disc 0.05 units in radius at the wick and sent up it within 0.18 radians, lifted by the hot air (field 0, 1 unit a second squared, the world's up), slowed by the air (field 1, a drag of 1.2 a second) and stirred a little (field 2), white-yellow at the wick, orange above, red at the tip. 70 a second; each starts at 0.3375 to 0.5625 units a second and lives 0.1875 to 0.3125 seconds at intensity 0, 0.285 to 0.475 at 1, so the flame stands about 0.3 units tall at intensity 1 and two thirds of that at 0. In the world (space: World) with all of the torch's velocity (inherit_velocity 1): a tongue of age a is speed × (a − (1 − e^(−1.2·a)) / 1.2) behind the wick of a torch that moves, up to 0.17 units at a walk of 1.5 units a second and 0.68 at a run of 6, so the flame leans back by about a third of a right angle at a walk and streams behind at a run, and it always starts on the wick.",
+            offset: Vec3(0.0, 0.02, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.05,
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.18,
+                ),
+            ),
+            rate: Const(70.0),
+            bursts: [],
+            capacity: 64,
+            lifetime: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.25,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.38,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            lifetime_jitter: 0.25,
+            speed: Const(0.45),
+            speed_jitter: 0.25,
+            inherit_velocity: 1.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.12,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.19,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.65,
+                        value: 0.11,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 0.8, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: Vec4(1.0, 0.5, 0.1, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.0, 0.27, 0.03, 0.5),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.08, 0.02, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-1.5, 1.5),
+            fields: [
+                Gravity(Vec3(0.0, 1.0, 0.0)),
+                LinearDrag(1.2),
+                Noise(
+                    strength: Const(0.4),
+                    frequency: 3.0,
+                    scroll: Vec3(0.0, 1.5, 0.0),
+                ),
+            ],
+            custom: [
+                CustomChannel(
+                    name: "heat",
+                    value: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(1.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    description: "heat.x (0..1, from 1 at birth to 0 at death) is how hot a flame particle is: the flame look sharpens and whitens its core with it.",
+                ),
+            ],
+            appearance: Appearance(
+                look: "flame",
+                params: {
+                    "core": 5.0,
+                    "flicker": 0.3,
+                    "noise": 0.25,
+                    "white": 0.45,
+                },
+                facing: Velocity(
+                    stretch: 0.7,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The flame's heart: short white-hot licks at the wick, born on a disc 0.02 units in radius and sent up the effect's +Y at 0.24 to 0.36 units a second, gone within 0.176 to 0.264 seconds (no field). 26 a second. In the effect's space (space: Local): it stays on the wick however the torch is carried or turned, so a flame that streams behind a runner still burns on the torch.",
+            offset: Vec3(0.0, 0.03, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 0.02,
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.1,
+                ),
+            ),
+            rate: Const(26.0),
+            bursts: [],
+            capacity: 24,
+            lifetime: Const(0.22),
+            lifetime_jitter: 0.2,
+            speed: Const(0.3),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.1,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.5, 2.0, 1.1, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(2.5, 1.8, 0.7, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(1.8, 0.8, 0.15, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 0.3, 0.05, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [
+                CustomChannel(
+                    name: "heat",
+                    value: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(1.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    description: "heat.x (0..1, from 1 at birth to 0 at death) is how hot a flame particle is: the flame look sharpens and whitens its core with it.",
+                ),
+            ],
+            appearance: Appearance(
+                look: "flame",
+                params: {
+                    "core": 8.0,
+                    "flicker": 0.25,
+                    "noise": 0.1,
+                    "white": 0.9,
+                },
+                facing: Velocity(
+                    stretch: 1.4,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glow",
+            description: "The halo and the flicker: a few large faint glows at rest in a ball 0.03 units in radius at the flame's middle, 0.16 units over the wick, each living 0.45 to 0.75 seconds while its alpha swells and sinks twice. 10 a second, six or so at a time. The light stands on one of them and takes its alpha, so it flickers and shifts a little as they come and go. In the effect's space (space: Local): the halo and the light ride on the torch.",
+            offset: Vec3(0.0, 0.16, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 0.03,
+                surface: false,
+            ),
+            rate: Const(10.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.25,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.4,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.55,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.04, 0.017, 0.004, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.04, 0.017, 0.004, 0.75),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(0.04, 0.017, 0.004, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.45,
+                        value: Vec4(0.04, 0.017, 0.004, 0.5),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.04, 0.017, 0.004, 0.95),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: Vec4(0.04, 0.017, 0.004, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.04, 0.017, 0.004, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "embers",
+            description: "A rare ember: a glowing speck thrown up out of the flame within half a radian of the effect's +Y at 0.54 to 1.26 units a second, carried up by the warm air (field 0) and wavering (field 1), cooling from yellow to dark red in its 0.66 to 1.54 seconds. 0.3 a second at intensity 0, 0.9 at 1: one in the air most of the time. In the world (space: World) with none of the torch's velocity: an ember stays where it was shed while the torch moves on.",
+            offset: Vec3(0.0, 0.1, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.5,
+                radius: 0.03,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.9,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(1.1),
+            lifetime_jitter: 0.4,
+            speed: Const(0.9),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.022,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.01,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.0, 2.2, 0.7, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(1.5, 0.4, 0.05, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 0.06, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 0.5, 0.0),
+                    rate: Const(1.2),
+                ),
+                Noise(
+                    strength: Const(1.0),
+                    frequency: 1.5,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.08,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 1.6,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(1.0, 0.95, 0.88)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 15000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 30000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(8.0),
+            count: 1,
+            spread: Particles(
+                emitter: 2,
+            ),
+            radius: Const(0.04),
+            smoothing: 0.05,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The flame's scale, from a candle (0.2: a flame 0.06 units tall) over a wall torch (1, 0.3 units) to a brazier (2.5, 0.75 units). Everything that has a length follows, so the flame keeps its shape: where each emitter starts and how wide (flame.offset.y, flame.shape.radius, core.offset.y, core.shape.radius, glow.offset.y, glow.shape.radius, embers.offset.y, embers.shape.radius), every particle's size (flame.quick.size, core.quick.size, glow.quick.size, embers.quick.size) and speed at birth (flame.quick.length, core.quick.length, embers.quick.length), the lift of the flame and of the embers' air (flame.fields[0].y, embers.fields[0].wind.y), the stir's strength and, divided by it, its fineness (flame.fields[2].strength, flame.fields[2].frequency, embers.fields[1].strength, embers.fields[1].frequency); the stretch of the velocity-stretched quads is divided by it (flame.facing.stretch, core.facing.stretch, embers.facing.stretch), so a tongue is that many times as long, not its square. The light follows: it stands on the glow, its radius is times the size (lights[0].radius), its range is 3 units and 5 for each unit of size (lights[0].range) and its brightness is times the size's square (both keys of lights[0].intensity, each listed twice): a candle gives a twenty-fifth of the torch's light. What does not follow: the lifetimes, the rates, the drag and the flicker's rhythm, and so the lag behind a torch that moves (the same distance for a candle, whose small flame then lies flat at a walk).",
+            unit: "×",
+            kind: Slider(
+                min: 0.2,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flame.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flame.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flame.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flame.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flame.fields[0].y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flame.fields[2].strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flame.fields[2].frequency",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flame.facing.stretch",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.facing.stretch",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.fields[0].wind.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.fields[1].strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.fields[1].frequency",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.facing.stretch",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].range",
+                    mode: Set,
+                    scale: 5.0,
+                    offset: 3.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].intensity.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].intensity.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].intensity.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].intensity.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Flame colour",
+            description: "The flame's colour, orange by default (e.g. 0.25, 0.5, 1 for a cold blue flame, 0.3, 1, 0.35 for a witch's green): the flame, its heart, the embers and the halo at their own brightness (flame.quick.color, core.quick.color, embers.quick.color, glow.quick.color), and with the halo the light, which takes its hue. At the default the colours are as written (yellow at the wick, red at the tip); any other colour gives every key that one hue.",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.5, 0.12),
+                value: Vec3(1.0, 0.5, 0.12),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flame.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "embers",
+            title: "Embers",
+            description: "How many embers fly: times their number (embers.quick.density). 0 for a clean candle flame, 4 for a spitting pitch torch.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "embers.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the flame lights its surroundings: times the light's intensity (effect.quick.light). 0 is dark: the light's entity stays but lights nothing.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

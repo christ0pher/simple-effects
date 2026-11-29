@@ -1,0 +1,37 @@
+//! simple_effects' tests (spec docs/spec.md).
+
+mod alchemy;
+mod authoring;
+mod beams;
+mod bodies;
+mod children;
+mod closed;
+mod culling;
+mod curve2_loops;
+mod curve_modes;
+mod curves;
+mod distortion;
+mod events;
+mod explain;
+mod fields;
+mod fx2;
+mod gpu;
+mod instance;
+mod light_edges;
+mod lights;
+mod looks;
+mod low_res;
+mod mesh_particles;
+mod obstacles;
+mod overrides;
+mod packages;
+mod prewarm;
+mod quick;
+mod ribbons;
+mod self_shadow;
+mod shapes;
+mod sorting;
+mod space;
+mod spawns;
+mod structure;
+mod targets;

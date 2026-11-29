@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rain · simple-effects</title>
+  <meta name="description" content="Rain over an area: thin streaks falling from a slab above the effect and leaning with the wind, small splashes thrown up where the near drops hit the ground, and flat rings spreading there.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#rain">All presets</a>
+    <a rel="prev" href="portal.html">← <code>portal</code></a>
+    <a rel="next" href="rock_impact.html"><code>rock_impact</code> →</a>
+  </nav>
+  <header>
+    <h1><code>rain</code></h1>
+    <p>Loops, and starts full: as if it had already played 2 s.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/rain.webp" alt="Rain over an area" width="960" height="540">
+  </figure>
+  <p class="description">Rain over an area: thin streaks falling from a slab above the effect and leaning with the wind, small splashes thrown up where the near drops hit the ground, and flat rings spreading there. The effect's +Y is up and its origin is on the ground; the near drops (with their splashes and rings) cover 8 by 8 units around it, a fainter sheet of streaks simulated on the GPU 20 by 20. Wind blows along the effect's +X. It loops; a drop reaches the ground after about a second, and the effect starts with the rain already falling and splashing (a prewarm of 2 s; 0 starts with an empty sky). EffectInputs::intensity is how hard it rains, from a light drizzle (0) to a downpour (1). The streaks are additive: effect.quick.brightness fits them to a brighter or darker scene. Controls: amount, wind, drop_length, splashes, ground.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of rain">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>amount</code></td><td>slider</td><td>0 to 2 ×</td><td>1</td><td>How much rain falls at any intensity: the near drops' and the sheet's rate (drops.quick.density, sheet.quick.density); the splashes and rings follow the near drops.</td></tr>
+        <tr><td><code>wind</code></td><td>slider</td><td>0 to 6 units/s</td><td>1.5</td><td>The wind along the effect's +X, which slants the rain: the sideways speed the drops take on (the air fields' wind, drops.fields[0].wind.x and sheet.fields[0].wind.x); the slabs they are born in move upwind (drops.offset.x, sheet.offset.x) so that they still land around the origin. Turn the effect about its Y for another direction.</td></tr>
+        <tr><td><code>drop_length</code></td><td>slider</td><td>0.25 to 3 ×</td><td>1</td><td>How long the streaks are drawn: the stretch along the velocity of the near drops and the sheet (drops.facing.stretch, sheet.facing.stretch). Short for a slow, fine drizzle; long for a fast camera shutter.</td></tr>
+        <tr><td><code>splashes</code></td><td>slider</td><td>0 to 2 ×</td><td>1</td><td>How much the ground answers: the droplets thrown up per drop (splashes.quick.density, four at 1, in whole droplets) and the rings' brightness (ripples.quick.brightness). 0 for rain on grass or far from the camera.</td></tr>
+        <tr><td><code>ground</code></td><td>slider</td><td>-4 to 2 units</td><td>0</td><td>The ground's height relative to the effect's origin, for an effect that rides on the camera or a player: the planes that end the drops (drops.fields[1].point.y, sheet.fields[1].point.y) and that put the splashes and the rings on the ground (splashes.fields[2].point.y, ripples.fields[0].point.y).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns rain"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_rain(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("rain"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .slider("amount", 1.0)
+            .slider("wind", 1.5)
+            .slider("drop_length", 1.0)
+            .slider("splashes", 1.0)
+            .slider("ground", 0.0),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>14357 <span>of 57344 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>4</dd></div>
+    <div><dt>Lights</dt><dd>0</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 3 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#rain">All presets</a>
+    <a rel="prev" href="portal.html">← <code>portal</code></a>
+    <a rel="next" href="rock_impact.html"><code>rock_impact</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

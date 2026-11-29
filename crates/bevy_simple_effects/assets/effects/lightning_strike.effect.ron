@@ -1,0 +1,1687 @@
+EffectDef(
+    name: "lightning_strike",
+    description: "A lightning strike, one shot that is over in under three seconds: a dim leader runs down from the sky in a tenth of a second, then the bolt flashes white in a blue-violet glow, jagged and forked, with a flash, a four-pointed glare and a ring on the ground where it hits, sparks and a puff of smoke thrown up, a flash in the sky where it left, two weaker strokes down the same channel at 0.215 and 0.325 s, and an afterglow: the channel fading until 0.85 s and a patch of ground cooling from white through orange to dark. Two point lights (over the strike point and half way up the bolt) flash with the strokes. The effect's origin is the strike point, on the ground, and its +Y is up (the ring and the afterglow lie in its XZ plane, the sparks bounce on it): spawn it where the lightning hits, with DespawnWhenFinished. The bolt comes from 14 units up and 1.6 to the side along the effect's +X (the bands' offset, moved by the height and lean controls; turn the entity about its Y for another side). Each instance has its own shape. Additive and unlit, except the smoke. EffectInputs::intensity is the strike's size, from a thin bolt with one branch and a small flash (0) to a fat forked one (1): the bands' width, the number of branches, the size of the flash, the glare and the ring, the sparks' speed; the timeline, the brightness and the lights do not follow it (use effect.quick.brightness and the light control). Controls: color, height, lean, crackle, branches, sparks, light.",
+    provenance: "original: made for EP14 (the weather and sky pack) by an agent, played offscreen in the editor and tuned by eye from screenshots in the point-lit scene, moment by moment; every number invented, no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "glow",
+            description: "The bolt's glow: a soft blue-violet band from the bolt's top (the emitter's offset, 14 units up and a little to the side) down to the strike point at the effect's origin (strip.to): a beam ribbon of 44 segments, facing the camera, thrown off its line by a crackle of up to 0.34 units and a bend of up to 0.9 (strip.jitter.amplitude, wander) that keep their shape for the whole strike (flicker 0, wander_speed 0; each instance has its own from its seed), growing from nothing over the first and last 6 % of the length, so both ends stay where they are. Branches fork off it downward, 34 degrees off the bolt, each 17 to 34 % of its length; their number follows the intensity (the animation of strip.jitter.branches.count: one at intensity 0 to five at 1), so the count in the parameter list is not the one running. Every jitter number and the seed are core's, so the two bands take the same shape: change them together. Its brightness is the strike's timeline (the colour's outer curve over the effect's age, the inner one along the band): a dim leader runs down the bolt in the first tenth of a second, the return stroke lights all of it at 0.1 s, two weaker strokes follow at 0.215 and 0.325 s, and the channel glows on, redder, until 0.85 s. The width grows with the intensity.",
+            offset: Vec3(1.6, 14.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 192,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 0.0, 0.0),
+                segments: 44,
+            ),
+            beam_jitter: Some(BeamJitter(
+                amplitude: 0.34,
+                flicker: 0.0,
+                taper: 0.06,
+                wander: 0.9,
+                wander_scale: 5.0,
+                wander_speed: 0.0,
+                seed: 3,
+                branches: BeamBranches(
+                    count: 5,
+                    length: 0.34,
+                    angle: 34.0,
+                    segments: 9,
+                    width: 0.55,
+                    brightness: 0.5,
+                ),
+            )),
+            size: Curve2(
+                outer: Intensity,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.42,
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: 0.36,
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.16,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.78,
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: 0.66,
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.3,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.099),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.1188),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.04,
+                            value: Vec4(0.5, 0.72, 2.6, 0.3168),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.07,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.033, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.099),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.24,
+                            value: Vec4(0.5, 0.72, 2.6, 0.1188),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.36,
+                            value: Vec4(0.5, 0.72, 2.6, 0.3168),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.39,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.066, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.099),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.58,
+                            value: Vec4(0.5, 0.72, 2.6, 0.1188),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.7,
+                            value: Vec4(0.5, 0.72, 2.6, 0.3168),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.73,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.088, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.099),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.85,
+                            value: Vec4(0.5, 0.72, 2.6, 0.1188),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.97,
+                            value: Vec4(0.5, 0.72, 2.6, 0.3168),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.1, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.9),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: Vec4(0.5, 0.72, 2.6, 0.81),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.17, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.18),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: Vec4(0.5, 0.72, 2.6, 0.162),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.215, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.675),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: Vec4(0.5, 0.72, 2.6, 0.6075),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.28, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.144),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: Vec4(0.5, 0.72, 2.6, 0.1296),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.325, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.45),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: Vec4(0.5, 0.72, 2.6, 0.405),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.72, 2.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.42, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.54, 2.08, 0.108),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: Vec4(0.5, 0.54, 2.08, 0.0972),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.54, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.62, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.54, 2.08, 0.045),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: Vec4(0.5, 0.54, 2.08, 0.0405),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.54, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.85, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.54, 2.08, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: Vec4(0.5, 0.54, 2.08, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.54, 2.08, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+            animate: [
+                Animate(
+                    path: "strip.jitter.branches.count",
+                    value: Curve(
+                        input: Intensity,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 1.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 5.0,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The bolt's white-hot core: a thin band down the middle of glow, with the same beam, the same jitter numbers, seed and animation of the branches' number, so it has the same shape (change them together); its branches 0.55 as wide and 0.7 as bright. The glow look's core and whitening make its middle white whatever the colour. The same timeline as glow's: the leader, the return stroke at 0.1 s, two more strokes and the afterglow. The width grows with the intensity.",
+            offset: Vec3(1.6, 14.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 192,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 0.0, 0.0),
+                segments: 44,
+            ),
+            beam_jitter: Some(BeamJitter(
+                amplitude: 0.34,
+                flicker: 0.0,
+                taper: 0.06,
+                wander: 0.9,
+                wander_scale: 5.0,
+                wander_speed: 0.0,
+                seed: 3,
+                branches: BeamBranches(
+                    count: 5,
+                    length: 0.34,
+                    angle: 34.0,
+                    segments: 9,
+                    width: 0.55,
+                    brightness: 0.7,
+                ),
+            )),
+            size: Curve2(
+                outer: Intensity,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.13,
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: 0.11,
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.05,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.24,
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.9,
+                            value: 0.2,
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.09,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.11),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.132),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.04,
+                            value: Vec4(1.5, 1.9, 3.0, 0.352),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.07,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.033, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.11),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.24,
+                            value: Vec4(1.5, 1.9, 3.0, 0.132),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.36,
+                            value: Vec4(1.5, 1.9, 3.0, 0.352),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.39,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.066, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.11),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.58,
+                            value: Vec4(1.5, 1.9, 3.0, 0.132),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.7,
+                            value: Vec4(1.5, 1.9, 3.0, 0.352),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.73,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.088, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.11),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.85,
+                            value: Vec4(1.5, 1.9, 3.0, 0.132),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.97,
+                            value: Vec4(1.5, 1.9, 3.0, 0.352),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.1, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 1.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: Vec4(1.5, 1.9, 3.0, 0.9),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.17, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.2),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: Vec4(1.5, 1.9, 3.0, 0.18),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.215, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.75),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: Vec4(1.5, 1.9, 3.0, 0.675),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.28, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.16),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: Vec4(1.5, 1.9, 3.0, 0.144),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.325, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: Vec4(1.5, 1.9, 3.0, 0.45),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.9, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.42, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.425, 2.4, 0.12),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: Vec4(1.5, 1.425, 2.4, 0.108),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.425, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.62, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.425, 2.4, 0.05),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: Vec4(1.5, 1.425, 2.4, 0.045),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.425, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.85, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.5, 1.425, 2.4, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.92,
+                            value: Vec4(1.5, 1.425, 2.4, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.5, 1.425, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.5,
+                    "profile": 0.0,
+                    "rim": 0.0,
+                    "whiten": 1.0,
+                    "width": 0.5,
+                },
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+            animate: [
+                Animate(
+                    path: "strip.jitter.branches.count",
+                    value: Curve(
+                        input: Intensity,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 1.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 5.0,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "sky_flash",
+            description: "The flash where the bolt leaves the sky (at the bolt's top, its offset): one large soft glow at each of the three strokes, swelling and gone within a quarter of a second, as a cloud lit from inside.",
+            offset: Vec3(1.6, 14.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.215,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.325,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 8,
+            lifetime: Const(0.24),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 5.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.55, 0.7, 1.6, 0.55),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(0.45, 0.55, 1.4, 0.25),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.35, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 2.0,
+                    "tail": 1.6,
+                    "whiten": 0.4,
+                    "width": 0.3,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ground_flash",
+            description: "The flash at the strike point: one glow with a white-hot centre at each of the three strokes (0.1, 0.215 and 0.325 s), swelling and gone within a sixth of a second; larger with the intensity. Softened where it meets the ground (soft).",
+            offset: Vec3(0.0, 0.35, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.215,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.325,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 8,
+            lifetime: Const(0.16),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.6,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.8,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 3.2,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 5.6,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 1.6, 3.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(0.8, 1.1, 2.6, 0.5),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 0.6, 2.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.5,
+                    "profile": 1.0,
+                    "whiten": 0.9,
+                    "width": 0.4,
+                },
+                facing: Camera,
+                blend: Add,
+                soft: 0.4,
+            ),
+        ),
+        EmitterDef(
+            name: "star",
+            description: "The glare at the strike point: one four-pointed star of thin rays at the return stroke, turned a little, gone within a tenth of a second.",
+            offset: Vec3(0.0, 0.3, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 4,
+            lifetime: Const(0.12),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 3.0,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 4.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 6.0,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 8.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.3, 2.6, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.8, 2.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.2, 0.5),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "core": 1.0,
+                    "core_width": 0.06,
+                    "fringe": 0.1,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 90.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ring",
+            description: "The ring thrown out along the ground at the return stroke: one flat quad in the effect's XZ plane (facing Axis; the glow look's rim is the ring) that runs out to three units and fades within 0.45 seconds; larger with the intensity.",
+            offset: Vec3(0.0, 0.04, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 4,
+            lifetime: Const(0.45),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.4,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 3.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.6,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 6.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.3, 3.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.7, 0.95, 2.4, 0.5),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.4, 1.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 2.4,
+                    "rim_power": 7.0,
+                    "whiten": 0.3,
+                    "width": 0.05,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "scorch",
+            description: "The afterglow on the ground: one flat soft disc at the strike point (a quad in the effect's XZ plane, facing Axis) that appears white-blue with the return stroke, cools through orange to a dull red and is gone after 1.6 seconds.",
+            offset: Vec3(0.0, 0.03, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 4,
+            lifetime: Const(1.6),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.1,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: 1.7,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.3, 2.6, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: Vec4(2.4, 1.3, 0.5, 0.75),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.6, 0.45, 0.1, 0.4),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.08, 0.02, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "Sparks thrown up from the strike point at the return stroke, and a few more at the second stroke: streaks drawn along their motion, thrown within 70 degrees of straight up at 3 to 9 units a second, falling (the world's gravity) and bouncing once or twice on the ground (field 2, a plane), white-blue cooling to orange.",
+            offset: Vec3(0.0, 0.08, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.2,
+                radius: 0.12,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 46,
+                    repeat: None,
+                    count_jitter: 0.15,
+                ),
+                Burst(
+                    time: 0.215,
+                    count: 14,
+                    repeat: None,
+                    count_jitter: 0.3,
+                ),
+            ],
+            capacity: 256,
+            lifetime: Const(0.75),
+            lifetime_jitter: 0.5,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.6,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 6.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Const(0.04),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.6, 2.0, 3.6, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.25,
+                        value: Vec4(3.0, 1.8, 0.7, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: Vec4(2.0, 0.6, 0.12, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 0.2, 0.03, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.9),
+                Plane(
+                    point: Vec3(0.0, 0.02, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.4,
+                    friction: 0.3,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.06,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "smoke",
+            description: "The puff of dust and steam kicked up at the strike point: soft grey puffs thrown up and outward at the return stroke, slowed at once (field 0, drag), drifting up (field 1, air) and thinning over two seconds. Alpha-blended, lit by the scene and by the strike's own light, drawn back to front.",
+            offset: Vec3(0.0, 0.2, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.1,
+                radius: 0.25,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.12,
+                    count: 22,
+                    repeat: None,
+                    count_jitter: 0.15,
+                ),
+            ],
+            capacity: 96,
+            lifetime: Const(2.0),
+            lifetime_jitter: 0.3,
+            speed: Const(3.0),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.62, 0.62, 0.66, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: Vec4(0.62, 0.62, 0.66, 0.38),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 0.5, 0.54, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.8, 0.8),
+            fields: [
+                LinearDrag(3.2),
+                Air(
+                    wind: Vec3(0.0, 0.5, 0.0),
+                    rate: Const(0.8),
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.12, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.25,
+                lit: 0.9,
+                rounded: 0.5,
+            ),
+        ),
+    ],
+    duration: Some(1.0),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 2.4, 0.0),
+            color: Const(Vec3(0.62, 0.74, 1.0)),
+            intensity: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.088,
+                        value: 90000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: 3000000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.17,
+                        value: 600000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.215,
+                        value: 2250000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.28,
+                        value: 480000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.325,
+                        value: 1500000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.42,
+                        value: 360000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.62,
+                        value: 150000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(26.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.3),
+            smoothing: 0.0,
+        ),
+        LightDef(
+            offset: Vec3(0.8, 7.0, 0.0),
+            color: Const(Vec3(0.62, 0.74, 1.0)),
+            intensity: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.088,
+                        value: 180000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: 6000000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.17,
+                        value: 1200000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.215,
+                        value: 4500000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.28,
+                        value: 960000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.325,
+                        value: 3000000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.42,
+                        value: 720000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.62,
+                        value: 300000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(45.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.5),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The bolt's colour, e.g. blue-white for lightning (the default), violet, or red for something unnatural: the colour of the two bands, the flashes, the star and the ring at their own brightness (glow.quick.color, core.quick.color, sky_flash.quick.color, ground_flash.quick.color, star.quick.color, ring.quick.color); the middle of the core stays white. The afterglow on the ground, the sparks, the smoke and the two lights keep theirs.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.3, 0.5, 1.0),
+                value: Vec3(0.3, 0.5, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glow.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sky_flash.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ground_flash.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "star.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "height",
+            title: "Height",
+            description: "How high over the strike point the bolt starts, in units: the top of both bands and the sky's flash (glow.offset.y, core.offset.y, sky_flash.offset.y), and the light in the air half as high (lights[1].offset.y). The bolt keeps its 44 segments and its crackle and bend keep their size in units, so a short bolt is wilder.",
+            unit: "units",
+            kind: Slider(
+                min: 5.0,
+                max: 40.0,
+                default: 14.0,
+                value: 14.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glow.offset.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.offset.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sky_flash.offset.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[1].offset.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "lean",
+            title: "Lean",
+            description: "How far the bolt's top stands to the side of the strike point along the effect's +X, in units (glow.offset.x, core.offset.x, sky_flash.offset.x), and the light in the air half as far (lights[1].offset.x): 0 is a bolt straight down.",
+            unit: "units",
+            kind: Slider(
+                min: -10.0,
+                max: 10.0,
+                default: 1.6,
+                value: 1.6,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glow.offset.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.offset.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sky_flash.offset.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[1].offset.x",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "crackle",
+            title: "Crackle",
+            description: "How jagged the bolt and its branches are: the zigzag's reach, times 0.34 units (core.strip.jitter.amplitude, glow.strip.jitter.amplitude). 0 leaves the smooth bend only.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glow.strip.jitter.amplitude",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.strip.jitter.amplitude",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "branches",
+            title: "Branches",
+            description: "How many branches fork off the bolt at full intensity (rounded to a whole number): the top key of the animations that set the branches' number from the intensity (core.animate[0].value.keys[1].value, glow.animate[0].value.keys[1].value; a control cannot move the integer strip.jitter.branches.count itself), and a fifth of it for their low key, the thinnest strike's (core.animate[0].value.keys[0].value, glow.animate[0].value.keys[0].value). 0 is a single bolt at any intensity. The bands' capacity (192) holds the bolt and twelve branches.",
+            unit: "",
+            kind: Slider(
+                min: 0.0,
+                max: 12.0,
+                default: 5.0,
+                value: 5.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glow.animate[0].value.keys[1].value",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.animate[0].value.keys[1].value",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.animate[0].value.keys[0].value",
+                    mode: Set,
+                    scale: 0.2,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.animate[0].value.keys[0].value",
+                    mode: Set,
+                    scale: 0.2,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparks",
+            title: "Sparks",
+            description: "How much the ground throws up: the number of sparks and of puffs of smoke (sparks.quick.density, smoke.quick.density). 0 for a strike on water or far away.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "smoke.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How strongly the strike lights the scene: the two point lights, over the strike point and half way up the bolt (effect.quick.light). 0 for a strike that casts no light.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

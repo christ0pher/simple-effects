@@ -1,0 +1,114 @@
+/// `sparks`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "sparks".into(),
+        description: "Hot metal sparks: a burst every 1.5 s plus a continuous spray along -Z (intensity 0..1 scales the spray, 0 bursts only), falling under gravity with drag, white-hot to orange to red over their life in HDR (bloom). Five small warm lights ride on a few sparks and light the floor around them. Test preset: an original effect, no external data.".into(),
+        provenance: "original (SE1b), inspired by grinder and weld sparks, the usual particle-system showcase; no data or numbers copied from anywhere.".into(),
+        emitters: vec![
+            EmitterDef {
+                name: "sparks".into(),
+                description: "The sparks: a burst every 1.5 s and a spray scaled by the intensity, out of a cone along -Z, falling and slowing. Velocity-stretched streaks (stretch: the streak's length per unit of speed) cooling from white through orange to red.".into(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::cone(0.55, 0.04),
+                rate: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.0, Interp::Linear),
+                        Key::with(1.0, 70.0, Interp::Linear),
+                    ]),
+                },
+                bursts: vec![
+                    Burst { time: 0.0, count: 90, repeat: Some(1.5), ..Default::default() },
+                ],
+                capacity: 1024,
+                lifetime: Prop::Const(1.1),
+                lifetime_jitter: 0.45,
+                speed: Prop::Const(6.5),
+                speed_jitter: 0.45,
+                inherit_velocity: 0.6,
+                size: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.03, Interp::Linear),
+                        Key::with(1.0, 0.015, Interp::Linear),
+                    ]),
+                },
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(9.0, 8.0, 6.0, 1.0), Interp::Smooth),
+                        Key::with(0.25, Vec4::new(7.0, 2.6, 0.6, 1.0), Interp::Smooth),
+                        Key::with(0.65, Vec4::new(2.6, 0.45, 0.06, 0.85), Interp::Smooth),
+                        Key::with(1.0, Vec4::new(0.5, 0.04, 0.0, 0.0), Interp::Smooth),
+                    ]),
+                },
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::Gravity(Vec3::new(0.0, -9.81, 0.0)),
+                    Field::LinearDrag(0.9),
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Velocity { stretch: 1.2 },
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: vec![
+            LightDef {
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                color: Prop::Const(Vec3::new(1.0, 0.55, 0.2)),
+                intensity: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 9000.0, Interp::Linear),
+                        Key::with(0.6, 2500.0, Interp::Linear),
+                        Key::with(1.0, 0.0, Interp::Linear),
+                    ]),
+                },
+                range: Prop::Const(3.0),
+                count: 5,
+                spread: LightSpread::PerParticle {
+                    emitter: 0,
+                    every: 6,
+                    radius_scale: 0.0,
+                },
+                radius: Prop::Const(0.02),
+                smoothing: 0.0,
+            },
+        ],
+        light_budget: 32,
+        controls: vec![
+            Control {
+                name: "amount".into(),
+                title: "Amount".into(),
+                description: "How many sparks: multiplies the spray's rate and the burst's count (sparks.quick.density; at most the capacity of 1024 live).".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.0, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "sparks.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "cooling".into(),
+                title: "Cooling speed".into(),
+                description: "How fast a spark cools: its colour reaches orange and red this many times sooner in its life (the colour curve's middle keys and the glints' fade move earlier), 1 as authored.".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.5, max: 3.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "sparks.color.keys[1].t".into(), mode: MapMode::Divide, scale: 1.0, offset: 0.0 },
+                    ControlTarget { path: "sparks.color.keys[2].t".into(), mode: MapMode::Divide, scale: 1.0, offset: 0.0 },
+                    ControlTarget { path: "lights[0].intensity.keys[1].t".into(), mode: MapMode::Divide, scale: 1.0, offset: 0.0 },
+                ],
+            },
+        ],
+        ..Default::default()
+    }
+}

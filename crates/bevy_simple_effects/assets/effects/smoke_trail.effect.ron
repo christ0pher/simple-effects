@@ -1,0 +1,308 @@
+EffectDef(
+    name: "smoke_trail",
+    description: "An exhaust trail: a hot glow at the nozzle and grey smoke left behind as the emitter moves, as dense however fast it flies (emission by distance), drifting, slowed by the air and rising, stirred more and more by curl-noise turbulence as it ages. Intensity 0..1 is the throttle. Move the emitter (the editor's motion, M) to see the trail. Test preset: an original effect, no external data.",
+    provenance: "original (SE2), inspired by engine exhaust and smoke trails behind moving vehicles; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "smoke",
+            description: "The smoke: puffs from a small ball, three per unit at idle up to ten per unit at full throttle along the emitter's path (plus a few per second when it stands still), growing from 0.2 to 1.6 units and fading over about 3 s; alpha-blended. Field 0 is the turbulence (curl noise, growing with the smoke's age), field 1 the air (drag toward a slow upward wind).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.12,
+                surface: false,
+            ),
+            rate: Const(3.0),
+            per_distance: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 10.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 2048,
+            lifetime: Const(3.2),
+            lifetime_jitter: 0.3,
+            speed: Const(0.35),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.18,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.62, 0.6, 0.58, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.08,
+                        value: Vec4(0.6, 0.58, 0.56, 0.42),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.5, 0.5, 0.52, 0.24),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.45, 0.46, 0.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.6, 0.6),
+            fields: [
+                Noise(
+                    strength: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 0.3,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 1.6,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    frequency: 0.55,
+                    scroll: Vec3(0.0, 0.2, 0.0),
+                ),
+                Air(
+                    wind: Vec3(0.0, 0.35, 0.0),
+                    rate: Const(0.9),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+            ),
+        ),
+        EmitterDef(
+            name: "exhaust",
+            description: "The hot exhaust at the nozzle: short-lived orange glow along the emitter's -Z, more with the throttle and along its path, slowed quickly by the air (field 0); additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.12,
+                radius: 0.05,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 20.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 120.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            per_distance: Const(6.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(0.35),
+            lifetime_jitter: 0.2,
+            speed: Const(3.0),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.22,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.06,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 1.6, 0.5, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.2, 0.35, 0.08, 0.7),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 0.05, 0.02, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 0.0, 0.0),
+                    rate: Const(4.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [],
+    light_budget: 8,
+    controls: [
+        Control(
+            name: "density",
+            title: "Density",
+            description: "How much smoke and glow: multiplies both emitters' rates and per-distance emission (smoke.quick.density, exhaust.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "exhaust.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "turbulence",
+            title: "Turbulence",
+            description: "How hard the curl noise stirs the smoke: multiplies its strength at birth and at death (smoke.fields[0].strength's keys).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.fields[0].strength.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "smoke.fields[0].strength.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "rise",
+            title: "Rise",
+            description: "How fast the smoke drifts up: multiplies the air's upward wind (smoke.fields[1].wind.y); below 0 it sinks.",
+            unit: "×",
+            kind: Slider(
+                min: -2.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.fields[1].wind.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "lifetime",
+            title: "Trail length",
+            description: "How long the smoke lingers, so how long the trail is: multiplies its lifetime (smoke.quick.lifetime).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "tint",
+            title: "Smoke colour",
+            description: "The smoke's colour, keeping each key's brightness and fade (smoke.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.5, 0.5, 0.5),
+                value: Vec3(0.5, 0.5, 0.5),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.quick.color",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

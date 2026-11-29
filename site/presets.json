@@ -1,0 +1,4535 @@
+{
+ "about": "Written by scripts/gallery.sh from the editor's replies (SFX-252); scripts/gallery-page.py builds the site's pages from it. Not edited by hand.",
+ "presets": [
+  {
+   "name": "aurora",
+   "description": "An aurora: two curtains of light hanging in the sky, each a faint band with thin vertical rays that are brightest along their lower edge and fade upward, green below and violet above. The curtains fold and wander slowly, bands of brightness travel along them, and their colours shift along their length and over time. The effect's +Y is up and its origin is on the ground under the near curtain, which hangs 8 units up and runs about 30 units along the effect's Z, from 13 units on the origin's -Z side to 17 on its +Z side; the far one hangs 3 higher and 4 units further along +X. Look at them from the effect's -X side, from 15 units or more; turn and scale the entity for another direction and a larger sky. It loops and starts with both curtains fully hung (a prewarm of 10 s, the longest there is; 0 lets them grow out from their left ends). Additive and unlit: it shows against a dark sky. A soft light of the aurora's colour falls on the ground under it. EffectInputs::intensity is the aurora's activity, from a pale glow with faint rays (0) to bright rays (1): the rays' brightness and the light. Controls: brightness, hue, rays, ray_length, folds, height.",
+   "duration": null,
+   "prewarm": 10,
+   "controls": [
+    {
+     "name": "brightness",
+     "title": "Brightness",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the whole aurora is: every emitter's colour (effect.quick.brightness) and the light it casts on the ground (effect.quick.light). Fit it to the sky behind it: it is additive and shows only against a dark sky.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "hue",
+     "title": "Hue",
+     "kind": "slider",
+     "unit": "°",
+     "description": "Turns every colour of the aurora around the colour wheel, in degrees (effect.quick.hue): 0 is green under a violet fringe with a teal curtain behind; 150 is rose under a yellow fringe.",
+     "range": [
+      -180,
+      180
+     ],
+     "default": 0
+    },
+    {
+     "name": "rays",
+     "title": "Rays",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many rays hang in the curtains: divides the time between two rays a particle of a curtain leaves (rays_green.trigger.interval, rays_violet.trigger.interval, rays_far.trigger.interval). Below 1 a sparse curtain of single rays, above 1 a dense one; the cost follows (the rays are simulated on the CPU).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "ray_length",
+     "title": "Ray length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How tall the rays are: the stretch of their quads along their fall (rays_green.facing.stretch, rays_violet.facing.stretch, rays_far.facing.stretch).",
+     "range": [
+      0.4,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "folds",
+     "title": "Folds",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the curtains fold and wander: the strength of the noise that bends their paths (curtain.fields[1].strength, far_curtain.fields[1].strength). 0 is two straight bands.",
+     "range": [
+      0,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How high the curtains hang over the effect's origin, in units: the near curtain's path (curtain.offset.y) and the far one's 3 above it (far_curtain.offset.y); the light is not moved.",
+     "range": [
+      3,
+      40
+     ],
+     "default": 8
+    }
+   ],
+   "cost": {
+    "at": 6,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 2158,
+    "capacity": 12416,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "buff_aura",
+   "description": "A blessing on a character, looping until it is despawned: a bright ring on the ground around the feet with three lights circling on it, a soft pool of light inside it, motes rising along the body and a glow on the legs, in a welcoming gold, with a light of that colour 0.4 units over the ground. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls); the ring is 1.7 times the radius. Every emitter lives in the effect's space (space: Local) and the light stands in it: the whole aura rides on the character however it moves, turns and jumps (the ring lies in the effect's XZ plane, so it leaves the ground in a jump), and nothing is left behind. It starts full (prewarm 3.5 s). EffectInputs::intensity is the blessing's strength (0..1): a brighter ring, more points on it and more motes, a brighter light (20000 to 45000 lumens). Additive and unlit. Controls: height, radius, color, amount, ring, light.",
+   "duration": null,
+   "prewarm": 3.5,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Body height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The height of the body, in units (1.8 by default), the effect's origin at its feet: the motes' speed, 0.306 times it a second, so they rise 0.92 of it in their three seconds (motes.speed); the box of the glow on the legs (shine.offset.y, shine.shape.half_extents.y). The motes' lifetime stays, so they climb a taller body in the same time; the ring, the light on the ground and the light 0.4 units over it stay on the ground.",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Body radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius, its half width, in units (0.35 by default): the circle the ring's lights lie on, 1.7 times it (runners.shape.radius, runners.shape.inner_radius); the band the motes are born on, from 0.9 to 1.5 times it (motes.shape.inner_radius, motes.shape.radius); the glow's box (shine.shape.half_extents.x, shine.shape.half_extents.z); and, times the radius over 0.35, the size of the ring, of the light on the ground inside it and of the glow (ring.quick.size, ground.quick.size, shine.quick.size). The motes and the points of the ring's lights keep their size; the light stays where it is.",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "color",
+     "title": "Aura colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The aura's colour, gold by default (e.g. 0.3, 1, 0.5 for a blessing of nature, 0.4, 0.7, 1 for a ward): every emitter's colour at its own brightness and the light's colour (effect.quick.color).",
+     "default": [
+      1,
+      0.78,
+      0.25
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Motes",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes rise along the body: their number (motes.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "ring",
+     "title": "Ground ring",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the ring on the ground is: the brightness of the ring, of the light inside it and of the lights circling on it (ring.quick.brightness, ground.quick.brightness, runners.quick.brightness). 0 leaves the motes and the glow on the legs.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the aura lights the ground and what stands near: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 199,
+    "capacity": 680,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "bullet_impact",
+   "description": "A bullet hitting a surface, one shot of 1.5 seconds: the effect's origin on the surface, its +Y along the surface's normal (gravity stays the world's). The surface control chooses what was hit: metal (the default: a small flash that lights the surface, bright sparks bouncing off it, a wisp of smoke), dirt (a dust puff and small chips, mesh particles), or stone and concrete in between with some of both. Spawn it where a projectile hits, e.g. from a spawn rule at a bullet's death, with DespawnWhenFinished. Controls belong to the definition: for several surfaces set control.surface on a copy per surface and register each under its own name. Intensity is not used. Controls: surface, size, amount, dust_color.",
+   "duration": 1.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "surface",
+     "title": "Surface",
+     "kind": "slider",
+     "unit": "metal..dirt",
+     "description": "What was hit, from 0 (metal: a flash, sparks and a wisp of smoke) to 1 (dirt: a dust puff and chips); in between (stone, concrete) some of both. It fades the metal part out (flash.quick.brightness, sparks.quick.density, smoke.quick.density and effect.quick.light times 1 - value) and sets the dirt part's amount (dust.quick.density, chips.quick.density).",
+     "range": [
+      0,
+      1
+     ],
+     "default": 0
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The impact's scale, for larger rounds: every emitter's size and reach (effect.quick.size and effect.quick.length).",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much is thrown off: the sparks, the smoke, the dust and the chips, after the surface control chose between them (sparks.quick.density, smoke.quick.density, dust.quick.density, chips.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "dust_color",
+     "title": "Dust colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the dirt: the dust puff and the chips (dust.quick.color, chips.quick.color), e.g. sand, red earth, plaster.",
+     "default": [
+      0.4,
+      0.31,
+      0.22
+     ]
+    }
+   ],
+   "cost": {
+    "at": 0.04,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 33,
+    "capacity": 354,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "burning",
+   "description": "A body on fire, looping until it is despawned: flames run up a body-sized box, their tips stream off it, embers fly, a little dark smoke rises over the head, the body glows from within and a warm light flickers on its surroundings. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). What belongs to the character rides on it (space: Local: the emitters flames, glow and haze, and both lights); what the fire sheds is left to the world (`tips`, `embers`, `smoke`): on a character that walks at 1.5 units a second or runs at 6 a tip lags at most 0.3 or 1.21 units behind where it would be on one that stands, and the embers and the smoke stay where they were shed, a trail as long as the way the character goes in their lifetime. EffectInputs::intensity is how fiercely it burns (0..1): more flames, tips, embers and smoke and brighter lights. The hot air over the body bends the picture behind it, and the body's own chest and head where they stand behind it for the camera, by a centimetre or two (`haze`, the distortion look, which bends everything drawn before it; the control `haze` scales it, down to none). It starts as the fire catches: a frame's births on its first frame, full within two and a half seconds. Controls: height, radius, color, amount, embers, smoke, light, haze.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Body height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The height of the body that burns, in units (1.8 by default), the effect's origin at its feet: the boxes the flames (from 0.05 to 0.85 of it; the emitter is turned to emit upward, so the box's height is its local z), the tips (0.32 to 0.92) and the embers (0.1 to 0.9) are born on or in (flames.offset.y, flames.shape.half_extents.z, tips.offset.y, tips.shape.half_extents.y, embers.offset.y, embers.shape.half_extents.y); the smoke's start a tenth of a unit over the head (smoke.offset.y); the glow's box at the body's middle (0.2 to 0.8 of it), and with it both lights (one stands at the glow's origin, one on its particles) (glow.offset.y, glow.shape.half_extents.y); the heat haze's start, at 0.9 of it (haze.offset.y). Every size, speed, lifetime and number stays: the same fire, spread over a taller body.",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Body radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius, its half width, in units (0.35 by default): the same boxes' half widths (flames.shape.half_extents.x, flames.shape.half_extents.y, tips.shape.half_extents.x, tips.shape.half_extents.z, embers.shape.half_extents.x, embers.shape.half_extents.z, glow.shape.half_extents.x, glow.shape.half_extents.z); the ball the smoke starts in and the disc the haze rises from (smoke.shape.radius, haze.shape.radius); and, times the radius over 0.35, the size of the flames, the tips, the glow, the smoke and the haze (flames.quick.size, tips.quick.size, glow.quick.size, smoke.quick.size, haze.quick.size). The embers keep their size; every speed, lifetime and number stays, so a flame on a giant is larger, not faster.",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "color",
+     "title": "Fire colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The fire's colour, orange by default (e.g. 0.2, 1, 0.3 for a cursed green fire, 0.3, 0.6, 1 for a blue one): the flames, the tips, the embers and the glow at their own brightness, and with the glow both lights (flames.quick.color, tips.quick.color, embers.quick.color, glow.quick.color). The smoke stays dark and the haze has no colour.",
+     "default": [
+      1,
+      0.45,
+      0.1
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Flames",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much fire: the number of flames and tips (flames.quick.density, tips.quick.density). 0 leaves the glow, the embers and the smoke.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "embers",
+     "title": "Embers",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many embers fly: their number (embers.quick.density).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "smoke",
+     "title": "Smoke",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much smoke rises over the head: its puffs' number (smoke.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Fire light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the fire lights its surroundings: the steady light's and the flickering light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "haze",
+     "title": "Heat haze",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the hot air over the body bends the picture behind it: the haze's strength times this (haze.look.strength). 0 turns it off: the effect then draws exactly as it does without the haze.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2.5,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 256,
+    "capacity": 1256,
+    "draws": 6,
+    "lights": 2
+   }
+  },
+  {
+   "name": "campfire",
+   "description": "A campfire on the ground: a glowing ember bed, soft billowing flames mixed with sharp white-hot tongues, sparks flying up and falling back, and smoke rising above; it lights its surroundings with a steady warm light and flickering lights on the ember bed. Its flames, sparks and smoke part around obstacles moving through them (a hand, a body: EffectObstacle) and swirl in their wake. The effect's +Y is up, its origin the bed's centre. EffectInputs::intensity is how big the fire burns (0..1): the flames' and sparks' rates and the flames' height rise with it, and the smoke thickens. Controls: light (how brightly it lights its surroundings), size, sparks, smoke. The hot air above the flames bends the picture behind it (`haze`, the distortion look; the control `haze` scales it, down to none).",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "light",
+     "title": "Fire light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the fire lights its surroundings: both light layers' intensity (lights[0], the steady fire light, and lights[1], the flickering lights on the ember bed).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The fire's scale: every emitter's size (bed, flames, tongues, sparks, smoke, haze quick.size).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks fly: sparks.quick.density.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "smoke",
+     "title": "Smoke",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much smoke rises: smoke.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "haze",
+     "title": "Heat haze",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the hot air above the flames bends the picture behind it: the haze's strength (haze.look.strength) times this. 0 turns it off: the fire then draws exactly as it does without the haze.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 8,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 514,
+    "capacity": 1632,
+    "draws": 6,
+    "lights": 4
+   },
+   "clip": {
+    "kind": "loop",
+    "start": 8,
+    "frames": 180,
+    "fps": 30,
+    "fade": 15
+   }
+  },
+  {
+   "name": "cloak_shimmer",
+   "description": "A cloaking field around a body, looping until it is despawned: a body-sized volume that bends the picture behind it with a slow, subtle wobble (the emitter `bend`, the distortion look; the control `bend` scales it, down to none), and over it a shimmer: fine points of light hanging in a loose shell, bands of brightness climbing through them, thin rings of light rising from the feet to the head, and now and then a small glint on the surface. The effect's origin is the body's middle, its +Y up; the volume is 1.5 units tall and about a unit across (the size control); every emitter lives in the effect's space and rides on the body. EffectInputs::intensity is how much of the cloak shows (0..1): at 0 fully cloaked, only the bending, no light at all; toward 1 the points, the rings and the glints come in, more of them and brighter. The bending is the same at any intensity and shows only against a background with detail: over a plain wall there is nothing to see. It starts full (prewarm 3.5 s). The shimmer is additive and unlit; no light. Controls: bend, color, size, glints, sheen.",
+   "duration": null,
+   "prewarm": 3.5,
+   "controls": [
+    {
+     "name": "bend",
+     "title": "Bend",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the cloak bends the picture behind it: the strength of the bending particles (bend.look.strength) times this. 0 turns it off: the effect then draws exactly as it does without them (at intensity 0, nothing at all); 2 is a plain wobble.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The shimmer's colour, a pale blue by default: the points, the rings and the glints at their own brightness (sheen.quick.color, rings.quick.color, glints.quick.color); the middle of a glint stays white. The bending has no colour.",
+     "default": [
+      0.45,
+      0.8,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The size of the body the cloak covers, as a multiple of one 1.5 units tall and about a unit across: the axis the points and the glints leave (sheen.shape.start.y, sheen.shape.end.y, glints.shape.start.y, glints.shape.end.y) and how far out they come to rest (sheen.quick.length, glints.quick.length), the box and the size of the bending particles (bend.shape.half_extents.x, bend.shape.half_extents.y, bend.shape.half_extents.z, bend.quick.size), and the rings' start below the origin, their width and their speed (rings.offset.y, rings.quick.size, rings.quick.length), so they climb the taller body in the same time. The points and the glints keep their own size and the shimmer's bands their spacing.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "glints",
+     "title": "Glints",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many glints: glints.quick.density, 8 a second at 1 and full intensity, none at 0; the pool (40) holds three times as many.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sheen",
+     "title": "Sheen",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The brightness of the shimmer: the points and the rings (sheen.quick.brightness, rings.quick.brightness); 0 leaves the glints and the bending.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 368,
+    "capacity": 888,
+    "draws": 4,
+    "lights": 0
+   }
+  },
+  {
+   "name": "debuff_aura",
+   "description": "A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion: a dark ring of shifting shadow on the ground around the feet over a dark stain, thin rings of cold light that close in on the feet one after another, motes that wind down the body on a narrowing spiral and a dark haze hanging on it, in a cold violet. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls); the dark ring is 1.7 times the radius. Every emitter lives in the effect's space (space: Local): the whole aura rides on the character however it moves, turns and jumps (the stain and the rings lie in the effect's XZ plane, so they leave the ground in a jump), and nothing is left behind. It starts full (prewarm 3.5 s), two rings on their way. EffectInputs::intensity is the curse's strength (0..1): brighter rings and more motes. The stain, the dark ring and the gloom are alpha blended and darken what is behind them; the closing rings and the motes are additive; no light. Controls: height, radius, color, amount, rings, gloom.",
+   "duration": null,
+   "prewarm": 3.5,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Body height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The height of the body, in units (1.8 by default), the effect's origin at its feet: the height the motes are born at, 0.95 of it, and the speed they sink at, 0.278 times it a second (motes.offset.y, motes.fields[1].wind.y); the box the gloom is born in, from 0.15 to 0.95 of it (gloom.offset.y, gloom.shape.half_extents.y). The motes' lifetime stays, so they sink down a taller body in the same time (faster, so their streaks are longer: 1 + 1.2 times their speed times their size); the stain, the dark ring and the closing rings stay on the ground.",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Body radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius, its half width, in units (0.35 by default): the band the motes are born on, from 1 to 1.6 times it (motes.shape.inner_radius, motes.shape.radius); the swirl and the pull of the vortex that winds them down, 3.43 and 1.71 times it, so the spiral is the same shape around any body (motes.fields[0].strength, motes.fields[0].pull); the gloom's box (gloom.shape.half_extents.x, gloom.shape.half_extents.z); the circle the dark ring's puffs lie on, 1.7 times it (dark_ring.shape.radius, dark_ring.shape.inner_radius); and, times the radius over 0.35, the size of the stain, of the dark ring's puffs, of the closing rings and of the gloom (stain.quick.size, dark_ring.quick.size, closing.quick.size, gloom.quick.size). The motes keep their size (their streaks lengthen with their speed around a wider body).",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "color",
+     "title": "Curse colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The curse's colour, a cold violet by default (e.g. 0.5, 1, 0.2 for a sickly green, 1, 0.15, 0.1 for a blood curse): the closing rings and the motes at their own brightness (closing.quick.color, motes.quick.color). The stain, the dark ring and the gloom stay dark.",
+     "default": [
+      0.6,
+      0.3,
+      1
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Motes",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes wind down the body: their number (motes.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "rings",
+     "title": "Closing rings",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the rings that close in on the feet are: their brightness (closing.quick.brightness). 0 leaves the dark ring and its stain.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "gloom",
+     "title": "Gloom",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dark haze hangs on the body: its puffs' number (gloom.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 151,
+    "capacity": 576,
+    "draws": 5,
+    "lights": 0
+   }
+  },
+  {
+   "name": "dust_motes",
+   "description": "Dust drifting in the air: faint soft motes in a ball around the effect, slowly wandering and fading in and out, alpha-blended. Intensity 0..1 thickens it. It starts full, with motes of every age (a prewarm of 10 s). With Avian's physics each mote is a body of its own that a passing object knocks away. Test preset: an original effect, no external data.",
+   "duration": null,
+   "prewarm": 10,
+   "controls": [
+    {
+     "name": "density",
+     "title": "Density",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes: multiplies the first fill and the rate that keeps the ball full (motes.quick.density).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "drift",
+     "title": "Drift",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the motes wander: multiplies their start speed and their slow lift (the gravity field's upward pull).",
+     "range": [
+      0,
+      5
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 217,
+    "capacity": 512,
+    "draws": 1,
+    "lights": 0
+   }
+  },
+  {
+   "name": "dust_puff",
+   "description": "A small puff of dust for footsteps, landings and slides, one shot of under a second: the effect's origin on the ground, its +Y up. A low ring of soft dust bursts outward along the ground and stops within a step (drag), a few puffs billow up in the middle, and specks of grit hop away. Alpha-blended and lit by the scene, so it is dark in the dark. Intensity is how hard the foot came down: 0 a footstep's small, slow puff, 1 (the default) a landing. Spawn it at the foot with DespawnWhenFinished. Controls: size, amount, dust_color.",
+   "duration": 0.9,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The puff's scale, from a small animal's step to a heavy landing: every emitter's size and reach (effect.quick.size and effect.quick.length).",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dust is kicked up: the ring's puffs, the billow's and the grit's counts (puff.quick.density, billow.quick.density, grit.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "dust_color",
+     "title": "Dust colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the ground: the puffs and the grit (puff.quick.color, billow.quick.color, grit.quick.color), e.g. sand, red earth, snow, ash.",
+     "default": [
+      0.62,
+      0.54,
+      0.43
+     ]
+    }
+   ],
+   "cost": {
+    "at": 0.3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 76,
+    "capacity": 352,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
+   "name": "energy_tether",
+   "description": "A tether of energy between two points, looping until it is despawned: two bright strands that wander slowly around the straight line between the ends, crossing and parting (smooth, with only a faint shimmer of crackle), pulses of light travelling that line from the origin to the far end, a soft glow around it all, motes drifting off it, a glow at each end, and lights that ride on the pulses. A calm link: a healing or draining beam, a tractor beam, a leash, a power line. The effect's origin is one end; the other is 5 units along the effect's +Z (the beams' strip.to, a point in the effect's space that the entity's transform places and turns): turn the entity so that its +Z points at the far end and set the length control to the distance, or stretch a running tether to a moving target by scaling the entity along its Z by the distance over the length (the pulses live in the effect's own frame and still arrive at the far end). Additive, unlit. EffectInputs::intensity is the link's strength, from a faint thread with a pulse now and then (0) to the full tether (1): the strands', the glow's and the ends' brightness, the number of pulses and motes, and the lights. Controls: color, length, wander, pulse_rate.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The tether's colour, e.g. sea green (the default) for a healing link, red for a draining one, blue for a tractor beam, gold for a blessing: every emitter's colour at its own brightness and the lights' colour (effect.quick.color); the middles of the strands and the pulses stay white.",
+     "default": [
+      0.15,
+      1,
+      0.72
+     ]
+    },
+    {
+     "name": "length",
+     "title": "Length",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The distance between the tether's two ends, in units along the effect's +Z: the far end of the haze and of both strands (haze.strip.to.z, strand_a.strip.to.z, strand_b.strip.to.z), the pulses' speed, so they still cross in their 2 seconds (pulses.quick.length), the far end of the motes' line and their number, so they stay as dense (motes.shape.end.z, motes.quick.density), and the far glow's place (anchor_b.offset.z). The strands keep their 48 segments and the wander its size in units. Scaling the entity along its Z stretches a running tether instead.",
+     "range": [
+      1.5,
+      15
+     ],
+     "default": 5
+    },
+    {
+     "name": "wander",
+     "title": "Wander",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How far the two strands stray from the straight line, times 0.42 units (strand_a.strip.jitter.wander, strand_b.strip.jitter.wander): 0 two straight lines on top of each other, 3 wide, loose loops. The pulses keep to the straight line.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "pulse_rate",
+     "title": "Pulse rate",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many pulses travel the tether, times 1.6 a second at full intensity (pulses.quick.density); 0 none, and then no light either (the lights ride on the pulses).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 4.2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 29,
+    "capacity": 360,
+    "draws": 7,
+    "lights": 2
+   }
+  },
+  {
+   "name": "explosion",
+   "description": "A ground explosion, one shot of 4 seconds: a white flash, a fireball that swells, tears apart and burns out within a second, dark smoke rolling up after it and thinning, charred debris (mesh particles) thrown out glowing and bouncing to rest, a shower of sparks, a flat shockwave ring racing out along the ground with a skirt of dust, and two light layers (the flash, the fireball's glow) lighting the surroundings. The effect's +Y is up, its origin on the ground; spawn it with DespawnWhenFinished. EffectInputs::intensity is the blast's energy (0..1): sizes, speeds and the lights grow with it from 0.4 times at 0 (a small charge) to the full blast at 1. Controls: size, fire_color, smoke, debris, sparks, shockwave, light. The blast's front also bends the picture behind it for half a second (`shock_lens`, the distortion look; the control `distortion` scales it, down to none).",
+   "duration": 4,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The explosion's scale: every emitter's size and reach, lights not included (effect.quick.size and effect.quick.length).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "fire_color",
+     "title": "Fire colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of everything that burns: the flash, the fireball, the sparks and the shockwave ring (flash.quick.color, fireball.quick.color, sparks.quick.color, shockwave.quick.color); the light layers follow the flash and the fireball.",
+     "default": [
+      1,
+      0.45,
+      0.1
+     ]
+    },
+    {
+     "name": "smoke",
+     "title": "Smoke",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much smoke is left: smoke.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "debris",
+     "title": "Debris",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many chunks are thrown: debris.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks fly: sparks.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "shockwave",
+     "title": "Shockwave",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strong the blast along the ground is: the ring's brightness and the ground dust's amount (shockwave.quick.brightness, dust_ring.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the explosion lights its surroundings: the intensity of both light layers, the one on the flash and the one on the fireball's particles (effect.quick.light); the particles' own glow stays.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "distortion",
+     "title": "Distortion",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the blast's front bends the picture behind it: the lens' strength (shock_lens.look.strength) times this. 0 turns it off: the explosion then draws exactly as it does without the lens.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 234,
+    "capacity": 902,
+    "draws": 8,
+    "lights": 3
+   }
+  },
+  {
+   "name": "falling_leaves",
+   "description": "Autumn leaves falling from a canopy above the effect: small flat leaves (mesh particles, lit by the scene's lights) let go one by one, tumbling or gliding down, swaying in slow turbulence and carried by the wind, then lying flat on the ground for a few seconds before they shrivel away. The effect's +Y is up and its origin is on the ground; the canopy is a slab 4.6 units up, 5 by 5 units. Wind blows along the effect's +X. It loops; a leaf lands after about three and a half seconds (a glider after up to four and a half), and the effect starts with leaves already in the air and on the ground (a prewarm of 10 s; 0 starts with none). EffectInputs::intensity is how many fall, from a leaf now and then (0) to a gust shaking the tree (1). Controls: amount, wind, leaf_color, leaf_size, ground.",
+   "duration": null,
+   "prewarm": 10,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many leaves fall at any intensity: the tumbling and the gliding leaves' rate (leaves.quick.density, gliders.quick.density); the leaves on the ground follow them.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "wind",
+     "title": "Wind",
+     "kind": "slider",
+     "unit": "units/s",
+     "description": "The wind along the effect's +X that carries the leaves away from under the canopy: the air fields' sideways wind (leaves.fields[0].wind.x, gliders.fields[0].wind.x). Turn the effect about its Y for another direction.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 0.6
+    },
+    {
+     "name": "leaf_color",
+     "title": "Leaf colour",
+     "kind": "color",
+     "unit": "",
+     "description": "One colour for every leaf, falling and lying (leaves.quick.color, gliders.quick.color, resting.quick.color, resting_gliders.quick.color), each kind keeping its own brightness: green for summer, yellow for birch, deep red for maple. At its default the two kinds keep their own colours, amber and russet.",
+     "default": [
+      0.8,
+      0.42,
+      0.07
+     ]
+    },
+    {
+     "name": "leaf_size",
+     "title": "Leaf size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The size of every leaf, falling and lying (leaves.quick.size, gliders.quick.size, resting.quick.size, resting_gliders.quick.size).",
+     "range": [
+      0.4,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "ground",
+     "title": "Ground",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The ground's height relative to the effect's origin: the planes that end the falling leaves (leaves.fields[2].point.y, gliders.fields[2].point.y) and that the lying leaves are put on (resting.fields[0].point.y, resting_gliders.fields[0].point.y).",
+     "range": [
+      -3,
+      2
+     ],
+     "default": 0
+    }
+   ],
+   "cost": {
+    "at": 9,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 203,
+    "capacity": 1792,
+    "draws": 4,
+    "lights": 0
+   }
+  },
+  {
+   "name": "fireflies",
+   "description": "Fireflies over a patch of ground at night, looping until it is despawned: a few slow wandering points of light, each flashing on and dying away in its own rhythm. The effect's origin is the middle of the patch on the ground, its +Y up; the patch is a square 3 units to each side by default (the `area` control) and the flies are born between 0.7 and 1.7 units up (`height`). They wander: in its life a fly strays up to about 2.5 units from where it was born, also out of the patch and over the layer, never under the plane 0.12 units over the effect's origin. It starts full, with flies of every age (a prewarm of 7.5 s). EffectInputs::intensity is how many are out (0..1): about 7 (0) to 20 (1) over the default patch. The `flies` are in the world (space: World): they belong to the place, not to the entity; if the entity moves, those in the air stay where they are and new ones are born where it now is (the ground plane alone is the entity's). Two of them carry a small point light without shadows (8000 lumens each at the top of a flash, 240 between flashes, 3.5 units far): two lights an instance at any area, so twenty patches are about 400 particles, 20 draws and 40 lights. The lights sit on the two oldest flies (a per-particle light takes the pool's first), so they flash as those do: at the defaults a light is at a flash's top about a tenth of the time, and the more flies there are (a larger `area` or `amount`) the nearer their end the two oldest are and the darker the lights stay (next to never lit at `area` 8): the lights are for small patches. `light` at 0, or EffectLightSettings, makes them dark, but their entities stay and are still lights for the renderer; use a copy of the file without the light layer where they are too many. Additive, unlit: made for the dark. A despawn takes all flies at once. Controls: `area`, `height`, `amount`, `color`, `size`, `light`.",
+   "duration": null,
+   "prewarm": 7.5,
+   "controls": [
+    {
+     "name": "area",
+     "title": "Area",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The patch the fireflies live over, in units: the half width of its square, 3 by default (a patch 6 by 6 units). It sets the box they are born in to that far to each side (flies.shape.half_extents.x, flies.shape.half_extents.z) and multiplies their number by its square over 9 (flies.quick.density, listed twice), so a larger patch is as full as a small one: about 2 flies at 1, 20 at 3, 140 at 8. What does not follow: the height and thickness of the layer they fly in, their size and speed, the ground's plane (the effect's origin plane), and the lights: two at any area.",
+     "range": [
+      1,
+      8
+     ],
+     "default": 3
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How high over the ground the middle of the layer they are born in lies, in units (flies.offset.y): 1.2 by default, a layer from 0.7 to 1.7 units up; 0.7 keeps them over grass, 4 puts them among branches. The layer stays one unit thick.",
+     "range": [
+      0.7,
+      5
+     ],
+     "default": 1.2
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many fireflies: times their number (flies.quick.density), at any area.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The fireflies' colour, yellow-green by default (e.g. 0.3, 0.7, 1 for will-o'-the-wisps, 1, 0.5, 0.15 for sparks of ember): flies.quick.color, and with them the two lights, which take their fly's hue.",
+     "default": [
+      0.8,
+      1,
+      0.22
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The points' size (flies.quick.size): 0.22 units across at 1, most of it a faint halo.",
+     "range": [
+      0.4,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the two lit fireflies light the ground: times the lights' intensity (effect.quick.light). 0 is dark: the two light entities stay but light nothing (and are still lights for the renderer). They sit on the two oldest flies, so with many flies (a large `area` or `amount`) they stay dark most of the time whatever this says.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 16,
+    "capacity": 640,
+    "draws": 1,
+    "lights": 2
+   }
+  },
+  {
+   "name": "fl_beam",
+   "description": "A weapon's beam (spec weapons.md WPN-076): the game's spear or bolt as camera-facing bands along the effect's local Z and a head square across it, each textured with an image the port bakes per beam archetype from the game's own triangles (WPN-075); the effect's origin is the beam's centre, the tip toward -Z. Inputs: intensity the lifetime's fade (0..1, the emitters' colour); params[0] the tip's z (<= 0), params[1] a bolt's mid centre's z, params[2] the tail's end z, params[3] the bands' width (twice the rim's distance from the axis), params[4] the head square's side (twice its corners' distance). The port registers one variant per archetype and kind with the images as the emitters' textures; this file's textures are empty.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 1,
+    "capacity": 7,
+    "draws": 4,
+    "lights": 0
+   }
+  },
+  {
+   "name": "fl_particle_burst",
+   "description": "A soft camera-facing flash per particle that swells and fades over its life (spec effects.md ALE-095): the look the port gives each particle of an alchemy particle appearance, which in the game draws a whole child effect per particle. Its size peaks at 1 and its colour is white: the conversion scales both by the child effect's measured size and colour. The emitter here is a demonstration only; the conversion keeps the alchemy stream's own emitter.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [],
+   "cost": {
+    "at": 0.6,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 7,
+    "capacity": 32,
+    "draws": 1,
+    "lights": 0
+   }
+  },
+  {
+   "name": "fountain",
+   "description": "A fountain's jet in its basin, looping: water shot straight up from a nozzle, a white core and thin streaks that slow to drops at the top, turn over and rain back around it; the heavy drops throw up small splashes where they land and start rings on the water; a soft mist hangs around the upper half of the jet. The effect's +Y is up and its origin is on the basin's water surface under the nozzle (the nozzle is 0.12 above it); keep the effect upright: gravity is the world's down, the surface is the effect's XZ plane. At full intensity and the controls' defaults the jet tops out about 2.2 units up and the water lands within about 1.3 units of the nozzle. Water is back in the basin about 1.3 s after it leaves the nozzle; the effect starts running, its water already falling (a prewarm of 3 s; 0 starts it dry). EffectInputs::intensity is how far the fountain is turned up, from a low jet of about 0.6 units with less than half the water (0) to the full one (1). The water is alpha-blended and takes most of its brightness from the scene's lights (lit 0.6: much dimmer in a dark scene, not black); only the glints and the rings are additive (glints.quick.brightness and ripples.quick.brightness fit them to a scene). Controls: height, spread, amount, mist, ground.",
+   "duration": null,
+   "prewarm": 3,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How high the jet goes: the speed the water leaves the nozzle with (column.quick.length, jet.quick.length, spray.quick.length, drops.quick.length, glints.quick.length, mist.quick.length; the length modifier is the speed), and with it the lifetimes of the white core and the mist (column.quick.lifetime, mist.quick.lifetime), so they keep their share of the jet. The top rises with the square of the speed: about 0.9 units at 0.6, 2.2 at 1 and 4.3 at 1.4 (at full intensity), and the water lands as much further out (within about 0.5, 1.3 and 2.5 units of the nozzle).",
+     "range": [
+      0.6,
+      1.4
+     ],
+     "default": 1
+    },
+    {
+     "name": "spread",
+     "title": "Spread",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the jet opens: the angle of the cone everything leaves the nozzle in (column.shape.half_angle, jet.shape.half_angle, spray.shape.half_angle, drops.shape.half_angle, glints.shape.half_angle, mist.shape.half_angle). 0.4 a tight column falling back on itself (within half a unit of the nozzle), 1 the default (within about 1.3 units), 2.5 an umbrella whose drops land up to 3 units out.",
+     "range": [
+      0.4,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much water the jet carries at any intensity: the rates of the white core, the streaks, the soft drops, the heavy drops and the glints (column.quick.density, jet.quick.density, spray.quick.density, drops.quick.density, glints.quick.density); the splashes and the rings follow the heavy drops. The mist has its own control.",
+     "range": [
+      0.25,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "mist",
+     "title": "Mist",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much mist hangs around the jet: its puffs a second (mist.quick.density). 0 for none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "ground",
+     "title": "Basin",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The basin's water surface relative to the effect's origin, for a nozzle that stands above the water (a bowl on a column, a pipe over a pool): the planes that end the falling water (jet.fields[1].point.y, spray.fields[1].point.y, drops.fields[1].point.y, glints.fields[1].point.y), that keep the mist above it (mist.fields[3].point.y) and that put the splashes and the rings on it (splashes.fields[2].point.y, ripples.fields[0].point.y). The nozzle stays 0.12 above the origin; with a lower surface the water falls longer and lands wider.",
+     "range": [
+      -2,
+      0
+     ],
+     "default": 0
+    }
+   ],
+   "cost": {
+    "at": 5,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 1869,
+    "capacity": 7616,
+    "draws": 8,
+    "lights": 0
+   }
+  },
+  {
+   "name": "frozen",
+   "description": "A frozen body, looping until it is despawned: frost mist sinks off it, small ice shards grow on it, cling and break off, its surface glitters with frost, cold glints flash on it and it glows faintly blue. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). What belongs to the character rides on it (space: Local: the emitters shards, frost, glints and chill); the `mist` is left to the world: it sinks where it was shed and stays behind a body that moves. The ground the shards end on is taken to lie at the effect's origin. EffectInputs::intensity is how deep the freeze is (0..1): more mist, shards, frost and glints. It starts as the frost sets in: a frame's births on its first frame, full within three and a half seconds. The shards are lit by the scene; the rest is additive and unlit; no light. Controls: height, radius, color, mist, shards, sparkle.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Body height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The height of the frozen body, in units (1.8 by default), the effect's origin at its feet: the cylinder the mist is born in, from a quarter of it to 0.95 of it (mist.offset.y, mist.shape.max_distance); the boxes the shards, the frost and the glints sit on and the glow's box (shards.offset.y, shards.shape.half_extents.y, frost.offset.y, frost.shape.half_extents.y, glints.offset.y, glints.shape.half_extents.y, chill.offset.y, chill.shape.half_extents.y); and the speed the shards fall at, 2.2 times it a second, so they reach the feet of a taller body in the same time (shards.fields[0].wind.y). The mist's sinking speed and every lifetime and number stay.",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Body radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius, its half width, in units (0.35 by default): the mist's cylinder, 1.1 times it, and, times the radius over 0.35, the mist's size (mist.shape.radius, mist.quick.size); the boxes' half widths (shards.shape.half_extents.x, shards.shape.half_extents.z, frost.shape.half_extents.x, frost.shape.half_extents.z, glints.shape.half_extents.x, glints.shape.half_extents.z, chill.shape.half_extents.x, chill.shape.half_extents.z); and the glow's size (chill.quick.size). The shards, the frost's points and the glints keep their size.",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "color",
+     "title": "Ice colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The ice's colour, a pale blue by default: every emitter's colour at its own brightness, the shards' too (effect.quick.color).",
+     "default": [
+      0.7,
+      0.9,
+      1
+     ]
+    },
+    {
+     "name": "mist",
+     "title": "Frost mist",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much mist sinks off the body: its puffs' number (mist.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "shards",
+     "title": "Shards",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many ice shards cling to the body: their number (shards.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparkle",
+     "title": "Sparkle",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much the ice sparkles: the number of the frost's points and of the glints (frost.quick.density, glints.quick.density).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 220,
+    "capacity": 866,
+    "draws": 5,
+    "lights": 0
+   }
+  },
+  {
+   "name": "galaxy_vortex",
+   "description": "A cosmic whirlpool: cyan, magenta and gold streaks circle a white-hot core on a disc across the -Z axis and spiral into it, glitter drifts around it, star glints flash, and a jet of light leaves the core along the axis both ways. Intensity 0..1 thickens it.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 3804,
+    "capacity": 10496,
+    "draws": 10,
+    "lights": 1
+   }
+  },
+  {
+   "name": "hail",
+   "description": "Hail over an area: pale streaks falling fast from a slab above the effect and leaning with the wind; where the near ones hit the ground a ball of ice jumps back up, bounces two or three times, rolls out and lies for a few seconds before it melts away, with a crown of ice chips and a puff of frost at each impact. The effect's +Y is up and its origin is on the ground; the near stones (with their bounces, chips and puffs) cover 8 by 8 units around it, a fainter sheet of streaks simulated on the GPU 22 by 22. Wind blows along the effect's +X. It loops; a stone reaches the ground after about 0.6 seconds, and the effect starts with hail in the air and stones already lying (a prewarm of 4 s; 0 starts with an empty sky and a bare ground). EffectInputs::intensity is how hard it hails, from a light shower (0) to a hailstorm (1). Everything is lit by the scene's lights (the streaks and chips half, the balls fully), so it is dim in the dark. Controls: amount, wind, stone_size, bounce, ground.",
+   "duration": null,
+   "prewarm": 4,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much hail falls at any intensity: the near stones' and the sheet's rate (stones.quick.density, sheet.quick.density); the stones on the ground, the chips and the puffs follow the near stones.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "wind",
+     "title": "Wind",
+     "kind": "slider",
+     "unit": "units/s",
+     "description": "The wind along the effect's +X, which slants the hail: the sideways speed the stones take on (the air fields' wind, stones.fields[0].wind.x and sheet.fields[0].wind.x); the slabs they are born in move upwind by 0.322 units for each unit a second of wind, the drift of their 0.6 s fall (stones.offset.x, sheet.offset.x), so that they still land around the origin (with the ground control off 0 the fall is longer or shorter and they land a little down- or upwind). Turn the effect about its Y for another direction.",
+     "range": [
+      0,
+      6
+     ],
+     "default": 0.8
+    },
+    {
+     "name": "stone_size",
+     "title": "Stone size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The size of the hailstones, from peas to walnuts: the balls on the ground (bouncers.quick.size; the plane they lie on stays 0.03 over the ground, so the largest sit a little into it and the smallest a little over it), the streaks in the air (stones.quick.size, sheet.quick.size) and the chips (chips.quick.size).",
+     "range": [
+      0.5,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "bounce",
+     "title": "Bounce",
+     "kind": "slider",
+     "unit": "",
+     "description": "How lively the stones are on the ground: the share of its speed a stone keeps at each bounce (bouncers.fields[1].restitution). Low for soft earth or grass, high for stone and roofs.",
+     "range": [
+      0,
+      0.75
+     ],
+     "default": 0.42
+    },
+    {
+     "name": "ground",
+     "title": "Ground",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The ground's height relative to the effect's origin, for an effect that rides on the camera or a player: the planes that end the falling stones (stones.fields[1].point.y, sheet.fields[1].point.y) and the ones the balls, the chips and the puffs lie on (bouncers.fields[1].point.y, chips.fields[1].point.y, puffs.fields[0].point.y).",
+     "range": [
+      -4,
+      2
+     ],
+     "default": 0
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 2934,
+    "capacity": 16384,
+    "draws": 5,
+    "lights": 0
+   }
+  },
+  {
+   "name": "heal_levelup",
+   "description": "A heal or a level-up on a character, one shot of about three and a half seconds: the effect's origin on the ground under the character, its +Y up. A ring of light runs out along the ground and a soft glow stays under the feet, a pillar of light rises around the character with streaks rushing up inside it, two ribbons of light wind up around it as a double helix (a vortex field), motes spiral up with them, and a light in its colour shines on the character and the ground; after two seconds it thins out and fades. The particles live in the effect's own frame (space: Local), so the whole effect stays on a character that walks or turns: make it the character's child. The color control makes it a heal (green, the default) or a level-up (gold, e.g. 1, 0.78, 0.25). Additive, unlit. Spawn it with DespawnWhenFinished. Intensity is not used. Controls: color, height, amount.",
+   "duration": 2.2,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "What it is: green for a heal (the default), gold for a level-up (e.g. 1, 0.78, 0.25), blue for mana. Every emitter's colour at its own brightness and the light's colour (effect.quick.color).",
+     "default": [
+      0.2,
+      1,
+      0.4
+     ]
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How tall it stands, for a taller or smaller character: the pillar's top (pillar.strip.to.y), the streaks' reach (rays.quick.length) and the lift that carries the ribbons and the motes up (helix_a, helix_b and motes fields[2].y), so the helix stretches with it.",
+     "range": [
+      0.5,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many streaks and motes rise (rays.quick.density, motes.quick.density); the ribbons, the pillar and the rings stay.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1.4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 198,
+    "capacity": 790,
+    "draws": 7,
+    "lights": 1
+   }
+  },
+  {
+   "name": "laser_beam",
+   "description": "Laser bolts: intensity is the trigger (0 holds fire, 1 fires 6 shots/s). Each bolt is a long, thin additive streak along -Z with a white-hot head, a soft coloured glow and a tail fading behind, growing out of the muzzle; a flash at the gun per shot; a light travels with each bolt. Test preset: an original effect inspired by Freelancer's laser munition effects; no retail data copied.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Laser colour",
+     "kind": "color",
+     "unit": "",
+     "description": "Recolours the bolts, the muzzle flash and the travelling lights (which follow the bolts), keeping each colour's peak and alpha. It sets the bolt's and flare's colour modifiers (bolt.quick.color, flare.quick.color); the Whole effect colour applies over it. At the default (the laser's own blue) the laser keeps its colours.",
+     "default": [
+      0.3,
+      0.6,
+      1
+     ]
+    },
+    {
+     "name": "length",
+     "title": "Bolt length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long each bolt is drawn: multiplies the bolt's velocity stretch (bolt.facing.stretch), so the streak grows without changing its speed.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "width",
+     "title": "Bolt width",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How thick each bolt is: multiplies the bolt's size (its quad's width; the length grows with it, as length = size × (1 + stretch × speed)).",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "fire_rate",
+     "title": "Fire rate",
+     "kind": "slider",
+     "unit": "shots/s",
+     "description": "Shots per second at full trigger: the bolts' and the muzzle flashes' density, so both stay one per shot.",
+     "range": [
+      1,
+      20
+     ],
+     "default": 6
+    }
+   ],
+   "cost": {
+    "at": 1.05,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 5,
+    "capacity": 24,
+    "draws": 2,
+    "lights": 4
+   }
+  },
+  {
+   "name": "lava_embers",
+   "description": "Embers and fine ash rising over a patch of hot ground (a lava field, a bed of coals, scorched earth), looping until it is despawned: glowing specks that flicker and cool from white-yellow to dark red as they climb, grey flakes of ash drifting wider, a shifting orange glow on the ground and one light. The effect's origin is the middle of the patch on the ground, its +Y up; the patch is a square 3 units to each side by default (the `area` control). The embers climb up to about 6 units and wander a unit or two out of the patch, the ash about twice as far; the ground is the effect's origin plane, where what sinks back is removed. It starts full (a prewarm of 6.5 s). EffectInputs::intensity is how hot the ground is (0..1): about a third of the embers and the ash and half the haze and the light (0) to all of them (1). The ground's glow and the light ride on the entity (space: Local: the emitter glow); the `embers`, the `ash` and the `haze` are in the world: on ground that moves they are left behind as they rise. The hot air over the patch bends the picture behind it, low over the ground (`haze`, the distortion look; the control `haze` scales it, down to none). The embers and the ash are simulated on the GPU where there is one (their numbers grow with the area's square: about 160 embers and 170 flakes over the default patch, 1,800 and 1,900 at an area of 10); they wander by turbulence, so their draws are not culled by the view. One point light without shadows an instance: twenty patches are about 7,200 particles, 80 draws and 20 lights. Controls: `area`, `amount`, `ash`, `height`, `color`, `light`, `haze`.",
+   "duration": null,
+   "prewarm": 6.5,
+   "controls": [
+    {
+     "name": "area",
+     "title": "Area",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The patch of hot ground, in units: the half width of its square, 3 by default (6 by 6 units). It sets the squares the embers and the ash are born on to that far to each side (embers.shape.half_extents.x, embers.shape.half_extents.y, ash.shape.half_extents.x, ash.shape.half_extents.y: the emitters are turned to send their particles up, so the square is their local x and y) and those of the glow and the haze to 0.8 of it (glow.shape.half_extents.x, glow.shape.half_extents.z, haze.shape.half_extents.x, haze.shape.half_extents.y); it multiplies the number of embers, flakes and haze particles by its square over 9 (embers.quick.density, ash.quick.density, haze.quick.density, each listed twice), so a larger patch is as full, and the glow's discs' size by it over 3 (glow.quick.size; their number stays). The light follows: it stands a quarter of the area over the glow (lights[0].offset.y), reaches 4 units and twice the area (lights[0].range) and is times the area's square over 9 (both keys of lights[0].intensity, each listed twice), so the ground under it is lit as brightly. What does not follow: how high and how fast anything rises, the particles' size, the haze's start 0.3 units up, the ground's plane (the effect's origin plane).",
+     "range": [
+      1,
+      10
+     ],
+     "default": 3
+    },
+    {
+     "name": "amount",
+     "title": "Embers",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many embers rise: times their number (embers.quick.density), at any area.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "ash",
+     "title": "Ash",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much ash is in the air: times the flakes' number (ash.quick.density), at any area.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How high the embers and the ash climb: times the speed they leave the ground at (embers.quick.length, ash.quick.length) and the speed the hot air carries them up at (embers.fields[0].wind.y, ash.fields[0].wind.y). They live as long, so at 2 they rise about twice as high.",
+     "range": [
+      0.4,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the heat, orange by default (e.g. 0.2, 0.6, 1 for a cold blue fire, 0.4, 1, 0.2 for something toxic): the embers and the ground's glow at their own brightness (embers.quick.color, glow.quick.color), and with the glow the light. At the default the embers cool from white-yellow to dark red as written; any other colour gives every key that one hue. The ash stays grey.",
+     "default": [
+      1,
+      0.4,
+      0.08
+     ]
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the hot ground lights its surroundings: times the light's intensity (effect.quick.light). 0 is dark.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "haze",
+     "title": "Heat haze",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the hot air over the ground bends the picture behind it: the haze's strength (haze.look.strength) times this. 0 turns it off: the effect then draws exactly as it does without the haze.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 350,
+    "capacity": 11456,
+    "draws": 4,
+    "lights": 1
+   }
+  },
+  {
+   "name": "lightning_arc",
+   "description": "An electric arc between two points, looping until it is despawned: a jagged white-hot line in a blue glow that crackles (its shape is chosen anew 16 times a second) and sways, branches forking off it toward the far end, a flickering ball of light and a spray of sparks at both ends, and a light at each end flickering with it. The effect's origin is one end. The other end follows target 0 of the effect's instance: give the entity EffectTargets (a point in the world, or an entity to follow) and the arc, its far flare, sparks and light run to it, wherever the entity is turned and however the target moves. Without a target the far end is 4 units along the effect's +Z (the beams' strip.to, a point in the effect's space that the entity's transform places and turns), moved by the length control. Additive, unlit. EffectInputs::intensity is the arc's power, from a faint thread without branches (0) to the full arc (1): the bands' brightness, the number of branches, the flares, the sparks and the lights. Controls: color, length, crackle, branches, flicker.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The arc's colour, e.g. blue-white for lightning (the default), violet, green or orange for an energy weapon: every emitter's colour at its own brightness and the lights' colour (effect.quick.color); the middle of the core stays white.",
+     "default": [
+      0.2,
+      0.45,
+      1
+     ]
+    },
+    {
+     "name": "length",
+     "title": "Length",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The distance between the arc's two ends, in units along the effect's +Z: the far end of both bands (core.strip.to.z, glow.strip.to.z) and the place of the far end's flare and sparks (flare_b.offset.z, sparks_b.offset.z; its light follows the flare). The arc keeps its 28 segments, the crackle and the sway keep their size in units and the branches their share of the length, so a short arc is wilder and a long one calmer. While the instance has its target 0 (EffectTargets) the far end is at the target and this length does nothing.",
+     "range": [
+      1.5,
+      12
+     ],
+     "default": 4
+    },
+    {
+     "name": "crackle",
+     "title": "Crackle",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How far the zigzag throws the arc and its branches off their lines, times 0.13 units (core.strip.jitter.amplitude, glow.strip.jitter.amplitude): 0 leaves the slow sway only, 3 is a wild arc.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "branches",
+     "title": "Branches",
+     "kind": "slider",
+     "unit": "",
+     "description": "How many branches fork off the arc at full intensity (rounded to a whole number): the top key of the animations that set the branches' number from the intensity (core.animate[0].value.keys[1].value, glow.animate[0].value.keys[1].value; a control cannot move the integer strip.jitter.branches.count itself). At a lower intensity proportionally fewer; 0 is a single arc. The bands' capacity (128) holds the arc and eight branches.",
+     "range": [
+      0,
+      8
+     ],
+     "default": 3
+    },
+    {
+     "name": "flicker",
+     "title": "Flicker",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the arc flickers, times 16 new shapes a second (core.strip.jitter.flicker, glow.strip.jitter.flicker); the flares at the ends turn over as much faster, each living as much shorter (flare_a and flare_b: quick.density, quick.lifetime), and the lights with them. Below 1 a lazy arc, above 1 a frantic one.",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2.3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 31,
+    "capacity": 480,
+    "draws": 6,
+    "lights": 2
+   }
+  },
+  {
+   "name": "lightning_strike",
+   "description": "A lightning strike, one shot that is over in under three seconds: a dim leader runs down from the sky in a tenth of a second, then the bolt flashes white in a blue-violet glow, jagged and forked, with a flash, a four-pointed glare and a ring on the ground where it hits, sparks and a puff of smoke thrown up, a flash in the sky where it left, two weaker strokes down the same channel at 0.215 and 0.325 s, and an afterglow: the channel fading until 0.85 s and a patch of ground cooling from white through orange to dark. Two point lights (over the strike point and half way up the bolt) flash with the strokes. The effect's origin is the strike point, on the ground, and its +Y is up (the ring and the afterglow lie in its XZ plane, the sparks bounce on it): spawn it where the lightning hits, with DespawnWhenFinished. The bolt comes from 14 units up and 1.6 to the side along the effect's +X (the bands' offset, moved by the height and lean controls; turn the entity about its Y for another side). Each instance has its own shape. Additive and unlit, except the smoke. EffectInputs::intensity is the strike's size, from a thin bolt with one branch and a small flash (0) to a fat forked one (1): the bands' width, the number of branches, the size of the flash, the glare and the ring, the sparks' speed; the timeline, the brightness and the lights do not follow it (use effect.quick.brightness and the light control). Controls: color, height, lean, crackle, branches, sparks, light.",
+   "duration": 1,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The bolt's colour, e.g. blue-white for lightning (the default), violet, or red for something unnatural: the colour of the two bands, the flashes, the star and the ring at their own brightness (glow.quick.color, core.quick.color, sky_flash.quick.color, ground_flash.quick.color, star.quick.color, ring.quick.color); the middle of the core stays white. The afterglow on the ground, the sparks, the smoke and the two lights keep theirs.",
+     "default": [
+      0.3,
+      0.5,
+      1
+     ]
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How high over the strike point the bolt starts, in units: the top of both bands and the sky's flash (glow.offset.y, core.offset.y, sky_flash.offset.y), and the light in the air half as high (lights[1].offset.y). The bolt keeps its 44 segments and its crackle and bend keep their size in units, so a short bolt is wilder.",
+     "range": [
+      5,
+      40
+     ],
+     "default": 14
+    },
+    {
+     "name": "lean",
+     "title": "Lean",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How far the bolt's top stands to the side of the strike point along the effect's +X, in units (glow.offset.x, core.offset.x, sky_flash.offset.x), and the light in the air half as far (lights[1].offset.x): 0 is a bolt straight down.",
+     "range": [
+      -10,
+      10
+     ],
+     "default": 1.6
+    },
+    {
+     "name": "crackle",
+     "title": "Crackle",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How jagged the bolt and its branches are: the zigzag's reach, times 0.34 units (core.strip.jitter.amplitude, glow.strip.jitter.amplitude). 0 leaves the smooth bend only.",
+     "range": [
+      0,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "branches",
+     "title": "Branches",
+     "kind": "slider",
+     "unit": "",
+     "description": "How many branches fork off the bolt at full intensity (rounded to a whole number): the top key of the animations that set the branches' number from the intensity (core.animate[0].value.keys[1].value, glow.animate[0].value.keys[1].value; a control cannot move the integer strip.jitter.branches.count itself), and a fifth of it for their low key, the thinnest strike's (core.animate[0].value.keys[0].value, glow.animate[0].value.keys[0].value). 0 is a single bolt at any intensity. The bands' capacity (192) holds the bolt and twelve branches.",
+     "range": [
+      0,
+      12
+     ],
+     "default": 5
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much the ground throws up: the number of sparks and of puffs of smoke (sparks.quick.density, smoke.quick.density). 0 for a strike on water or far away.",
+     "range": [
+      0,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the strike lights the scene: the two point lights, over the strike point and half way up the bolt (effect.quick.light). 0 for a strike that casts no light.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.125,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 51,
+    "capacity": 764,
+    "draws": 9,
+    "lights": 2
+   }
+  },
+  {
+   "name": "magic_impact",
+   "description": "A bolt of magic bursting where it hits, one shot of about a second (magic_projectile's end): spawn it at the hit with the bolt's rotation, so its +Z is the direction the bolt flew, and with DespawnWhenFinished. A white-hot flash and a four-pointed glint, a thin ring of light running outward (facing the camera, so it reads from any side), streaks of light splashing back the way the bolt came (a wide cone around the effect's -Z) and arcing down, twinkling motes thrown out all around that hang and blink out, a few torn wisps of glowing haze, and a short flash of light in its colour on the surroundings. Additive, unlit. Intensity is not used. Controls: color, size, amount.",
+   "duration": 1.3,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The spell's colour, the same as the bolt's (magic_projectile's color): every emitter's colour at its own brightness and the light's colour (effect.quick.color); the white-hot centres stay white.",
+     "default": [
+      0.5,
+      0.4,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The burst's scale, for a larger or smaller bolt: every emitter's size and reach (effect.quick.size and effect.quick.length).",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many streaks, motes and wisps burst out (streaks.quick.density, motes.quick.density, wisps.quick.density); the flash, the glint and the ring stay.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.12,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 71,
+    "capacity": 326,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
+   "name": "magic_projectile",
+   "description": "A bolt of magic in flight, looping until it is despawned: the effect's origin is the orb and it travels along the effect's +Z. Move the entity yourself (the effect does not move it); the trail and the motes are left behind in the world along the path it took. A white-hot core in a soft halo with a slowly turning star glint (all three in the effect's own frame, so they ride on the entity), a bright ribbon and a wider faint one behind it (trails through the entity's own path), twinkling motes shed along the way (emission by distance: none while it stands still) that drift, sink a little and blink out, and a light in its colour on what it passes. Intensity is the orb's power: 1 in flight, lower dims the orb and its light, 0 puts them out. At the hit, spawn magic_impact there, stop the entity, set its intensity to 0 and despawn it about a second later, so the trail and the motes die away instead of vanishing. Additive, unlit. In the editor, judge it with motion=line. Controls: color, size, trail_length, sparkles.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The spell's colour, e.g. violet for arcane (the default), orange for fire, pale blue for frost, green for poison: every emitter's colour at its own brightness and the light's colour (effect.quick.color); the white-hot centre stays white.",
+     "default": [
+      0.5,
+      0.4,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The bolt's scale: the orb's, the ribbons' and the motes' sizes (effect.quick.size), and the ball the motes are born in and how far they are pushed (motes.shape.radius, motes.quick.length).",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "trail_length",
+     "title": "Trail length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the trail stays behind the orb, in time: the seconds the two ribbons reach back (trail.strip.length, trail_glow.strip.length) and how long the motes live (motes.quick.lifetime). The trail's length in units is this times the entity's speed.",
+     "range": [
+      0.3,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparkles",
+     "title": "Sparkles",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes the bolt sheds per unit travelled (motes.quick.density); 0 leaves the orb and its ribbons only.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1.5,
+    "motion": "line",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 23,
+    "capacity": 3112,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
+   "name": "marker_column",
+   "description": "A slim marker that stands in the world to show a place, looping until it is despawned: a tall, thin, see-through tube of soft light, a little brighter at its foot and fading out toward its top, with small motes inside it that rise slowly and evenly. Calm and steady: nothing pulses, nothing runs over the ground (the pulsing marker with a ring on the ground is `marker_ping`). The effect's origin is the marker's foot, its +Y up; the tube is 3 units tall and 0.25 wide by default (the `height` and `width` controls). It starts full (a prewarm of 2.75 s, the motes' longest life and a little). EffectInputs::intensity is not used. Both emitters live in the effect's space (space: Local: tube and motes), so the marker rides on what it is attached to, an objective that is carried or a vehicle, and turns and tilts with it; nothing is left behind. Additive, unlit, no light: it glows in the dark and pales in daylight (`brightness`). Two draws and about 19 motes each, so twenty markers are about 380 particles, 40 draws and no light. A despawn takes it at once. Controls: `height`, `width`, `color`, `amount`, `brightness`.",
+   "duration": null,
+   "prewarm": 2.75,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How tall the marker is, in units, 3 by default: the tube's top (tube.strip.to.y; its fade runs from the foot to the top at any height), the box the motes are born in, from 0.05 units up to 0.8 under the top (motes.offset.y, motes.shape.half_extents.z: the emitter is turned to send them up, so the height is its local z), and their number, times the height over 3 (motes.quick.density), so a taller tube is as full. What does not follow: the motes' speed, life and size, the tube's width and brightness.",
+     "range": [
+      1.5,
+      12
+     ],
+     "default": 3
+    },
+    {
+     "name": "width",
+     "title": "Width",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How wide the tube is, in units, 0.25 by default: the band's width (tube.size) and the box the motes are born in, 0.3 of it to each side of the axis (motes.shape.half_extents.x, motes.shape.half_extents.y). What does not follow: the motes' size and number, the height.",
+     "range": [
+      0.1,
+      1
+     ],
+     "default": 0.25
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The marker's colour, a soft gold by default (e.g. 0.3, 0.8, 1 for a waypoint, 1, 0.3, 0.25 for danger, 0.5, 1, 0.5 for a safe place): the tube and the motes at their own brightness (tube.quick.color, motes.quick.color).",
+     "default": [
+      1,
+      0.78,
+      0.35
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Motes",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes rise in the tube: times their number (motes.quick.density). 0 leaves the bare tube.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "brightness",
+     "title": "Tube brightness",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the tube is: times its colour (tube.quick.brightness). 0 leaves the motes alone; 3 for daylight or a marker meant to be seen from far away.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 21,
+    "capacity": 400,
+    "draws": 2,
+    "lights": 0
+   }
+  },
+  {
+   "name": "marker_ping",
+   "description": "A marker on the ground: a waypoint, an objective, a ping for the team. It loops until it is despawned: the effect's origin on the ground, its +Y up. A ring of light pulses outward along the ground again and again from a glowing spot (flat quads in the effect's XZ plane, facing Axis), a thin steady circle marks how far the rings run, and a soft beacon of light stands over the spot with sparks climbing it, so the marker is found from far away and over a rise. Additive, unlit: it glows in the dark and casts no light. Intensity is not used. Controls: color, radius, pulse_rate, beacon.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The marker's colour, e.g. cyan for a waypoint (the default), red for danger, yellow for an objective: every emitter's colour at its own brightness (effect.quick.color).",
+     "default": [
+      0.16,
+      0.7,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How far the pulses run from the spot, in units: the rings' and the edge circle's size (ring.quick.size and edge.quick.size times the value over 1.5, the radius they are made for).",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.5
+    },
+    {
+     "name": "pulse_rate",
+     "title": "Pulse rate",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How often a ring starts, times 0.8 a second: an urgent marker pulses faster. It divides the time between pulses (ring.bursts[0].repeat and spot.bursts[0].repeat) and the spot's time to dim (spot.quick.lifetime); each ring still takes its 1.5 seconds, so at higher rates several run at once.",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "beacon",
+     "title": "Beacon",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The column of light over the marker: 0 none (a flat marker only), 1 the default, 2 a strong one. The column's brightness and the number of sparks climbing it (beacon.quick.brightness, climbers.quick.density).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 25,
+    "capacity": 116,
+    "draws": 5,
+    "lights": 0
+   }
+  },
+  {
+   "name": "meteor",
+   "description": "A comet-like meteor streak to follow a moving asteroid: a small white-hot head, a bright core ribbon cooling from white through ice blue to violet and widening behind it, a wide faint veil around it (teal near the head, blue-violet behind), thin filaments fanning out along the tail, a compact glare at the head and a few fine sparkles (off by default); all additive. The ribbons breathe slowly: their widths cycle a little over the effect's time (outer node_age, repeating, each its own period) and the core's and veil's colours swing between their blue-white-violet gradient and a green one and back (ping-pong, 1.8 s each way). The tail is left behind as the effect moves (emission by distance); move the emitter (the editor's motion, M) to see it.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "glow",
+     "title": "Glow",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the meteor burns: multiplies the brightness of its head, glare, core, veil, haze, filaments and sparkles (coma, halo, core, veil, aura, filament_a..f, glitter .quick.brightness).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "tail",
+     "title": "Tail length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the tail lasts behind the meteor: multiplies the core's, veil's, haze's, filaments' and sparkles' lifetimes (core, veil, aura, filament_a..f, glitter .quick.lifetime).",
+     "range": [
+      0.2,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparkle",
+     "title": "Sparkle",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparkles the meteor leaves along its tail: sets the glitter's density (glitter.quick.density): 0, the default, none; 1 a few; 4 many.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 0
+    }
+   ],
+   "cost": {
+    "at": 2.5,
+    "motion": "line",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 645,
+    "capacity": 5824,
+    "draws": 12,
+    "lights": 1
+   }
+  },
+  {
+   "name": "missile_trail",
+   "description": "A missile's drive: a blue jet at the nozzle (a glowing core, a diffuse flickering flame cone that is white-hot near the nozzle, a soft glow and a halo of tiny bloomy sparks, all drawn together toward the cone's tip) and grey smoke left behind as the emitter moves, as dense however fast it flies (emission by distance), drifting, slowed by the air and rising, stirred by curl-noise turbulence as it ages. Intensity 0..1 is the throttle. Move the emitter (the editor's motion, M) to see the trail. Test preset: an original effect, no external data.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "density",
+     "title": "Density",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much smoke and exhaust: multiplies both emitters' rates and per-distance emission (smoke.quick.density, exhaust.quick.density).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "jet",
+     "title": "Jet brightness",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the blue jet burns: multiplies the brightness of its core, flames, glow, exhaust and sparks (core, flames, glow, exhaust, bloom .quick.brightness).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many tiny bloomy sparks surround the jet: multiplies the halo's rate and per-distance emission (bloom.quick.density).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "turbulence",
+     "title": "Turbulence",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How hard the curl noise stirs the smoke: multiplies its strength at birth and at death (smoke.fields[0].strength's keys).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "rise",
+     "title": "Rise",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the smoke drifts up: multiplies the air's upward wind (smoke.fields[1].wind.y); below 0 it sinks.",
+     "range": [
+      -2,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "lifetime",
+     "title": "Trail length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the smoke lingers, so how long the trail is: multiplies its lifetime (smoke.quick.lifetime).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "tint",
+     "title": "Smoke colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The smoke's colour, keeping each key's brightness and fade (smoke.quick.color).",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "cost": {
+    "at": 2.5,
+    "motion": "line",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 2143,
+    "capacity": 6016,
+    "draws": 6,
+    "lights": 3
+   }
+  },
+  {
+   "name": "muzzle_flash",
+   "description": "A gun's muzzle flash every 0.5 s: a star-shaped flare with a white-hot core drawn from signed distances (the star look), a few embers along -Z, and a bright warm light that pulses with the flare. Point -Z out of the barrel. Test preset: an original effect, no external data.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Flash size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How big the flash is: multiplies the flare's and embers' size.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Flash colour",
+     "kind": "color",
+     "unit": "",
+     "description": "Recolours the flare, the embers and the light pulse (which follows the flare), keeping each colour's peak and alpha. It sets the flare's and embers' colour modifiers (flare.quick.color, embers.quick.color); the Whole effect colour applies over it. At the default (the flash's own warm orange) it keeps its colours.",
+     "default": [
+      1,
+      0.72,
+      0.42
+     ]
+    }
+   ],
+   "cost": {
+    "at": 0.04,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 9,
+    "capacity": 68,
+    "draws": 2,
+    "lights": 1
+   }
+  },
+  {
+   "name": "pickup_sparkle",
+   "description": "An item or a coin collected, one shot of about a second: the effect's origin at the item, its +Y up. A four-pointed glint pops where the item was, a thin ring of light runs outward around it (facing the camera, so it reads from any side), star glints burst out and rise, and a scatter of tiny twinkling sparks follows them. The idle control turns the same file into the shimmer of an item waiting to be picked up: at 1 the burst is off, the effect never ends, and glints keep appearing around the item. Spawn the burst where the item is collected with DespawnWhenFinished; controls belong to the definition, so for the shimmer set control.idle to 1 on a copy registered under its own name, and despawn it with the item. Additive, unlit: it glows in the dark. Intensity is not used. Controls: color, size, amount, idle.",
+   "duration": 1.2,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The sparkle's colour, e.g. gold for a coin, green for health, blue for mana: every emitter's colour at its own brightness (effect.quick.color); the white-hot cores stay white.",
+     "default": [
+      1,
+      0.78,
+      0.26
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The sparkle's scale, for a larger item: every emitter's size and reach (effect.quick.size and effect.quick.length) and the idle shimmer's ball (shimmer.shape.radius).",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "idle",
+     "title": "Idle shimmer",
+     "kind": "slider",
+     "unit": "burst..idle",
+     "description": "0 the burst of an item collected (the default), 1 the endless shimmer of an item waiting; use 0 or 1. It turns the shimmer on (shimmer.quick.density set to the value), the burst off (pop.quick.brightness, ring.quick.brightness, glints.quick.density and sparks.quick.density times 1 - value) and at 1 makes the effect endless (effect.duration times 1 - value: 0 is forever).",
+     "range": [
+      0,
+      1
+     ],
+     "default": 0
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many glints and sparks, after the idle control chose between the burst and the shimmer: glints.quick.density, sparks.quick.density and shimmer.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.22,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 43,
+    "capacity": 244,
+    "draws": 5,
+    "lights": 0
+   }
+  },
+  {
+   "name": "poisoned",
+   "description": "A poisoned body, looping until it is despawned: sickly green bubbles rise along it and burst into droplets, drips fall from it and leave small rings where they land, a low mist lies around the feet and the body glows faintly in the poison's colour. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). What belongs to the character rides on it (space: Local: the emitters bubbles, pops and aura); what it sheds is left to the world (`drips`, `splats`, `mist`): a drip falls beside a body that moves, held back by the air (by 0.12 to 0.29 of the body's speed in units when it lands, on a body of the default height; less on a short one, more on a tall one), its ring and the mist stay where they are. The ground is taken to lie at the effect's origin: in a jump the drips end at the feet. EffectInputs::intensity is how bad the poisoning is (0..1): more bubbles, drips and mist. It starts as the poison sets in: a frame's births on its first frame, full within three and a half seconds. Additive and unlit; no light. Controls: height, radius, color, amount, drips, mist.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Body height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The height of the poisoned body, in units (1.8 by default), the effect's origin at its feet: the height of the cylinder the bubbles are born in, 0.6 of it (bubbles.shape.max_distance); the cylinder the drips let go in, from 0.35 to 0.8 of it, and their lifetime, long enough to reach the ground from there (drips.offset.y, drips.shape.max_distance, drips.lifetime); the box of the glow on the body (aura.offset.y, aura.shape.half_extents.y). The bubbles' start a tenth of a unit over the ground, the ground the drips end on, every speed and number and the mist stay.",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Body radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius, its half width, in units (0.35 by default): the cylinders' radii, 1.2 times it for the bubbles and 1.05 for the drips (bubbles.shape.radius, drips.shape.radius); the ring the mist is born on, from half of it to 2.2 times it, and, times the radius over 0.35, the mist's size (mist.shape.inner_radius, mist.shape.radius, mist.quick.size); the glow's box and its size (aura.shape.half_extents.x, aura.shape.half_extents.z, aura.quick.size). The bubbles, their droplets, the drips and the rings where they land keep their size.",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "color",
+     "title": "Poison colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The poison's colour, a sickly green by default (e.g. 0.7, 0.3, 1 for a violet venom): every emitter's colour at its own brightness (effect.quick.color).",
+     "default": [
+      0.4,
+      1,
+      0.15
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Bubbles",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many bubbles rise: their number (bubbles.quick.density). Each still bursts into its droplets.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "drips",
+     "title": "Drips",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many drips fall: their number (drips.quick.density).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "mist",
+     "title": "Mist",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much mist lies around the feet: its puffs' number (mist.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3.2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 118,
+    "capacity": 772,
+    "draws": 6,
+    "lights": 0
+   }
+  },
+  {
+   "name": "portal",
+   "description": "An entry portal: a glowing rim, and alternating cyan and magenta rings of streaks born at its edge that swirl to the middle and are sucked down a funnel behind it. Intensity 0..1 thickens it.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 1044,
+    "capacity": 5248,
+    "draws": 4,
+    "lights": 0
+   }
+  },
+  {
+   "name": "rain",
+   "description": "Rain over an area: thin streaks falling from a slab above the effect and leaning with the wind, small splashes thrown up where the near drops hit the ground, and flat rings spreading there. The effect's +Y is up and its origin is on the ground; the near drops (with their splashes and rings) cover 8 by 8 units around it, a fainter sheet of streaks simulated on the GPU 20 by 20. Wind blows along the effect's +X. It loops; a drop reaches the ground after about a second, and the effect starts with the rain already falling and splashing (a prewarm of 2 s; 0 starts with an empty sky). EffectInputs::intensity is how hard it rains, from a light drizzle (0) to a downpour (1). The streaks are additive: effect.quick.brightness fits them to a brighter or darker scene. Controls: amount, wind, drop_length, splashes, ground.",
+   "duration": null,
+   "prewarm": 2,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much rain falls at any intensity: the near drops' and the sheet's rate (drops.quick.density, sheet.quick.density); the splashes and rings follow the near drops.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "wind",
+     "title": "Wind",
+     "kind": "slider",
+     "unit": "units/s",
+     "description": "The wind along the effect's +X, which slants the rain: the sideways speed the drops take on (the air fields' wind, drops.fields[0].wind.x and sheet.fields[0].wind.x); the slabs they are born in move upwind (drops.offset.x, sheet.offset.x) so that they still land around the origin. Turn the effect about its Y for another direction.",
+     "range": [
+      0,
+      6
+     ],
+     "default": 1.5
+    },
+    {
+     "name": "drop_length",
+     "title": "Drop length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the streaks are drawn: the stretch along the velocity of the near drops and the sheet (drops.facing.stretch, sheet.facing.stretch). Short for a slow, fine drizzle; long for a fast camera shutter.",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "splashes",
+     "title": "Splashes",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much the ground answers: the droplets thrown up per drop (splashes.quick.density, four at 1, in whole droplets) and the rings' brightness (ripples.quick.brightness). 0 for rain on grass or far from the camera.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "ground",
+     "title": "Ground",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The ground's height relative to the effect's origin, for an effect that rides on the camera or a player: the planes that end the drops (drops.fields[1].point.y, sheet.fields[1].point.y) and that put the splashes and the rings on the ground (splashes.fields[2].point.y, ripples.fields[0].point.y).",
+     "range": [
+      -4,
+      2
+     ],
+     "default": 0
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 14357,
+    "capacity": 57344,
+    "draws": 4,
+    "lights": 0
+   }
+  },
+  {
+   "name": "rock_impact",
+   "description": "A heavy round hitting rocky ground: a short hot flash that lights the scene, chunks and pebbles of rock (mesh particles) thrown up, tumbling and bouncing on the ground before they settle and crumble away, glowing shards flying point first, and a lit cloud of dust rolling out and settling. One shot of 3 seconds: spawn it where a projectile hits (its origin on the surface, its +Y along the surface's normal), e.g. from a spawn rule at a bullet's death, with DespawnWhenFinished. Controls: size, debris, heat, dust.",
+   "duration": 3,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The impact's scale: every emitter's size (flash, chunks, pebbles, embers, dust quick.size).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "debris",
+     "title": "Debris",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much rock is thrown: chunks.quick.density and pebbles.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "heat",
+     "title": "Heat",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How hot the hit is: embers.quick.density and the flash's brightness (flash.quick.brightness).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "dust",
+     "title": "Dust",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dust rises: dust.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.5,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 76,
+    "capacity": 322,
+    "draws": 5,
+    "lights": 5
+   }
+  },
+  {
+   "name": "sandstorm_dust_devil",
+   "description": "A dust devil: a whirling column of sand-coloured dust about six units tall, under a unit wide at the ground and about three units wide at its top, with grit whipped round its foot, a few scraps carried up in it and a skirt of dust torn off the ground around it. The column wanders slowly within about half a unit of the effect's origin on its own; move the entity to let it travel (the dust stays behind in the world). The effect's +Y is up and its origin is on the ground; keep the entity upright. It loops and starts fully formed (a prewarm of 5 s; 0 lets it wind up from nothing). Alpha-blended and lit by the scene's lights, so it is dark in the dark. EffectInputs::intensity is the devil's strength, from a faint whirl (0) to a dense column (1). Controls: amount, height, width, grit, dust_color.",
+   "duration": null,
+   "prewarm": 5,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dust the devil carries at any intensity: the rate of the column's puffs, of its strands and of the skirt's puffs (dust.quick.density, ropes.quick.density, skirt.quick.density).",
+     "range": [
+      0.25,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How tall the column stands: times the speed the air lifts the dust, the strands and the scraps at (dust.fields[1].wind.y, ropes.fields[1].wind.y, scraps.fields[1].wind.y; about six units tall at 1). The grit stays low.",
+     "range": [
+      0.5,
+      1.8
+     ],
+     "default": 1
+    },
+    {
+     "name": "width",
+     "title": "Width",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the funnel is: divides the pull toward the axis that the swirl balances against, at every age (the three keys of dust.fields[0].pull, ropes.fields[0].pull, grit.fields[0].pull and scraps.fields[0].pull), and widens the ring the skirt's dust is born on (skirt.shape.radius, skirt.shape.inner_radius). The column's radius follows it at every height.",
+     "range": [
+      0.5,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "grit",
+     "title": "Grit",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much grit and how many scraps fly in it (grit.quick.density, scraps.quick.density); 0 is dust alone.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "dust_color",
+     "title": "Dust colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the dust, e.g. pale sand (the default), red earth or grey ash: the column's puffs, its strands and the skirt (dust.quick.color, ropes.quick.color, skirt.quick.color; the strands a shade paler); the grit and the scraps keep theirs.",
+     "default": [
+      0.74,
+      0.62,
+      0.44
+     ]
+    }
+   ],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 3249,
+    "capacity": 10112,
+    "draws": 5,
+    "lights": 0
+   }
+  },
+  {
+   "name": "shield_bubble",
+   "description": "A shield of magic around a character, looping until it is despawned: a sphere of 1.2 units around the effect's origin, which goes at the character's middle (about chest height); its +Y is up (the shimmer drifts around it). Hundreds of small twinkling points lie on the sphere and drift slowly around it, with bands of brightness sweeping through them; larger faint glows between them make a thin film of light. Both are densest along the outline, where the eye looks along the shell, so the sphere has a brighter rim without one being drawn, and a faint circle of light sits on that outline. Now and then a ripple flashes somewhere on the shell: a ring of light spreading over the surface from a bright spot. A soft light in its colour falls on the character and the ground. Every particle lives in the effect's own frame (space: Local), so the bubble stays on a character that moves: make it the character's child. Intensity is the shield's strength, 1 whole to 0 nearly gone: it thins and dims the points, the film, the outline and the light. Additive, unlit. Controls: color, radius, flow, ripples.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The shield's colour, e.g. blue (the default), gold for a holy ward, green for a nature one, red for one about to break: every emitter's colour at its own brightness and the light's colour (effect.quick.color).",
+     "default": [
+      0.3,
+      0.7,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The bubble's radius, times the 1.2 units it is made for (0.85 for a child, 2 for a rider on a horse): the spheres the points, the film and the ripples are born on (shell, film and ripple shape.radius), the fields that hold them there (shell.fields[0].radius, film.fields[0].radius), the outline's and the film's sizes (outline.quick.size, film.quick.size), the ripples' size, the pull that keeps a spreading ripple on the surface and the size of its spot (ripple.quick.size, ripple.fields[0].strength, ripple_flash.quick.size), and the number of points (shell.quick.density), so a larger bubble is not much thinner; the points keep their size.",
+     "range": [
+      0.5,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "flow",
+     "title": "Flow",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the shell drifts around the bubble: the vortex that carries the points and the film around +Y (shell.fields[1].strength, film.fields[1].strength) and how fast the bands of brightness sweep around it (shell.wave.rate). 0 leaves the points wandering in place.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "ripples",
+     "title": "Ripples",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How often a ripple flashes on the shell, times one every 1.4 to 2.1 seconds: it divides the time between them (ripple.bursts[0].repeat). 4 for a shield under fire, 0.25 for a calm one.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3.75,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 1056,
+    "capacity": 3092,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "shield_hit",
+   "description": "A hit on an energy shield, one shot, over within 1.1 seconds: a flash and a four-pointed glare at the hit, sparks thrown off it, and a ripple spreading over a patch of the shield's sphere around it: the skin lights up, rings of light run outward one after another over a cap of small points that flash as each front passes, each ring sinking as the sphere curves away so that it stays on the surface. Where the hit is comes from the entity, not from a target: spawn the effect at the hit point with its +Y along the shield's outward normal there (for a sphere, from its centre to the hit), as a child of what the shield protects so that it rides along, with DespawnWhenFinished; the shield's centre is then its radius behind the hit along -Y (the radius control, 1.2 units by default; give each instance its shield's with EffectControls). A target point could place the hit but not turn it: only offsets, beam ends and three fields' centres can follow a target, while the rings' plane, the cone the patch is cut from, the wave's axis and the sparks' cone all need the normal, which an entity's rotation gives. EffectInputs::intensity is how hard the hit is (0..1): the brightness of the ripple and the flash (0.4 times at 0), the size of the flash and the glare (0.6 times), the sparks' speed and the light; the ripple's shape and timing stay. Additive, unlit; one light at the hit. Controls: color, radius, ripples, sparks, light. The single quads (flash, glint, film and each ring of ripple) keep their one particle at any level of detail; the points and the sparks thin out with it.",
+   "duration": 0.6,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The shield's colour, a cool blue by default: every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flash and of the glare stays white.",
+     "default": [
+      0.3,
+      0.75,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Shield radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The radius of the shield that was hit, in units; its centre is that far behind the hit along the effect's -Y. It sets the sphere the patch's points lie on (cap.offset.y to minus the radius, cap.shape.min_distance and cap.shape.max_distance to it) and scales the ripple with the shield, all in proportion to radius / 1.2: the rings' size and their fall toward the centre (ripple.quick.size, ripple.fields[0].y), the points' and the lit skin's size (cap.quick.size, film.quick.size) and the fronts' spacing (cap.wave.radial is divided), so on any shield the ripple covers the same share of the sphere in the same time (out to 37 degrees from the hit, the patch to 43) and its rings stay on the surface. The flash, the glare, the sparks and the light stay.",
+     "range": [
+      0.5,
+      12
+     ],
+     "default": 1.2
+    },
+    {
+     "name": "ripples",
+     "title": "Ripples",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The brightness of the ripple: the rings, the patch's points and the lit skin (ripple.quick.brightness, cap.quick.brightness, film.quick.brightness); 0 leaves the flash, the glare and the sparks.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks the hit throws: sparks.quick.density, 34 at 1, none at 0; the pool (128) holds three times as many.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the hit lights its surroundings: the intensity of the light at the hit (effect.quick.light); the particles' own glow stays.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.16,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 738,
+    "capacity": 940,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
+   "name": "smoke_plume",
+   "description": "A dense column of smoke rising from a ball and stirred by curl-noise turbulence as it ages, with thousands of particles alive at once: its emitter is simulated on the GPU (`simulation: Gpu`), so the CPU only decides what is born. Intensity 0..1 is how hard it smokes. Without a GPU backend (a headless app) the same effect runs on the CPU. Test preset: an original effect, no external data.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "rise",
+     "title": "Rise",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the smoke rises: multiplies the air's upward wind (smoke.fields[1].wind.y).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "swirl",
+     "title": "Swirl",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the turbulence stirs the smoke: multiplies its strength at birth and at death (smoke.fields[0].strength's keys).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 6,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 16864,
+    "capacity": 24000,
+    "draws": 1,
+    "lights": 0
+   }
+  },
+  {
+   "name": "smoke_trail",
+   "description": "An exhaust trail: a hot glow at the nozzle and grey smoke left behind as the emitter moves, as dense however fast it flies (emission by distance), drifting, slowed by the air and rising, stirred more and more by curl-noise turbulence as it ages. Intensity 0..1 is the throttle. Move the emitter (the editor's motion, M) to see the trail. Test preset: an original effect, no external data.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "density",
+     "title": "Density",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much smoke and glow: multiplies both emitters' rates and per-distance emission (smoke.quick.density, exhaust.quick.density).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "turbulence",
+     "title": "Turbulence",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How hard the curl noise stirs the smoke: multiplies its strength at birth and at death (smoke.fields[0].strength's keys).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "rise",
+     "title": "Rise",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the smoke drifts up: multiplies the air's upward wind (smoke.fields[1].wind.y); below 0 it sinks.",
+     "range": [
+      -2,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "lifetime",
+     "title": "Trail length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the smoke lingers, so how long the trail is: multiplies its lifetime (smoke.quick.lifetime).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "tint",
+     "title": "Smoke colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The smoke's colour, keeping each key's brightness and fade (smoke.quick.color).",
+     "default": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "line",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 167,
+    "capacity": 2560,
+    "draws": 2,
+    "lights": 0
+   }
+  },
+  {
+   "name": "snow",
+   "description": "Snow over an area: small flakes sinking from a slab above the effect, swaying in slow turbulence and drifting with a gentle wind, a few large soft flakes among them, all settling on the ground, lying there for a few seconds and fading. The effect's +Y is up and its origin is on the ground; the air over 12 by 12 units around it is full of flakes, and with wind they also land further downwind. Wind blows along the effect's +X. It loops; a flake reaches the ground after about six seconds, and the effect starts with the air full and flakes already lying (a prewarm of 9 s; 0 starts with an empty sky). EffectInputs::intensity is how hard it snows, from flurries (0) to heavy snow (1). Both emitters are simulated on the GPU; the flakes are half lit by the scene's lights and half their own white. Controls: amount, wind, flake_size, ground.",
+   "duration": null,
+   "prewarm": 9,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much snow falls at any intensity: the small and the large flakes' rate (flakes.quick.density, big_flakes.quick.density).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "wind",
+     "title": "Wind",
+     "kind": "slider",
+     "unit": "units/s",
+     "description": "The wind along the effect's +X that the flakes drift with: the air fields' sideways wind (flakes.fields[0].wind.x, big_flakes.fields[0].wind.x). So that the air over the ground around the origin stays full of flakes at every height, the slabs they are born in reach further upwind (flakes.shape.half_extents.x and flakes.offset.x, the same of big_flakes) and the rates grow with the slabs (flakes.quick.density, big_flakes.quick.density); the snow then also lands further downwind. Turn the effect about its Y for another direction.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 0.5
+    },
+    {
+     "name": "flake_size",
+     "title": "Flake size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The size of every flake, small and large (flakes.quick.size, big_flakes.quick.size): small for dry powder in the cold, large for wet clumps near freezing.",
+     "range": [
+      0.4,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "ground",
+     "title": "Ground",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The ground's height relative to the effect's origin, for an effect that rides on the camera or a player: the planes the flakes settle on (flakes.fields[2].point.y, big_flakes.fields[2].point.y). Lower ground is reached later, so the flakes lie there for a shorter time; below about −2 many fade out before they land.",
+     "range": [
+      -2,
+      2
+     ],
+     "default": 0
+    }
+   ],
+   "cost": {
+    "at": 12,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 18047,
+    "capacity": 64096,
+    "draws": 2,
+    "lights": 0
+   }
+  },
+  {
+   "name": "sparks",
+   "description": "Hot metal sparks: a burst every 1.5 s plus a continuous spray along -Z (intensity 0..1 scales the spray, 0 bursts only), falling under gravity with drag, white-hot to orange to red over their life in HDR (bloom). Five small warm lights ride on a few sparks and light the floor around them. Test preset: an original effect, no external data.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks: multiplies the spray's rate and the burst's count (sparks.quick.density; at most the capacity of 1024 live).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "cooling",
+     "title": "Cooling speed",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast a spark cools: its colour reaches orange and red this many times sooner in its life (the colour curve's middle keys and the glints' fade move earlier), 1 as authored.",
+     "range": [
+      0.5,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1.65,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 167,
+    "capacity": 1024,
+    "draws": 1,
+    "lights": 5
+   }
+  },
+  {
+   "name": "spell_charge",
+   "description": "Magic gathering into a point, e.g. a caster's hand or a staff's tip, looping while the spell charges: the effect's origin is that point; it reads the same from every side (the swirl turns around the effect's +Y). Twinkling motes appear in the air around it and are drawn in, faster the closer they come, on a slow spiral; thin streaks of light rush in between them; rings of light close in on the point one after another; and at the point a core with a star glint and a halo grows and brightens, with a light in its colour on the caster. Intensity is the charge, 0 just begun to 1 ready: it thickens and speeds the motes and streaks and grows and brightens the core, the rings and the light. Every particle lives in the effect's own frame (space: Local), so the whole effect stays on a hand that moves: make it the hand's child, raise EffectInputs::intensity while the spell charges and despawn it when the spell is cast or dropped. Additive, unlit. Controls: color, radius, amount.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The spell's colour, e.g. violet for arcane (the default), orange for fire, pale blue for frost, green for poison: every emitter's colour at its own brightness and the light's colour (effect.quick.color); the white-hot centre stays white.",
+     "default": [
+      0.5,
+      0.4,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How far out the magic gathers from, times the 1.2 units it is made for: the shells the motes and streaks are born in (motes and streaks shape.radius and shape.inner_radius), the reach of their inward pull (motes.fields[0].radius, streaks.fields[0].radius; the pull is a share of the distance, so they take as long from further out) and the closing rings' size (ring.quick.size). The core, the halo, the glint and the small spheres that remove the motes and streaks at the core keep their size.",
+     "range": [
+      0.4,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes and streaks are drawn in at any intensity (motes.quick.density, streaks.quick.density); the core, the halo, the glint and the rings stay.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3.2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 139,
+    "capacity": 888,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
+   "name": "spirit_ribbons",
+   "description": "Three ribbons of light braiding around a glowing heart: each a trail of an emitter that circles the axis and bobs up and down (a looping animation of its offset), tapering and changing colour along its length, with motes drifting up around them. The effect's +Y is up; place it where the spirit hovers. Controls: trail (the ribbons' length), width, glow.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "width",
+     "title": "Width",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The ribbons' width: cyan, rose and gold quick.size.",
+     "range": [
+      0.2,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "glow",
+     "title": "Glow",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the whole spirit glows: every emitter's quick.brightness (cyan, rose, gold, core, motes).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "trail",
+     "title": "Trail",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the ribbons trail behind their heads: cyan, rose and gold strip.length.",
+     "range": [
+      0.1,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 58,
+    "capacity": 592,
+    "draws": 5,
+    "lights": 0
+   }
+  },
+  {
+   "name": "splash",
+   "description": "A splash for something hitting water or a puddle, one shot of under a second and a half (at size 1): the effect's origin on the water's surface at the point of impact, its +Y up (the surface is the effect's XZ plane; gravity is the world's down, so keep it upright). White water bursts up at the impact, a crown of drops is thrown up and outward with a finer spray of streaks between them, a few heavier drops go straight up from the middle a moment later, three rings run out over the surface, small rings start where the crown's drops fall back, and a little mist hangs for a second. The water is alpha-blended and takes most of its brightness from the scene's lights (lit 0.6: much dimmer in a dark scene, not black); only the glints and the rings are additive (glints.quick.brightness, rings.quick.brightness and ringlets.quick.brightness fit them to a scene). Intensity is how hard the impact is: 0 a small drop's splash (a crown a quarter of a unit high, back on the water within half a second and 0.3 units, rings half a unit out), 1 (the default) a big impact (drops a unit and more up, falling within 2 units, rings 1.2 units out); speeds and sizes are curves over it, the numbers of drops stay. Spawn it at the impact with DespawnWhenFinished; spawned by an emitter's spawn_effects it plays at intensity 1, so register a copy with a smaller size for raindrops. Controls: size, amount.",
+   "duration": 1.2,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The splash's scale at any intensity. In full: the sizes of the white water, the mist, the rings and the small rings (foam.quick.size, mist.quick.size, rings.quick.size, ringlets.quick.size) and the radii the water starts in (foam.shape.radius, crown.shape.radius, jet.shape.radius, spray.shape.radius, glints.shape.radius, mist.shape.radius). By half the control's change (times 0.5 + 0.5 × the control): the drops' own sizes (crown.quick.size, jet.quick.size, spray.quick.size, glints.quick.size) and every speed (foam.quick.length, crown.quick.length, jet.quick.length, spray.quick.length, glints.quick.length, mist.quick.length; the length modifier is the speed), because height and reach go with the square of the speed: they come out about 0.6 times at 0.5 and 2.2 times at 2. A bigger splash also lasts longer (about 1.9 s at 2).",
+     "range": [
+      0.5,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many drops and puffs: the bursts of the white water, the crown, the middle's drops, the fine spray, the glints and the mist (foam.quick.density, crown.quick.density, jet.quick.density, spray.quick.density, glints.quick.density, mist.quick.density); the small rings follow the crown's drops, one each. The three rings stay.",
+     "range": [
+      0.25,
+      2.5
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.22,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 259,
+    "capacity": 1296,
+    "draws": 8,
+    "lights": 0
+   }
+  },
+  {
+   "name": "steam_vent",
+   "description": "Steam from a vent in pulses, looping until it is despawned: every few seconds a burst of lit steam shoots up with a spray of droplets, comes loose, thins and drifts off, and between the bursts a thin jet hisses on. The effect's origin is the vent's mouth, its +Y the way the vent blows (up for a vent in the ground; turn the entity for a leaking pipe: the steam leaves along its +Y and then rises along the world's up). A burst comes every 5 s (the `interval` control) and lasts 1.6 s; the first frame stands 1.2 s into one, with the column up and the vent still blowing (a prewarm of 6.2 s: one interval and 1.2 s, following the interval). EffectInputs::intensity is the pressure (0..1): the bursts' steam and spray are times it (none at 0, where only a weak hiss is left) and the hiss grows with it. Every emitter is in the world (space: World: `puffs`, `hiss`, `spray`) and takes all of the vent's velocity when it leaves, then the air holds it: on a vent that moves (a platform, a locomotive) the column leans back and trails, a puff being up to 3.2 units behind at a walk of 1.5 units a second and 13 at a run of 6 when it is gone, and the thin jet up to 0.4 and 1.5. The steam rises and drifts along the world's axes whatever the entity's tilt. A move of many units in one frame throws that frame's steam out as a streak; a despawn ends it at once. The steam is alpha-blended and lit by the scene's lights (dark in the dark), sorted back to front and soft where it meets the ground; no light of its own, so twenty vents are about 2,200 particles at the height of their bursts, 60 draws and no light. Controls: `interval`, `size`, `power`, `amount`, `color`, `drift_x`, `drift_z`.",
+   "duration": null,
+   "prewarm": 6.2,
+   "controls": [
+    {
+     "name": "interval",
+     "title": "Interval",
+     "kind": "slider",
+     "unit": "s",
+     "description": "The seconds from one burst to the next, 5 by default: the time at which the puffs' and the spray's rate over the effect's age starts again (the last key's time of puffs.rate.curves[1] and spray.rate.curves[1]). A burst itself stays 1.6 s long; below about 4.5 s the steam of two bursts is in the air at once. The prewarm is one interval and 1.2 s (effect.prewarm), so the first frame always stands 1.2 s into a burst, with what is left of the burst before it.",
+     "range": [
+      2,
+      8
+     ],
+     "default": 5
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The vent's scale, from a leaking pipe (0.4) to a geyser (3). Everything that has a length follows, so the column keeps its shape: where each emitter starts and how wide (puffs.offset.y, puffs.shape.radius, hiss.offset.y, hiss.shape.radius, spray.offset.y, spray.shape.radius), every particle's size (puffs.quick.size, hiss.quick.size, spray.quick.size) and speed at birth (puffs.quick.length, hiss.quick.length, spray.quick.length), the speed the steam rises on at (puffs.fields[0].wind.y, hiss.fields[0].wind.y), the turbulence's strength and, divided by it, its fineness (both keys of puffs.fields[1].strength, puffs.fields[1].frequency, hiss.fields[1].strength, hiss.fields[1].frequency), the droplets' fall (spray.fields[0].y); the droplets' stretch is divided by it (spray.facing.stretch), so a streak is that many times as long, not its square. What does not follow: the lifetimes, the rates and the bursts' timing, the air's hold, the sideways wind (the drift controls, in units a second), the soft edge against the ground.",
+     "range": [
+      0.4,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "power",
+     "title": "Power",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How hard the vent blows: times the speed the puffs, the hiss and the spray leave at (puffs.quick.length, hiss.quick.length, spray.quick.length), so a taller column of the same puffs. The droplets' streaks lengthen with their speed.",
+     "range": [
+      0.5,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much steam: times the number of puffs, wisps and droplets (puffs.quick.density, hiss.quick.density, spray.quick.density).",
+     "range": [
+      0,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The steam's colour, near white by default (e.g. 0.55, 0.8, 0.35 for a toxic gas, 0.25, 0.24, 0.23 for smoke): puffs.quick.color and hiss.quick.color. It is the colour the scene's lights light; the spray keeps its own.",
+     "default": [
+      0.92,
+      0.94,
+      0.97
+     ]
+    },
+    {
+     "name": "drift_x",
+     "title": "Drift along X",
+     "kind": "slider",
+     "unit": "units/s",
+     "description": "The wind that carries the steam off, along the world's +X, in units a second (0.15 by default): puffs.fields[0].wind.x and hiss.fields[0].wind.x. The world's axis, not the entity's: turning the vent does not turn the wind.",
+     "range": [
+      -2,
+      2
+     ],
+     "default": 0.15
+    },
+    {
+     "name": "drift_z",
+     "title": "Drift along Z",
+     "kind": "slider",
+     "unit": "units/s",
+     "description": "The same wind along the world's +Z, in units a second (0 by default): puffs.fields[0].wind.z and hiss.fields[0].wind.z.",
+     "range": [
+      -2,
+      2
+     ],
+     "default": 0
+    }
+   ],
+   "cost": {
+    "at": 0,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 103,
+    "capacity": 672,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
+   "name": "storm_cloud",
+   "description": "A thunderstorm cloud hanging in the air: dense, nearly opaque puffs billowing upwards, dark and blue-grey underneath and lit pale at their tops, a darker underbelly drifting below them, lightning flickering inside, lighting the puffs from within (they are lit particles) and the scene around, and rain falling from its base. The puffs are alpha-blended and drawn back to front (sort), so the near ones cover the far ones wherever the camera is. The effect's +Y is up, its origin the ground below the cloud (the cloud hangs about 3.5 to 5 units up). EffectInputs::intensity is how hard it rains (0..1). Controls: size, rain, lightning.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The storm's scale: every emitter's size (tops, underbelly, lightning, rain quick.size).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "rain",
+     "title": "Rain",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How hard it rains: rain.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "lightning",
+     "title": "Lightning",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How often lightning flashes: lightning.quick.density (the flashes per burst).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 5,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 507,
+    "capacity": 944,
+    "draws": 4,
+    "lights": 2
+   }
+  },
+  {
+   "name": "stunned",
+   "description": "A stunned body, looping until it is despawned: five stars circle in a ring over the head, tilted a little, each shedding a short tail of sparkles, on a faint halo. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls), the ring's centre 0.22 units over the head and its radius 0.9 of the body's. Every emitter lives in the effect's space (space: Local): the whole ring rides on the head however the character moves, turns and jumps, and nothing is left behind. It starts full (prewarm 1.5 s): five stars on the first frame. Intensity is not used. Additive and unlit; no light. Controls: height, radius, color, count, speed, sparkles.",
+   "duration": null,
+   "prewarm": 1.5,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Body height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The height of the stunned body, in units (1.8 by default), the effect's origin at its feet: the ring's centre, 0.22 units over the head: the point the stars are born at, the centre they circle and the halo (stars.offset.y, stars.fields[0].center.y, halo.offset.y). Nothing else follows it.",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Body radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius, its half width, in units (0.35 by default): the ring's radius, 0.9 times it: the point the stars are born at, their speed (one turn in 1.25 seconds at any radius) and the pull that holds them on the circle (stars.offset.z, stars.speed, stars.fields[0].pull); and, times the radius over 0.35, the halo's size (halo.quick.size). The stars and their sparkles keep their size, and a turn takes as long. The ring stays 0.22 units over the head whatever the radius: its tilt drops its low side by 0.24 of the ring's radius, so above a body radius of about 1 unit the low side dips under the top of the head (raise the height for a wide body), and below about 0.2 the stars overlap.",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "color",
+     "title": "Star colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The stars' colour, gold by default: the stars, their sparkles and the halo at their own brightness (effect.quick.color).",
+     "default": [
+      1,
+      0.8,
+      0.2
+     ]
+    },
+    {
+     "name": "count",
+     "title": "Stars",
+     "kind": "slider",
+     "unit": "stars",
+     "description": "How many stars circle, evenly spaced (5 by default; use whole numbers): the stars born a second, 0.8 times it: that many in each turn of 1.25 seconds (stars.rate).",
+     "range": [
+      3,
+      8
+     ],
+     "default": 5
+    },
+    {
+     "name": "speed",
+     "title": "Turn rate",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the stars circle, times 0.8 turns a second: the stars' speed, their spin and the number born a second times it (stars.speed, stars.spin.min, stars.spin.max, stars.rate); the pull times its square (the target is listed twice) (stars.fields[0].pull, stars.fields[0].pull); and the stars' lifetime and the prewarm over it (stars.lifetime, effect.prewarm). The ring keeps its radius and its number of stars, and still starts full.",
+     "range": [
+      0.4,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparkles",
+     "title": "Sparkles",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparkles the stars shed: their number (sparkles.quick.density). Their count is whole: 2 at each tenth of a second of a star's life at 1, none below 0.5.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 49,
+    "capacity": 352,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
+   "name": "tesla_coil",
+   "description": "A Tesla coil's discharge, looping until it is despawned: jagged violet arcs with white-hot middles leap from one point upward and outward, each to a new random direction and length many times a second, around a flickering ball of light that throws sparks and lights the surroundings. The effect's origin is the point the arcs leave (the coil's top electrode), its +Y the way the crown points; the longest arcs reach 2.4 units. The arcs are the branches of three unseen beams through the origin (crown, arcs, tendrils: steep, slanted and nearly level), so every arc is chosen anew from the effect's seed at each flicker and two coils never match. Change its size with the reach control, not with the entity's scale: the unseen beams are left out by a length in world units (the ribbons' max_link), which holds for an entity scale between about 0.6 and 2 only. Additive, unlit. EffectInputs::intensity is the coil's power, from idling (0: five short, dim arcs around a small ball) to full (1: twelve long ones): the arcs' number, length and brightness, the ball, the sparks and the light. Controls: color, reach, spread, arcs.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The discharge's colour, e.g. violet (the default), blue-white, green or red: every emitter's colour at its own brightness and the light's colour (effect.quick.color); the middle of the arcs and of the ball stays white.",
+     "default": [
+      0.45,
+      0.3,
+      1
+     ]
+    },
+    {
+     "name": "reach",
+     "title": "Reach",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The discharge's size, times the default (the longest arcs 2.4 units): for each of crown, arcs and tendrils the unseen stem's two ends (offset.y, strip.to.y: an arc's length is a share of its stem's), the length that leaves the stem out (facing.max_link), the crackle, the sway and the length of its bends (strip.jitter.amplitude, .wander, .wander_scale) and the bands' width (quick.size), so a larger discharge is the same shape, larger. The ball, the sparks and the light stay as they are. Use this rather than the entity's scale.",
+     "range": [
+      0.4,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "spread",
+     "title": "Spread",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the arcs fan out, times each fan's angle off the effect's +Y (crown.strip.jitter.branches.angle, arcs.strip.jitter.branches.angle, tendrils.strip.jitter.branches.angle: 15, 46 and 82 degrees): 0.5 a tight crown pointing up, 1.4 a ball of arcs whose lowest reach below the origin.",
+     "range": [
+      0.5,
+      1.4
+     ],
+     "default": 1
+    },
+    {
+     "name": "arcs",
+     "title": "Arcs",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many arcs at full intensity, times the default twelve (two steep, five slanted, five short): the top keys of the animations that set each fan's number from the intensity (crown.animate[0].value.keys[1].value, arcs.animate[0].value.keys[1].value, tendrils.animate[0].value.keys[1].value; a control cannot move the integer strip.jitter.branches.count itself), rounded to whole arcs per fan. The five arcs of intensity 0 stay. The fans' capacities hold twice the default.",
+     "range": [
+      0.5,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3.1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 22,
+    "capacity": 448,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "thruster_flame",
+   "description": "A ship's engine flame. Point the effect's -Z out of the nozzle; EffectInputs::intensity is the throttle (0..1): rate, speed, lifetime (so the plume's length), size and brightness rise with it. Three emitters: `core` (the white-hot jet), `glow` (the soft halo) and `haze` (the hot exhaust bending the picture behind the plume: the distortion look, turned down to none by the control `haze`). Two light layers: a soft spot light at the nozzle along the plume, and four diffuse point lights that follow the core's particles down the plume and light the hull and nearby metal; a reflection probe (EffectReflectionProbe) makes metal reflect it.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Flame colour",
+     "kind": "color",
+     "unit": "",
+     "description": "Recolours the whole flame (core, glow and both light layers, which follow them) to this colour, keeping each colour key's peak and alpha, so the nozzle stays brightest and the tail fades as authored. It sets the core's and glow's colour modifiers (core.quick.color, glow.quick.color); the Whole effect colour applies over it. At the default (the flame's own hot blue-white) the flame keeps its own colours.",
+     "default": [
+      0.55,
+      0.7,
+      1
+     ]
+    },
+    {
+     "name": "length",
+     "title": "Plume length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the plume is: the core's and glow's particles (and the haze's) fly this many times as fast (the spot's reach follows). 1 is the flame as authored.",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "haze",
+     "title": "Heat haze",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the hot exhaust bends the picture behind the plume: the haze's strength (haze.look.strength) times this. 0 turns it off: the flame then draws exactly as it does without the haze.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 386,
+    "capacity": 816,
+    "draws": 3,
+    "lights": 5
+   }
+  },
+  {
+   "name": "torch_candle",
+   "description": "A small steady flame for a torch, a candle or a brazier, looping until it is despawned: a soft flame with a white-hot heart, a faint halo, a rare ember and one warm light that flickers. The effect's origin is the wick (the torch's head), its +Y up. It starts full (a prewarm of 1.6 s). EffectInputs::intensity is how high it burns (0..1): from a low flame two thirds as tall with half the light and a third of the embers (0) to the full flame (1). What belongs to the torch rides on it (space: Local: the emitters core and glow, and the light, which stands on a particle of the glow and follows it with a time constant of 0.05 s); the `flame` is in the world with all of the torch's velocity and a drag of 1.2 a second, so on a torch that is carried it starts on the wick and leans back: its tip is up to 0.17 units behind at a walk of 1.5 units a second and 0.68 at a run of 6 (the same at any `size`: a candle's flame lies flat at a walk); the `embers` are left where they were shed. The flame bends toward the world's up whatever the entity's tilt (on a torch tilted 30 degrees its tip stands about 20 degrees off the plumb line over the wick), only its heart leaves along the entity's +Y: put the effect on a tilted wall torch's head as it is. A move of many units in one frame throws that frame's tongues out as a streak (they take the frame's velocity); a despawn ends the flame at once. Cheap enough for a room full: about 40 particles, four draws and one point light without shadows each, so twenty torches are about 800 particles, 80 draws and 20 lights (the lights are the cost where many overlap in one room; `light` at 0, or EffectLightSettings, makes one dark, but its entity stays and is still a light for the renderer). Additive, unlit. Controls: `size`, `color`, `embers`, `light`.",
+   "duration": null,
+   "prewarm": 1.6,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The flame's scale, from a candle (0.2: a flame 0.06 units tall) over a wall torch (1, 0.3 units) to a brazier (2.5, 0.75 units). Everything that has a length follows, so the flame keeps its shape: where each emitter starts and how wide (flame.offset.y, flame.shape.radius, core.offset.y, core.shape.radius, glow.offset.y, glow.shape.radius, embers.offset.y, embers.shape.radius), every particle's size (flame.quick.size, core.quick.size, glow.quick.size, embers.quick.size) and speed at birth (flame.quick.length, core.quick.length, embers.quick.length), the lift of the flame and of the embers' air (flame.fields[0].y, embers.fields[0].wind.y), the stir's strength and, divided by it, its fineness (flame.fields[2].strength, flame.fields[2].frequency, embers.fields[1].strength, embers.fields[1].frequency); the stretch of the velocity-stretched quads is divided by it (flame.facing.stretch, core.facing.stretch, embers.facing.stretch), so a tongue is that many times as long, not its square. The light follows: it stands on the glow, its radius is times the size (lights[0].radius), its range is 3 units and 5 for each unit of size (lights[0].range) and its brightness is times the size's square (both keys of lights[0].intensity, each listed twice): a candle gives a twenty-fifth of the torch's light. What does not follow: the lifetimes, the rates, the drag and the flicker's rhythm, and so the lag behind a torch that moves (the same distance for a candle, whose small flame then lies flat at a walk).",
+     "range": [
+      0.2,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Flame colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The flame's colour, orange by default (e.g. 0.25, 0.5, 1 for a cold blue flame, 0.3, 1, 0.35 for a witch's green): the flame, its heart, the embers and the halo at their own brightness (flame.quick.color, core.quick.color, embers.quick.color, glow.quick.color), and with the halo the light, which takes its hue. At the default the colours are as written (yellow at the wick, red at the tip); any other colour gives every key that one hue.",
+     "default": [
+      1,
+      0.5,
+      0.12
+     ]
+    },
+    {
+     "name": "embers",
+     "title": "Embers",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many embers fly: times their number (embers.quick.density). 0 for a clean candle flame, 4 for a spitting pitch torch.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the flame lights its surroundings: times the light's intensity (effect.quick.light). 0 is dark: the light's entity stays but lights nothing.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 42,
+    "capacity": 120,
+    "draws": 4,
+    "lights": 1
+   }
+  },
+  {
+   "name": "tractor_beam",
+   "description": "A tractor beam, looping until it is despawned: a cone of soft light from a projector to what it holds, a bright thread down its middle, rings of light that leave the far end one after another and travel down the beam into the projector, streaks of matter drawn along with them, twinkling motes swirling in around the far end, and a glow and a light at each end. The effect's origin is the projector (the source). The far end follows target 0 of the effect's instance: give the entity EffectTargets (a point in the world, or an entity to follow) and the beam, the place the rings, the stream and the motes are born, the glow and its light run to it, wherever the entity is turned and however the target moves. The rings, the stream, the motes and the glows live in the effect's own frame (space Local), so they ride along with a projector that flies or turns; when the target moves across the beam, what is already on its way keeps heading down the line from where the target was when it was born. Everything drawn in is drawn to the origin by fields whose pull is a share of the distance left, so the rings take the same time and keep their spacing along a beam of any length. Without a target the far end is 6 units along the effect's +Z (the length control). EffectInputs::intensity is the beam's power (0..1): the brightness of the bands, the rings and the glows, the amount of matter drawn in and the lights, from a faint beam (0) to the full one (1); the rings come as often at any power (a burst of one ring cannot be thinned). It starts as a beam switched on: the bands are there at once, the glows within a fifth of a second, the first ring leaves the far end in the first frame and the beam is full after 2.4 seconds (no prewarm). Additive, unlit. Controls: color, length, width, pull, rings, motes, light.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The beam's colour, a sea green by default: every emitter's colour at its own brightness and both lights' (effect.quick.color); the middle of the thread and of the glows stays white.",
+     "default": [
+      0.3,
+      1,
+      0.8
+     ]
+    },
+    {
+     "name": "length",
+     "title": "Length",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The distance from the source to the far end without a target, in units along the effect's +Z: the far end of both bands (haze.strip.to.z, core.strip.to.z), the place where the rings, the stream, the motes and the glow are born (rings.offset.z, stream.offset.z, motes.offset.z, grip.offset.z) and the centres the motes are drawn to and swirl about (motes.fields[0].center.z, motes.fields[1].center.z); the light on the glow goes with it. The rings and the stream take the same time for a longer beam (they are faster). While the instance has its target 0 (EffectTargets) the far end is at the target and this length does nothing.",
+     "range": [
+      2,
+      20
+     ],
+     "default": 6
+    },
+    {
+     "name": "width",
+     "title": "Width",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the beam is: times the width of both bands, the rings and the glow at the far end (haze.quick.size, core.quick.size, rings.quick.size, grip.quick.size) and the ball the stream is born in (stream.shape.radius), so the whole cone widens. The motes' shell and the lights stay.",
+     "range": [
+      0.4,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "pull",
+     "title": "Pull",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast everything is drawn in: times the pull and its easing of the rings, the stream and the motes (rings.fields[0].strength, rings.fields[0].approach, stream.fields[0].strength, stream.fields[0].approach, motes.fields[0].strength, motes.fields[0].approach), their lifetimes divided by it (rings.quick.lifetime, stream.quick.lifetime, motes.quick.lifetime), so each travels the same path in that much less time, and as many more born (rings.bursts[0].repeat divided by it, stream.quick.density, motes.quick.density), so as many are on the beam as before. The motes' swirl keeps its strength.",
+     "range": [
+      0.4,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "rings",
+     "title": "Rings",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many rings travel the beam: the time between two rings is 0.45 seconds over this (rings.bursts[0].repeat), so five or six are on the beam at 1, sixteen at 3 and one or two at 0.25; the pool (32) holds them at the largest.",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "motes",
+     "title": "Motes",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much matter the beam draws: the rates of the motes at the far end and of the stream along the beam (motes.quick.density, stream.quick.density); 0 leaves the beam, its rings and its glows.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the beam lights its surroundings: the intensity of the light at the source and of the one on the glow at the far end (effect.quick.light); the particles' own glow stays.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 161,
+    "capacity": 608,
+    "draws": 7,
+    "lights": 2
+   }
+  },
+  {
+   "name": "underwater_bubbles",
+   "description": "Bubbles rising under water, looping until it is despawned: bubbles of many sizes wobble up from a point or a small patch, the large ones faster, a fizz of tiny ones at the source, and each is gone at the surface, where it leaves a small ring. The effect's origin is the source (a crack in the sea floor, a pipe, a diver), its +Y up; the surface is the plane 3 units over it by default (the `depth` control, in units along the effect's +Y). The column widens as it rises: at the surface the bubbles are up to about 0.9 units from the axis at the default depth, 1.4 at a depth of 8. It starts full, the column reaching the surface (a prewarm of 4 s: 0.625 s and 1.125 s for each unit of depth). EffectInputs::intensity is how hard it bubbles (0..1): about a third of the bubbles and the fizz (0) to all (1). Every emitter is in the world (space: World: `bubbles`, `pops`, `fizz`) with none of the entity's velocity: the bubbles belong to the water, not to the entity; a source that moves leaves a trail of bubbles rising where it was. The surface alone is the entity's (a plane in its frame): it turns with a tilted entity and rises and sinks with it, so for a diver give each entity its own `depth` through EffectControls. Additive, unlit, no light; about 40 bubbles and 30 of the fizz at a time at the default depth, so twenty sources are about 1,600 particles and 60 draws. A despawn takes all bubbles at once. Controls: `depth`, `spread`, `amount`, `size`, `color`, `rings`.",
+   "duration": null,
+   "prewarm": 4,
+   "controls": [
+    {
+     "name": "depth",
+     "title": "Depth",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How far over the source the surface lies, in units along the effect's +Y, 3 by default: the plane that takes the bubbles (bubbles.fields[3].point.y) and stops the fizz (fizz.fields[3].point.y), and so where the rings appear; the bubbles' lifetime, 0.8 s and 1.5 s for each unit, enough for the slowest to arrive (bubbles.lifetime); and the prewarm, 0.625 s and 1.125 s for each unit, so the column is full to the surface and the first rings are there on the first frame (effect.prewarm). What does not follow: the bubbles' speed, size and number a second (a deeper column holds more of them).",
+     "range": [
+      0.5,
+      8
+     ],
+     "default": 3
+    },
+    {
+     "name": "spread",
+     "title": "Spread",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The source's radius, in units: the disc the bubbles and the fizz are born on (bubbles.shape.radius, fizz.shape.radius), from a point (0: a crack, a diver's mouthpiece) over the default 0.25 to a patch of sea floor (1.5). Their number stays.",
+     "range": [
+      0,
+      1.5
+     ],
+     "default": 0.25
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many bubbles: times the number of bubbles and of the fizz (bubbles.quick.density, fizz.quick.density); each bubble still leaves its ring.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The bubbles' size: times the size of the bubbles, their rings and the fizz (bubbles.quick.size, pops.quick.size, fizz.quick.size). Their speed stays.",
+     "range": [
+      0.4,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The bubbles' colour, a pale blue by default (e.g. 0.5, 1, 0.6 in a swamp, 1, 0.8, 0.5 in a cauldron): bubbles.quick.color, pops.quick.color and fizz.quick.color.",
+     "default": [
+      0.6,
+      0.85,
+      1
+     ]
+    },
+    {
+     "name": "rings",
+     "title": "Rings",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the rings on the surface are: times their brightness (pops.quick.brightness). 0 where the surface is out of sight or the level draws its own.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 75,
+    "capacity": 720,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
+   "name": "vacuum_explosion",
+   "description": "An explosion in space, one shot, over within 4.5 seconds: a white flash and a four-pointed glare, a thin ring of blue light racing out in one plane at 21 units a second and gone in half a second, a sphere of sparks, glinting dust and tumbling metal debris (mesh particles) flying straight out, and a ball of glowing gas that swells, thins and cools from white through orange to a dim violet within two and a half seconds. Nothing slows and nothing falls: no emitter has a field, so every particle keeps the velocity it was born with; there is no smoke column and no ground. The effect's origin is the blast's centre and the ring lies in the effect's XZ plane: turn the entity to tilt it. Spawn it with DespawnWhenFinished. EffectInputs::intensity is the blast's energy (0..1): sizes and speeds from 0.55 times at 0 to the full blast at 1, the light from 0.35 times; the numbers of particles stay (by choice: a weak blast throws as many pieces, smaller and slower). One light flashes at the centre (900,000 lumens for a moment, out after 2 seconds). Additive and unlit but the debris, which the scene and the flash light. Controls: size, fire_color, ring_color, debris, sparks, ring, light. The four single quads (flash, glint, ring, core) keep their one particle at any level of detail; the bursts of many thin out with it.",
+   "duration": 0.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The explosion's scale: every emitter's size and speed (effect.quick.size and effect.quick.length), so the ring, the gas and everything thrown reach that many times as far in the same time; the streaks' stretch a unit of speed is divided by it (ring_sparks.facing.stretch, sparks.facing.stretch), so a streak is that many times as long, not its square. The light keeps its range and brightness (the light control), the small spheres the particles are born in (0.2 to 0.35 units) their size.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "fire_color",
+     "title": "Fire colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of what burns: the gas, the hot core, the sparks and the debris' glow (gas.quick.color, core.quick.color, sparks.quick.color, debris.quick.color). At its default the colours are as written (white-hot, then orange, the gas ending in a dim violet); any other colour gives every key that hue at its own brightness. The light keeps its own colours (white-blue, then orange).",
+     "default": [
+      1,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "name": "ring_color",
+     "title": "Ring colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the flash ring and of the streaks that ride on it (ring.quick.color, ring_sparks.quick.color), blue by default; the flash, the glare and the glinting dust stay white-blue.",
+     "default": [
+      0.4,
+      0.65,
+      1
+     ]
+    },
+    {
+     "name": "debris",
+     "title": "Debris",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many fragments are thrown: debris.quick.density, 44 at 1, none at 0; the pool (160) holds three times as many.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks and glinting points are thrown: sparks.quick.density and glitter.quick.density, 200 and 140 at 1, none at 0; the pools (700 and 512) hold three times as many.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "ring",
+     "title": "Flash ring",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The brightness of the flash ring and its streaks (ring.quick.brightness, ring_sparks.quick.brightness); 0 is an explosion without the ring.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the explosion lights its surroundings: the intensity of the light at the centre (effect.quick.light); the particles' own glow stays.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 627,
+    "capacity": 1700,
+    "draws": 9,
+    "lights": 1
+   },
+   "clip": {
+    "kind": "once",
+    "start": 0,
+    "frames": 90,
+    "fps": 30,
+    "fade": 15
+   }
+  },
+  {
+   "name": "vortex",
+   "description": "A swirl: sparks born on a ring spiral inward around the emitter's -Z axis, pulled by a vortex field with a little curl-noise turbulence, and vanish in the bright core (a kill region). Intensity 0..1 thickens it. Test preset for the vortex, noise and kill fields: an original effect, no external data.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "swirl",
+     "title": "Swirl",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the sparks circle: multiplies the vortex's swirl (swirl.fields[0].strength).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "pull",
+     "title": "Pull",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the sparks spiral in: multiplies the vortex's pull toward its axis (swirl.fields[0].pull); 0 keeps them circling.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "density",
+     "title": "Density",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks: multiplies both emitters' rates (swirl.quick.density, core.quick.density).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The swirl's colour, keeping each key's brightness and fade (swirl.quick.color); the core and the light follow the effect's colour, not this one.",
+     "default": [
+      0.3,
+      0.6,
+      1
+     ]
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 802,
+    "capacity": 2176,
+    "draws": 2,
+    "lights": 1
+   }
+  },
+  {
+   "name": "warp_tunnel",
+   "description": "A jump to warp seen from the cockpit, looping until it is despawned: streaks of light rush out of one point ahead and past the viewer, a soft glow and a four-pointed star with a wide lens bar sit at that vanishing point, and at warp a faint hoop of light flies down the tunnel now and then. In space: no ground, no gravity. The effect's origin is the viewer (put it on the ship or the camera: every emitter lives in the effect's own space and rides along), its -Z the way it flies. The vanishing point is 44 units ahead; the streaks are born there on a disc across the flight path (1.4 to 7 units from the axis, a fainter set 3 to 17 units out), fly parallel to the axis and are removed 8 units behind the origin. EffectInputs::intensity is the drive (0..1): at 0 a cruise, short dim dashes at 12 units a second (0.6 units long, 4.3 seconds through the tunnel); at 1 the warp, 96 units a second, each near streak about 10 units long and several times as bright, the glow three times as large. The streaks in flight speed up or slow down with the intensity (two thirds of a change within a third of a second), so ramping it over a second or two is the jump. About 265 near and 640 far streaks are in the tunnel at any intensity. It starts full (prewarm 5 s). Additive, unlit; one light ahead of the viewer. Controls: color, speed, length, amount, radius, glow, rings, light.",
+   "duration": null,
+   "prewarm": 5,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The warp's colour, blue-white by default: every emitter's colour and the light's (effect.quick.color). At its default the colours are as written (nearly white dashes at cruise, a deeper blue at warp); any other colour gives every key that hue at its own brightness. The middle of the star stays white.",
+     "default": [
+      0.45,
+      0.7,
+      1
+     ]
+    },
+    {
+     "name": "speed",
+     "title": "Speed",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the tunnel flies, at every intensity: times the streaks' and the hoops' speed at birth (streaks.quick.length, fine.quick.length, rings.quick.length), times the push that holds them at that speed (both keys of streaks.fields[0].strength, fine.fields[0].strength and rings.fields[0].strength) and times their rates (streaks.quick.density, fine.quick.density, rings.quick.density), so as many are in the tunnel as before; the prewarm is divided by it (effect.prewarm), so a slow tunnel starts full too. Faster streaks are drawn longer.",
+     "range": [
+      0.5,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "length",
+     "title": "Streak length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the streaks are drawn for their speed: times the stretch of streaks and fine (streaks.facing.stretch, fine.facing.stretch; a streak is its width times 1 + stretch × speed long). 0.25 gives short darts, 3 lines that cross the whole picture.",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many streaks: the rates of streaks and fine (streaks.quick.density, fine.quick.density), a quarter to twice as many. Their pools (800 and 2000) hold twice the default at any speed.",
+     "range": [
+      0.25,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "radius",
+     "title": "Tunnel radius",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the tunnel is: times the inner and outer radius of the discs the streaks are born on (streaks.shape.radius, streaks.shape.inner_radius, fine.shape.radius, fine.shape.inner_radius) and the hoops' size (rings.quick.size). The glow, the star and the light stay.",
+     "range": [
+      0.5,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "glow",
+     "title": "Glow",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The brightness of the light at the vanishing point: the glow and the star (glow.quick.brightness, core.quick.brightness); at 0 the streaks come out of the dark.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "rings",
+     "title": "Rings",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The brightness of the hoops (rings.quick.brightness); 0 is a tunnel without them.",
+     "range": [
+      0,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the warp lights the ship: the intensity of the light 9 units ahead of the origin (effect.quick.light); the particles' own glow stays.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 917,
+    "capacity": 2864,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "water_spray",
+   "description": "Water spraying from a hose or a broken pipe, looping: a jet along the effect's +Z from its origin (the nozzle), white where it leaves, opening into a cone of thin streaks and soft drops that fray, arc down under gravity and hit the ground, where the heavy drops throw up small splashes, a low haze of spatter and faint rings; fine mist drifts along the jet. The effect's +Y is up and the ground is a plane 1 unit below the origin (the ground control). Keep the effect upright and turn it about its Y to aim: gravity is the world's down but the ground plane is the effect's own, so a tilted effect has a tilted ground; the tilt control raises or lowers the jet instead. Level and at full intensity the water lands 2 to 5 units out on a patch about 1.2 units wide; the water reaches the ground about half a second after it leaves the nozzle, and the effect starts running, its water already on the ground (a prewarm of 3.5 s; 0 starts it dry). EffectInputs::intensity is how far the valve is open, from a dribble that falls 1 to 1.5 units ahead with a third of the water (0) to the full spray (1). The water is alpha-blended and takes most of its brightness from the scene's lights (lit 0.6: much dimmer in a dark scene, not black); only the glints and the rings are additive (glints.quick.brightness and ripples.quick.brightness fit them to a scene). Controls: pressure, spread, tilt, amount, mist, ground.",
+   "duration": null,
+   "prewarm": 3.5,
+   "controls": [
+    {
+     "name": "pressure",
+     "title": "Pressure",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How hard the water comes out: the speed everything leaves the nozzle with (core.quick.length, jet.quick.length, spray.quick.length, drops.quick.length, glints.quick.length, mist.quick.length; the length modifier is the speed), and so how far it reaches. Level, one unit above the ground and at full intensity the heavy drops land 1 to 2 units out at 0.4, 2 to 5 at 1 and 3 to 7 (a few as far as 9) at 1.4.",
+     "range": [
+      0.4,
+      1.4
+     ],
+     "default": 1
+    },
+    {
+     "name": "spread",
+     "title": "Spread",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the spray opens: the angle of the cone everything leaves the nozzle in (core.shape.half_angle, jet.shape.half_angle, spray.shape.half_angle, drops.shape.half_angle, glints.shape.half_angle, mist.shape.half_angle). 0.3 a tight jet that wets a strip 0.4 units wide, 1 a patch about 1.2 wide, 2 a fan about 2.5 wide with some of it thrown high.",
+     "range": [
+      0.3,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "tilt",
+     "title": "Tilt",
+     "kind": "slider",
+     "unit": "°",
+     "description": "The jet's angle above the horizontal in degrees, below it when negative: turns the cones at the nozzle about the effect's X (core.orientation.x, jet.orientation.x, spray.orientation.x, drops.orientation.x, glints.orientation.x, mist.orientation.x, each set to minus the angle) while the ground stays level. At 45 the water arcs up to 3 units above the nozzle and lands 3 to 7 units out; at -30 it hits the ground 1 to 2 units ahead.",
+     "range": [
+      -30,
+      45
+     ],
+     "default": 0
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much water comes out at any intensity: the rates of the white water, the streaks, the soft drops, the heavy drops and the glints (core.quick.density, jet.quick.density, spray.quick.density, drops.quick.density, glints.quick.density); the splashes, the spatter and the rings follow the heavy drops. The mist has its own control.",
+     "range": [
+      0.25,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "mist",
+     "title": "Mist",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much mist drifts along the jet: its puffs a second (mist.quick.density). 0 for none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "ground",
+     "title": "Ground",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The ground's height relative to the nozzle (the effect's origin): the planes that end the water (core.fields[1].point.y, jet.fields[2].point.y, spray.fields[2].point.y, drops.fields[2].point.y, glints.fields[2].point.y), that keep the mist above it (mist.fields[3].point.y) and that put the splashes, the spatter and the rings on it (splashes.fields[2].point.y, spatter.fields[2].point.y, ripples.fields[0].point.y). -1 by default, a pipe at hip height; lower and the water flies further before it lands. At 0 the ground passes through the nozzle and the lower half of the spray ends at once.",
+     "range": [
+      -3,
+      0
+     ],
+     "default": -1
+    }
+   ],
+   "cost": {
+    "at": 5,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 1286,
+    "capacity": 10496,
+    "draws": 9,
+    "lights": 0
+   }
+  },
+  {
+   "name": "wind_gust_debris",
+   "description": "Gusts of wind over open ground: dust lifted in low sheets, thin streaks of sand racing over the ground, grit hopping along and dry leaves tumbling downwind, all swelling and ebbing with a gust every 5 seconds. The effect's +Y is up, its origin is on the ground in the middle of the patch 12 units long and 6 wide where the debris is picked up (it is carried on downwind of it: about 10 units for the dust, further for the leaves and with more strength), and the wind blows along the effect's +X (the air fields are in the effect's frame: turning the entity turns the wind). It loops and starts in the middle of the blow (a prewarm of 7 s: one gust of 5 s and 2 s into the next, where the air is fullest; 0 starts with still air). Alpha-blended and lit by the scene's lights, so it is dark in the dark. EffectInputs::intensity is how much the wind carries, from a breeze that stirs a little dust (0) to a gale full of sand and leaves (1); the strength control is the wind's speed. Controls: strength, amount, leaves, dust_color, leaf_color, ground.",
+   "duration": null,
+   "prewarm": 7,
+   "controls": [
+    {
+     "name": "strength",
+     "title": "Strength",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How hard the wind blows along the effect's +X: times the speed the air takes everything along at (dust.fields[0].wind.x, streaks.fields[0].wind.x, grit.fields[0].wind.x, leaves.fields[0].wind.x; 7, 9, 6 and 5.5 units a second at 1). The streaks grow longer with their speed. Turn the effect about its Y for another direction.",
+     "range": [
+      0.3,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dust and sand the wind carries at any intensity: the rate of the dust, the streaks and the grit (dust.quick.density, streaks.quick.density, grit.quick.density).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "leaves",
+     "title": "Leaves",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many leaves fly (leaves.quick.density); 0 for bare ground, sand or snow.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "dust_color",
+     "title": "Dust colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of what the wind lifts off the ground, e.g. pale sand (the default), red earth, grey ash or white for drifting snow: the dust and the streaks (dust.quick.color, streaks.quick.color); the grit and the leaves keep theirs.",
+     "default": [
+      0.72,
+      0.63,
+      0.48
+     ]
+    },
+    {
+     "name": "leaf_color",
+     "title": "Leaf colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The leaves' colour (leaves.quick.color), each leaf its own shade of it: amber by default, green for summer, grey-brown for litter.",
+     "default": [
+      0.62,
+      0.36,
+      0.08
+     ]
+    },
+    {
+     "name": "ground",
+     "title": "Ground",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The ground's height relative to the effect's origin, for an effect that rides on the camera or a player: the planes everything stays above or hops on (dust.fields[2].point.y, streaks.fields[2].point.y, grit.fields[2].point.y, leaves.fields[3].point.y). The boxes they are born in are not moved: keep it within a few hands of 0.",
+     "range": [
+      -0.5,
+      0.5
+     ],
+     "default": 0
+    }
+   ],
+   "cost": {
+    "at": 1.4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 1347,
+    "capacity": 10496,
+    "draws": 4,
+    "lights": 0
+   },
+   "clip": {
+    "kind": "loop",
+    "start": 1.4,
+    "frames": 150,
+    "fps": 30,
+    "fade": 15
+   }
+  }
+ ]
+}

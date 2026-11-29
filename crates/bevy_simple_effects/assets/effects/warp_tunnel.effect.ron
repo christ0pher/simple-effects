@@ -1,0 +1,930 @@
+EffectDef(
+    name: "warp_tunnel",
+    description: "A jump to warp seen from the cockpit, looping until it is despawned: streaks of light rush out of one point ahead and past the viewer, a soft glow and a four-pointed star with a wide lens bar sit at that vanishing point, and at warp a faint hoop of light flies down the tunnel now and then. In space: no ground, no gravity. The effect's origin is the viewer (put it on the ship or the camera: every emitter lives in the effect's own space and rides along), its -Z the way it flies. The vanishing point is 44 units ahead; the streaks are born there on a disc across the flight path (1.4 to 7 units from the axis, a fainter set 3 to 17 units out), fly parallel to the axis and are removed 8 units behind the origin. EffectInputs::intensity is the drive (0..1): at 0 a cruise, short dim dashes at 12 units a second (0.6 units long, 4.3 seconds through the tunnel); at 1 the warp, 96 units a second, each near streak about 10 units long and several times as bright, the glow three times as large. The streaks in flight speed up or slow down with the intensity (two thirds of a change within a third of a second), so ramping it over a second or two is the jump. About 265 near and 640 far streaks are in the tunnel at any intensity. It starts full (prewarm 5 s). Additive, unlit; one light ahead of the viewer. Controls: color, speed, length, amount, radius, glow, rings, light.",
+    provenance: "original: made for EP15 (the sci-fi pack) as a file, played offscreen in the editor and tuned by eye from screenshots in the point-lit and the metal scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "streaks",
+            description: "The near streaks: thin lines stretched along their flight (facing Velocity, laid along their real path in the world, velocity_axis.world: one that comes straight at the camera is a dot, one that passes beside it a long line), born on a disc 44 units ahead between 1.4 and 7 units from the axis, flying toward +Z and removed by a kill box 8 units behind the origin (field 2). A push along +Z (field 0: a radial field centred 2000 units ahead, so its push is all but parallel to the axis) works against a drag of 3 a second (field 1): they settle at the push over the drag, 12 units a second at intensity 0 to 96 at 1, and follow a change of the intensity with a delay of a third of a second (two thirds of the change after that long, all but the whole after a second); each streak is up to 22 % faster or slower than that (response_jitter). The rate rises with the speed (60 to 480 a second), so about 265 are in the tunnel at any intensity. Width (0.06 to 0.13 units) and brightness follow the intensity; a streak is its width times 1 + 0.8 times its speed long: 0.6 units at cruise, 10 at warp. It lives 14 seconds at most, longer than the slowest flight through the tunnel the controls allow (12.4 seconds), so none fades before the kill box takes it.",
+            offset: Vec3(0.0, 0.0, -44.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 7.0,
+                inner_radius: 1.4,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 60.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 480.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 800,
+            lifetime: Const(14.0),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 12.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 96.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.2,
+            response_jitter: 0.22,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.13,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.75, 0.85, 1.1, 0.45),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.7, 1.05, 2.2, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.9, 1.5, 3.6, 1.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, -2000.0),
+                    strength: Curve(
+                        input: Intensity,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 36.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 288.0,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(3.0),
+                Kill(
+                    bounds: Box(
+                        center: Vec3(0.0, 0.0, -19.0),
+                        half_extents: Vec3(60.0, 60.0, 27.0),
+                    ),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.5,
+                    "taper": 0.7,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.8,
+                ),
+                blend: Add,
+                velocity_axis: VelocityAxis(
+                    world: true,
+                    anchor: Centre,
+                    end_on_fade: None,
+                ),
+            ),
+        ),
+        EmitterDef(
+            name: "fine",
+            description: "The far streaks: the same lines as streaks, fainter and thinner (0.05 to 0.09 units wide; half a unit long at cruise, 7 units at warp), born 3 to 17 units from the axis, about 640 of them at any intensity (143 to 1145 a second), each up to 30 % faster or slower than the tunnel's speed: they fill the corners of the picture and give the tunnel its depth. Far ahead they are thinner than a pixel and break into dashes.",
+            offset: Vec3(0.0, 0.0, -44.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 17.0,
+                inner_radius: 3.0,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 143.07692,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1144.6154,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 2000,
+            lifetime: Const(14.0),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 12.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 96.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.2,
+            response_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.09,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.8, 0.8, 1.0, 0.3),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.6, 0.8, 1.8, 0.5),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.7, 1.0, 2.6, 0.5),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, -2000.0),
+                    strength: Curve(
+                        input: Intensity,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 36.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 288.0,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(3.0),
+                Kill(
+                    bounds: Box(
+                        center: Vec3(0.0, 0.0, -19.0),
+                        half_extents: Vec3(60.0, 60.0, 27.0),
+                    ),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.0,
+                    "taper": 0.7,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.8,
+                ),
+                blend: Add,
+                velocity_axis: VelocityAxis(
+                    world: true,
+                    anchor: Centre,
+                    end_on_fade: None,
+                ),
+            ),
+        ),
+        EmitterDef(
+            name: "rings",
+            description: "Hoops of light that fly down the tunnel with the streaks: flat rings 11 units across lying across the flight path (facing Axis, the effect's Z; the glow look's rim is the ring), born at the vanishing point and pushed as the streaks are. None below intensity 0.35, up to 2.6 a second at 1: at warp one or two are in the tunnel at a time, each past the viewer half a second after it appears.",
+            offset: Vec3(0.0, 0.0, -44.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.0,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 32,
+            lifetime: Const(14.0),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 12.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 96.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(11.0),
+            color: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.4, 0.8, 2.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(0.4, 0.8, 2.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 1.0, 2.6, 0.4),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, -2000.0),
+                    strength: Curve(
+                        input: Intensity,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 36.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 288.0,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(3.0),
+                Kill(
+                    bounds: Box(
+                        center: Vec3(0.0, 0.0, -19.0),
+                        half_extents: Vec3(60.0, 60.0, 27.0),
+                    ),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 1.6,
+                    "rim_power": 12.0,
+                    "whiten": 0.0,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 0.0, 1.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glow",
+            description: "The soft glow at the vanishing point: wide faint glows (the glow look's lorentzian falloff) 44 units ahead, three born a second and each swelling and fading over 1.4 seconds, so they cross-fade into one steady, slowly breathing light: 6 to 7.5 units across and faint at intensity 0, 17 to 22 units across and four times as bright at 1.",
+            offset: Vec3(0.0, 0.0, -44.0),
+            space: Local,
+            shape: Point,
+            rate: Const(3.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(1.4),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 6.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 7.5,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 17.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 22.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.95, 2.4, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.4,
+                            value: Vec4(0.5, 0.95, 2.4, 0.1),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.95, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.5, 0.95, 2.4, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.4,
+                            value: Vec4(0.5, 0.95, 2.4, 0.42),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.95, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 2.0,
+                    "tail": 1.6,
+                    "whiten": 0.7,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The star at the vanishing point: a white-hot point with four thin rays and a wide lens bar (the spikes look), five born a second and each living 0.6 seconds, so it flickers a little: 2 units across at intensity 0, 9 to 12 at 1.",
+            offset: Vec3(0.0, 0.0, -44.0),
+            space: Local,
+            shape: Point,
+            rate: Const(5.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 2.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 9.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 12.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.8, 1.3, 3.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.8, 1.3, 3.0, 0.12),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.8, 1.3, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.8, 1.3, 3.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.8, 1.3, 3.0, 0.7),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.8, 1.3, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "bar": 1.4,
+                    "core": 2.5,
+                    "core_width": 0.08,
+                    "fringe": 0.1,
+                    "length": 0.9,
+                    "rays": 4.0,
+                    "thinness": 60.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 5.0,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, -9.0),
+            color: Const(Vec3(0.45, 0.7, 1.0)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 60000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(22.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The warp's colour, blue-white by default: every emitter's colour and the light's (effect.quick.color). At its default the colours are as written (nearly white dashes at cruise, a deeper blue at warp); any other colour gives every key that hue at its own brightness. The middle of the star stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.45, 0.7, 1.0),
+                value: Vec3(0.45, 0.7, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "speed",
+            title: "Speed",
+            description: "How fast the tunnel flies, at every intensity: times the streaks' and the hoops' speed at birth (streaks.quick.length, fine.quick.length, rings.quick.length), times the push that holds them at that speed (both keys of streaks.fields[0].strength, fine.fields[0].strength and rings.fields[0].strength) and times their rates (streaks.quick.density, fine.quick.density, rings.quick.density), so as many are in the tunnel as before; the prewarm is divided by it (effect.prewarm), so a slow tunnel starts full too. Faster streaks are drawn longer.",
+            unit: "×",
+            kind: Slider(
+                min: 0.5,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "streaks.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.fields[0].strength.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.fields[0].strength.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fine.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fine.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fine.fields[0].strength.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fine.fields[0].strength.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.fields[0].strength.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.fields[0].strength.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "effect.prewarm",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "length",
+            title: "Streak length",
+            description: "How long the streaks are drawn for their speed: times the stretch of streaks and fine (streaks.facing.stretch, fine.facing.stretch; a streak is its width times 1 + stretch × speed long). 0.25 gives short darts, 3 lines that cross the whole picture.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "streaks.facing.stretch",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fine.facing.stretch",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many streaks: the rates of streaks and fine (streaks.quick.density, fine.quick.density), a quarter to twice as many. Their pools (800 and 2000) hold twice the default at any speed.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "streaks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fine.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Tunnel radius",
+            description: "How wide the tunnel is: times the inner and outer radius of the discs the streaks are born on (streaks.shape.radius, streaks.shape.inner_radius, fine.shape.radius, fine.shape.inner_radius) and the hoops' size (rings.quick.size). The glow, the star and the light stay.",
+            unit: "×",
+            kind: Slider(
+                min: 0.5,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "streaks.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fine.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.shape.inner_radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fine.shape.inner_radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "glow",
+            title: "Glow",
+            description: "The brightness of the light at the vanishing point: the glow and the star (glow.quick.brightness, core.quick.brightness); at 0 the streaks come out of the dark.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glow.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "rings",
+            title: "Rings",
+            description: "The brightness of the hoops (rings.quick.brightness); 0 is a tunnel without them.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rings.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the warp lights the ship: the intensity of the light 9 units ahead of the origin (effect.quick.light); the particles' own glow stays.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

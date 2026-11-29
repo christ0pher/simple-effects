@@ -1,0 +1,686 @@
+EffectDef(
+    name: "lava_embers",
+    description: "Embers and fine ash rising over a patch of hot ground (a lava field, a bed of coals, scorched earth), looping until it is despawned: glowing specks that flicker and cool from white-yellow to dark red as they climb, grey flakes of ash drifting wider, a shifting orange glow on the ground and one light. The effect's origin is the middle of the patch on the ground, its +Y up; the patch is a square 3 units to each side by default (the `area` control). The embers climb up to about 6 units and wander a unit or two out of the patch, the ash about twice as far; the ground is the effect's origin plane, where what sinks back is removed. It starts full (a prewarm of 6.5 s). EffectInputs::intensity is how hot the ground is (0..1): about a third of the embers and the ash and half the haze and the light (0) to all of them (1). The ground's glow and the light ride on the entity (space: Local: the emitter glow); the `embers`, the `ash` and the `haze` are in the world: on ground that moves they are left behind as they rise. The hot air over the patch bends the picture behind it, low over the ground (`haze`, the distortion look; the control `haze` scales it, down to none). The embers and the ash are simulated on the GPU where there is one (their numbers grow with the area's square: about 160 embers and 170 flakes over the default patch, 1,800 and 1,900 at an area of 10); they wander by turbulence, so their draws are not culled by the view. One point light without shadows an instance: twenty patches are about 7,200 particles, 80 draws and 20 lights. Controls: `area`, `amount`, `ash`, `height`, `color`, `light`, `haze`.",
+    provenance: "original: made for EP11 (the ambience pack) as a file, played offscreen in the editor and tuned by eye from screenshots in the point-lit scene with its lamp off; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "glow",
+            description: "The ground's glow: large soft discs of orange light lying flat 0.04 units over the ground (facing Axis, the effect's XZ plane), born at rest anywhere within 0.8 of the area's half width, each swelling a little and fading in and out over its 1.92 to 2.88 seconds, so the patch's light shifts slowly. 8 a second: about 19 at a time, at any intensity. The light stands over this emitter's origin and takes its colour. In the effect's space (space: Local): the glow and the light ride on the entity (a platform of hot rock that moves).",
+            offset: Vec3(0.0, 0.04, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(2.4, 0.0, 2.4),
+            ),
+            rate: Const(8.0),
+            bursts: [],
+            capacity: 32,
+            lifetime: Const(2.4),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.4,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 0.28, 0.05, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.0, 0.28, 0.05, 0.13),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 0.28, 0.05, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "embers",
+            description: "The embers: glowing specks (the twinkle look: each flickers in its own rhythm) born all over the patch and thrown up within 0.35 radians of the effect's +Y at 0.35 to 1.05 units a second, carried up by the hot air at 0.8 units a second (field 0), wavering (field 1), cooling from white-yellow through orange to a dark red as they rise in their 2.08 to 4.32 seconds, up to about 6 units high; one that sinks back to the ground is gone (field 2, a plane at the effect's origin). 18 a second at intensity 0, 50 at 1, over the default area. Additive; simulated on the GPU. In the world (space: World) with none of the entity's velocity: once in the air they belong to the air.",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(3.0, 3.0, 0.02),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.35,
+                ),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 18.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 50.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 5120,
+            lifetime: Const(3.2),
+            lifetime_jitter: 0.35,
+            speed: Const(0.7),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.055,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(6.0, 4.0, 1.5, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(3.0, 1.0, 0.2, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(1.2, 0.15, 0.03, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.02, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.1, 0.8, 0.0),
+                    rate: Const(0.6),
+                ),
+                Noise(
+                    strength: Const(0.6),
+                    frequency: 0.7,
+                    scroll: Vec3(0.0, 0.3, 0.0),
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.6,
+                    "peak": 1.6,
+                    "rate": 3.0,
+                    "sharpness": 2.0,
+                    "spread": 0.6,
+                    "white": 0.4,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ash",
+            description: "The ash: fine grey flakes lifted off the patch at 0.15 to 0.45 units a second within 0.6 radians of the effect's +Y, carried up slowly (field 0, 0.45 units a second) and wandering wider than the embers (field 1) in their 3.5 to 6.5 seconds; one that sinks back to the ground is gone (field 2). 15 a second at intensity 0, 40 at 1, over the default area. Alpha-blended and mostly lit by the scene's lights and the effect's own; simulated on the GPU. In the world (space: World) with none of the entity's velocity.",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(3.0, 3.0, 0.02),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.6,
+                ),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 15.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 40.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 6144,
+            lifetime: Const(5.0),
+            lifetime_jitter: 0.3,
+            speed: Const(0.3),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.5, 0.48, 0.46, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.5, 0.48, 0.46, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: Vec4(0.5, 0.48, 0.46, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 0.48, 0.46, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.15, 0.45, 0.0),
+                    rate: Const(0.5),
+                ),
+                Noise(
+                    strength: Const(0.45),
+                    frequency: 0.5,
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                lit: 0.7,
+            ),
+        ),
+        EmitterDef(
+            name: "haze",
+            description: "The heat haze: large unseen particles rising slowly off the patch (born within 0.8 of the area's half width, 0.3 units up, at 0.32 to 0.48 units a second, living 1.28 to 1.92 seconds) that bend the picture behind them (the distortion look: a drifting wobble, no colour of their own). Their alpha is how strongly they bend, rising and falling over each one's life; haze.look.strength is the most they shift the picture, in their half sizes. 3 a second at intensity 0, 6 at 1, over the default area. The control `haze` scales it, down to none. In the world (space: World).",
+            offset: Vec3(0.0, 0.3, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Box(
+                half_extents: Vec3(2.4, 2.4, 0.05),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.2,
+                ),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 6.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 160,
+            lifetime: Const(1.6),
+            lifetime_jitter: 0.2,
+            speed: Const(0.4),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.4,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(1.0, 1.0, 1.0, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "distortion",
+                params: {
+                    "noise": 1.0,
+                    "radial": 0.0,
+                    "scale": 2.5,
+                    "speed": 1.2,
+                    "strength": 0.035,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 6.5,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.75, 0.0),
+            color: Const(Vec3(1.0, 0.34, 0.08)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 50000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 100000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(10.0),
+            count: 1,
+            spread: Emitter(
+                emitter: 0,
+                shape: Sphere,
+                softness: Const(0.0),
+                falloff: Const(0.0),
+                reach: false,
+            ),
+            radius: Const(0.5),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "area",
+            title: "Area",
+            description: "The patch of hot ground, in units: the half width of its square, 3 by default (6 by 6 units). It sets the squares the embers and the ash are born on to that far to each side (embers.shape.half_extents.x, embers.shape.half_extents.y, ash.shape.half_extents.x, ash.shape.half_extents.y: the emitters are turned to send their particles up, so the square is their local x and y) and those of the glow and the haze to 0.8 of it (glow.shape.half_extents.x, glow.shape.half_extents.z, haze.shape.half_extents.x, haze.shape.half_extents.y); it multiplies the number of embers, flakes and haze particles by its square over 9 (embers.quick.density, ash.quick.density, haze.quick.density, each listed twice), so a larger patch is as full, and the glow's discs' size by it over 3 (glow.quick.size; their number stays). The light follows: it stands a quarter of the area over the glow (lights[0].offset.y), reaches 4 units and twice the area (lights[0].range) and is times the area's square over 9 (both keys of lights[0].intensity, each listed twice), so the ground under it is lit as brightly. What does not follow: how high and how fast anything rises, the particles' size, the haze's start 0.3 units up, the ground's plane (the effect's origin plane).",
+            unit: "units",
+            kind: Slider(
+                min: 1.0,
+                max: 10.0,
+                default: 3.0,
+                value: 3.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "glow.shape.half_extents.x",
+                    mode: Set,
+                    scale: 0.8,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.shape.half_extents.z",
+                    mode: Set,
+                    scale: 0.8,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.size",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.shape.half_extents.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.shape.half_extents.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.quick.density",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.quick.density",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ash.shape.half_extents.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ash.shape.half_extents.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ash.quick.density",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ash.quick.density",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "haze.shape.half_extents.x",
+                    mode: Set,
+                    scale: 0.8,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "haze.shape.half_extents.y",
+                    mode: Set,
+                    scale: 0.8,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "haze.quick.density",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "haze.quick.density",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].offset.y",
+                    mode: Set,
+                    scale: 0.25,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].range",
+                    mode: Set,
+                    scale: 2.0,
+                    offset: 4.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].intensity.keys[0].value",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].intensity.keys[0].value",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].intensity.keys[1].value",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].intensity.keys[1].value",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Embers",
+            description: "How many embers rise: times their number (embers.quick.density), at any area.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "embers.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "ash",
+            title: "Ash",
+            description: "How much ash is in the air: times the flakes' number (ash.quick.density), at any area.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ash.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "height",
+            title: "Height",
+            description: "How high the embers and the ash climb: times the speed they leave the ground at (embers.quick.length, ash.quick.length) and the speed the hot air carries them up at (embers.fields[0].wind.y, ash.fields[0].wind.y). They live as long, so at 2 they rise about twice as high.",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "embers.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ash.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.fields[0].wind.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ash.fields[0].wind.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The colour of the heat, orange by default (e.g. 0.2, 0.6, 1 for a cold blue fire, 0.4, 1, 0.2 for something toxic): the embers and the ground's glow at their own brightness (embers.quick.color, glow.quick.color), and with the glow the light. At the default the embers cool from white-yellow to dark red as written; any other colour gives every key that one hue. The ash stays grey.",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.4, 0.08),
+                value: Vec3(1.0, 0.4, 0.08),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "embers.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the hot ground lights its surroundings: times the light's intensity (effect.quick.light). 0 is dark.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "haze",
+            title: "Heat haze",
+            description: "How strongly the hot air over the ground bends the picture behind it: the haze's strength (haze.look.strength) times this. 0 turns it off: the effect then draws exactly as it does without the haze.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "haze.look.strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

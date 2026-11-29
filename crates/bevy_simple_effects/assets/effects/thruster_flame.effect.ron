@@ -1,0 +1,720 @@
+EffectDef(
+    name: "thruster_flame",
+    description: "A ship's engine flame. Point the effect's -Z out of the nozzle; EffectInputs::intensity is the throttle (0..1): rate, speed, lifetime (so the plume's length), size and brightness rise with it. Three emitters: `core` (the white-hot jet), `glow` (the soft halo) and `haze` (the hot exhaust bending the picture behind the plume: the distortion look, turned down to none by the control `haze`). Two light layers: a soft spot light at the nozzle along the plume, and four diffuse point lights that follow the core's particles down the plume and light the hull and nearby metal; a reflection probe (EffectReflectionProbe) makes metal reflect it.",
+    provenance: "original (SE0): a ship's engine flame tuned by eye; no external data or numbers.",
+    emitters: [
+        EmitterDef(
+            name: "core",
+            description: "The plume's hot core: many small, fast particles stretched along their velocity, white-blue at the nozzle to orange and transparent at the tail. It carries most of the flame's brightness and its length (speed × lifetime).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.05,
+                radius: 0.16,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 70.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 900.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 512,
+            lifetime: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            lifetime_jitter: 0.25,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 6.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 22.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.1,
+            inherit_velocity: 1.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.26,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.14,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.48,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: 0.46,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.22,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.7, 0.9, 2.0, 0.7),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(1.2, 0.5, 0.12, 0.35),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.5, 0.1, 0.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(3.2, 3.6, 5.5, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.25,
+                            value: Vec4(1.8, 2.1, 4.5, 0.9),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: Vec4(3.2, 1.1, 0.22, 0.45),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.0, 0.2, 0.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [
+                CustomChannel(
+                    name: "heat",
+                    value: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(1.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    description: "heat.x (0..1, from 1 at birth to 0 at death; y, z, w unused) is how hot a particle is. The flame look sharpens the particle's radial falloff with it (core.look.core) and whitens its centre (core.look.white), so young core particles read as the white-hot jet at the nozzle and old ones as soft orange.",
+                ),
+            ],
+            appearance: Appearance(
+                look: "flame",
+                params: {
+                    "core": 3.0,
+                    "flicker": 0.25,
+                    "noise": 0.2,
+                    "white": 0.8,
+                },
+                facing: Velocity(
+                    stretch: 0.03,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glow",
+            description: "A soft halo around the core: fewer, larger, slower camera-facing particles that spin, bluish at the nozzle turning orange. It gives the flame its body and most of its bloom.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.18,
+                radius: 0.24,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 20.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 180.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 256,
+            lifetime: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.14,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 13.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.2,
+            inherit_velocity: 1.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.5,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.9,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.9,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.9,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.15, 0.22, 0.6, 0.25),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.2, 0.05, 0.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.55, 0.7, 1.8, 0.4),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(1.0, 0.38, 0.08, 0.25),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.05, 0.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-1.5, 1.5),
+            fields: [],
+            custom: [
+                CustomChannel(
+                    name: "heat",
+                    value: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.35, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    description: "heat.x starts at 0.35 and falls to 0: the glow stays soft, with only a faint white centre while young (the flame look's falloff and whitening).",
+                ),
+            ],
+            appearance: Appearance(
+                look: "flame",
+                params: {
+                    "core": 3.0,
+                    "flicker": 0.25,
+                    "noise": 0.2,
+                    "white": 0.8,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "haze",
+            description: "The heat haze: a few large, unseen particles carried down the plume that bend the picture behind them (the distortion look: a drifting wobble, no colour of their own). Their alpha is how strongly they bend, rising and falling over each particle's life and with the throttle (their colour is not drawn); haze.look.strength is the most they shift the picture, in their half sizes. The control `haze` scales it, down to none.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.14,
+                radius: 0.2,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 8.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 24.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 48,
+            lifetime: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.35,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.7,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            lifetime_jitter: 0.2,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 12.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.2,
+            inherit_velocity: 1.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.5,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.1,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.8,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.0, 0.9, 0.8, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.3,
+                            value: Vec4(1.0, 0.9, 0.8, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.0, 0.9, 0.8, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.0, 0.9, 0.8, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.3,
+                            value: Vec4(1.0, 0.9, 0.8, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.0, 0.9, 0.8, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "distortion",
+                params: {
+                    "noise": 1.0,
+                    "radial": 0.0,
+                    "scale": 2.5,
+                    "speed": 2.0,
+                    "strength": 0.035,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, -0.1),
+            color: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec3(1.0, 0.55, 0.25),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec3(0.7, 0.8, 1.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 6000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 160000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            count: 1,
+            spread: Emitter(
+                emitter: 1,
+                shape: Cone,
+                softness: Const(0.55),
+                falloff: Const(0.45),
+                reach: true,
+            ),
+            radius: Const(0.3),
+            smoothing: 0.05,
+        ),
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec3(1.0, 0.5, 0.18),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec3(1.0, 0.35, 0.08),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec3(0.8, 0.85, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec3(1.0, 0.5, 0.15),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 9000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 3000.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 200000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 50000.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 4.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 12.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            count: 4,
+            spread: Bins(
+                emitter: 0,
+                binning: EqualCount,
+                weight: Mean,
+                radius_scale: 0.45,
+            ),
+            radius: Const(0.06),
+            smoothing: 0.06,
+        ),
+    ],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "color",
+            title: "Flame colour",
+            description: "Recolours the whole flame (core, glow and both light layers, which follow them) to this colour, keeping each colour key's peak and alpha, so the nozzle stays brightest and the tail fades as authored. It sets the core's and glow's colour modifiers (core.quick.color, glow.quick.color); the Whole effect colour applies over it. At the default (the flame's own hot blue-white) the flame keeps its own colours.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.55, 0.7, 1.0),
+                value: Vec3(0.55, 0.7, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "length",
+            title: "Plume length",
+            description: "How long the plume is: the core's and glow's particles (and the haze's) fly this many times as fast (the spot's reach follows). 1 is the flame as authored.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "haze.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "haze",
+            title: "Heat haze",
+            description: "How strongly the hot exhaust bends the picture behind the plume: the haze's strength (haze.look.strength) times this. 0 turns it off: the flame then draws exactly as it does without the haze.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "haze.look.strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,780 @@
+EffectDef(
+    name: "wind_gust_debris",
+    description: "Gusts of wind over open ground: dust lifted in low sheets, thin streaks of sand racing over the ground, grit hopping along and dry leaves tumbling downwind, all swelling and ebbing with a gust every 5 seconds. The effect's +Y is up, its origin is on the ground in the middle of the patch 12 units long and 6 wide where the debris is picked up (it is carried on downwind of it: about 10 units for the dust, further for the leaves and with more strength), and the wind blows along the effect's +X (the air fields are in the effect's frame: turning the entity turns the wind). It loops and starts in the middle of the blow (a prewarm of 7 s: one gust of 5 s and 2 s into the next, where the air is fullest; 0 starts with still air). Alpha-blended and lit by the scene's lights, so it is dark in the dark. EffectInputs::intensity is how much the wind carries, from a breeze that stirs a little dust (0) to a gale full of sand and leaves (1); the strength control is the wind's speed. Controls: strength, amount, leaves, dust_color, leaf_color, ground.",
+    provenance: "original: made for EP14 (the weather and sky pack) by an agent, played offscreen in the editor and tuned by eye from screenshots in the point-lit scene; every number invented, no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "dust",
+            description: "The dust the wind lifts: soft puffs drawn out along the wind (velocity facing), born low over the whole patch (a box 12 by 6 units, half a unit high, reaching a little further upwind), taken along by the air (field 0: its wind is the strength control's speed, 7 units a second), torn by curl noise (field 1) and kept over the ground (field 2). Its rate swells and ebbs with the gusts, one every 5 seconds: up to 160 a second in a breeze, 700 in a gale. Alpha-blended, lit by the scene, drawn back to front; on the GPU.",
+            offset: Vec3(-1.5, 0.3, 0.0),
+            field_space: Effect,
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(6.5, 0.25, 3.0),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 3.1415927,
+                ),
+            ),
+            rate: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 35.2,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.1,
+                                value: 160.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 2.3,
+                                value: 112.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 3.5,
+                                value: 32.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 35.2,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                    (1.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 154.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.1,
+                                value: 700.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 2.3,
+                                value: 490.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 3.5,
+                                value: 140.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 154.0,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                ],
+            ),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(1.7),
+            lifetime_jitter: 0.3,
+            speed: Const(0.3),
+            speed_jitter: 0.5,
+            response_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.95,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.72, 0.63, 0.48, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.72, 0.63, 0.48, 0.13),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.72, 0.63, 0.48, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.8, 0.8),
+            fields: [
+                Air(
+                    wind: Vec3(7.0, 0.12, 0.0),
+                    rate: Const(2.5),
+                ),
+                Noise(
+                    strength: Const(1.1),
+                    frequency: 0.5,
+                    scroll: Vec3(0.3, 0.0, 0.0),
+                    seed: 6,
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.1, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.22,
+                ),
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.25,
+                lit: 0.85,
+                rounded: 0.5,
+            ),
+        ),
+        EmitterDef(
+            name: "streaks",
+            description: "The streaks of sand racing over the ground: thin pale puffs drawn out along their motion (velocity facing: length = size × (1 + stretch × speed)), born within a hand of the ground over the whole patch, swept along a little faster than the dust (field 0, the air) on wavy paths (field 1, curl noise) and kept on the ground (field 2). Up to 220 a second in a breeze, 1000 in a gale, with the gusts. Alpha-blended, lit; on the GPU.",
+            offset: Vec3(-1.5, 0.16, 0.0),
+            field_space: Effect,
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(6.5, 0.12, 3.0),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 3.1415927,
+                ),
+            ),
+            rate: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 48.4,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.1,
+                                value: 220.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 2.3,
+                                value: 154.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 3.5,
+                                value: 44.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 48.4,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                    (1.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 220.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.1,
+                                value: 1000.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 2.3,
+                                value: 700.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 3.5,
+                                value: 200.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 220.0,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                ],
+            ),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.35,
+            speed: Const(0.4),
+            speed_jitter: 0.5,
+            response_jitter: 0.35,
+            inherit_velocity: 0.0,
+            size: Const(0.04),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.86, 0.79, 0.64, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.25,
+                        value: Vec4(0.86, 0.79, 0.64, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.86, 0.79, 0.64, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(9.0, 0.0, 0.0),
+                    rate: Const(4.0),
+                ),
+                Noise(
+                    strength: Const(3.0),
+                    frequency: 0.8,
+                    scroll: Vec3(0.6, 0.0, 0.0),
+                    seed: 9,
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.03, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 1.3,
+                ),
+                blend: Alpha,
+                lit: 0.8,
+            ),
+        ),
+        EmitterDef(
+            name: "grit",
+            description: "The grit: dark specks kicked up off the ground all over the patch (born on it, thrown up within 45 degrees of straight up), carried downwind as they fall (field 0, the air; field 1, gravity) and hopping on along the ground (field 2: a plane, restitution 0.45). Up to 90 a second in a breeze, 420 in a gale. Alpha-blended, lit; on the GPU.",
+            offset: Vec3(-1.0, 0.03, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            field_space: Effect,
+            simulation: Gpu,
+            shape: Box(
+                half_extents: Vec3(6.0, 3.0, 0.01),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.8,
+                ),
+            ),
+            rate: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 19.8,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.1,
+                                value: 90.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 2.3,
+                                value: 63.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 3.5,
+                                value: 18.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 19.8,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                    (1.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 92.4,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.1,
+                                value: 420.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 2.3,
+                                value: 294.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 3.5,
+                                value: 84.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 92.4,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                ],
+            ),
+            bursts: [],
+            capacity: 2048,
+            lifetime: Const(1.2),
+            lifetime_jitter: 0.4,
+            speed: Const(1.7),
+            speed_jitter: 0.6,
+            response_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Const(0.032),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.36, 0.29, 0.2, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.36, 0.29, 0.2, 0.95),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: Vec4(0.36, 0.29, 0.2, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.36, 0.29, 0.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(6.0, 0.0, 0.0),
+                    rate: Const(1.4),
+                ),
+                Gravity(Vec3(0.0, -7.0, 0.0)),
+                Plane(
+                    point: Vec3(0.0, 0.02, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.45,
+                    friction: 0.1,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.2,
+                ),
+                blend: Alpha,
+                lit: 0.8,
+            ),
+        ),
+        EmitterDef(
+            name: "leaves",
+            description: "The leaves: dry ovals (a flattened sphere mesh, each its own proportions and tone) let go anywhere over the patch up to a unit above the ground, tumbling downwind with the air (field 0), tossed up and sideways by curl noise (field 1), sinking (field 2, gravity) and skipping on the ground (field 3: a plane, restitution 0.35). They grow in as they are born and shrink away at the end of their three seconds. Up to 5 a second in a breeze, 22 in a gale, with the gusts.",
+            offset: Vec3(-2.0, 0.55, 0.0),
+            field_space: Effect,
+            shape: Box(
+                half_extents: Vec3(6.0, 0.5, 3.0),
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 3.1415927,
+                ),
+            ),
+            rate: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 1.1,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.1,
+                                value: 5.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 2.3,
+                                value: 3.5,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 3.5,
+                                value: 1.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 1.1,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                    (1.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 4.84,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 1.1,
+                                value: 22.0,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 2.3,
+                                value: 15.4,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 3.5,
+                                value: 4.4,
+                                interp: Smooth,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 4.84,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                ],
+            ),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.25,
+            speed: Const(0.6),
+            speed_jitter: 0.6,
+            response_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: 0.15,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: 0.15,
+                        interp: EaseIn,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Const(Vec4(0.62, 0.36, 0.08, 1.0)),
+            rotation: (0.0, 6.2831855),
+            spin: (-10.0, 10.0),
+            fields: [
+                Air(
+                    wind: Vec3(5.5, 0.4, 0.0),
+                    rate: Const(1.7),
+                ),
+                Noise(
+                    strength: Const(3.4),
+                    frequency: 0.5,
+                    scroll: Vec3(0.3, 0.05, 0.1),
+                    seed: 5,
+                ),
+                Gravity(Vec3(0.0, -2.2, 0.0)),
+                Plane(
+                    point: Vec3(0.0, 0.03, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.35,
+                    friction: 0.15,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+                mesh: Some(ParticleMesh(
+                    shape: Sphere,
+                    scale: Vec3(1.0, 0.07, 0.6),
+                    orient: Tumble,
+                    roughness: 0.8,
+                    metallic: 0.0,
+                    emissive: 0.04,
+                    opaque: true,
+                    scale_jitter: 0.3,
+                    shade_jitter: 0.4,
+                )),
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 7.0,
+    lights: [],
+    light_budget: 8,
+    controls: [
+        Control(
+            name: "strength",
+            title: "Strength",
+            description: "How hard the wind blows along the effect's +X: times the speed the air takes everything along at (dust.fields[0].wind.x, streaks.fields[0].wind.x, grit.fields[0].wind.x, leaves.fields[0].wind.x; 7, 9, 6 and 5.5 units a second at 1). The streaks grow longer with their speed. Turn the effect about its Y for another direction.",
+            unit: "×",
+            kind: Slider(
+                min: 0.3,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "dust.fields[0].wind.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.fields[0].wind.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "grit.fields[0].wind.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "leaves.fields[0].wind.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How much dust and sand the wind carries at any intensity: the rate of the dust, the streaks and the grit (dust.quick.density, streaks.quick.density, grit.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "dust.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "grit.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "leaves",
+            title: "Leaves",
+            description: "How many leaves fly (leaves.quick.density); 0 for bare ground, sand or snow.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "leaves.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "dust_color",
+            title: "Dust colour",
+            description: "The colour of what the wind lifts off the ground, e.g. pale sand (the default), red earth, grey ash or white for drifting snow: the dust and the streaks (dust.quick.color, streaks.quick.color); the grit and the leaves keep theirs.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.72, 0.63, 0.48),
+                value: Vec3(0.72, 0.63, 0.48),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "dust.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "leaf_color",
+            title: "Leaf colour",
+            description: "The leaves' colour (leaves.quick.color), each leaf its own shade of it: amber by default, green for summer, grey-brown for litter.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.62, 0.36, 0.08),
+                value: Vec3(0.62, 0.36, 0.08),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "leaves.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "ground",
+            title: "Ground",
+            description: "The ground's height relative to the effect's origin, for an effect that rides on the camera or a player: the planes everything stays above or hops on (dust.fields[2].point.y, streaks.fields[2].point.y, grit.fields[2].point.y, leaves.fields[3].point.y). The boxes they are born in are not moved: keep it within a few hands of 0.",
+            unit: "units",
+            kind: Slider(
+                min: -0.5,
+                max: 0.5,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "dust.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.1,
+                ),
+                ControlTarget(
+                    path: "streaks.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.03,
+                ),
+                ControlTarget(
+                    path: "grit.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.02,
+                ),
+                ControlTarget(
+                    path: "leaves.fields[3].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.03,
+                ),
+            ],
+        ),
+    ],
+)

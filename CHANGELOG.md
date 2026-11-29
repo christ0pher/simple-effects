@@ -1,0 +1,286 @@
+# Changelog
+
+All notable changes to `simple_effects`, `bevy_simple_effects` and `simple_effects_editor`.
+The three crates share one version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [Semantic Versioning](https://semver.org/) (before 1.0, a minor version may break
+the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and its rules in
+[docs/spec.md](docs/spec.md).
+
+## [Unreleased]
+
+The first release: everything below is new.
+
+### Documentation
+
+- **Security and releasing** (REL6, SFX-254..SFX-259; SFX-200 and SFX-201 amended): what
+  GitHub is to enforce is in the repository as files, `.github/rulesets/` (`main`, `develop`
+  and the tags `v*`) and `.github/settings/`, sent by `scripts/github-settings.sh`, which
+  changes nothing without `--apply`. The workflows run on runner images named by their
+  version, read the lock file (`--locked`), install tools at exact versions and have time
+  limits; zizmor and actionlint lint them in CI and in `just check` (`just lint-workflows`),
+  and CodeQL scans the workflows and the Rust sources once the repository is public.
+  `release.yml` publishes a tagged version to crates.io through trusted publishing, with no
+  token stored (the job that holds the identity compiles nothing), and makes the GitHub
+  release from the changelog. Dependabot waits a week before it proposes a new version.
+  `just check` runs every clippy command of CI's lint job, and CI's test runs show every
+  failure. `docs/RELEASING.md` is the release checklist; `SECURITY.md` says what protects
+  the repository and what does not.
+- **Contributing** (REL5, SFX-253; SFX-200 amended): the repository has two branches, `develop`
+  for the work and its pull requests and `main` for releases (the tags and the published site
+  come from `main`). CI runs on both; a job of it fails a pull request into `main` that does
+  not come from the repository's `develop` or from a `release/…` or `hotfix/…` branch of it;
+  Dependabot's pull requests go to `develop`. New: `CONTRIBUTING.md` (the environment, the
+  checks, how a change is made, what does not go in, branches and pull requests, working with
+  agents, the licence of contributions), `CODE_OF_CONDUCT.md` (the Contributor Covenant 2.1,
+  adopted by reference), issue forms for bug reports and feature requests, a pull-request
+  checklist and `CODEOWNERS`. Tests hold the workflows' triggers, the commands and links
+  these files name and the forms' shape, and that no file of the repository holds an e-mail
+  address.
+- **The site** (REL4, SFX-252; SFX-203 amended): the gallery page became a front page (what
+  the library is, the install lines, three presets in motion, a card for every preset) and a
+  page per preset under `site/effects/`: its picture, its description, a table of its
+  controls with ranges and defaults, the Rust that spawns it and its cost (live particles,
+  draws, lights, with the moment and settings they were measured at). Looping clips of
+  `campfire`, `vacuum_explosion` and `wind_gust_debris` (`site/clips/`: H.264 for the pages,
+  animated WebP for the README), rendered frame by frame in the offscreen editor at its
+  fixed step. The stills are lossless WebP instead of PNG (under 15 MB instead of 28 MB); the
+  front page's cards show thumbnails of them (`site/thumbs/`, half the size, lossy, half
+  a megabyte together) and load as they are reached.
+  `scripts/gallery.sh` writes what the pages say into `site/presets.json` from the editor's
+  own replies, `scripts/gallery-page.py` builds the pages from it (`just pages`, no GPU),
+  and tests hold the data and each page to what its effect file says (name, description,
+  duration, prewarm, the controls with their order, kinds, ranges, defaults, units and
+  descriptions, the capacity, the snippet): a preset changed in one of these fails them until
+  `just gallery` has run. The measured numbers (live particles, draws, lights) and what a
+  picture shows are not held: only a rendering gives them. `just check` and CI's lint job fail when a committed page is not what
+  the generator writes. Static HTML and CSS, nothing fetched from another site; the clips
+  can be paused, and wait for a click where the reader asked for less motion.
+- **The guide** (REL3, SFX-251): an mdBook in `docs/guide/` for a Bevy developer who is new
+  to the library: getting started, the concepts, using the presets, effect files, making an
+  effect in the editor, working with an agent, performance, determinism and the spec. The
+  Pages workflow publishes it under `guide/` beside the gallery and the API docs. The Rust it
+  shows is included from the crates' examples, which CI builds, with their imports; its own
+  effect file is read and played by a test; the presets, `ctl` commands, flags and parameter
+  paths it names are checked against the files, the command list, the help texts and the
+  effects' parameters, and the identifiers in its prose against the code as a tripwire for
+  typos. `just guide` builds it (also in `just check` and in CI's lint job), `just
+  guide-serve` serves it.
+- Examples for it in `bevy_simple_effects`: `first_effect` (a built-in preset by name, its
+  intensity driven by a system), `presets` (the shipped directory loaded, loops with their
+  own seeds and control values, a one-shot that despawns itself) and `same_seed` (the same
+  seed and updates give the same particles bit for bit; no window).
+- The example `code_effect` names its own effect `streak_fountain`. Under the name of the
+  shipped `fountain` it was replaced by that preset as soon as the presets' directory, which
+  the example loads, had loaded. The editor's example `own_effect` names its effect
+  `own_sparks`: as `sparks` it replaced the built-in effect of that name.
+
+### simple_effects (the core, no engine)
+
+- **Effects as data:** `EffectDef` with emitters, light layers, named controls and a duration;
+  RON files (`io`, feature `ron`) and Rust export (`codegen`); new fields read as their defaults,
+  so older files keep reading the same. A saved file is the same bytes on every platform
+  (its lines end with `\n`; SFX-028). A parameter tree (`param`) with a `doc` entry per
+  parameter (SE0, SE0b, SE1c, SE1d).
+- **Curves and properties:** keyed curves with eases, Hermite and Bézier keys, loop modes and a
+  sampling table; properties as constants, curves over an input (particle age, speed, intensity,
+  LOD, the node's age, a ribbon's place, parameters) or curves of curves, whose outer value can
+  loop (SE0, SE1, SE2r).
+- **Emitters:** point, sphere, cone, box, disc, ring, line and mesh-surface shapes; rate,
+  emission per distance travelled and bursts with random pulses; capacity; velocity inheritance;
+  an orientation; per-emitter modifiers; child emitters at another emitter's births, deaths or
+  intervals; shape and field numbers animated over time; alchemy's emission arithmetic for
+  converted effects (SE0, SE2, SE2g, SE2p, FX2a..FX2e).
+- **Fields:** gravity, drag, air, radial, vortex, noise turbulence, jitter, collision planes with
+  restitution and friction, kill regions, a dust field, custom fields (SE0, SE2, FX2e).
+- **Determinism:** the same definition, seed and steps give bit-identical particles; seeking a
+  timeline replays them bit for bit (SE0, SE2o).
+- **Stateless emitters:** `motion: Closed` places each particle from its birth in closed form
+  (SE12).
+- **Looks and appearance:** named looks with their numbers as data (`soft_glow`, `streak`,
+  `star`, `beam`, `flame`, `twinkle`, `glow`, `spikes`, `wisp`, `sprite` flipbooks, `six_way`
+  lighting); facings (camera, velocity-stretched along the screen or the world, axis, across the
+  velocity); palette and blackbody tints, glow waves; soft, lit and rounded particles, a
+  near-camera fade, screen-space sizes, a low-resolution pass (SE1d, SE2g..SE2l, SE2q, SE8, SE9,
+  SE11).
+- **Ribbons and trails** along an emitter's particles or as beams (SE3).
+- **Jittered, branching beams:** `EmitterDef::beam_jitter` throws a beam's joints off its line
+  between its fixed ends (a seeded crackle chosen anew at a flicker rate, a slow wander) and forks
+  seeded branches off it, each shorter, thinner and dimmer, all in the emitter's one draw:
+  lightning, arcs, tethers (SE20).
+- **Prewarm:** `EffectDef::prewarm` seconds start a looping effect as if it had already played
+  that long (rain already falling, snow already lying): a fresh instance's first update plays
+  the time first in steps of 1/60 s (at most 600), bit for bit the run it stands for; nothing
+  those steps would report happens (events, spawned effects), the game's obstacles wait, and a
+  one-shot (an effect with a `duration`) is not prewarmed. `EffectInstance::age` counts the
+  prewarm, `elapsed` only the caller's updates. A GPU-simulated emitter's prewarm is played by
+  the compute pass (spawn records with the steps to replay, `gpu::Spawn::replay`), so it costs
+  the CPU only the births. The parameter `effect.prewarm`, in files, the Rust export and the
+  editor (SE21).
+- **Values and targets of one instance:** an instance has its own values for its
+  definition's named controls (`ControlValues`, `EffectInstance::with_controls`,
+  `set_controls`): it runs the definition with them baked in, bit for bit the instance of a
+  definition holding them; other values keep its particles; `quick::BakeCache` shares the bake
+  between instances with equal values. And up to four target points in the world
+  (`set_targets`) that an emitter's offset, a beam's far end or a field's centre follow where
+  the definition says so (`EmitterDef::follow`, a parameter `….follow` beside each such vector); without
+  a target the vector is the definition's (SE22).
+- **Distortion:** the look `distortion` (strength, a radial push in a ring, a drifting wobble)
+  draws no colour and bends what the camera drew behind the particle; its arithmetic is the
+  module `distortion` (`distortion_offset`, `distortion_uv`, `distortion_read`, `distorts`), the
+  same in the adapter's shaders (SE18).
+- **Sorting:** back-to-front drawing of an emitter's blended particles (SE5a).
+- **Self-shadowing:** lit particles shadow each other toward a light (a density grid marched on
+  the GPU, for CPU and GPU emitters); `campfire` and `storm_cloud` use it (SE15).
+- **Moving obstacles:** spheres and capsules the game moves (`EffectObstacle`, Avian bodies with
+  the `avian` feature) push opted-in particles out of their way and drag them in their wake;
+  `campfire` reacts; the editor's test body sweeps, orbits or drops through an effect (SE4d-a).
+- **Particles as physics bodies:** with the `avian` feature each particle of an emitter that opts
+  in is an Avian body of its own, bouncing off the world and each other; the editor's test body
+  and floor collide with them; `dust_motes` uses it (SE4d-c).
+- **Mixed-resolution edges:** the low-resolution pass draws the pixels at the scene's edges
+  again at full size (SE16).
+- **Mesh particles:** each particle a small 3D mesh (built-in shapes or a mesh asset), turned by
+  its rotation (tumbling, along its velocity, upright), each with its own proportions and shade,
+  optionally with a procedural rock surface (SE4c, SE4c+).
+- **Events and spawned effects:** an emitter reports its particles' births and deaths and its
+  bursts' firings, and can ask for whole effects to be spawned at them (SE4a, SE4b).
+- **Culling bounds** for every CPU and GPU emitter (SE10).
+- **Simulation on the GPU:** what a GPU-simulated emitter keeps on the CPU (births, slots, the
+  step) and hands the compute pass (SE7).
+- **Light layers:** point and spot lights shaped like an emitter, following its particles or
+  on every Nth one, within a light budget (SE0e).
+
+### bevy_simple_effects (the Bevy 0.20 adapter)
+
+- `SimpleEffectsPlugin` (and `headless()`), `ParticleEffect` by name or file, `EffectInputs`,
+  the `EffectRegistry` with the built-in presets, effect files as assets with hot reload (SE0,
+  SE1b).
+- One draw per emitter from a storage buffer, sized to its live particles, sorted at its
+  effect's place in a fixed order; `ParticleBase` and custom particle shaders as material
+  extensions (SE0, SE8, SE8b).
+- The compute pass that simulates `simulation: Gpu` emitters, and sorts them on the device
+  (SE7, SE5b).
+- The distortion pass: the `distortion` look's particles (`DistortionMaterial`) are drawn
+  after a camera's transparent pass into an offset target against the camera's depth, and one
+  full-screen draw reads a copy of the frame through the offsets; with and without MSAA and
+  HDR, in a viewport, over the low-resolution layers, no work without such a particle.
+  `explosion` (a lens along the blast's front, control `distortion`), `thruster_flame` and
+  `campfire` (heat haze, control `haze`) use it, each off at 0 (SE18).
+- Back-to-front sorting for one camera (`ParticleSortCamera`) (SE5a).
+- Mesh particles drawn with Bevy's PBR lighting (`MeshParticleMaterial`) (SE4c).
+- Particle events as the message `ParticleEventMessage`; spawned effects that despawn when
+  finished (`DespawnWhenFinished`) (SE4a, SE4b).
+- Effect lights and a live reflection probe (SE0e, SE2c).
+- `EffectControls` and `EffectTargets` on the effect entity (both required by
+  `ParticleEffect`): the entity's own control values by name (change-detected, the particles
+  kept, the bake shared by entities with equal values, an unknown name logged once) and its
+  target points or target entities, read every frame. Effects spawned by an effect take their
+  spawner's. `lightning_arc`'s and `tractor_beam`'s far ends follow target 0. The advice to register a copy of an
+  effect per surface or colour is gone (SE22).
+- A prewarmed effect is full on its first frame; the compute pass replays a GPU emitter's
+  prewarm. The looping presets that started empty start full: `rain`, `snow`,
+  `falling_leaves`, `fountain`, `water_spray`, `dust_motes` (SE21).
+- Presets: `sparks`, `smoke_plume`, `smoke_trail`, `thruster_flame`, `missile_trail`,
+  `laser_beam`, `muzzle_flash`, `vortex`, `galaxy_vortex`, `campfire`, `dust_motes`, `portal`,
+  `meteor`, `spirit_ribbons`, `storm_cloud`, `rock_impact`, `fl_particle_burst`, `fl_beam`
+  (a weapon beam for the Freelancer port, which sets its textures: alone it draws nothing); the combat
+  pack (EP1): `explosion` (a fireball, smoke, mesh debris, sparks, a flat shockwave ring, a
+  light flash) and `bullet_impact` (a control for the surface: metal sparks or a dirt puff
+  with chips); the weather pack (EP2): `rain` (streaks on the GPU, splashes and flat rings
+  where the near drops land), `snow` (flakes drifting in turbulence and wind, settling on the
+  ground) and `falling_leaves` (tumbling and gliding mesh leaves that come to rest); the
+  feedback pack (EP3): `pickup_sparkle` (a burst of star glints and a ring for an item
+  collected, or an endless shimmer around one waiting), `heal_levelup` (a pillar of light, a
+  double helix of ribbons and motes in a vortex, rings on the ground, a colour control),
+  `marker_ping` (rings pulsing out along the ground under a beacon column) and `dust_puff`
+  (a low burst of soft dust for footsteps and landings); the magic pack (EP4):
+  `magic_projectile` (a glowing orb with ribbon trails and motes shed along its path),
+  `magic_impact` (its burst at the hit: a flash, a ring, streaks splashing back, motes and
+  wisps), `spell_charge` (motes and streaks drawn into a brightening core as rings close in on
+  it, the intensity the charge) and `shield_bubble` (a sphere of drifting, twinkling points
+  with a brighter rim and ripples flashing on its surface); the water pack (EP5): `fountain`
+  (a jet of lit streaks and drops rising and raining back into its basin, splashes and rings
+  where the heavy drops land, mist around it), `water_spray` (a hose or a broken pipe: a cone
+  of streaks and drops along `+Z` that frays, falls and splashes on the ground, with a tilt
+  control) and `splash` (a one-shot crown of drops, rings on the surface and a little mist,
+  from a small drop to a big impact); the electric pack (EP8), made of jittered, branching
+  beams: `lightning_arc` (a crackling, forking arc between the origin and a point along `+Z`,
+  a white-hot core in a blue glow, sparks and a flickering light at both ends), `tesla_coil`
+  (arcs leaping from one point upward and outward to new random directions many times a
+  second, around a flickering ball that throws sparks) and `energy_tether` (a calm link along
+  `+Z`: two strands wandering around the line, pulses travelling it, a soft glow); the
+  weather and sky pack (EP14, SFX-246): `sandstorm_dust_devil` (a wandering funnel of lit
+  dust wound up by a vortex, strands that show its spin, grit and scraps, on the GPU), `hail`
+  (streaks falling fast; where they land a ball of ice bounces, rolls out and melts, with
+  ice chips and a puff of frost), `lightning_strike` (one shot: a leader running down, a
+  jagged forked bolt from the sky to the effect's origin, three strokes, a flash, a ring,
+  sparks and smoke on the ground, two lights and an afterglow), `aurora` (two curtains of
+  thin vertical rays hanging on slowly folding paths, bands of brightness travelling along
+  them, their colours shifting along and over time) and `wind_gust_debris` (dust sheets,
+  racing streaks of sand, hopping grit and tumbling leaves along one direction, in gusts,
+  with a strength control). The four that loop start full (prewarm); the sci-fi pack (EP15,
+  SFX-247), made for space: `warp_tunnel` (streaks rushing out of a point ahead and past the
+  viewer, longer, faster and brighter with the intensity: a jump to warp; a glow and a star at
+  the vanishing point; starts full), `vacuum_explosion` (one shot without air or gravity: a
+  flash, a thin ring racing out in one plane, a sphere of sparks, glinting dust and tumbling
+  mesh debris that neither slow nor fall, gas that swells and thins), `tractor_beam` (a cone of
+  light to target 0 of its instance, rings travelling down it to the source, matter drawn
+  along and motes gathered at the far end; the second preset that follows a target),
+  `shield_hit` (one shot: a flash, sparks and a ripple of rings and flashing points over a
+  patch of the shield's sphere, placed by the entity's position and its `+Y`, the radius a
+  control) and `cloak_shimmer` (a body-sized volume that bends the picture behind it, the
+  fourth preset with the `distortion` look, and with the intensity a shimmer of points,
+  climbing rings and glints; starts full); the status effects pack (EP10, SFX-248), effects
+  that sit on a character, the origin at its feet, each with a `height` and a `radius`
+  control to fit another body per entity (`EffectControls`): `burning` (flames running up a
+  body-sized box, tips that stream behind a body that moves, embers, a little dark smoke, a
+  steady and a flickering light, a heat haze: the fifth preset with the `distortion` look),
+  `poisoned` (sickly green bubbles rising along the body and bursting into droplets, drips
+  that fall and leave rings on the ground, a low mist), `frozen` (frost mist sinking off the
+  body, shard mesh crystals that cling to it and break off, frost and cold glints),
+  `stunned` (five stars circling evenly in a tilted ring over the head, sparkles, a halo;
+  starts full), `buff_aura` (a bright ring on the ground with lights circling on it, motes
+  rising along the body, a light; starts full) and `debuff_aura` (a ring of shadow, rings of
+  cold light closing in on the feet, motes winding down the body, a dark haze; starts full).
+  What belongs to the character is in the effect's space and rides on it; what it sheds
+  (flame tips, embers, smoke, drips, mist) is left to the world; the ambience pack (EP11,
+  SFX-249), effects that are placed in a level and left running, often many times over, all
+  six starting full: `torch_candle` (a small steady flame with a white-hot heart, a rare
+  ember and one flickering light; a `size` control from a candle to a brazier that scales
+  everything; on a torch that is carried the flame stays on the wick and leans back),
+  `fireflies` (a few slow wandering points over a patch, each flashing in its own rhythm,
+  two of them carrying a small light; an `area` control that keeps the patch as full),
+  `steam_vent` (lit steam shot up in a burst every `interval` seconds with a spray of
+  droplets, thinning and drifting, a thin hiss between; starts in mid-burst), `lava_embers`
+  (embers that flicker and cool as they rise and fine ash over a patch of hot ground, on the
+  GPU, a shifting glow, a light, a low heat haze: the sixth preset with the `distortion`
+  look; an `area` control), `underwater_bubbles` (bubbles of many sizes wobbling up, the
+  large ones faster, each gone at the surface a `depth` control sets, where it leaves a
+  ring; a fizz at the source) and `marker_column` (a slim, see-through tube of soft light
+  that shows a place, brighter at its foot and fading out toward its top, small motes
+  rising in it slowly and evenly; the quiet one beside `marker_ping`; `height` and `width`
+  controls). The flame's heart, the halos, the lights and the marker ride on their entity;
+  embers, steam, fireflies and bubbles belong to the place.
+
+### simple_effects_editor
+
+- **The guide travels with the binary** (REL2, SFX-250): `simple_effects_editor ctl guide` prints the
+  agents' guide (`AGENTS.md`) without an editor or the repository; a test keeps the guide and
+  `ctl --help` naming the same commands (`control::cli::COMMANDS`); the repository's root has an `AGENTS.md` for agents
+  that read that name.
+- **The effects folder of the place the editor starts in** (REL2, SFX-083): without
+  `--effects-dir` the editor opens the library's presets when started inside its repository,
+  else `./assets/effects` when there is one, else no folder; an installed editor no longer
+  lists or saves into the package registry.
+- Live tuning of any registered effect with egui: every parameter explained, a curve editor,
+  undo and redo, a toolbar and dock, emitters added, duplicated, renamed and removed, named
+  controls, a particle spreadsheet, timeline scrubbing (SE0, SE0b, SE2d, SE2n, SE2o, SE2s).
+- Scenes: wire, a lit metal PBR scene with a live reflection probe, and a matte scene lit from
+  one point for lit and mesh particles; bloom, tonemapping, exposure and anti-aliasing; stress
+  copies and per-emitter cost (SE0c, SE4c+).
+- A JSON-lines control server and CLI for agents (`--control`, `simple_effects_editor ctl`)
+  (SE0d, SE2e).
+- Export as RON or Rust; a baker for flipbook atlases and six-way lightmaps (SE2i, SE2k).
+- Preview points for the targets a definition's vectors follow: the view settings
+  `target0`..`target3` (`ctl view target0=X,Y,Z`), on every copy and in a seek; the follows
+  themselves are parameters (`ctl set core.strip.to.follow=target0`) (SE22).

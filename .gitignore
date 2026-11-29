@@ -1,0 +1,12 @@
+/target/
+# devenv
+.devenv*
+devenv.local.nix
+.direnv
+# Local reference values and screenshots, never committed (e.g. values read from a game's
+# data for comparison: no third-party data goes into this repository).
+/local/
+/screenshots/
+# Claude Code's local settings; skills under .claude/skills/ are committed.
+.claude/*
+!.claude/skills/

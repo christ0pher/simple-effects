@@ -1,0 +1,94 @@
+/// `dust_motes`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "dust_motes".into(),
+        description: "Dust drifting in the air: faint soft motes in a ball around the effect, slowly wandering and fading in and out, alpha-blended. Intensity 0..1 thickens it. It starts full, with motes of every age (a prewarm of 10 s). With Avian's physics each mote is a body of its own that a passing object knocks away. Test preset: an original effect, no external data.".into(),
+        provenance: "original (SE1b), inspired by dust caught in a light beam; no data or numbers copied from anywhere.".into(),
+        emitters: vec![
+            EmitterDef {
+                name: "motes".into(),
+                description: "The motes: a ball of radius 2.5 filled by a first burst and kept full by a slow rate (more with the intensity), drifting at a few centimetres a second with a little lift, fading in and out over about 7 s; alpha-blended. Each mote is a physics body of its own (with the avian feature and Avian's physics in the app): something moving through knocks the motes away one by one, and they bounce off the floor and each other.".into(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::sphere(2.5, false),
+                rate: Prop::Curve {
+                    input: Input::Intensity,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 8.0, Interp::Linear),
+                        Key::with(1.0, 30.0, Interp::Linear),
+                    ]),
+                },
+                bursts: vec![
+                    Burst { time: 0.0, count: 160, repeat: None, ..Default::default() },
+                ],
+                capacity: 512,
+                lifetime: Prop::Const(7.0),
+                lifetime_jitter: 0.4,
+                speed: Prop::Const(0.06),
+                speed_jitter: 0.8,
+                inherit_velocity: 0.0,
+                size: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.05, Interp::Hermite),
+                        Key::with(0.5, 0.085, Interp::Hermite),
+                        Key::with(1.0, 0.06, Interp::Hermite),
+                    ]),
+                },
+                color: Prop::Curve {
+                    input: Input::ParticleAgeNorm,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, Vec4::new(0.95, 0.9, 0.8, 0.0), Interp::Smooth),
+                        Key::with(0.2, Vec4::new(0.95, 0.9, 0.8, 0.55), Interp::Smooth),
+                        Key::with(0.8, Vec4::new(0.9, 0.85, 0.75, 0.55), Interp::Smooth),
+                        Key::with(1.0, Vec4::new(0.9, 0.85, 0.75, 0.0), Interp::Smooth),
+                    ]),
+                },
+                rotation: (0.0, 6.2831855),
+                spin: (-0.3, 0.3),
+                fields: vec![
+                    Field::Gravity(Vec3::new(0.0, 0.015, 0.0)),
+                    Field::LinearDrag(0.05),
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Alpha,
+                    ..Default::default()
+                },
+                bodies: Some(ParticleBodies { radius: 0.03, restitution: 0.5, friction: 0.3, each_other: true }),
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        prewarm: 10.0,
+        lights: Vec::new(),
+        light_budget: 32,
+        controls: vec![
+            Control {
+                name: "density".into(),
+                title: "Density".into(),
+                description: "How many motes: multiplies the first fill and the rate that keeps the ball full (motes.quick.density).".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.0, max: 4.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "motes.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+            Control {
+                name: "drift".into(),
+                title: "Drift".into(),
+                description: "How fast the motes wander: multiplies their start speed and their slow lift (the gravity field's upward pull).".into(),
+                unit: "×".into(),
+                kind: ControlKind::Slider { min: 0.0, max: 5.0, default: 1.0, value: 1.0 },
+                targets: vec![
+                    ControlTarget { path: "motes.quick.length".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                    ControlTarget { path: "motes.fields[0].y".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
+                ],
+            },
+        ],
+        ..Default::default()
+    }
+}

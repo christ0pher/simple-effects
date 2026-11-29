@@ -1,0 +1,995 @@
+EffectDef(
+    name: "splash",
+    description: "A splash for something hitting water or a puddle, one shot of under a second and a half (at size 1): the effect's origin on the water's surface at the point of impact, its +Y up (the surface is the effect's XZ plane; gravity is the world's down, so keep it upright). White water bursts up at the impact, a crown of drops is thrown up and outward with a finer spray of streaks between them, a few heavier drops go straight up from the middle a moment later, three rings run out over the surface, small rings start where the crown's drops fall back, and a little mist hangs for a second. The water is alpha-blended and takes most of its brightness from the scene's lights (lit 0.6: much dimmer in a dark scene, not black); only the glints and the rings are additive (glints.quick.brightness, rings.quick.brightness and ringlets.quick.brightness fit them to a scene). Intensity is how hard the impact is: 0 a small drop's splash (a crown a quarter of a unit high, back on the water within half a second and 0.3 units, rings half a unit out), 1 (the default) a big impact (drops a unit and more up, falling within 2 units, rings 1.2 units out); speeds and sizes are curves over it, the numbers of drops stay. Spawn it at the impact with DespawnWhenFinished; spawned by an emitter's spawn_effects it plays at intensity 1, so register a copy with a smaller size for raindrops. Controls: size, amount.",
+    provenance: "original: made in the editor for EP5 (the water pack), played offscreen over its control server and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "foam",
+            description: "The white water at the point of impact: a few soft, bright puffs bursting up and out in a low dome, stopped by drag at once, swelling and thinning within half a second; a plane (field 2) keeps them above the surface. Alpha-blended, lit, drawn back to front, soft where they meet the scene.",
+            offset: Vec3(0.0, 0.08, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.15,
+                radius: 0.1,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 16,
+                    repeat: None,
+                    count_jitter: 0.15,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.25,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.68,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.7,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.088,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.3,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.22,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.75,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.92, 0.96, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.08,
+                        value: Vec4(0.92, 0.96, 1.0, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.6, 0.6),
+            fields: [
+                Gravity(Vec3(0.0, -3.0, 0.0)),
+                LinearDrag(3.5),
+                Plane(
+                    point: Vec3(0.0, 0.06, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.12,
+                lit: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "crown",
+            description: "The crown: drops thrown up and outward in a hollow cone (0.3 to 0.6 radians from straight up), stretched a little along their motion, arcing over under gravity (field 0) and a little drag (field 1) and removed where they fall back on the surface (field 2, a kill plane); each one that lands starts a small ring (the child emitter ringlets). Alpha-blended, lit as small balls.",
+            offset: Vec3(0.0, 0.04, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.6,
+                radius: 0.1,
+                inner_angle: 0.3,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 90,
+                    repeat: None,
+                    count_jitter: 0.15,
+                ),
+            ],
+            capacity: 320,
+            lifetime: Const(2.2),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.72,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 4.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.25,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.035,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.02,
+                        value: Vec4(0.8, 0.9, 1.0, 0.85),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.85),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.3),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.45,
+                ),
+                blend: Alpha,
+                lit: 0.6,
+                rounded: 0.5,
+            ),
+        ),
+        EmitterDef(
+            name: "jet",
+            description: "The drops from the middle: a few heavier drops thrown almost straight up 0.05 s after the impact, a little higher than the crown, the last to fall back (removed at the surface, field 2, a kill plane).",
+            offset: Vec3(0.0, 0.04, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.13,
+                radius: 0.03,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.05,
+                    count: 14,
+                    repeat: None,
+                    count_jitter: 0.15,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(2.2),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.8,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 4.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.28,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.045,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.09,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.02,
+                        value: Vec4(0.8, 0.9, 1.0, 0.85),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.85),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.3),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.5,
+                ),
+                blend: Alpha,
+                lit: 0.6,
+                rounded: 0.5,
+            ),
+        ),
+        EmitterDef(
+            name: "spray",
+            description: "The fine spray between the crown's drops: thin streaks thrown wider and less evenly, slowed sooner by drag, removed at the surface (field 2, a kill plane). Quads stretched along their velocity: width = size, length = size × (1 + stretch × speed). Alpha-blended and lit.",
+            offset: Vec3(0.0, 0.04, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.85,
+                radius: 0.08,
+                inner_angle: 0.2,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 110,
+                    repeat: None,
+                    count_jitter: 0.15,
+                ),
+            ],
+            capacity: 384,
+            lifetime: Const(2.2),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.36,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0156,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.026,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.02,
+                        value: Vec4(0.8, 0.9, 1.0, 0.75),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.75),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.9),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 0.8,
+                    "taper": 0.6,
+                    "width": 6.0,
+                },
+                facing: Velocity(
+                    stretch: 1.0,
+                ),
+                blend: Alpha,
+                lit: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "glints",
+            description: "The highlights: a few bright points flying with the crown and flashing as they turn in the light (the twinkle look), the only additive particles in the air; removed at the surface (field 2). They are not lit: glints.quick.brightness fits them to a dark scene.",
+            offset: Vec3(0.0, 0.04, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.8,
+                radius: 0.1,
+                inner_angle: 0.3,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 18,
+                    repeat: None,
+                    count_jitter: 0.15,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(2.2),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.6,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 4.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.35,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 1.6, 2.2, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.02,
+                        value: Vec4(1.2, 1.6, 2.2, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 1.6, 2.2, 1.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.3),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.9,
+                    "rate": 6.0,
+                    "sharpness": 5.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "mist",
+            description: "A little mist: a few large, faint puffs thrown up with the splash, stopped by drag, sinking slowly and drifting (noise) for about a second; a plane (field 3) keeps them above the surface. Alpha-blended, lit, drawn back to front, soft where they meet the scene.",
+            offset: Vec3(0.0, 0.12, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.9,
+                radius: 0.12,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.03,
+                    count: 14,
+                    repeat: None,
+                    count_jitter: 0.15,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(1.1),
+            lifetime_jitter: 0.2,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.04,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.08,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.2,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.88, 0.94, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.88, 0.94, 1.0, 0.2),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.88, 0.94, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.3, 0.3),
+            fields: [
+                Gravity(Vec3(0.0, -1.2, 0.0)),
+                LinearDrag(3.0),
+                Noise(
+                    strength: Const(0.3),
+                    frequency: 0.8,
+                    seed: 3,
+                ),
+                Plane(
+                    point: Vec3(0.0, 0.1, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.2,
+                lit: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "rings",
+            description: "The rings: three flat rings on the surface, born 0, 0.14 and 0.3 s after the impact, each running out for a second and fading as it goes, to 1.2 units from the middle at full intensity and half a unit at none (a quad in the effect's XZ plane, facing Axis, 2.4 units across at its end; the glow look's rim is the ring). Additive; no fields: they lie 0.015 above the origin.",
+            offset: Vec3(0.0, 0.015, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.14,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.3,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 16,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.1125,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.08,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.25,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.25, 1.6, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.52, 0.72, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 8.0,
+                    "whiten": 0.0,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ringlets",
+            description: "The small rings: where a drop of the crown falls back (a child of crown, at its death on the kill plane), one flat ring spreading to a third of a unit (a seventh at intensity 0) and fading within half a second. Field 0 (a plane) puts it just above the surface: a drop dies where its last step ended, a little below it. Additive.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 320,
+            lifetime: Const(0.36),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.018,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.153,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.04,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.34,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.7, 0.87, 1.15, 0.9),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.52, 0.72, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Plane(
+                    point: Vec3(0.0, 0.015, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    friction: 1.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 8.0,
+                    "whiten": 0.0,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+            trigger: Some(Trigger(
+                parent: "crown",
+                event: Death,
+                count: 1,
+            )),
+        ),
+    ],
+    duration: Some(1.2),
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The splash's scale at any intensity. In full: the sizes of the white water, the mist, the rings and the small rings (foam.quick.size, mist.quick.size, rings.quick.size, ringlets.quick.size) and the radii the water starts in (foam.shape.radius, crown.shape.radius, jet.shape.radius, spray.shape.radius, glints.shape.radius, mist.shape.radius). By half the control's change (times 0.5 + 0.5 × the control): the drops' own sizes (crown.quick.size, jet.quick.size, spray.quick.size, glints.quick.size) and every speed (foam.quick.length, crown.quick.length, jet.quick.length, spray.quick.length, glints.quick.length, mist.quick.length; the length modifier is the speed), because height and reach go with the square of the speed: they come out about 0.6 times at 0.5 and 2.2 times at 2. A bigger splash also lasts longer (about 1.9 s at 2).",
+            unit: "×",
+            kind: Slider(
+                min: 0.5,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "foam.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ringlets.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "crown.quick.size",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "jet.quick.size",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "spray.quick.size",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "glints.quick.size",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "foam.quick.length",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "crown.quick.length",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "jet.quick.length",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "spray.quick.length",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "glints.quick.length",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "mist.quick.length",
+                    mode: Multiply,
+                    scale: 0.5,
+                    offset: 0.5,
+                ),
+                ControlTarget(
+                    path: "foam.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "crown.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "jet.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many drops and puffs: the bursts of the white water, the crown, the middle's drops, the fine spray, the glints and the mist (foam.quick.density, crown.quick.density, jet.quick.density, spray.quick.density, glints.quick.density, mist.quick.density); the small rings follow the crown's drops, one each. The three rings stay.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "foam.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "crown.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "jet.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

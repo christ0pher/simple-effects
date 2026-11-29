@@ -1,0 +1,46 @@
+# An early warning for the next Bevy version (spec docs/spec.md SFX-202): weekly, the core and
+# the adapter checked against Bevy's main branch. It blocks nothing; a red run says what the
+# next Bevy release will break. The workspace's `bevy` dependency is replaced by its git source
+# in the runner's copy only. The editor leaves the runner's copy (bevy_egui follows Bevy's
+# releases; two Bevys in one graph can clash on native `links`), and the newest stable Rust
+# replaces the pinned toolchain (Bevy's main may need it). So this is the one workflow whose
+# toolchain is not a fixed version, and its cargo command has no `--locked`: the lock file
+# must change with the dependency (SFX-255).
+name: Bevy main
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One check at a time; a newer one replaces a running one.
+concurrency:
+  group: bevy-main
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: stable
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  check:
+    name: core and adapter against Bevy main
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bevy's system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+      - name: Bevy from its main branch
+        run: |
+          sed -i 's|^bevy = { version = "[^"]*", default-features = false }|bevy = { git = "https://github.com/bevyengine/bevy", branch = "main", default-features = false }|' Cargo.toml
+          grep -q '^bevy = { git = "https://github.com/bevyengine/bevy"' Cargo.toml
+          rm -rf crates/simple_effects_editor
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo check -p bevy_simple_effects --all-targets

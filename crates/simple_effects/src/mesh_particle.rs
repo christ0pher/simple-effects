@@ -1,0 +1,273 @@
+//! Mesh particles (spec `docs/spec.md` SFX-193, SFX-194): an emitter whose appearance has a
+//! [`ParticleMesh`] draws each particle as a copy of a small 3D mesh, placed at the particle,
+//! scaled by its size and turned by its rotation ([`mesh_rotation`], [`mesh_vertex`]). The
+//! adapter's vertex shader mirrors these functions.
+
+use crate::batch::ParticleRow;
+use crate::emitter::{Facing, unit_or_up};
+use crate::rng::hash_u32;
+use glam::{Quat, Vec3};
+use std::f32::consts::TAU;
+
+/// The mesh each particle of an emitter draws (SFX-193). Every field may be left out of a file.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
+pub struct ParticleMesh {
+    /// The shape: a built-in one, or the mesh asset at `path`.
+    pub shape: MeshShape,
+    /// The asset path of an `Asset` shape's mesh (e.g. `models/rock.glb#Mesh0/Primitive0`);
+    /// empty (the default, left out of files) for none.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty"))]
+    pub path: String,
+    /// The mesh's scale on its own axes, times the particle's size.
+    pub scale: Vec3,
+    /// How each particle's mesh is turned.
+    pub orient: MeshOrient,
+    /// The surface's perceptual roughness, `0` mirror-like to `1` fully rough.
+    pub roughness: f32,
+    /// How metallic the surface is, `0` to `1`.
+    pub metallic: f32,
+    /// The light the surface gives off: the particle's colour times this.
+    pub emissive: f32,
+    /// Opaque (the default): the mesh writes depth and the colour's alpha is ignored; off, it
+    /// blends as the emitter's `blend`.
+    pub opaque: bool,
+    /// How much each particle's mesh is stretched or squashed on each of its axes, `0..1`
+    /// ([`mesh_variation`], SFX-197); `0` (the default, left out of files) none.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "crate::prop::is_zero"))]
+    pub scale_jitter: f32,
+    /// How much each particle's colour is darkened or lightened, `0..1` (SFX-197); `0` (the
+    /// default, left out of files) none.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "crate::prop::is_zero"))]
+    pub shade_jitter: f32,
+    /// A procedural rock surface (SFX-198); `None` (the default, left out of files) plain.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub rock: Option<RockSurface>,
+}
+
+/// A procedural rock surface (SFX-198): noise in the mesh's own frame mottles its colour and
+/// bumps its normals. Every field may be left out of a file.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
+pub struct RockSurface {
+    /// The noise's features per unit of the mesh (a unit cube is 1 across): larger, finer grain.
+    pub scale: f32,
+    /// How much the noise darkens and lightens the colour, `0..1`.
+    pub contrast: f32,
+    /// How much the noise bumps the surface's normals, `0..1`.
+    pub bumps: f32,
+}
+
+impl Default for RockSurface {
+    fn default() -> Self {
+        RockSurface {
+            scale: 3.0,
+            contrast: 0.6,
+            bumps: 0.5,
+        }
+    }
+}
+
+/// The rock surface's noise seed (SFX-198).
+pub const ROCK_SEED: u32 = 0x524f_434b;
+
+impl Default for ParticleMesh {
+    fn default() -> Self {
+        ParticleMesh {
+            shape: MeshShape::Cube,
+            path: String::new(),
+            scale: Vec3::ONE,
+            orient: MeshOrient::Tumble,
+            roughness: 0.6,
+            metallic: 0.0,
+            emissive: 0.0,
+            opaque: true,
+            scale_jitter: 0.0,
+            shade_jitter: 0.0,
+            rock: None,
+        }
+    }
+}
+
+impl ParticleMesh {
+    /// How far its vertices reach per unit of a particle's size (SFX-194, SFX-197): the
+    /// shape's extent times its largest scale times `1 + scale_jitter`; `None` for an asset.
+    pub fn reach(&self) -> Option<f32> {
+        self.shape
+            .extent()
+            .map(|e| e * self.scale.abs().max_element() * (1.0 + self.scale_jitter.clamp(0.0, 1.0)))
+    }
+}
+
+/// A mesh particle's shape (SFX-193).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum MeshShape {
+    /// A cube of side 1.
+    #[default]
+    Cube,
+    /// A sphere of diameter 1.
+    Sphere,
+    /// A tetrahedron whose corners are alternate corners of the unit cube.
+    Tetrahedron,
+    /// A double pyramid, 1 long on its `+Y` axis and 0.3 across.
+    Shard,
+    /// The mesh asset at the [`ParticleMesh::path`].
+    Asset,
+}
+
+/// The shapes' names in the parameter tree, in [`MeshShape`]'s order.
+pub const MESH_SHAPES: &[&str] = &["cube", "sphere", "tetrahedron", "shard", "asset"];
+
+/// The shapes in [`MESH_SHAPES`]' order.
+pub const MESH_SHAPE_LIST: [MeshShape; 5] = [
+    MeshShape::Cube,
+    MeshShape::Sphere,
+    MeshShape::Tetrahedron,
+    MeshShape::Shard,
+    MeshShape::Asset,
+];
+
+/// The shard's half width across its long axis.
+pub const SHARD_HALF_WIDTH: f32 = 0.15;
+
+impl MeshShape {
+    /// How far a built-in shape's vertices lie from its origin at most (SFX-194); `None` for
+    /// an asset (not known to the core).
+    pub fn extent(self) -> Option<f32> {
+        match self {
+            MeshShape::Cube | MeshShape::Tetrahedron => Some(0.75f32.sqrt()),
+            MeshShape::Sphere | MeshShape::Shard => Some(0.5),
+            MeshShape::Asset => None,
+        }
+    }
+
+    /// Its index in [`MESH_SHAPES`].
+    pub fn index(self) -> usize {
+        MESH_SHAPE_LIST.iter().position(|s| *s == self).unwrap_or(0)
+    }
+}
+
+/// How a mesh particle is turned (SFX-194).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum MeshOrient {
+    /// About its own random axis (from its seed) by its rotation: tumbling debris.
+    #[default]
+    Tumble,
+    /// Its `+Y` along its velocity, turned by its rotation about it.
+    Velocity,
+    /// Turned by its rotation about the world's `+Y`.
+    Upright,
+}
+
+/// The orientations' names in the parameter tree, in [`MeshOrient`]'s order.
+pub const MESH_ORIENTS: &[&str] = &["tumble", "velocity", "upright"];
+
+/// The orientations in [`MESH_ORIENTS`]' order.
+pub const MESH_ORIENT_LIST: [MeshOrient; 3] = [
+    MeshOrient::Tumble,
+    MeshOrient::Velocity,
+    MeshOrient::Upright,
+];
+
+/// `(h >> 8) / 2²⁴`: a hash in `[0, 1)`.
+fn unit(h: u32) -> f32 {
+    (h >> 8) as f32 * (1.0 / 16_777_216.0)
+}
+
+/// A particle's own tumbling axis from its seed (SFX-194), uniform on the sphere.
+pub fn tumble_axis(seed: u32) -> Vec3 {
+    let h1 = hash_u32(seed);
+    let h2 = hash_u32(h1);
+    let z = 1.0 - 2.0 * unit(h1);
+    let phi = TAU * unit(h2);
+    let r = (1.0 - z * z).max(0.0).sqrt();
+    Vec3::new(r * phi.cos(), r * phi.sin(), z)
+}
+
+/// A mesh particle's rotation (SFX-194, pure).
+pub fn mesh_rotation(orient: MeshOrient, rotation: f32, velocity: Vec3, seed: u32) -> Quat {
+    match orient {
+        MeshOrient::Upright => Quat::from_axis_angle(Vec3::Y, rotation),
+        MeshOrient::Velocity => {
+            Quat::from_rotation_arc(Vec3::Y, unit_or_up(velocity))
+                * Quat::from_axis_angle(Vec3::Y, rotation)
+        }
+        MeshOrient::Tumble => Quat::from_axis_angle(tumble_axis(seed), rotation),
+    }
+}
+
+/// Where a vertex of `mesh` at `local` with `normal` lies for the particle `row`, and its
+/// normal there (SFX-194, pure).
+pub fn mesh_vertex(
+    mesh: &ParticleMesh,
+    row: &ParticleRow,
+    local: Vec3,
+    normal: Vec3,
+) -> (Vec3, Vec3) {
+    let r = mesh_rotation(mesh.orient, row.rotation, row.velocity, row.seed);
+    // SFX-197: the particle's own proportions on top of the mesh's scale.
+    let scale = mesh.scale * mesh_variation(mesh, row.seed).0;
+    let p = row.position + r * (local * scale) * row.size;
+    let n = (r * (normal / scale)).normalize_or_zero();
+    (p, n)
+}
+
+/// A particle's own axis factors and shade (SFX-197, pure).
+pub fn mesh_variation(mesh: &ParticleMesh, seed: u32) -> (Vec3, f32) {
+    let h0 = hash_u32(seed ^ 0x6d2b_79f5);
+    let h1 = hash_u32(h0);
+    let h2 = hash_u32(h1);
+    let h3 = hash_u32(h2);
+    let (j, s) = (
+        mesh.scale_jitter.clamp(0.0, 1.0),
+        mesh.shade_jitter.clamp(0.0, 1.0),
+    );
+    let f = |h: u32| 1.0 + j * (2.0 * unit(h) - 1.0);
+    (
+        Vec3::new(f(h0), f(h1), f(h2)),
+        1.0 + s * (2.0 * unit(h3) - 1.0),
+    )
+}
+
+/// Where a particle's rock pattern starts (SFX-198): three hashes of its seed in `[0, 64)`.
+pub fn rock_offset(seed: u32) -> Vec3 {
+    let h0 = hash_u32(seed ^ 0x2545_f491);
+    let h1 = hash_u32(h0);
+    let h2 = hash_u32(h1);
+    Vec3::new(unit(h0), unit(h1), unit(h2)) * 64.0
+}
+
+/// The rock surface's shade and bumped normal at a point `local` of a particle's mesh (after
+/// its scale and variation, before its rotation and size) with the unit `normal` there
+/// (SFX-198, pure).
+pub fn rock_surface(rock: &RockSurface, local: Vec3, normal: Vec3, seed: u32) -> (f32, Vec3) {
+    let q = local * rock.scale + rock_offset(seed);
+    let (n1, g1) = crate::noise::gradient_noise(q, ROCK_SEED);
+    let (n2, g2) = crate::noise::gradient_noise(q * 2.0, ROCK_SEED);
+    let n = n1 + 0.5 * n2;
+    // The gradient in q of n₁(q) + ½·n₂(2q).
+    let g = g1 + g2;
+    let shade = (1.0 + rock.contrast * n).clamp(0.1, 2.0);
+    let tangential = g - normal * g.dot(normal);
+    let bumped = (normal - rock.bumps * 0.5 * tangential).normalize_or_zero();
+    (shade, bumped)
+}
+
+/// How far a particle's drawing reaches from its centre (SFX-173, SFX-194): a mesh's extent
+/// times its largest scale times the size, or the quad's reach ([`crate::quad_reach`]); `None`
+/// for an asset mesh (unbounded).
+pub fn particle_reach(
+    facing: Facing,
+    mesh: Option<&ParticleMesh>,
+    size: f32,
+    speed: f32,
+) -> Option<f32> {
+    match mesh {
+        None => Some(crate::emitter::quad_reach(facing, size, speed)),
+        Some(m) => m.reach().map(|k| k * size.abs()),
+    }
+}

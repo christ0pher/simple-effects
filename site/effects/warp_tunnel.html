@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>warp_tunnel · simple-effects</title>
+  <meta name="description" content="A jump to warp seen from the cockpit, looping until it is despawned: streaks of light rush out of one point ahead and past the viewer, a soft glow and a four-pointed star with a wide lens bar sit at that vanishing point, and at warp a faint hoop of light flies down the tunnel now and then.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#warp_tunnel">All presets</a>
+    <a rel="prev" href="vortex.html">← <code>vortex</code></a>
+    <a rel="next" href="water_spray.html"><code>water_spray</code> →</a>
+  </nav>
+  <header>
+    <h1><code>warp_tunnel</code></h1>
+    <p>Loops, and starts full: as if it had already played 5 s.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/warp_tunnel.webp" alt="A jump to warp seen from the cockpit, looping until it is despawned" width="960" height="540">
+  </figure>
+  <p class="description">A jump to warp seen from the cockpit, looping until it is despawned: streaks of light rush out of one point ahead and past the viewer, a soft glow and a four-pointed star with a wide lens bar sit at that vanishing point, and at warp a faint hoop of light flies down the tunnel now and then. In space: no ground, no gravity. The effect's origin is the viewer (put it on the ship or the camera: every emitter lives in the effect's own space and rides along), its -Z the way it flies. The vanishing point is 44 units ahead; the streaks are born there on a disc across the flight path (1.4 to 7 units from the axis, a fainter set 3 to 17 units out), fly parallel to the axis and are removed 8 units behind the origin. EffectInputs::intensity is the drive (0..1): at 0 a cruise, short dim dashes at 12 units a second (0.6 units long, 4.3 seconds through the tunnel); at 1 the warp, 96 units a second, each near streak about 10 units long and several times as bright, the glow three times as large. The streaks in flight speed up or slow down with the intensity (two thirds of a change within a third of a second), so ramping it over a second or two is the jump. About 265 near and 640 far streaks are in the tunnel at any intensity. It starts full (prewarm 5 s). Additive, unlit; one light ahead of the viewer. Controls: color, speed, length, amount, radius, glow, rings, light.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of warp_tunnel">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>color</code></td><td>color</td><td>linear RGB</td><td>0.45, 0.7, 1</td><td>The warp's colour, blue-white by default: every emitter's colour and the light's (effect.quick.color). At its default the colours are as written (nearly white dashes at cruise, a deeper blue at warp); any other colour gives every key that hue at its own brightness. The middle of the star stays white.</td></tr>
+        <tr><td><code>speed</code></td><td>slider</td><td>0.5 to 2 ×</td><td>1</td><td>How fast the tunnel flies, at every intensity: times the streaks' and the hoops' speed at birth (streaks.quick.length, fine.quick.length, rings.quick.length), times the push that holds them at that speed (both keys of streaks.fields[0].strength, fine.fields[0].strength and rings.fields[0].strength) and times their rates (streaks.quick.density, fine.quick.density, rings.quick.density), so as many are in the tunnel as before; the prewarm is divided by it (effect.prewarm), so a slow tunnel starts full too. Faster streaks are drawn longer.</td></tr>
+        <tr><td><code>length</code></td><td>slider</td><td>0.25 to 3 ×</td><td>1</td><td>How long the streaks are drawn for their speed: times the stretch of streaks and fine (streaks.facing.stretch, fine.facing.stretch; a streak is its width times 1 + stretch × speed long). 0.25 gives short darts, 3 lines that cross the whole picture.</td></tr>
+        <tr><td><code>amount</code></td><td>slider</td><td>0.25 to 2 ×</td><td>1</td><td>How many streaks: the rates of streaks and fine (streaks.quick.density, fine.quick.density), a quarter to twice as many. Their pools (800 and 2000) hold twice the default at any speed.</td></tr>
+        <tr><td><code>radius</code></td><td>slider</td><td>0.5 to 3 ×</td><td>1</td><td>How wide the tunnel is: times the inner and outer radius of the discs the streaks are born on (streaks.shape.radius, streaks.shape.inner_radius, fine.shape.radius, fine.shape.inner_radius) and the hoops' size (rings.quick.size). The glow, the star and the light stay.</td></tr>
+        <tr><td><code>glow</code></td><td>slider</td><td>0 to 2 ×</td><td>1</td><td>The brightness of the light at the vanishing point: the glow and the star (glow.quick.brightness, core.quick.brightness); at 0 the streaks come out of the dark.</td></tr>
+        <tr><td><code>rings</code></td><td>slider</td><td>0 to 2.5 ×</td><td>1</td><td>The brightness of the hoops (rings.quick.brightness); 0 is a tunnel without them.</td></tr>
+        <tr><td><code>light</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How brightly the warp lights the ship: the intensity of the light 9 units ahead of the origin (effect.quick.light); the particles' own glow stays.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns warp_tunnel"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_warp_tunnel(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("warp_tunnel"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .color("color", Vec3::new(0.45, 0.7, 1.0))
+            .slider("speed", 1.0)
+            .slider("length", 1.0)
+            .slider("amount", 1.0)
+            .slider("radius", 1.0)
+            .slider("glow", 1.0)
+            .slider("rings", 1.0)
+            .slider("light", 1.0),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>917 <span>of 2864 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>5</dd></div>
+    <div><dt>Lights</dt><dd>1</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 2 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#warp_tunnel">All presets</a>
+    <a rel="prev" href="vortex.html">← <code>vortex</code></a>
+    <a rel="next" href="water_spray.html"><code>water_spray</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

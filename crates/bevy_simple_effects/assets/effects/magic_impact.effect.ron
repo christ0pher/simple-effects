@@ -1,0 +1,562 @@
+EffectDef(
+    name: "magic_impact",
+    description: "A bolt of magic bursting where it hits, one shot of about a second (magic_projectile's end): spawn it at the hit with the bolt's rotation, so its +Z is the direction the bolt flew, and with DespawnWhenFinished. A white-hot flash and a four-pointed glint, a thin ring of light running outward (facing the camera, so it reads from any side), streaks of light splashing back the way the bolt came (a wide cone around the effect's -Z) and arcing down, twinkling motes thrown out all around that hang and blink out, a few torn wisps of glowing haze, and a short flash of light in its colour on the surroundings. Additive, unlit. Intensity is not used. Controls: color, size, amount.",
+    provenance: "original: made in the editor for EP4 (the magic pack), played offscreen and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "flash",
+            description: "The flash: one round glow with a white-hot centre that swells and is gone within a fifth of a second; soft where it meets a surface (a camera with a depth prepass). The light follows it.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lifetime: Const(0.2),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 0.8, 3.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.25, 1.6, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 0.0,
+                    "rim": 0.0,
+                    "whiten": 0.8,
+                    "width": 0.32,
+                },
+                facing: Camera,
+                blend: Add,
+                soft: 0.15,
+            ),
+        ),
+        EmitterDef(
+            name: "glint",
+            description: "The glint: one thin four-pointed star at the hit that flares up and shrinks away within a third of a second.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lifetime: Const(0.32),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.6,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 2.8,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.8,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 1.0, 3.4, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(1.0, 0.8, 3.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.25, 1.6, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.6, 0.6),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "core": 1.5,
+                    "core_width": 0.06,
+                    "fringe": 0.06,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 60.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ring",
+            description: "The ring: one thin circle of light around the hit (a quad facing the camera; the glow look's rim is the ring), running outward to about a unit and fading within four tenths of a second; soft where it meets a surface.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lifetime: Const(0.42),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 0.95, 3.6, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.15, 1.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 9.0,
+                    "whiten": 0.0,
+                    "width": 0.02,
+                },
+                facing: Camera,
+                blend: Add,
+                soft: 0.1,
+            ),
+        ),
+        EmitterDef(
+            name: "streaks",
+            description: "The splash: streaks of light thrown back the way the bolt came, in a wide cone around the effect's -Z, drawn along their motion, slowed by drag (field 0) and pulled down (field 1) into short arcs while they fade.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.25,
+                radius: 0.05,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 22,
+                    repeat: None,
+                    count_jitter: 0.2,
+                ),
+            ],
+            capacity: 128,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.35,
+            speed: Const(6.5),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.4, 1.2, 3.4, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.8, 0.5, 2.8, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.12, 1.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(3.6),
+                Gravity(Vec3(0.0, -3.5, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.5,
+                    "width": 8.0,
+                },
+                facing: Velocity(
+                    stretch: 1.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "The motes: twinkling points thrown out of a small ball around the hit in every direction, stopped within half a unit by drag (field 0) and stirred by turbulence (field 1), hanging there while they shrink and blink out.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.12,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 34,
+                    repeat: None,
+                    count_jitter: 0.2,
+                ),
+            ],
+            capacity: 160,
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.3,
+            speed: Const(3.4),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.13,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.3, 1.1, 3.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.7, 0.45, 2.4, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.12, 1.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(4.5),
+                Noise(
+                    strength: Const(1.2),
+                    frequency: 1.3,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.8,
+                    "peak": 2.6,
+                    "rate": 7.0,
+                    "sharpness": 3.0,
+                    "spread": 0.5,
+                    "white": 0.6,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "wisps",
+            description: "The haze: a few puffs of glowing haze pushed out of the hit and stopped by drag (field 0), each torn into wisps by the wisp look and dissolving from its thin parts inward within two thirds of a second.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.1,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 7,
+                    repeat: None,
+                    count_jitter: 0.2,
+                ),
+            ],
+            capacity: 32,
+            lifetime: Const(0.65),
+            lifetime_jitter: 0.25,
+            speed: Const(1.6),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.4,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.5, 0.35, 1.6, 0.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.45, 0.28, 1.6, 0.32),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 0.08, 0.8, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.8, 0.8),
+            fields: [
+                LinearDrag(3.2),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "wisp",
+                params: {
+                    "dissolve": 1.0,
+                    "edge": 0.08,
+                    "edge_glow": 0.5,
+                    "scale": 2.5,
+                    "speed": 0.6,
+                    "texture": 0.55,
+                    "warp": 0.4,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(1.3),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.5, 0.4, 1.0)),
+            intensity: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 70000.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(8.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.2),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 2,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The spell's colour, the same as the bolt's (magic_projectile's color): every emitter's colour at its own brightness and the light's colour (effect.quick.color); the white-hot centres stay white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.5, 0.4, 1.0),
+                value: Vec3(0.5, 0.4, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The burst's scale, for a larger or smaller bolt: every emitter's size and reach (effect.quick.size and effect.quick.length).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "effect.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many streaks, motes and wisps burst out (streaks.quick.density, motes.quick.density, wisps.quick.density); the flash, the glint and the ring stay.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "streaks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "wisps.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

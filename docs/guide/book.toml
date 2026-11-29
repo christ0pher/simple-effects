@@ -1,0 +1,20 @@
+# The guide (docs/spec.md SFX-251): `just guide` builds it into target/guide, `just guide-serve`
+# serves it; the Pages workflow publishes it under guide/. No preprocessor, no plugin.
+[book]
+title = "simple-effects: the guide"
+description = "A guide to simple-effects, a small, deterministic particle and VFX library for Bevy 0.20 with a live effect editor."
+language = "en"
+src = "src"
+
+[build]
+# Relative to this folder: the repository's target/guide.
+build-dir = "../../target/guide"
+# A chapter SUMMARY.md names and that is missing is an error, not a new empty file.
+create-missing = false
+
+[output.html]
+git-repository-url = "https://github.com/christ0pher/simple-effects"
+
+[output.html.playground]
+# The code needs this workspace: no button that sends it to the Rust playground.
+runnable = false

@@ -1,0 +1,80 @@
+/* The site's stylesheet (scripts/gallery-page.py writes it; spec SFX-252). */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f6f4; --fg: #1d1d1f; --muted: #5d5d63; --card: #ffffff; --line: #e2e2e0;
+  --accent: #b4561b; --code: #efefec;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111113; --fg: #ececee; --muted: #a0a0a8; --card: #1b1b1f; --line: #2c2c31;
+    --accent: #f08c4a; --code: #232328;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1200px; margin: 0 auto; padding: 32px 16px 64px; }
+main.preset { max-width: 1000px; }
+a { color: var(--accent); }
+header h1 { font-size: 2.2rem; margin: 0 0 4px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+header p { color: var(--muted); margin: 0 0 16px; max-width: 70ch; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0; }
+nav a { font-weight: 600; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+nav a[rel="next"] { margin-left: auto; }
+h2 { margin: 40px 0 12px; font-size: 1.3rem; }
+pre {
+  background: var(--code); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px 14px; overflow-x: auto; font-size: 0.9rem;
+}
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.lead { color: var(--muted); margin: 0 0 16px; max-width: 70ch; }
+.hero {
+  display: grid; gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.grid {
+  display: grid; gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+.card, .clip, .shot {
+  margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  overflow: hidden;
+}
+/* A card's one link, its name, reaches over the whole card. */
+.card { position: relative; }
+.card h3 a::after { content: ""; position: absolute; inset: 0; }
+.card:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card img, .clip video, .shot img, .shot video {
+  display: block; width: 100%; height: auto; background: #000;
+}
+figcaption { padding: 12px 14px 14px; }
+figcaption h3 { margin: 0 0 6px; font-size: 1rem; }
+figcaption h3 a { text-decoration: none; }
+figcaption h3 a:hover { text-decoration: underline; }
+figcaption p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+/* A clip plays by itself; a reader who asked for less motion gets the still with controls. */
+.clip video.rest, .shot video.rest { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .clip video.motion, .shot video.motion { display: none; }
+  .clip video.rest, .shot video.rest { display: block; }
+}
+.description { max-width: 80ch; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+td:nth-child(3), td:nth-child(4) { white-space: nowrap; }
+td:last-child { min-width: 22ch; }
+.cost { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 12px; }
+.cost div {
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 16px; min-width: 150px;
+}
+.cost dt { color: var(--muted); font-size: 0.85rem; }
+.cost dd { margin: 0; font-size: 1.5rem; font-weight: 600; }
+.cost dd span { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+.conditions, .api { color: var(--muted); font-size: 0.9rem; max-width: 80ch; }
+footer { margin-top: 48px; color: var(--muted); font-size: 0.85rem; }

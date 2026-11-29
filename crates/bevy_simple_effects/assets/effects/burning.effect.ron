@@ -1,0 +1,983 @@
+EffectDef(
+    name: "burning",
+    description: "A body on fire, looping until it is despawned: flames run up a body-sized box, their tips stream off it, embers fly, a little dark smoke rises over the head, the body glows from within and a warm light flickers on its surroundings. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). What belongs to the character rides on it (space: Local: the emitters flames, glow and haze, and both lights); what the fire sheds is left to the world (`tips`, `embers`, `smoke`): on a character that walks at 1.5 units a second or runs at 6 a tip lags at most 0.3 or 1.21 units behind where it would be on one that stands, and the embers and the smoke stay where they were shed, a trail as long as the way the character goes in their lifetime. EffectInputs::intensity is how fiercely it burns (0..1): more flames, tips, embers and smoke and brighter lights. The hot air over the body bends the picture behind it, and the body's own chest and head where they stand behind it for the camera, by a centimetre or two (`haze`, the distortion look, which bends everything drawn before it; the control `haze` scales it, down to none). It starts as the fire catches: a frame's births on its first frame, full within two and a half seconds. Controls: height, radius, color, amount, embers, smoke, light, haze.",
+    provenance: "original: made for EP10 (the status effects pack) as a file, played offscreen in the editor around a stand-in body (a grey ellipsoid 1.8 units tall) and tuned by eye from screenshots in the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "flames",
+            description: "The fire on the body: flames born on the faces of a box around it (0.7 units wide and deep, from 0.09 to 1.53 units up) and sent up along it at 0.72 to 1.49 units a second, within 0.3 radians of straight up, lifted by the hot air (field 0, air rising at 2.4 units a second) and torn by turbulence (field 1): white-yellow and sharp while hot, orange then red as they cool within their 0.375 to 0.625 seconds, stretched along their motion. 150 a second at intensity 0, 330 at 1. In the effect's space (space: Local): the fire rides on the body however it moves and turns.",
+            offset: Vec3(0.0, 0.80999994, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(0.35, 0.35, 0.71999997),
+                surface: true,
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.3,
+                ),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 150.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 330.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 700,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.25,
+            speed: Const(1.1),
+            speed_jitter: 0.35,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.16,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 0.8, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: Vec4(1.0, 0.62, 0.2, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.55,
+                        value: Vec4(1.0, 0.3, 0.05, 0.45),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.55, 0.07, 0.02, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-1.5, 1.5),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 2.4, 0.0),
+                    rate: Const(3.0),
+                ),
+                Noise(
+                    strength: Const(1.5),
+                    frequency: 2.0,
+                    scroll: Vec3(0.0, 1.2, 0.0),
+                ),
+            ],
+            custom: [
+                CustomChannel(
+                    name: "heat",
+                    value: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(1.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    description: "heat.x (0..1, from 1 at birth to 0 at death) is how hot a flame particle is: the flame look sharpens and whitens its core with it.",
+                ),
+            ],
+            appearance: Appearance(
+                look: "flame",
+                params: {
+                    "core": 3.0,
+                    "flicker": 0.4,
+                    "noise": 0.3,
+                    "white": 0.55,
+                },
+                facing: Velocity(
+                    stretch: 0.9,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "tips",
+            description: "The flames' tips: larger, softer tongues born on the faces of a box around the upper body (from 0.58 to 1.66 units up), leaving along the face's normal (outward) at 0.18 to 0.42 units a second, and left to the world (space: World): each takes 0.6 of the body's velocity with it (inherit_velocity) and is lifted by a steady 5 units a second squared (field 0; field 1 turbulence), so the fire streams behind a body that moves: a tip of age a lags 0.4 times the body's speed times a behind where it would be on a body at rest, at most 0.3 units at a walk of 1.5 units a second and 1.21 at a run of 6, within its 0.336 to 0.504 seconds. 30 a second at intensity 0, 80 at 1.",
+            offset: Vec3(0.0, 1.1159999, 0.0),
+            shape: Box(
+                half_extents: Vec3(0.35, 0.54, 0.35),
+                surface: true,
+                aim: Outward,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 30.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 80.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 160,
+            lifetime: Const(0.42),
+            lifetime_jitter: 0.2,
+            speed: Const(0.3),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.6,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.2,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.46,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.08,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 0.55, 0.15, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(1.0, 0.42, 0.08, 0.5),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.9, 0.2, 0.03, 0.35),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.04, 0.01, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-1.5, 1.5),
+            fields: [
+                Gravity(Vec3(0.0, 5.0, 0.0)),
+                Noise(
+                    strength: Const(0.8),
+                    frequency: 1.8,
+                    scroll: Vec3(0.0, 1.0, 0.0),
+                ),
+            ],
+            custom: [
+                CustomChannel(
+                    name: "heat",
+                    value: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(1.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    description: "heat.x (0..1, from 1 at birth to 0 at death) is how hot a flame particle is: the flame look sharpens and whitens its core with it.",
+                ),
+            ],
+            appearance: Appearance(
+                look: "flame",
+                params: {
+                    "core": 1.5,
+                    "flicker": 0.3,
+                    "noise": 0.45,
+                    "white": 0.4,
+                },
+                facing: Velocity(
+                    stretch: 0.4,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "embers",
+            description: "Embers: small bright sparks thrown out of the body's box at 0.4 to 1.2 units a second, carried up by the hot air (field 0, air rising at 1.2 units a second) and tossed about (field 1, turbulence), cooling from yellow to red within 0.77 to 1.43 seconds. In the world (space: World), with none of the body's velocity: an ember hangs where it was shed, so a body that moves leaves a line of them as long as the way it goes in their lifetime (2.1 units at a walk of 1.5 units a second, 8.6 at a run of 6). 8 a second at intensity 0, 26 at 1.",
+            offset: Vec3(0.0, 0.9, 0.0),
+            shape: Box(
+                half_extents: Vec3(0.35, 0.71999997, 0.35),
+                aim: Outward,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 8.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 26.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 220,
+            lifetime: Const(1.1),
+            lifetime_jitter: 0.3,
+            speed: Const(0.8),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.018,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.5, 2.4, 0.7, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(2.2, 0.7, 0.12, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.7, 0.1, 0.02, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 1.2, 0.0),
+                    rate: Const(1.0),
+                ),
+                Noise(
+                    strength: Const(2.2),
+                    frequency: 1.4,
+                    scroll: Vec3(0.0, 0.5, 0.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.05,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "smoke",
+            description: "A little dark smoke over the head: soft dark puffs (alpha blended, lit by the scene and the fire) born in a ball of the body's radius a tenth of a unit above it, rising at 0.85 units a second (field 0, air; field 1 turbulence), growing from 0.4 to 1.25 units and thinning within 1.52 to 2.28 seconds. In the world (space: World), with none of the body's velocity: it rises where it was shed, a trail behind a body that moves as long as the way it goes in that time. 5 a second at intensity 0, 9 at 1.",
+            offset: Vec3(0.0, 1.9, 0.0),
+            shape: Sphere(
+                radius: 0.35,
+                surface: false,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 5.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 96,
+            lifetime: Const(1.9),
+            lifetime_jitter: 0.2,
+            speed: Const(0.2),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.4,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.25,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.06, 0.055, 0.05, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.07, 0.065, 0.06, 0.34),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.1, 0.1, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.4, 0.4),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 0.85, 0.0),
+                    rate: Const(1.0),
+                ),
+                Noise(
+                    strength: Const(0.5),
+                    frequency: 0.7,
+                    scroll: Vec3(0.0, 0.2, 0.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                lit: 0.6,
+                rounded: 0.5,
+            ),
+        ),
+        EmitterDef(
+            name: "glow",
+            description: "The fire's glow in the chest: a few large soft glows born at rest in a small box at the body's middle, each flaring twice in its 0.45 to 0.75 seconds, so the body is lit from within; the light that stands on one of them flickers with it. 8 a second at intensity 0, 12 at 1. In the effect's space (space: Local): it rides on the body. Both light layers follow this emitter: layer 0 stands at its origin, steady (14000 lumens at intensity 0, 26000 at 1); layer 1 stands on one of its particles and takes its brightness (up to 36000 lumens at intensity 1), following it with a time constant of 0.04 seconds, so on a body that moves it is up to that long behind (0.24 units at a run of 6 units a second).",
+            offset: Vec3(0.0, 0.9, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(0.175, 0.54, 0.175),
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 8.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 12.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 48,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.25,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.85,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.25,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 0.42, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(1.0, 0.42, 0.1, 0.3),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.0, 0.42, 0.1, 0.13),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(1.0, 0.42, 0.1, 0.3),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 0.42, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "haze",
+            description: "The heat haze: a few large unseen particles rising from a disc of the body's radius at 0.9 of its height that bend the picture behind them (the distortion look: a drifting wobble, no colour of their own), each fading its bending in and out over its 1.04 to 1.56 seconds; haze.look.strength (0.028) is the most one shifts the picture, in its half sizes. 4 a second at intensity 0, 7 at 1. In the effect's space (space: Local): the hot air stays over the body. The control `haze` scales it, down to none. The last emitter: nothing else depends on it.",
+            offset: Vec3(0.0, 1.6199999, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 0.2,
+                radius: 0.35,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 4.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 7.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 32,
+            lifetime: Const(1.3),
+            lifetime_jitter: 0.2,
+            speed: Const(0.6),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.8,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(1.0, 1.0, 1.0, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "distortion",
+                params: {
+                    "noise": 1.0,
+                    "radial": 0.0,
+                    "scale": 2.6,
+                    "speed": 1.6,
+                    "strength": 0.028,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(1.0, 0.5, 0.18)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 14000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 26000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(7.0),
+            count: 1,
+            spread: Emitter(
+                emitter: 4,
+                shape: Sphere,
+                softness: Const(0.0),
+                falloff: Const(0.0),
+                reach: false,
+            ),
+            radius: Const(0.3),
+            smoothing: 0.0,
+        ),
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(1.0, 0.85, 0.7)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 65000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 120000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(7.0),
+            count: 1,
+            spread: Particles(
+                emitter: 4,
+            ),
+            radius: Const(0.2),
+            smoothing: 0.04,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "height",
+            title: "Body height",
+            description: "The height of the body that burns, in units (1.8 by default), the effect's origin at its feet: the boxes the flames (from 0.05 to 0.85 of it; the emitter is turned to emit upward, so the box's height is its local z), the tips (0.32 to 0.92) and the embers (0.1 to 0.9) are born on or in (flames.offset.y, flames.shape.half_extents.z, tips.offset.y, tips.shape.half_extents.y, embers.offset.y, embers.shape.half_extents.y); the smoke's start a tenth of a unit over the head (smoke.offset.y); the glow's box at the body's middle (0.2 to 0.8 of it), and with it both lights (one stands at the glow's origin, one on its particles) (glow.offset.y, glow.shape.half_extents.y); the heat haze's start, at 0.9 of it (haze.offset.y). Every size, speed, lifetime and number stays: the same fire, spread over a taller body.",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 6.0,
+                default: 1.8,
+                value: 1.8,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flames.offset.y",
+                    mode: Set,
+                    scale: 0.45,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flames.shape.half_extents.z",
+                    mode: Set,
+                    scale: 0.4,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "tips.offset.y",
+                    mode: Set,
+                    scale: 0.62,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "tips.shape.half_extents.y",
+                    mode: Set,
+                    scale: 0.3,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.offset.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.shape.half_extents.y",
+                    mode: Set,
+                    scale: 0.4,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "smoke.offset.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.1,
+                ),
+                ControlTarget(
+                    path: "glow.offset.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.shape.half_extents.y",
+                    mode: Set,
+                    scale: 0.3,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "haze.offset.y",
+                    mode: Set,
+                    scale: 0.9,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Body radius",
+            description: "The body's radius, its half width, in units (0.35 by default): the same boxes' half widths (flames.shape.half_extents.x, flames.shape.half_extents.y, tips.shape.half_extents.x, tips.shape.half_extents.z, embers.shape.half_extents.x, embers.shape.half_extents.z, glow.shape.half_extents.x, glow.shape.half_extents.z); the ball the smoke starts in and the disc the haze rises from (smoke.shape.radius, haze.shape.radius); and, times the radius over 0.35, the size of the flames, the tips, the glow, the smoke and the haze (flames.quick.size, tips.quick.size, glow.quick.size, smoke.quick.size, haze.quick.size). The embers keep their size; every speed, lifetime and number stays, so a flame on a giant is larger, not faster.",
+            unit: "units",
+            kind: Slider(
+                min: 0.1,
+                max: 2.0,
+                default: 0.35,
+                value: 0.35,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flames.shape.half_extents.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flames.shape.half_extents.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "tips.shape.half_extents.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "tips.shape.half_extents.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.shape.half_extents.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.shape.half_extents.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.shape.half_extents.x",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.shape.half_extents.z",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "smoke.shape.radius",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "haze.shape.radius",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flames.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "tips.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "smoke.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "haze.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Fire colour",
+            description: "The fire's colour, orange by default (e.g. 0.2, 1, 0.3 for a cursed green fire, 0.3, 0.6, 1 for a blue one): the flames, the tips, the embers and the glow at their own brightness, and with the glow both lights (flames.quick.color, tips.quick.color, embers.quick.color, glow.quick.color). The smoke stays dark and the haze has no colour.",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.45, 0.1),
+                value: Vec3(1.0, 0.45, 0.1),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flames.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "tips.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glow.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Flames",
+            description: "How much fire: the number of flames and tips (flames.quick.density, tips.quick.density). 0 leaves the glow, the embers and the smoke.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flames.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "tips.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "embers",
+            title: "Embers",
+            description: "How many embers fly: their number (embers.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "embers.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "smoke",
+            title: "Smoke",
+            description: "How much smoke rises over the head: its puffs' number (smoke.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Fire light",
+            description: "How brightly the fire lights its surroundings: the steady light's and the flickering light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "haze",
+            title: "Heat haze",
+            description: "How strongly the hot air over the body bends the picture behind it: the haze's strength times this (haze.look.strength). 0 turns it off: the effect then draws exactly as it does without the haze.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "haze.look.strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

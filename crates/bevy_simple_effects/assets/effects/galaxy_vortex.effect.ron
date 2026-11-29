@@ -1,0 +1,1098 @@
+EffectDef(
+    name: "galaxy_vortex",
+    description: "A cosmic whirlpool: cyan, magenta and gold streaks circle a white-hot core on a disc across the -Z axis and spiral into it, glitter drifts around it, star glints flash, and a jet of light leaves the core along the axis both ways. Intensity 0..1 thickens it.",
+    provenance: "original, written for the editor from a reference picture's mood (a colourful particle whirlpool); no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "arm_cyan",
+            description: "Cyan streaks born on a ring of radius 2..5.5 that circle the axis and spiral into the core.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 5.5,
+                inner_radius: 2.0,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 72.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 180.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 110,
+                    repeat: Some(0.7),
+                    repeat_jitter: 0.9,
+                    count_jitter: 0.8,
+                ),
+            ],
+            capacity: 1536,
+            lifetime: Const(4.0),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            response_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.03,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.07,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.3, 1.2, 3.0, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.3, 1.2, 3.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.75,
+                        value: Vec4(0.5, 1.6, 3.2, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.6, 1.8, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 0.0, -1.0),
+                    strength: Const(7.0),
+                    pull: Const(1.0),
+                    radius: 6.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.6,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(0.9),
+                Noise(
+                    strength: Const(0.15),
+                    frequency: 0.35,
+                ),
+                Kill(
+                    bounds: Sphere(
+                        center: Vec3(0.0, 0.0, 0.0),
+                        radius: 0.3,
+                    ),
+                    inside: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "depth": 0.75,
+                    "head": 2.0,
+                    "peak": 3.0,
+                    "rate": 0.9,
+                    "sharpness": 4.0,
+                    "taper": 0.7,
+                    "width": 10.0,
+                },
+                facing: Velocity(
+                    stretch: 1.4,
+                ),
+                blend: Add,
+            ),
+            wave: GlowWave(
+                depth: 0.55,
+                peak: 2.2,
+                sharpness: 3.0,
+                rate: 0.35,
+                radial: 0.35,
+                turns: 2.0,
+                center: Vec3(0.0, 0.0, 0.0),
+                axis: Vec3(0.0, 0.0, 1.0),
+            ),
+            quick: Quick(
+                density: 0.35,
+            ),
+        ),
+        EmitterDef(
+            name: "arm_magenta",
+            description: "Magenta and violet streaks on a wider ring (3..6.5), slower, spiralling in.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 6.5,
+                inner_radius: 3.0,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 56.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 140.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 90,
+                    repeat: Some(0.9),
+                    repeat_jitter: 0.9,
+                    count_jitter: 0.8,
+                ),
+            ],
+            capacity: 1536,
+            lifetime: Const(4.0),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            response_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.03,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.07,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.4, 0.4, 3.0, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(2.4, 0.4, 3.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.75,
+                        value: Vec4(1.6, 0.5, 3.2, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(2.4, 1.4, 2.8, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 0.0, -1.0),
+                    strength: Const(6.0),
+                    pull: Const(0.8),
+                    radius: 6.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.6,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(0.9),
+                Noise(
+                    strength: Const(0.15),
+                    frequency: 0.35,
+                ),
+                Kill(
+                    bounds: Sphere(
+                        center: Vec3(0.0, 0.0, 0.0),
+                        radius: 0.3,
+                    ),
+                    inside: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "depth": 0.75,
+                    "head": 2.0,
+                    "peak": 3.0,
+                    "rate": 0.9,
+                    "sharpness": 4.0,
+                    "taper": 0.7,
+                    "width": 10.0,
+                },
+                facing: Velocity(
+                    stretch: 1.4,
+                ),
+                blend: Add,
+            ),
+            wave: GlowWave(
+                depth: 0.55,
+                peak: 2.2,
+                sharpness: 3.0,
+                rate: 0.35,
+                radial: 0.35,
+                turns: 2.0,
+                center: Vec3(0.0, 0.0, 0.0),
+                axis: Vec3(0.0, 0.0, 1.0),
+            ),
+            quick: Quick(
+                density: 0.35,
+            ),
+        ),
+        EmitterDef(
+            name: "arm_gold",
+            description: "Gold and orange streaks close to the core (0.8..3.5) that heat to white as they fall in.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 3.5,
+                inner_radius: 0.8,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 80.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 200.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 120,
+                    repeat: Some(0.55),
+                    repeat_jitter: 0.9,
+                    count_jitter: 0.8,
+                ),
+            ],
+            capacity: 1536,
+            lifetime: Const(4.0),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            response_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.03,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.07,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.04,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 1.2, 0.3, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(3.0, 1.2, 0.3, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.75,
+                        value: Vec4(3.2, 1.8, 0.6, 0.9),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(3.2, 2.8, 2.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 0.0, -1.0),
+                    strength: Const(8.0),
+                    pull: Const(1.3),
+                    radius: 6.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.6,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(0.9),
+                Noise(
+                    strength: Const(0.15),
+                    frequency: 0.35,
+                ),
+                Kill(
+                    bounds: Sphere(
+                        center: Vec3(0.0, 0.0, 0.0),
+                        radius: 0.3,
+                    ),
+                    inside: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "depth": 0.75,
+                    "head": 2.0,
+                    "peak": 3.0,
+                    "rate": 0.9,
+                    "sharpness": 4.0,
+                    "taper": 0.7,
+                    "width": 10.0,
+                },
+                facing: Velocity(
+                    stretch: 1.4,
+                ),
+                blend: Add,
+            ),
+            wave: GlowWave(
+                depth: 0.55,
+                peak: 2.2,
+                sharpness: 3.0,
+                rate: 0.35,
+                radial: 0.35,
+                turns: 2.0,
+                center: Vec3(0.0, 0.0, 0.0),
+                axis: Vec3(0.0, 0.0, 1.0),
+            ),
+            quick: Quick(
+                density: 0.35,
+            ),
+        ),
+        EmitterDef(
+            name: "dust",
+            description: "Glitter: tiny points on the whole disc that drift around the axis, blue to gold over their life.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 7.5,
+                inner_radius: 0.6,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 150.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 450.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(7.0),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            response_jitter: 0.35,
+            inherit_velocity: 0.0,
+            size: Const(0.035),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.5, 1.0, 3.0, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.8, 1.2, 3.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(2.6, 0.8, 2.6, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(3.0, 1.6, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 0.0, -1.0),
+                    strength: Const(3.0),
+                    pull: Const(0.25),
+                    radius: 8.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.2,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(0.9),
+                Noise(
+                    strength: Const(0.5),
+                    frequency: 0.5,
+                ),
+                Kill(
+                    bounds: Sphere(
+                        center: Vec3(0.0, 0.0, 0.0),
+                        radius: 0.3,
+                    ),
+                    inside: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.8,
+                    "peak": 4.0,
+                    "rate": 2.5,
+                    "sharpness": 6.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glints",
+            description: "Rare star-shaped glints scattered over the disc.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 6.0,
+                inner_radius: 1.0,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 10.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.4,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.05,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 0.45,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.1,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 2.2, 1.4, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(2.0, 1.0, 2.6, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "star",
+                params: {
+                    "core": 3.0,
+                    "rays": 8.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The white-hot core the arms drain into: large, soft puffs.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.2,
+                surface: false,
+            ),
+            rate: Const(30.0),
+            bursts: [],
+            capacity: 128,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.2,
+            speed: Const(0.1),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.9,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 1.4,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 2.8, 2.6, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(3.0, 2.7, 2.5, 0.7),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(2.4, 1.6, 2.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "halo",
+            description: "A wide warm halo around the core, fading to pink at its edge.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.3,
+                surface: false,
+            ),
+            rate: Const(10.0),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(1.6),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 4.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.4, 0.9, 0.5, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(1.2, 0.7, 0.7, 0.25),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.9, 0.4, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "jet_up",
+            description: "The light jet out of the core along +Z: long faint streaks.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 3.1416,
+                radius: 0.15,
+                inner_angle: 3.04,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 20.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 70.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.3,
+            speed: Const(9.0),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.12,
+                        interp: Smooth,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 2.8, 3.0, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(2.6, 2.4, 3.0, 0.6),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.6, 2.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.0,
+                    "taper": 0.6,
+                    "width": 14.0,
+                },
+                facing: Velocity(
+                    stretch: 0.6,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "jet_down",
+            description: "The light jet out of the core along -Z: long faint streaks.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.1,
+                radius: 0.15,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 20.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 70.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.3,
+            speed: Const(9.0),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.12,
+                        interp: Smooth,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 2.8, 3.0, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(2.6, 2.4, 3.0, 0.6),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.6, 2.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.0,
+                    "taper": 0.6,
+                    "width": 14.0,
+                },
+                facing: Velocity(
+                    stretch: 0.6,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "drifters",
+            description: "Larger glowing particles on the outer disc (3.5..8.5) with almost no pull: they circle slowly and stay out.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 8.5,
+                inner_radius: 3.5,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 30.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 90.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 40,
+                    repeat: Some(1.4),
+                    repeat_jitter: 0.9,
+                    count_jitter: 0.8,
+                ),
+            ],
+            capacity: 1024,
+            lifetime: Const(9.0),
+            lifetime_jitter: 0.3,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            response_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: 0.2,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: 0.24,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.08,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.5, 1.0, 3.0, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.8, 1.2, 3.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(2.6, 0.8, 2.6, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(3.0, 1.6, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 0.0, -1.0),
+                    strength: Const(2.0),
+                    pull: Const(0.05),
+                    radius: 8.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.2,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(0.9),
+                Noise(
+                    strength: Const(0.2),
+                    frequency: 0.5,
+                ),
+                Kill(
+                    bounds: Sphere(
+                        center: Vec3(0.0, 0.0, 0.0),
+                        radius: 0.3,
+                    ),
+                    inside: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.85,
+                    "peak": 3.5,
+                    "rate": 0.8,
+                    "sharpness": 4.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(1.0, 0.8, 0.9)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 8000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 30000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(12.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 8,
+)

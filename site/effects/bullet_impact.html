@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>bullet_impact · simple-effects</title>
+  <meta name="description" content="A bullet hitting a surface, one shot of 1.5 seconds: the effect&#x27;s origin on the surface, its +Y along the surface&#x27;s normal (gravity stays the world&#x27;s).">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#bullet_impact">All presets</a>
+    <a rel="prev" href="buff_aura.html">← <code>buff_aura</code></a>
+    <a rel="next" href="burning.html"><code>burning</code> →</a>
+  </nav>
+  <header>
+    <h1><code>bullet_impact</code></h1>
+    <p>One shot: it emits for 1.5 s and is finished once its last particle is gone.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/bullet_impact.webp" alt="A bullet hitting a surface, one shot of 1.5 seconds" width="960" height="540">
+  </figure>
+  <p class="description">A bullet hitting a surface, one shot of 1.5 seconds: the effect's origin on the surface, its +Y along the surface's normal (gravity stays the world's). The surface control chooses what was hit: metal (the default: a small flash that lights the surface, bright sparks bouncing off it, a wisp of smoke), dirt (a dust puff and small chips, mesh particles), or stone and concrete in between with some of both. Spawn it where a projectile hits, e.g. from a spawn rule at a bullet's death, with DespawnWhenFinished. Controls belong to the definition: for several surfaces set control.surface on a copy per surface and register each under its own name. Intensity is not used. Controls: surface, size, amount, dust_color.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of bullet_impact">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>surface</code></td><td>slider</td><td>0 to 1 metal..dirt</td><td>0</td><td>What was hit, from 0 (metal: a flash, sparks and a wisp of smoke) to 1 (dirt: a dust puff and chips); in between (stone, concrete) some of both. It fades the metal part out (flash.quick.brightness, sparks.quick.density, smoke.quick.density and effect.quick.light times 1 - value) and sets the dirt part's amount (dust.quick.density, chips.quick.density).</td></tr>
+        <tr><td><code>size</code></td><td>slider</td><td>0.25 to 4 ×</td><td>1</td><td>The impact's scale, for larger rounds: every emitter's size and reach (effect.quick.size and effect.quick.length).</td></tr>
+        <tr><td><code>amount</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How much is thrown off: the sparks, the smoke, the dust and the chips, after the surface control chose between them (sparks.quick.density, smoke.quick.density, dust.quick.density, chips.quick.density).</td></tr>
+        <tr><td><code>dust_color</code></td><td>color</td><td>linear RGB</td><td>0.4, 0.31, 0.22</td><td>The colour of the dirt: the dust puff and the chips (dust.quick.color, chips.quick.color), e.g. sand, red earth, plaster.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns bullet_impact"><code>use bevy::prelude::*;
+use bevy_simple_effects::{DespawnWhenFinished, EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_bullet_impact(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("bullet_impact"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .slider("surface", 0.0)
+            .slider("size", 1.0)
+            .slider("amount", 1.0)
+            .color("dust_color", Vec3::new(0.4, 0.31, 0.22)),
+        // It finishes by itself; this then removes the entity.
+        DespawnWhenFinished,
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>33 <span>of 354 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>5</dd></div>
+    <div><dt>Lights</dt><dd>1</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 0.04 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#bullet_impact">All presets</a>
+    <a rel="prev" href="buff_aura.html">← <code>buff_aura</code></a>
+    <a rel="next" href="burning.html"><code>burning</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

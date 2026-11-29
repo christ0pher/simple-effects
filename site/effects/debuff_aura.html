@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>debuff_aura · simple-effects</title>
+  <meta name="description" content="A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion: a dark ring of shifting shadow on the ground around the feet over a dark stain, thin rings of cold light that close in on the feet one after another, motes that wind down the body on a narrowing spiral and a dark haze hanging on it, in a cold violet.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#debuff_aura">All presets</a>
+    <a rel="prev" href="cloak_shimmer.html">← <code>cloak_shimmer</code></a>
+    <a rel="next" href="dust_motes.html"><code>dust_motes</code> →</a>
+  </nav>
+  <header>
+    <h1><code>debuff_aura</code></h1>
+    <p>Loops, and starts full: as if it had already played 3.5 s.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/debuff_aura.webp" alt="A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion" width="960" height="540">
+  </figure>
+  <p class="description">A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion: a dark ring of shifting shadow on the ground around the feet over a dark stain, thin rings of cold light that close in on the feet one after another, motes that wind down the body on a narrowing spiral and a dark haze hanging on it, in a cold violet. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls); the dark ring is 1.7 times the radius. Every emitter lives in the effect's space (space: Local): the whole aura rides on the character however it moves, turns and jumps (the stain and the rings lie in the effect's XZ plane, so they leave the ground in a jump), and nothing is left behind. It starts full (prewarm 3.5 s), two rings on their way. EffectInputs::intensity is the curse's strength (0..1): brighter rings and more motes. The stain, the dark ring and the gloom are alpha blended and darken what is behind them; the closing rings and the motes are additive; no light. Controls: height, radius, color, amount, rings, gloom.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of debuff_aura">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>height</code></td><td>slider</td><td>0.5 to 6 units</td><td>1.8</td><td>The height of the body, in units (1.8 by default), the effect's origin at its feet: the height the motes are born at, 0.95 of it, and the speed they sink at, 0.278 times it a second (motes.offset.y, motes.fields[1].wind.y); the box the gloom is born in, from 0.15 to 0.95 of it (gloom.offset.y, gloom.shape.half_extents.y). The motes' lifetime stays, so they sink down a taller body in the same time (faster, so their streaks are longer: 1 + 1.2 times their speed times their size); the stain, the dark ring and the closing rings stay on the ground.</td></tr>
+        <tr><td><code>radius</code></td><td>slider</td><td>0.1 to 2 units</td><td>0.35</td><td>The body's radius, its half width, in units (0.35 by default): the band the motes are born on, from 1 to 1.6 times it (motes.shape.inner_radius, motes.shape.radius); the swirl and the pull of the vortex that winds them down, 3.43 and 1.71 times it, so the spiral is the same shape around any body (motes.fields[0].strength, motes.fields[0].pull); the gloom's box (gloom.shape.half_extents.x, gloom.shape.half_extents.z); the circle the dark ring's puffs lie on, 1.7 times it (dark_ring.shape.radius, dark_ring.shape.inner_radius); and, times the radius over 0.35, the size of the stain, of the dark ring's puffs, of the closing rings and of the gloom (stain.quick.size, dark_ring.quick.size, closing.quick.size, gloom.quick.size). The motes keep their size (their streaks lengthen with their speed around a wider body).</td></tr>
+        <tr><td><code>color</code></td><td>color</td><td>linear RGB</td><td>0.6, 0.3, 1</td><td>The curse's colour, a cold violet by default (e.g. 0.5, 1, 0.2 for a sickly green, 1, 0.15, 0.1 for a blood curse): the closing rings and the motes at their own brightness (closing.quick.color, motes.quick.color). The stain, the dark ring and the gloom stay dark.</td></tr>
+        <tr><td><code>amount</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How many motes wind down the body: their number (motes.quick.density).</td></tr>
+        <tr><td><code>rings</code></td><td>slider</td><td>0 to 2 ×</td><td>1</td><td>How bright the rings that close in on the feet are: their brightness (closing.quick.brightness). 0 leaves the dark ring and its stain.</td></tr>
+        <tr><td><code>gloom</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How much dark haze hangs on the body: its puffs' number (gloom.quick.density).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns debuff_aura"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_debuff_aura(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("debuff_aura"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .slider("height", 1.8)
+            .slider("radius", 0.35)
+            .color("color", Vec3::new(0.6, 0.3, 1.0))
+            .slider("amount", 1.0)
+            .slider("rings", 1.0)
+            .slider("gloom", 1.0),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>151 <span>of 576 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>5</dd></div>
+    <div><dt>Lights</dt><dd>0</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 1 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#debuff_aura">All presets</a>
+    <a rel="prev" href="cloak_shimmer.html">← <code>cloak_shimmer</code></a>
+    <a rel="next" href="dust_motes.html"><code>dust_motes</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

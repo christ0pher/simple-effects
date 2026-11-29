@@ -1,0 +1,7 @@
+# actionlint's settings (spec docs/spec.md SFX-256). actionlint 1.7.12 (March 2026) does not
+# know the runner image `ubuntu-26.04` yet and reports its label as unknown; the image is one
+# of GitHub's (actions/runner-images lists it, and `ubuntu-latest` is this image). Labels
+# named here are taken as known. Remove the entry with the actionlint version that knows it.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

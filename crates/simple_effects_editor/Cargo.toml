@@ -1,0 +1,50 @@
+[package]
+name = "simple_effects_editor"
+description = "An effect editor for bevy_simple_effects: live tuning of any registered effect with egui, curve editing, a lit scene, render controls, and export as RON or Rust."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/simple_effects_editor"
+readme = "README.md"
+# The tests read the repository's spec and need its GPU setup (SFX-199).
+exclude = ["tests/"]
+keywords = ["bevy", "particles", "vfx", "editor", "gamedev"]
+categories = ["game-development", "graphics"]
+
+# No unit tests in src/ (`just lint-tests`): tests are tests/it/.
+[lib]
+test = false
+
+[[bin]]
+name = "simple_effects_editor"
+path = "src/main.rs"
+test = false
+
+[features]
+default = ["avian"]
+# The test body's Avian drop (SFX-217; the user's decision 2026-11-24): Avian as the adapter's
+# `avian` feature builds it.
+avian = ["bevy_simple_effects/avian"]
+
+[dependencies]
+bevy_simple_effects.workspace = true
+# jpeg and exr: the floor's texture sets (SFX-204; Bevy's own image formats).
+bevy = { workspace = true, features = ["default", "jpeg", "exr"] }
+# One-channel EXR maps for the floor (SFX-204; the user's decision, 2026-11-22): Bevy's own EXR
+# loader reads only RGB. The version Bevy's `exr` feature already builds.
+exr = "1.74.3"
+# The editor's windows (the user's approval, 2026-10-28; ADR 0011): only this crate uses egui.
+bevy_egui = { version = "0.43.1", default-features = false, features = ["default_fonts", "render"] }
+# The control protocol's JSON lines and the actions' JSON forms (SE0d).
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

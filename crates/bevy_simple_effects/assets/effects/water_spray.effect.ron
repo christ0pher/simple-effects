@@ -1,0 +1,1100 @@
+EffectDef(
+    name: "water_spray",
+    description: "Water spraying from a hose or a broken pipe, looping: a jet along the effect's +Z from its origin (the nozzle), white where it leaves, opening into a cone of thin streaks and soft drops that fray, arc down under gravity and hit the ground, where the heavy drops throw up small splashes, a low haze of spatter and faint rings; fine mist drifts along the jet. The effect's +Y is up and the ground is a plane 1 unit below the origin (the ground control). Keep the effect upright and turn it about its Y to aim: gravity is the world's down but the ground plane is the effect's own, so a tilted effect has a tilted ground; the tilt control raises or lowers the jet instead. Level and at full intensity the water lands 2 to 5 units out on a patch about 1.2 units wide; the water reaches the ground about half a second after it leaves the nozzle, and the effect starts running, its water already on the ground (a prewarm of 3.5 s; 0 starts it dry). EffectInputs::intensity is how far the valve is open, from a dribble that falls 1 to 1.5 units ahead with a third of the water (0) to the full spray (1). The water is alpha-blended and takes most of its brightness from the scene's lights (lit 0.6: much dimmer in a dark scene, not black); only the glints and the rings are additive (glints.quick.brightness and ripples.quick.brightness fit them to a scene). Controls: pressure, spread, tilt, amount, mist, ground.",
+    provenance: "original: made in the editor for EP5 (the water pack), played offscreen over its control server and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "core",
+            description: "The white water at the nozzle: soft, bright puffs leaving with the jet and thinning out within a fifth of a second (the first one or two units), so the jet is solid where it leaves and breaks up further out. Alpha-blended, lit, drawn back to front.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            shape: Cone(
+                half_angle: 0.06,
+                radius: 0.02,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 90.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 200.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 160,
+            lifetime: Const(0.2),
+            lifetime_jitter: 0.25,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.4,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.08,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.92, 0.96, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.92, 0.96, 1.0, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                Plane(
+                    point: Vec3(0.0, -1.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                lit: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "jet",
+            description: "The jet's streaks: thin lines of water in a narrow cone along +Z, bending down under gravity (field 0) and slowed a little by the air (field 1, drag), removed at the ground (field 2, a kill plane). Quads stretched along their velocity: width = size, length = size × (1 + stretch × speed). Alpha-blended and lit.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            shape: Cone(
+                half_angle: 0.1,
+                radius: 0.02,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 220.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 640.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 4096,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.5,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.15,
+            inherit_velocity: 0.0,
+            size: Const(0.032),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.02,
+                        value: Vec4(0.8, 0.9, 1.0, 0.75),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.75),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.35),
+                Plane(
+                    point: Vec3(0.0, -1.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 0.8,
+                    "taper": 0.6,
+                    "width": 6.0,
+                },
+                facing: Velocity(
+                    stretch: 1.0,
+                ),
+                blend: Alpha,
+                lit: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "spray",
+            description: "The body of the spray: soft drops in a wider cone, a little slower and less even than the streaks and slowed more by the air, so the jet opens and frays as it flies; removed at the ground (field 2, a kill plane). Alpha-blended and lit.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            shape: Cone(
+                half_angle: 0.14,
+                radius: 0.02,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 190.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 540.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 3328,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.3,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 8.9,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            size: Const(0.06),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.02,
+                        value: Vec4(0.8, 0.9, 1.0, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.8),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.6),
+                Plane(
+                    point: Vec3(0.0, -1.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.5,
+                ),
+                blend: Alpha,
+                lit: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "drops",
+            description: "The heavy drops: larger round drops thrown widest and least evenly, which fall short of and beyond the streaks; each one that hits the ground (field 2, a kill plane) throws up the splashes, a puff of spatter and a ring (its child emitters). Alpha-blended, lit as small balls.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            shape: Cone(
+                half_angle: 0.2,
+                radius: 0.025,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 60.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 140.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 896,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 8.1,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.28,
+            inherit_velocity: 0.0,
+            size: Const(0.085),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.03,
+                        value: Vec4(0.8, 0.9, 1.0, 0.85),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.85),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.5),
+                Plane(
+                    point: Vec3(0.0, -1.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.2,
+                ),
+                blend: Alpha,
+                lit: 0.6,
+                rounded: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "glints",
+            description: "The highlights: a few bright points flying with the water and flashing as they turn in the light (the twinkle look), the only additive particles in the air; removed at the ground (field 2). They are not lit: glints.quick.brightness fits them to a dark scene.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            shape: Cone(
+                half_angle: 0.14,
+                radius: 0.02,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 30.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 80.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.0,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.4,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.18,
+            inherit_velocity: 0.0,
+            size: Const(0.05),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 1.6, 2.2, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.02,
+                        value: Vec4(1.2, 1.6, 2.2, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 1.6, 2.2, 1.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.45),
+                Plane(
+                    point: Vec3(0.0, -1.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    kill: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.9,
+                    "rate": 5.0,
+                    "sharpness": 5.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "mist",
+            description: "The mist along the jet: large, faint puffs leaving the nozzle in a wide cone at two thirds of the water's speed, stopped by the air within two or three units (drag), sinking slowly and drifting (noise) as they swell and fade; a plane (field 3) keeps them above the ground. Alpha-blended, lit, drawn back to front, soft where they meet the scene.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(0.0, 180.0, 0.0),
+            shape: Cone(
+                half_angle: 0.22,
+                radius: 0.03,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 70.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 150.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 576,
+            lifetime: Const(1.5),
+            lifetime_jitter: 0.15,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.4,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 6.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.25,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.2,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.9,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.88, 0.94, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(0.88, 0.94, 1.0, 0.1),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.88, 0.94, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.3, 0.3),
+            fields: [
+                Gravity(Vec3(0.0, -1.6, 0.0)),
+                LinearDrag(2.2),
+                Noise(
+                    strength: Const(0.4),
+                    frequency: 0.7,
+                    scroll: Vec3(0.0, 0.1, 0.0),
+                    seed: 9,
+                ),
+                Plane(
+                    point: Vec3(0.0, -0.9, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    friction: 0.5,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.2,
+                lit: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "splashes",
+            description: "The splashes: where a heavy drop hits the ground (a child of drops, at its death on the kill plane), three droplets thrown up and forward (a cone leaning 35 degrees toward +Z), which fall back, bounce once and are gone within half a second (field 2, a plane a little above the ground: a drop dies where its last step ended, a little below it).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(125.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.9,
+                radius: 0.02,
+                inner_angle: 0.25,
+            ),
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 448,
+            lifetime: Const(0.36),
+            lifetime_jitter: 0.3,
+            speed: Const(1.9),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.88, 0.94, 1.0, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.88, 0.94, 1.0, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.9, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(0.8),
+                Plane(
+                    point: Vec3(0.0, -0.99, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.3,
+                    friction: 0.4,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.35,
+                ),
+                blend: Alpha,
+                lit: 0.6,
+                rounded: 0.6,
+            ),
+            trigger: Some(Trigger(
+                parent: "drops",
+                event: Death,
+                count: 3,
+            )),
+        ),
+        EmitterDef(
+            name: "spatter",
+            description: "The spatter: where a heavy drop hits the ground (a child of drops), one soft puff of fine spray that takes a third of the drop's velocity, slides on along the ground (field 2, a plane), rises a little (field 1, air) and thins out within a second: a low haze over the wet patch. Alpha-blended, lit, drawn back to front, soft where it meets the scene.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.05,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.25,
+            speed: Const(0.25),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.3,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.14,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.88, 0.94, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.88, 0.94, 1.0, 0.2),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.88, 0.94, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.4, 0.4),
+            fields: [
+                LinearDrag(2.5),
+                Air(
+                    wind: Vec3(0.0, 0.5, 0.0),
+                    rate: Const(1.2),
+                ),
+                Plane(
+                    point: Vec3(0.0, -0.92, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    friction: 0.3,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.15,
+                lit: 0.6,
+            ),
+            trigger: Some(Trigger(
+                parent: "drops",
+                event: Death,
+                count: 1,
+            )),
+        ),
+        EmitterDef(
+            name: "ripples",
+            description: "The rings: where a heavy drop hits the ground (a child of drops), one flat ring on the wet ground (a quad in the effect's XZ plane, facing Axis; the glow look's rim is the ring), spreading to 0.4 units across and fading within two thirds of a second. Field 0 (a plane) puts it just above the ground. Additive and faint: ripples.quick.brightness 0 for dry ground that shows none.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 224,
+            lifetime: Const(0.55),
+            lifetime_jitter: 0.2,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.04,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.5, 0.62, 0.82, 0.8),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.52, 0.72, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Plane(
+                    point: Vec3(0.0, -0.985, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.0,
+                    friction: 1.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 8.0,
+                    "whiten": 0.0,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+            trigger: Some(Trigger(
+                parent: "drops",
+                event: Death,
+                count: 1,
+            )),
+        ),
+    ],
+    duration: None,
+    prewarm: 3.5,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "pressure",
+            title: "Pressure",
+            description: "How hard the water comes out: the speed everything leaves the nozzle with (core.quick.length, jet.quick.length, spray.quick.length, drops.quick.length, glints.quick.length, mist.quick.length; the length modifier is the speed), and so how far it reaches. Level, one unit above the ground and at full intensity the heavy drops land 1 to 2 units out at 0.4, 2 to 5 at 1 and 3 to 7 (a few as far as 9) at 1.4.",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 1.4,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "jet.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drops.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "spread",
+            title: "Spread",
+            description: "How wide the spray opens: the angle of the cone everything leaves the nozzle in (core.shape.half_angle, jet.shape.half_angle, spray.shape.half_angle, drops.shape.half_angle, glints.shape.half_angle, mist.shape.half_angle). 0.3 a tight jet that wets a strip 0.4 units wide, 1 a patch about 1.2 wide, 2 a fan about 2.5 wide with some of it thrown high.",
+            unit: "×",
+            kind: Slider(
+                min: 0.3,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.shape.half_angle",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "jet.shape.half_angle",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.shape.half_angle",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drops.shape.half_angle",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.shape.half_angle",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.shape.half_angle",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "tilt",
+            title: "Tilt",
+            description: "The jet's angle above the horizontal in degrees, below it when negative: turns the cones at the nozzle about the effect's X (core.orientation.x, jet.orientation.x, spray.orientation.x, drops.orientation.x, glints.orientation.x, mist.orientation.x, each set to minus the angle) while the ground stays level. At 45 the water arcs up to 3 units above the nozzle and lands 3 to 7 units out; at -30 it hits the ground 1 to 2 units ahead.",
+            unit: "°",
+            kind: Slider(
+                min: -30.0,
+                max: 45.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.orientation.x",
+                    mode: Set,
+                    scale: -1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "jet.orientation.x",
+                    mode: Set,
+                    scale: -1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.orientation.x",
+                    mode: Set,
+                    scale: -1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drops.orientation.x",
+                    mode: Set,
+                    scale: -1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.orientation.x",
+                    mode: Set,
+                    scale: -1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.orientation.x",
+                    mode: Set,
+                    scale: -1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How much water comes out at any intensity: the rates of the white water, the streaks, the soft drops, the heavy drops and the glints (core.quick.density, jet.quick.density, spray.quick.density, drops.quick.density, glints.quick.density); the splashes, the spatter and the rings follow the heavy drops. The mist has its own control.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "jet.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drops.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "mist",
+            title: "Mist",
+            description: "How much mist drifts along the jet: its puffs a second (mist.quick.density). 0 for none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "mist.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "ground",
+            title: "Ground",
+            description: "The ground's height relative to the nozzle (the effect's origin): the planes that end the water (core.fields[1].point.y, jet.fields[2].point.y, spray.fields[2].point.y, drops.fields[2].point.y, glints.fields[2].point.y), that keep the mist above it (mist.fields[3].point.y) and that put the splashes, the spatter and the rings on it (splashes.fields[2].point.y, spatter.fields[2].point.y, ripples.fields[0].point.y). -1 by default, a pipe at hip height; lower and the water flies further before it lands. At 0 the ground passes through the nozzle and the lower half of the spray ends at once.",
+            unit: "units",
+            kind: Slider(
+                min: -3.0,
+                max: 0.0,
+                default: -1.0,
+                value: -1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.fields[1].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "jet.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "drops.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "mist.fields[3].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.1,
+                ),
+                ControlTarget(
+                    path: "splashes.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.01,
+                ),
+                ControlTarget(
+                    path: "spatter.fields[2].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.08,
+                ),
+                ControlTarget(
+                    path: "ripples.fields[0].point.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.015,
+                ),
+            ],
+        ),
+    ],
+)

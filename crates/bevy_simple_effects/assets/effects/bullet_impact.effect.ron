@@ -1,0 +1,563 @@
+EffectDef(
+    name: "bullet_impact",
+    description: "A bullet hitting a surface, one shot of 1.5 seconds: the effect's origin on the surface, its +Y along the surface's normal (gravity stays the world's). The surface control chooses what was hit: metal (the default: a small flash that lights the surface, bright sparks bouncing off it, a wisp of smoke), dirt (a dust puff and small chips, mesh particles), or stone and concrete in between with some of both. Spawn it where a projectile hits, e.g. from a spawn rule at a bullet's death, with DespawnWhenFinished. Controls belong to the definition: for several surfaces set control.surface on a copy per surface and register each under its own name. Intensity is not used. Controls: surface, size, amount, dust_color.",
+    provenance: "original: made in the editor for EP1 (the combat pack), driven over its control server and tuned by eye from screenshots in the point-lit scene; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "flash",
+            description: "Metal: the hit's flash, one small white-hot glow on the surface for a few frames; the light layer rides on it.",
+            offset: Vec3(0.0, 0.06, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lifetime: Const(0.08),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.45,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.8,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(7.0, 5.6, 3.6, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.5, 0.5, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.0,
+                    "profile": 1.0,
+                    "whiten": 0.8,
+                    "width": 0.2,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "Metal: bright sparks thrown off the surface in a wide cone around its normal, thin streaks that arc under gravity, bounce off the surface and cool from white-yellow to red within half a second.",
+            offset: Vec3(0.0, 0.01, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.2,
+                radius: 0.01,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 30,
+                    repeat: None,
+                    count_jitter: 0.3,
+                ),
+            ],
+            capacity: 128,
+            lifetime: Const(0.45),
+            lifetime_jitter: 0.5,
+            speed: Const(7.0),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.016,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.007,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(9.0, 7.6, 5.2, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(7.0, 3.0, 0.7, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(2.4, 0.45, 0.06, 0.85),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.03, 0.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(1.6),
+                Plane(
+                    point: Vec3(0.0, 0.005, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.45,
+                    friction: 0.2,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 1.6,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "smoke",
+            description: "Metal: a thin grey wisp of smoke left at the hole, drifting off along the normal and gone within a second. Alpha-blended, lit.",
+            offset: Vec3(0.0, 0.03, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.4,
+                radius: 0.015,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.02,
+                    count: 7,
+                    repeat: None,
+                    count_jitter: 0.2,
+                ),
+            ],
+            capacity: 32,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.3,
+            speed: Const(0.9),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.45, 0.44, 0.43, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.5, 0.49, 0.48, 0.4),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 0.5, 0.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.8, 0.8),
+            fields: [
+                LinearDrag(2.5),
+                Air(
+                    wind: Vec3(0.0, 0.25, 0.0),
+                    rate: Const(0.8),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.05,
+                lit: 0.9,
+                rounded: 0.5,
+            ),
+        ),
+        EmitterDef(
+            name: "dust",
+            description: "Dirt (off until the surface control turns it up): a puff of dust thrown off the surface along its normal, slowing at once, swelling and thinning within a second. Alpha-blended, lit, drawn back to front.",
+            offset: Vec3(0.0, 0.04, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.75,
+                radius: 0.04,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 24,
+                    repeat: None,
+                    count_jitter: 0.2,
+                ),
+            ],
+            capacity: 128,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.3,
+            speed: Const(2.3),
+            speed_jitter: 0.7,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.12,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.55,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.4, 0.31, 0.22, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.08,
+                        value: Vec4(0.4, 0.31, 0.22, 0.75),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.46, 0.38, 0.3, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.8, 0.8),
+            fields: [
+                LinearDrag(5.5),
+                Air(
+                    wind: Vec3(0.0, 0.15, 0.0),
+                    rate: Const(0.6),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.08,
+                lit: 0.9,
+                rounded: 0.5,
+            ),
+            quick: Quick(
+                density: 0.0,
+            ),
+        ),
+        EmitterDef(
+            name: "chips",
+            description: "Dirt (off until the surface control turns it up): small chips of the surface (mesh particles, sharp tetrahedra with a rough rock surface) kicked out around the normal, tumbling, falling, bouncing on the surface and shrinking away.",
+            offset: Vec3(0.0, 0.02, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.7,
+                radius: 0.03,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 12,
+                    repeat: None,
+                    count_jitter: 0.3,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.3,
+            speed: Const(2.0),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.032,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: 0.032,
+                        interp: EaseIn,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Const(Vec4(0.22, 0.17, 0.12, 1.0)),
+            rotation: (0.0, 6.2831855),
+            spin: (-12.0, 12.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.81, 0.0)),
+                LinearDrag(1.5),
+                Plane(
+                    point: Vec3(0.0, 0.012, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.35,
+                    friction: 0.5,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+                mesh: Some(ParticleMesh(
+                    shape: Tetrahedron,
+                    scale: Vec3(1.0, 1.0, 1.0),
+                    orient: Tumble,
+                    roughness: 0.9,
+                    metallic: 0.0,
+                    emissive: 0.0,
+                    opaque: true,
+                    scale_jitter: 0.5,
+                    shade_jitter: 0.35,
+                    rock: Some(RockSurface(
+                        scale: 4.0,
+                        contrast: 0.5,
+                        bumps: 0.5,
+                    )),
+                )),
+            ),
+            quick: Quick(
+                density: 0.0,
+            ),
+        ),
+    ],
+    duration: Some(1.5),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(1.0, 0.75, 0.45)),
+            intensity: Const(60000.0),
+            range: Const(5.0),
+            count: 1,
+            spread: PerParticle(
+                emitter: 0,
+                every: 1,
+                radius_scale: 0.1,
+            ),
+            radius: Const(0.03),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 2,
+    controls: [
+        Control(
+            name: "surface",
+            title: "Surface",
+            description: "What was hit, from 0 (metal: a flash, sparks and a wisp of smoke) to 1 (dirt: a dust puff and chips); in between (stone, concrete) some of both. It fades the metal part out (flash.quick.brightness, sparks.quick.density, smoke.quick.density and effect.quick.light times 1 - value) and sets the dirt part's amount (dust.quick.density, chips.quick.density).",
+            unit: "metal..dirt",
+            kind: Slider(
+                min: 0.0,
+                max: 1.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flash.quick.brightness",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+                ControlTarget(
+                    path: "smoke.quick.density",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: -1.0,
+                    offset: 1.0,
+                ),
+                ControlTarget(
+                    path: "dust.quick.density",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "chips.quick.density",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The impact's scale, for larger rounds: every emitter's size and reach (effect.quick.size and effect.quick.length).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "effect.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How much is thrown off: the sparks, the smoke, the dust and the chips, after the surface control chose between them (sparks.quick.density, smoke.quick.density, dust.quick.density, chips.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "smoke.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "dust.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "chips.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "dust_color",
+            title: "Dust colour",
+            description: "The colour of the dirt: the dust puff and the chips (dust.quick.color, chips.quick.color), e.g. sand, red earth, plaster.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.4, 0.31, 0.22),
+                value: Vec3(0.4, 0.31, 0.22),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "dust.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "chips.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

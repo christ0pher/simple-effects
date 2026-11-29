@@ -1,0 +1,164 @@
+EffectDef(
+    name: "smoke_plume",
+    description: "A dense column of smoke rising from a ball and stirred by curl-noise turbulence as it ages, with thousands of particles alive at once: its emitter is simulated on the GPU (`simulation: Gpu`), so the CPU only decides what is born. Intensity 0..1 is how hard it smokes. Without a GPU backend (a headless app) the same effect runs on the CPU. Test preset: an original effect, no external data.",
+    provenance: "original (SE7), inspired by chimney and campfire smoke; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "smoke",
+            description: "The smoke, simulated on the GPU: puffs from a ball, 600 a second at idle up to 3000 a second at full throttle, living about 6 s (so up to 18 000 at once), growing from 0.3 to 2.4 units and fading; alpha-blended. Field 0 is the turbulence (curl noise, growing with the smoke's age), field 1 the air (drag toward an upward wind that leans a little).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            simulation: Gpu,
+            shape: Sphere(
+                radius: 0.45,
+                surface: false,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 600.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 24000,
+            lifetime: Const(6.0),
+            lifetime_jitter: 0.25,
+            speed: Const(0.35),
+            speed_jitter: 0.6,
+            response_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.4,
+                        interp: EaseOut,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.55, 0.53, 0.5, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: Vec4(0.52, 0.5, 0.48, 0.05),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.42, 0.42, 0.44, 0.03),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.36, 0.37, 0.4, 0.0),
+                        interp: Smooth,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.4, 0.4),
+            fields: [
+                Noise(
+                    strength: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 0.5,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 2.2,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    frequency: 0.4,
+                    scroll: Vec3(0.0, 0.25, 0.0),
+                ),
+                Air(
+                    wind: Vec3(0.15, 1.3, 0.0),
+                    rate: Const(0.8),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "rise",
+            title: "Rise",
+            description: "How fast the smoke rises: multiplies the air's upward wind (smoke.fields[1].wind.y).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.fields[1].wind.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "swirl",
+            title: "Swirl",
+            description: "How strongly the turbulence stirs the smoke: multiplies its strength at birth and at death (smoke.fields[0].strength's keys).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "smoke.fields[0].strength.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "smoke.fields[0].strength.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

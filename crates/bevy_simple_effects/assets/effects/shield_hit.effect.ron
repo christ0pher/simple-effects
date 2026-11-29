@@ -1,0 +1,787 @@
+EffectDef(
+    name: "shield_hit",
+    description: "A hit on an energy shield, one shot, over within 1.1 seconds: a flash and a four-pointed glare at the hit, sparks thrown off it, and a ripple spreading over a patch of the shield's sphere around it: the skin lights up, rings of light run outward one after another over a cap of small points that flash as each front passes, each ring sinking as the sphere curves away so that it stays on the surface. Where the hit is comes from the entity, not from a target: spawn the effect at the hit point with its +Y along the shield's outward normal there (for a sphere, from its centre to the hit), as a child of what the shield protects so that it rides along, with DespawnWhenFinished; the shield's centre is then its radius behind the hit along -Y (the radius control, 1.2 units by default; give each instance its shield's with EffectControls). A target point could place the hit but not turn it: only offsets, beam ends and three fields' centres can follow a target, while the rings' plane, the cone the patch is cut from, the wave's axis and the sparks' cone all need the normal, which an entity's rotation gives. EffectInputs::intensity is how hard the hit is (0..1): the brightness of the ripple and the flash (0.4 times at 0), the size of the flash and the glare (0.6 times), the sparks' speed and the light; the ripple's shape and timing stay. Additive, unlit; one light at the hit. Controls: color, radius, ripples, sparks, light. The single quads (flash, glint, film and each ring of ripple) keep their one particle at any level of detail; the points and the sparks thin out with it.",
+    provenance: "original: made for EP15 (the sci-fi pack) as a file, played offscreen in the editor and tuned by eye from screenshots in the point-lit and the metal scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "flash",
+            description: "The flash at the hit: one white-hot glow (the glow look's core) swelling from 0.5 to 1.9 units across and gone in a fifth of a second (0.3 to 1.1 units and dimmer at intensity 0). It rides on the entity (space Local). One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.2),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.3,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.14,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.5,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.9,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(3.2, 4.0, 5.0, 0.4),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 2.25, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(3.2, 4.0, 5.0, 1.0),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 2.25, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.5,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glint",
+            description: "The glare at the hit: one four-pointed star (the spikes look), 1.3 to 2.6 units across, gone within a quarter of a second (0.8 to 1.6 units at intensity 0). One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.24),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.78,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.56,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.3,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.6,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.2, 3.0, 4.4, 0.4),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 2.25, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.2, 3.0, 4.4, 1.0),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 2.25, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.4, 0.4),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "bar": 0.0,
+                    "core": 1.5,
+                    "core_width": 0.07,
+                    "fringe": 0.12,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 60.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "film",
+            description: "The shield's skin lit up around the hit: one soft disc of light lying in the surface's plane at the hit (facing Axis, the effect's Y), growing from 1 to 2.2 units across and fading over 0.7 seconds; the radius control scales it with the shield. One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.7),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.6, 1.5, 2.0, 0.26),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.48, 1.2, 1.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.6, 1.5, 2.0, 0.65),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.48, 1.2, 1.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ripple",
+            description: "The ripple's rings: three flat rings born at the hit 0.1, 0.3 and 0.5 seconds after it (as each front of the cap's glow wave leaves the hit), each lying in the surface's plane (facing Axis, the effect's Y; the glow look's rim is the ring) and growing at a steady 1.6 units a second in radius, to 1.44 units across when it fades 0.45 seconds later. Field 0 lets it fall toward the shield's centre at 1.6² / 1.2 = 2.13 units a second squared, as far as the sphere curves away under a ring of its radius, so its edge stays on the surface (to within 2 % of the radius, out to 37 degrees from the hit). The radius control scales the size and the fall together. One particle a burst at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.3,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.5,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 6,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.45),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.44,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.2, 3.0, 4.0, 0.4),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: Vec4(1.02, 2.55, 3.4, 0.28),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.72, 1.8, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.2, 3.0, 4.0, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: Vec4(1.02, 2.55, 3.4, 0.7),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.72, 1.8, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -2.1333334, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 5.0,
+                    "rim_power": 9.0,
+                    "whiten": 0.3,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "cap",
+            description: "The patch of the shield around the hit: 700 small points born at the hit's moment on the sphere of 1.2 units whose centre is 1.2 units behind the hit (a cone's shell: within 0.75 radians, 43 degrees, of the hit, denser toward it), at rest, living 0.92 to 1.08 seconds, lit in full from a tenth to six tenths of that (so each of the three rings finds them lit as it sets out) and fading after. A glow wave about the hit's normal keeps them dark but where a front passes: five fronts a second leave the hit and run outward over the patch at 1.6 units a second, 0.32 units apart, so rings of points flash one after another: the ripple. The points' own fade and the intensity dim them.",
+            offset: Vec3(0.0, -1.2, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 0.75,
+                radius: 0.0,
+                min_distance: 1.2,
+                max_distance: 1.2,
+                sampling: Linear,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 700,
+                    repeat: None,
+                ),
+            ],
+            capacity: 800,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.08,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.045),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.21, 0.525, 0.7, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.1,
+                            value: Vec4(0.21, 0.525, 0.7, 0.4),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: Vec4(0.21, 0.525, 0.7, 0.4),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.18, 0.45, 0.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.21, 0.525, 0.7, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.1,
+                            value: Vec4(0.21, 0.525, 0.7, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: Vec4(0.21, 0.525, 0.7, 1.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.18, 0.45, 0.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "whiten": 0.4,
+                    "width": 0.35,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+            wave: GlowWave(
+                depth: 0.97,
+                peak: 6.0,
+                sharpness: 5.0,
+                rate: 5.0,
+                radial: 3.125,
+                turns: 0.0,
+                center: Vec3(0.0, 0.0, 0.0),
+                axis: Vec3(0.0, 1.0, 0.0),
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "The sparks: 34 short streaks thrown off the hit in a wide cone around the surface's normal (within 72 degrees of +Y) at 2.2 to 8.8 units a second (1 to 4.2 at intensity 0), slowed by a drag of 2.2 a second and gone within 0.63 seconds. No gravity: they fly straight, in space or anywhere. In the world (they leave the shield behind if it moves).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.25,
+                radius: 0.04,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 34,
+                    repeat: None,
+                ),
+            ],
+            capacity: 128,
+            lifetime: Const(0.45),
+            lifetime_jitter: 0.4,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.6,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 5.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Const(0.035),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.4, 3.2, 4.4, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(1.02, 2.55, 3.4, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 1.5, 2.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(2.2),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.3,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(0.6),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.15, 0.0),
+            color: Const(Vec3(0.3, 0.75, 1.0)),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.02,
+                            value: 36000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.12,
+                            value: 12000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.4,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.02,
+                            value: 90000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.12,
+                            value: 30000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.4,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Const(7.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The shield's colour, a cool blue by default: every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flash and of the glare stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.3, 0.75, 1.0),
+                value: Vec3(0.3, 0.75, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Shield radius",
+            description: "The radius of the shield that was hit, in units; its centre is that far behind the hit along the effect's -Y. It sets the sphere the patch's points lie on (cap.offset.y to minus the radius, cap.shape.min_distance and cap.shape.max_distance to it) and scales the ripple with the shield, all in proportion to radius / 1.2: the rings' size and their fall toward the centre (ripple.quick.size, ripple.fields[0].y), the points' and the lit skin's size (cap.quick.size, film.quick.size) and the fronts' spacing (cap.wave.radial is divided), so on any shield the ripple covers the same share of the sphere in the same time (out to 37 degrees from the hit, the patch to 43) and its rings stay on the surface. The flash, the glare, the sparks and the light stay.",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 12.0,
+                default: 1.2,
+                value: 1.2,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "cap.offset.y",
+                    mode: Set,
+                    scale: -1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "cap.shape.min_distance",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "cap.shape.max_distance",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "cap.wave.radial",
+                    mode: Divide,
+                    scale: 0.8333333,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "cap.quick.size",
+                    mode: Multiply,
+                    scale: 0.8333333,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ripple.quick.size",
+                    mode: Multiply,
+                    scale: 0.8333333,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ripple.fields[0].y",
+                    mode: Multiply,
+                    scale: 0.8333333,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "film.quick.size",
+                    mode: Multiply,
+                    scale: 0.8333333,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "ripples",
+            title: "Ripples",
+            description: "The brightness of the ripple: the rings, the patch's points and the lit skin (ripple.quick.brightness, cap.quick.brightness, film.quick.brightness); 0 leaves the flash, the glare and the sparks.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ripple.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "cap.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "film.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparks",
+            title: "Sparks",
+            description: "How many sparks the hit throws: sparks.quick.density, 34 at 1, none at 0; the pool (128) holds three times as many.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the hit lights its surroundings: the intensity of the light at the hit (effect.quick.light); the particles' own glow stays.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

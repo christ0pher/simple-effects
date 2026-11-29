@@ -1,0 +1,10 @@
+{
+  "github_owned_allowed": true,
+  "verified_allowed": false,
+  "patterns_allowed": [
+    "EmbarkStudios/cargo-deny-action@*",
+    "Swatinem/rust-cache@*",
+    "rust-lang/crates-io-auth-action@*",
+    "taiki-e/install-action@*"
+  ]
+}

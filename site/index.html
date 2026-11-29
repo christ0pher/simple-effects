@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>simple-effects</title>
+  <meta name="description" content="A small, deterministic particle and VFX library for Bevy 0.20, with a live effect editor.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>simple-effects</h1>
+    <p>A small, deterministic particle and VFX library for Bevy 0.20, with a live effect editor
+    that people and agents drive together. Effects are data: RON files you tune in the editor,
+    spawn by name and drive with one number. The same definition, seed, inputs and time steps
+    give the same particles, bit for bit.</p>
+  </header>
+
+  <h2>Use it</h2>
+<pre tabindex="0" role="region" aria-label="The dependency lines"><code>[dependencies]
+bevy = "0.20.1"
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects" }</code></pre>
+  <nav>
+    <a href="guide/">Guide</a>
+    <a href="api/">API docs</a>
+    <a href="https://github.com/christ0pher/simple-effects">Repository</a>
+    <a href="https://github.com/christ0pher/simple-effects/blob/main/CHANGELOG.md">Changelog</a>
+  </nav>
+
+  <h2>In motion</h2>
+  <section class="hero" aria-label="Three presets in motion">
+      <figure class="clip">
+        <video class="motion" autoplay controls loop muted playsinline width="960" height="540" poster="gallery/campfire.webp" aria-label="A campfire on the ground, in motion">
+          <source src="clips/campfire.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)">
+        </video>
+        <video class="rest" controls loop muted playsinline preload="none" width="960" height="540" poster="gallery/campfire.webp" aria-label="A campfire on the ground: a still, and the clip when played">
+          <source src="clips/campfire.mp4" type="video/mp4">
+        </video>
+        <figcaption>
+          <h3><a href="effects/campfire.html"><code>campfire</code></a></h3>
+          <p>A campfire on the ground</p>
+        </figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="motion" autoplay controls loop muted playsinline width="960" height="540" poster="gallery/vacuum_explosion.webp" aria-label="An explosion in space, one shot, over within 4.5 seconds, in motion">
+          <source src="clips/vacuum_explosion.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)">
+        </video>
+        <video class="rest" controls loop muted playsinline preload="none" width="960" height="540" poster="gallery/vacuum_explosion.webp" aria-label="An explosion in space, one shot, over within 4.5 seconds: a still, and the clip when played">
+          <source src="clips/vacuum_explosion.mp4" type="video/mp4">
+        </video>
+        <figcaption>
+          <h3><a href="effects/vacuum_explosion.html"><code>vacuum_explosion</code></a></h3>
+          <p>An explosion in space, one shot, over within 4.5 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="clip">
+        <video class="motion" autoplay controls loop muted playsinline width="960" height="540" poster="gallery/wind_gust_debris.webp" aria-label="Gusts of wind over open ground, in motion">
+          <source src="clips/wind_gust_debris.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)">
+        </video>
+        <video class="rest" controls loop muted playsinline preload="none" width="960" height="540" poster="gallery/wind_gust_debris.webp" aria-label="Gusts of wind over open ground: a still, and the clip when played">
+          <source src="clips/wind_gust_debris.mp4" type="video/mp4">
+        </video>
+        <figcaption>
+          <h3><a href="effects/wind_gust_debris.html"><code>wind_gust_debris</code></a></h3>
+          <p>Gusts of wind over open ground</p>
+        </figcaption>
+      </figure>
+  </section>
+
+  <h2>The presets</h2>
+  <p class="lead">59 effects ship with the library. Each has a page with its controls, the code
+  that spawns it and what it costs.</p>
+  <section class="grid" aria-label="Every preset">
+      <figure class="card" id="aurora">
+        <img src="thumbs/aurora.webp" alt="An aurora" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/aurora.html"><code>aurora</code></a></h3>
+          <p>An aurora</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="buff_aura">
+        <img src="thumbs/buff_aura.webp" alt="A blessing on a character, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/buff_aura.html"><code>buff_aura</code></a></h3>
+          <p>A blessing on a character, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="bullet_impact">
+        <img src="thumbs/bullet_impact.webp" alt="A bullet hitting a surface, one shot of 1.5 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/bullet_impact.html"><code>bullet_impact</code></a></h3>
+          <p>A bullet hitting a surface, one shot of 1.5 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="burning">
+        <img src="thumbs/burning.webp" alt="A body on fire, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/burning.html"><code>burning</code></a></h3>
+          <p>A body on fire, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="campfire">
+        <img src="thumbs/campfire.webp" alt="A campfire on the ground" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/campfire.html"><code>campfire</code></a></h3>
+          <p>A campfire on the ground</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="cloak_shimmer">
+        <img src="thumbs/cloak_shimmer.webp" alt="A cloaking field around a body, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/cloak_shimmer.html"><code>cloak_shimmer</code></a></h3>
+          <p>A cloaking field around a body, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="debuff_aura">
+        <img src="thumbs/debuff_aura.webp" alt="A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/debuff_aura.html"><code>debuff_aura</code></a></h3>
+          <p>A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="dust_motes">
+        <img src="thumbs/dust_motes.webp" alt="Dust drifting in the air" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/dust_motes.html"><code>dust_motes</code></a></h3>
+          <p>Dust drifting in the air</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="dust_puff">
+        <img src="thumbs/dust_puff.webp" alt="A small puff of dust for footsteps, landings and slides, one shot of under a second" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/dust_puff.html"><code>dust_puff</code></a></h3>
+          <p>A small puff of dust for footsteps, landings and slides, one shot of under a second</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="energy_tether">
+        <img src="thumbs/energy_tether.webp" alt="A tether of energy between two points, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/energy_tether.html"><code>energy_tether</code></a></h3>
+          <p>A tether of energy between two points, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="explosion">
+        <img src="thumbs/explosion.webp" alt="A ground explosion, one shot of 4 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/explosion.html"><code>explosion</code></a></h3>
+          <p>A ground explosion, one shot of 4 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="falling_leaves">
+        <img src="thumbs/falling_leaves.webp" alt="Autumn leaves falling from a canopy above the effect" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/falling_leaves.html"><code>falling_leaves</code></a></h3>
+          <p>Autumn leaves falling from a canopy above the effect</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="fireflies">
+        <img src="thumbs/fireflies.webp" alt="Fireflies over a patch of ground at night, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/fireflies.html"><code>fireflies</code></a></h3>
+          <p>Fireflies over a patch of ground at night, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="fl_beam">
+        <img src="thumbs/fl_beam.webp" alt="A weapon&#x27;s beam (spec weapons.md WPN-076)" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/fl_beam.html"><code>fl_beam</code></a></h3>
+          <p>A weapon's beam (spec weapons.md WPN-076)</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="fl_particle_burst">
+        <img src="thumbs/fl_particle_burst.webp" alt="A soft camera-facing flash per particle that swells and fades over its life (spec effects.md ALE-095)" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/fl_particle_burst.html"><code>fl_particle_burst</code></a></h3>
+          <p>A soft camera-facing flash per particle that swells and fades over its life (spec effects.md ALE-095)</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="fountain">
+        <img src="thumbs/fountain.webp" alt="A fountain&#x27;s jet in its basin, looping" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/fountain.html"><code>fountain</code></a></h3>
+          <p>A fountain's jet in its basin, looping</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="frozen">
+        <img src="thumbs/frozen.webp" alt="A frozen body, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/frozen.html"><code>frozen</code></a></h3>
+          <p>A frozen body, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="galaxy_vortex">
+        <img src="thumbs/galaxy_vortex.webp" alt="A cosmic whirlpool" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/galaxy_vortex.html"><code>galaxy_vortex</code></a></h3>
+          <p>A cosmic whirlpool</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="hail">
+        <img src="thumbs/hail.webp" alt="Hail over an area" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/hail.html"><code>hail</code></a></h3>
+          <p>Hail over an area</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="heal_levelup">
+        <img src="thumbs/heal_levelup.webp" alt="A heal or a level-up on a character, one shot of about three and a half seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/heal_levelup.html"><code>heal_levelup</code></a></h3>
+          <p>A heal or a level-up on a character, one shot of about three and a half seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="laser_beam">
+        <img src="thumbs/laser_beam.webp" alt="Laser bolts" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/laser_beam.html"><code>laser_beam</code></a></h3>
+          <p>Laser bolts</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="lava_embers">
+        <img src="thumbs/lava_embers.webp" alt="Embers and fine ash rising over a patch of hot ground (a lava field, a bed of coals, scorched earth), looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/lava_embers.html"><code>lava_embers</code></a></h3>
+          <p>Embers and fine ash rising over a patch of hot ground (a lava field, a bed of coals, scorched earth), looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="lightning_arc">
+        <img src="thumbs/lightning_arc.webp" alt="An electric arc between two points, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/lightning_arc.html"><code>lightning_arc</code></a></h3>
+          <p>An electric arc between two points, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="lightning_strike">
+        <img src="thumbs/lightning_strike.webp" alt="A lightning strike, one shot that is over in under three seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/lightning_strike.html"><code>lightning_strike</code></a></h3>
+          <p>A lightning strike, one shot that is over in under three seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="magic_impact">
+        <img src="thumbs/magic_impact.webp" alt="A bolt of magic bursting where it hits, one shot of about a second (magic_projectile&#x27;s end)" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/magic_impact.html"><code>magic_impact</code></a></h3>
+          <p>A bolt of magic bursting where it hits, one shot of about a second (magic_projectile's end)</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="magic_projectile">
+        <img src="thumbs/magic_projectile.webp" alt="A bolt of magic in flight, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/magic_projectile.html"><code>magic_projectile</code></a></h3>
+          <p>A bolt of magic in flight, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="marker_column">
+        <img src="thumbs/marker_column.webp" alt="A slim marker that stands in the world to show a place, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/marker_column.html"><code>marker_column</code></a></h3>
+          <p>A slim marker that stands in the world to show a place, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="marker_ping">
+        <img src="thumbs/marker_ping.webp" alt="A marker on the ground" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/marker_ping.html"><code>marker_ping</code></a></h3>
+          <p>A marker on the ground</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="meteor">
+        <img src="thumbs/meteor.webp" alt="A comet-like meteor streak to follow a moving asteroid" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/meteor.html"><code>meteor</code></a></h3>
+          <p>A comet-like meteor streak to follow a moving asteroid</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="missile_trail">
+        <img src="thumbs/missile_trail.webp" alt="A missile&#x27;s drive" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/missile_trail.html"><code>missile_trail</code></a></h3>
+          <p>A missile's drive</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="muzzle_flash">
+        <img src="thumbs/muzzle_flash.webp" alt="A gun&#x27;s muzzle flash every 0.5 s" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/muzzle_flash.html"><code>muzzle_flash</code></a></h3>
+          <p>A gun's muzzle flash every 0.5 s</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="pickup_sparkle">
+        <img src="thumbs/pickup_sparkle.webp" alt="An item or a coin collected, one shot of about a second" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/pickup_sparkle.html"><code>pickup_sparkle</code></a></h3>
+          <p>An item or a coin collected, one shot of about a second</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="poisoned">
+        <img src="thumbs/poisoned.webp" alt="A poisoned body, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/poisoned.html"><code>poisoned</code></a></h3>
+          <p>A poisoned body, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="portal">
+        <img src="thumbs/portal.webp" alt="An entry portal" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/portal.html"><code>portal</code></a></h3>
+          <p>An entry portal</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="rain">
+        <img src="thumbs/rain.webp" alt="Rain over an area" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/rain.html"><code>rain</code></a></h3>
+          <p>Rain over an area</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="rock_impact">
+        <img src="thumbs/rock_impact.webp" alt="A heavy round hitting rocky ground" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/rock_impact.html"><code>rock_impact</code></a></h3>
+          <p>A heavy round hitting rocky ground</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="sandstorm_dust_devil">
+        <img src="thumbs/sandstorm_dust_devil.webp" alt="A dust devil" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/sandstorm_dust_devil.html"><code>sandstorm_dust_devil</code></a></h3>
+          <p>A dust devil</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="shield_bubble">
+        <img src="thumbs/shield_bubble.webp" alt="A shield of magic around a character, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/shield_bubble.html"><code>shield_bubble</code></a></h3>
+          <p>A shield of magic around a character, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="shield_hit">
+        <img src="thumbs/shield_hit.webp" alt="A hit on an energy shield, one shot, over within 1.1 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/shield_hit.html"><code>shield_hit</code></a></h3>
+          <p>A hit on an energy shield, one shot, over within 1.1 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="smoke_plume">
+        <img src="thumbs/smoke_plume.webp" alt="A dense column of smoke rising from a ball and stirred by curl-noise turbulence as it ages, with thousands of particles alive at once" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/smoke_plume.html"><code>smoke_plume</code></a></h3>
+          <p>A dense column of smoke rising from a ball and stirred by curl-noise turbulence as it ages, with thousands of particles alive at once</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="smoke_trail">
+        <img src="thumbs/smoke_trail.webp" alt="An exhaust trail" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/smoke_trail.html"><code>smoke_trail</code></a></h3>
+          <p>An exhaust trail</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="snow">
+        <img src="thumbs/snow.webp" alt="Snow over an area" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/snow.html"><code>snow</code></a></h3>
+          <p>Snow over an area</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="sparks">
+        <img src="thumbs/sparks.webp" alt="Hot metal sparks" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/sparks.html"><code>sparks</code></a></h3>
+          <p>Hot metal sparks</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="spell_charge">
+        <img src="thumbs/spell_charge.webp" alt="Magic gathering into a point, e.g. a caster&#x27;s hand or a staff&#x27;s tip, looping while the spell charges" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/spell_charge.html"><code>spell_charge</code></a></h3>
+          <p>Magic gathering into a point, e.g. a caster's hand or a staff's tip, looping while the spell charges</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="spirit_ribbons">
+        <img src="thumbs/spirit_ribbons.webp" alt="Three ribbons of light braiding around a glowing heart" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/spirit_ribbons.html"><code>spirit_ribbons</code></a></h3>
+          <p>Three ribbons of light braiding around a glowing heart</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="splash">
+        <img src="thumbs/splash.webp" alt="A splash for something hitting water or a puddle, one shot of under a second and a half (at size 1)" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/splash.html"><code>splash</code></a></h3>
+          <p>A splash for something hitting water or a puddle, one shot of under a second and a half (at size 1)</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="steam_vent">
+        <img src="thumbs/steam_vent.webp" alt="Steam from a vent in pulses, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/steam_vent.html"><code>steam_vent</code></a></h3>
+          <p>Steam from a vent in pulses, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="storm_cloud">
+        <img src="thumbs/storm_cloud.webp" alt="A thunderstorm cloud hanging in the air" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/storm_cloud.html"><code>storm_cloud</code></a></h3>
+          <p>A thunderstorm cloud hanging in the air</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="stunned">
+        <img src="thumbs/stunned.webp" alt="A stunned body, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/stunned.html"><code>stunned</code></a></h3>
+          <p>A stunned body, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="tesla_coil">
+        <img src="thumbs/tesla_coil.webp" alt="A Tesla coil&#x27;s discharge, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/tesla_coil.html"><code>tesla_coil</code></a></h3>
+          <p>A Tesla coil's discharge, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="thruster_flame">
+        <img src="thumbs/thruster_flame.webp" alt="A ship&#x27;s engine flame" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/thruster_flame.html"><code>thruster_flame</code></a></h3>
+          <p>A ship's engine flame</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="torch_candle">
+        <img src="thumbs/torch_candle.webp" alt="A small steady flame for a torch, a candle or a brazier, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/torch_candle.html"><code>torch_candle</code></a></h3>
+          <p>A small steady flame for a torch, a candle or a brazier, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="tractor_beam">
+        <img src="thumbs/tractor_beam.webp" alt="A tractor beam, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/tractor_beam.html"><code>tractor_beam</code></a></h3>
+          <p>A tractor beam, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="underwater_bubbles">
+        <img src="thumbs/underwater_bubbles.webp" alt="Bubbles rising under water, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/underwater_bubbles.html"><code>underwater_bubbles</code></a></h3>
+          <p>Bubbles rising under water, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="vacuum_explosion">
+        <img src="thumbs/vacuum_explosion.webp" alt="An explosion in space, one shot, over within 4.5 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/vacuum_explosion.html"><code>vacuum_explosion</code></a></h3>
+          <p>An explosion in space, one shot, over within 4.5 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="vortex">
+        <img src="thumbs/vortex.webp" alt="A swirl" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/vortex.html"><code>vortex</code></a></h3>
+          <p>A swirl</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="warp_tunnel">
+        <img src="thumbs/warp_tunnel.webp" alt="A jump to warp seen from the cockpit, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/warp_tunnel.html"><code>warp_tunnel</code></a></h3>
+          <p>A jump to warp seen from the cockpit, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="water_spray">
+        <img src="thumbs/water_spray.webp" alt="Water spraying from a hose or a broken pipe, looping" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/water_spray.html"><code>water_spray</code></a></h3>
+          <p>Water spraying from a hose or a broken pipe, looping</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="wind_gust_debris">
+        <img src="thumbs/wind_gust_debris.webp" alt="Gusts of wind over open ground" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/wind_gust_debris.html"><code>wind_gust_debris</code></a></h3>
+          <p>Gusts of wind over open ground</p>
+        </figcaption>
+      </figure>
+  </section>
+
+  <footer>
+    Each picture is the preset in the editor, rendered offscreen (<code>scripts/gallery.sh</code>),
+    most of them in its point-lit scene. MIT OR Apache-2.0.
+  </footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,28 @@
+//! bevy_simple_effects' tests (spec docs/spec.md SFX-017..SFX-022, SFX-026..SFX-028,
+//! SFX-031, SFX-034).
+
+mod ambience_pack;
+mod authoring;
+mod bodies;
+mod culling;
+mod distortion;
+mod events;
+mod files;
+mod gpu;
+mod gpu_presets;
+mod gpu_sim;
+mod headless;
+mod mesh_particles;
+mod meshes;
+mod obstacles;
+mod old_presets;
+mod overrides;
+mod preset_files;
+mod presets;
+mod probe;
+mod registry;
+mod scifi_pack;
+mod sorting;
+mod spawns;
+mod status_pack;
+mod weather_pack;

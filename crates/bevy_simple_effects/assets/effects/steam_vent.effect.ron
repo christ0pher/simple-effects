@@ -1,0 +1,674 @@
+EffectDef(
+    name: "steam_vent",
+    description: "Steam from a vent in pulses, looping until it is despawned: every few seconds a burst of lit steam shoots up with a spray of droplets, comes loose, thins and drifts off, and between the bursts a thin jet hisses on. The effect's origin is the vent's mouth, its +Y the way the vent blows (up for a vent in the ground; turn the entity for a leaking pipe: the steam leaves along its +Y and then rises along the world's up). A burst comes every 5 s (the `interval` control) and lasts 1.6 s; the first frame stands 1.2 s into one, with the column up and the vent still blowing (a prewarm of 6.2 s: one interval and 1.2 s, following the interval). EffectInputs::intensity is the pressure (0..1): the bursts' steam and spray are times it (none at 0, where only a weak hiss is left) and the hiss grows with it. Every emitter is in the world (space: World: `puffs`, `hiss`, `spray`) and takes all of the vent's velocity when it leaves, then the air holds it: on a vent that moves (a platform, a locomotive) the column leans back and trails, a puff being up to 3.2 units behind at a walk of 1.5 units a second and 13 at a run of 6 when it is gone, and the thin jet up to 0.4 and 1.5. The steam rises and drifts along the world's axes whatever the entity's tilt. A move of many units in one frame throws that frame's steam out as a streak; a despawn ends it at once. The steam is alpha-blended and lit by the scene's lights (dark in the dark), sorted back to front and soft where it meets the ground; no light of its own, so twenty vents are about 2,200 particles at the height of their bursts, 60 draws and no light. Controls: `interval`, `size`, `power`, `amount`, `color`, `drift_x`, `drift_z`.",
+    provenance: "original: made for EP11 (the ambience pack) as a file, played offscreen in the editor and tuned by eye from screenshots in the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "puffs",
+            description: "The burst: lit puffs of steam shot out of the vent along the effect's +Y within 0.17 radians at 2.1 to 3.9 units a second, slowed by the air (field 0, which also lets them rise on at 0.4 units a second and drift with the wind the drift_x and drift_z controls set), torn more and more by turbulence (field 1), swelling from 0.2 to 1.5 units and thinning out in their 2.288 to 2.912 seconds: a column some 3 units tall that comes loose and drifts up to 5. Their rate follows the effect's age, the same every interval (5 s by default): from nothing to 80 a second within 0.08 s, 60 a second at 1 s, nothing from 1.6 s on, times the intensity (none at 0). Alpha-blended, lit by the scene's lights, sorted. In the world (space: World) with all of the vent's velocity (inherit_velocity 1) against the air's hold of 1.3 a second: on a vent that moves the column leans back and trails, a puff of age a being speed × (a − (1 − e^(−1.3·a)) / 1.3) behind the vent (and the wind carries it on).",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.17,
+                radius: 0.07,
+            ),
+            rate: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 0.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.08,
+                                value: 80.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 60.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.6,
+                                value: 0.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 0.0,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                ],
+            ),
+            bursts: [],
+            capacity: 448,
+            lifetime: Const(2.6),
+            lifetime_jitter: 0.12,
+            speed: Const(3.0),
+            speed_jitter: 0.3,
+            inherit_velocity: 1.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.2,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: 0.5,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.92, 0.94, 0.97, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.08,
+                        value: Vec4(0.92, 0.94, 0.97, 0.75),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.92, 0.94, 0.97, 0.4),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.92, 0.94, 0.97, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.4, 0.4),
+            fields: [
+                Air(
+                    wind: Vec3(0.15, 0.4, 0.0),
+                    rate: Const(1.3),
+                ),
+                Noise(
+                    strength: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 0.4,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 1.6,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    frequency: 0.8,
+                    scroll: Vec3(0.0, 0.4, 0.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.3,
+                lit: 0.85,
+                rounded: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "hiss",
+            description: "The hiss between the bursts: a thin jet of small wisps leaving the vent all the time at 1.54 to 2.86 units a second within 0.06 radians of the effect's +Y, slowed by the air (field 0) and gone within 0.4 to 0.6 seconds, about a unit up. 18 a second at intensity 0, 40 at 1. Alpha-blended, lit, sorted. In the world (space: World) with all of the vent's velocity, as the puffs.",
+            offset: Vec3(0.0, 0.03, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.06,
+                radius: 0.03,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 18.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 40.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 96,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.2,
+            speed: Const(2.2),
+            speed_jitter: 0.3,
+            inherit_velocity: 1.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.1,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.45,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.92, 0.94, 0.97, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.92, 0.94, 0.97, 0.4),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.92, 0.94, 0.97, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.15, 0.4, 0.0),
+                    rate: Const(2.0),
+                ),
+                Noise(
+                    strength: Const(0.5),
+                    frequency: 1.5,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.3,
+                lit: 0.85,
+                rounded: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "spray",
+            description: "The spray at the start of each burst: fine bright droplets thrown out within 0.2 radians of the effect's +Y at 2.21 to 4.59 units a second, slowed (field 1) and falling back (field 0), gone within 0.385 to 0.715 seconds. Their rate follows the effect's age as the puffs' does: up to 90 a second within 0.05 s, 40 at 0.5 s, none from 0.9 s on, times the intensity. Additive short streaks along their motion. In the world (space: World) with all of the vent's velocity.",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.2,
+                radius: 0.05,
+            ),
+            rate: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, {
+                        "keys": [
+                            Key(
+                                t: 0.0,
+                                value: 0.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.05,
+                                value: 90.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: 40.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.9,
+                                value: 0.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 5.0,
+                                value: 0.0,
+                                interp: Linear,
+                            ),
+                        ],
+                        "before": Clamp,
+                        "after": Repeat,
+                        "bake": 0,
+                    }),
+                ],
+            ),
+            bursts: [],
+            capacity: 128,
+            lifetime: Const(0.55),
+            lifetime_jitter: 0.3,
+            speed: Const(3.4),
+            speed_jitter: 0.35,
+            inherit_velocity: 1.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.01,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 1.25, 1.3, 0.3),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 1.25, 1.3, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -4.0, 0.0)),
+                LinearDrag(1.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Velocity(
+                    stretch: 0.03,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 6.2,
+    lights: [],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "interval",
+            title: "Interval",
+            description: "The seconds from one burst to the next, 5 by default: the time at which the puffs' and the spray's rate over the effect's age starts again (the last key's time of puffs.rate.curves[1] and spray.rate.curves[1]). A burst itself stays 1.6 s long; below about 4.5 s the steam of two bursts is in the air at once. The prewarm is one interval and 1.2 s (effect.prewarm), so the first frame always stands 1.2 s into a burst, with what is left of the burst before it.",
+            unit: "s",
+            kind: Slider(
+                min: 2.0,
+                max: 8.0,
+                default: 5.0,
+                value: 5.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "puffs.rate.curves[1].keys[4].t",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.rate.curves[1].keys[4].t",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "effect.prewarm",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 1.2,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The vent's scale, from a leaking pipe (0.4) to a geyser (3). Everything that has a length follows, so the column keeps its shape: where each emitter starts and how wide (puffs.offset.y, puffs.shape.radius, hiss.offset.y, hiss.shape.radius, spray.offset.y, spray.shape.radius), every particle's size (puffs.quick.size, hiss.quick.size, spray.quick.size) and speed at birth (puffs.quick.length, hiss.quick.length, spray.quick.length), the speed the steam rises on at (puffs.fields[0].wind.y, hiss.fields[0].wind.y), the turbulence's strength and, divided by it, its fineness (both keys of puffs.fields[1].strength, puffs.fields[1].frequency, hiss.fields[1].strength, hiss.fields[1].frequency), the droplets' fall (spray.fields[0].y); the droplets' stretch is divided by it (spray.facing.stretch), so a streak is that many times as long, not its square. What does not follow: the lifetimes, the rates and the bursts' timing, the air's hold, the sideways wind (the drift controls, in units a second), the soft edge against the ground.",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "puffs.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puffs.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puffs.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puffs.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puffs.fields[0].wind.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puffs.fields[1].strength.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puffs.fields[1].strength.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puffs.fields[1].frequency",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.fields[0].wind.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.fields[1].strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.fields[1].frequency",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.fields[0].y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.facing.stretch",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "power",
+            title: "Power",
+            description: "How hard the vent blows: times the speed the puffs, the hiss and the spray leave at (puffs.quick.length, hiss.quick.length, spray.quick.length), so a taller column of the same puffs. The droplets' streaks lengthen with their speed.",
+            unit: "×",
+            kind: Slider(
+                min: 0.5,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "puffs.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How much steam: times the number of puffs, wisps and droplets (puffs.quick.density, hiss.quick.density, spray.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "puffs.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spray.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The steam's colour, near white by default (e.g. 0.55, 0.8, 0.35 for a toxic gas, 0.25, 0.24, 0.23 for smoke): puffs.quick.color and hiss.quick.color. It is the colour the scene's lights light; the spray keeps its own.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.92, 0.94, 0.97),
+                value: Vec3(0.92, 0.94, 0.97),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "puffs.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "drift_x",
+            title: "Drift along X",
+            description: "The wind that carries the steam off, along the world's +X, in units a second (0.15 by default): puffs.fields[0].wind.x and hiss.fields[0].wind.x. The world's axis, not the entity's: turning the vent does not turn the wind.",
+            unit: "units/s",
+            kind: Slider(
+                min: -2.0,
+                max: 2.0,
+                default: 0.15,
+                value: 0.15,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "puffs.fields[0].wind.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.fields[0].wind.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "drift_z",
+            title: "Drift along Z",
+            description: "The same wind along the world's +Z, in units a second (0 by default): puffs.fields[0].wind.z and hiss.fields[0].wind.z.",
+            unit: "units/s",
+            kind: Slider(
+                min: -2.0,
+                max: 2.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "puffs.fields[0].wind.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.fields[0].wind.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

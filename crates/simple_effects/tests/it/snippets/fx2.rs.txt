@@ -1,0 +1,86 @@
+/// `fx2`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "fx2".into(),
+        description: String::new(),
+        emitters: vec![
+            EmitterDef {
+                name: "e".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Const(10.0),
+                lod_scale: Some(Prop::Curve {
+                    input: Input::Lod,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 0.0, Interp::Linear),
+                        Key::with(0.5, 0.25, Interp::Linear),
+                        Key::with(1.0, 1.0, Interp::Linear),
+                    ]),
+                }),
+                max_live: Some(Prop::Curve {
+                    input: Input::NodeAge,
+                    curve: Curve::new(vec![
+                        Key::with(0.0, 4.0, Interp::Linear),
+                        Key::with(2.0, 32.0, Interp::Linear),
+                    ]),
+                }),
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "k".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Const(10.0),
+                lod_scale: Some(Prop::Const(0.5)),
+                max_live: Some(Prop::Const(12.0)),
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: Vec::new(),
+        light_budget: 32,
+        ..Default::default()
+    }
+}
