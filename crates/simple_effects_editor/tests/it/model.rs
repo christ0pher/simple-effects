@@ -530,7 +530,8 @@ fn an_export_written_and_loaded_back_is_the_same_definition() {
         A::Wrote(Ok(files.iter().map(|f| f.0.clone()).collect())),
     );
     assert!(!s.dirty);
-    assert!(s.message.contains("exports/thruster_flame.ron"));
+    // The path as the platform writes it.
+    assert!(s.message.contains(&files[0].0.display().to_string()));
     // Another session loads the file.
     let mut t = state();
     let fx = update(&mut t, A::Load(Some(vec![files[0].0.clone()])));

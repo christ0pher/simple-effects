@@ -6,7 +6,7 @@ description: Check docs/spec.md's rule coverage — which SFX rules are named by
 # Spec coverage
 
 The spec is `docs/spec.md`: numbered rules `### SFX-NNN Title` with **Source** (where the idea
-came from; `src/…` citations point into the public-domain Freelancer decompilation the library
+came from; `src/…` citations point into the Freelancer decompilation the library
 started next to, for information only), **Oracle**, **Rule** and **Tests** lines. A test names
 the rules it proves with a comment right above it: `// spec: SFX-012` (several: `SFX-075,
 SFX-077`).

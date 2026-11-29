@@ -30,7 +30,9 @@ library, its shape, route (b) drawing).
 1. **Bevy-native, no extra plugins.** Use Bevy 0.20's own concepts (components, required
    components, observers, messages, ordered `SystemSet`s, assets, `ExtendedMaterial`,
    render-world extraction). No other third-party Bevy plugins or engine crates without the
-   user's decision; egui (`bevy_egui`) is approved **for the editor only**. Load the
+   user's decision; egui (`bevy_egui`) is approved **for the editor only**; Avian (`avian3d`) is
+   approved behind the optional `avian` feature (particles as physics bodies, obstacles; on by
+   default in the editor, off in the adapter). Load the
    `bevy-native` skill when planning or reviewing adapter/editor code.
 2. **The core stays engine-free and deterministic.** `simple_effects` has no Bevy and no egui.
    Same definition + seed + inputs + steps → bit-identical particles (SFX-012). No wall clock,
@@ -54,12 +56,17 @@ library, its shape, route (b) drawing).
 5. **Spec first, lots of tests.** A unit adds its rules to `docs/spec.md` before the code; each
    test names its rules (`// spec: SFX-NNN`). A failing test means the code or the reading of
    the rule is wrong: never loosen a test. `just spec` checks coverage.
-6. **No third-party data in git.** No values read from a game's data files or another effect
-   library go into committed effects, tests or docs. Keep such references under `local/`
+6. **No copied third-party content in git** (loosened by the user, 2026-11-29). Nothing is
+   copied from a game's files or from another library's assets or sources: no textures,
+   meshes, effect definitions or data tables, no code or text taken over. Inspiration is fine
+   and expected (how a game's effect looks, a technique from a book, a paper or a talk, how
+   another engine solves a problem): build it anew and say where the idea came from (a
+   preset's `provenance`, a rule's `**Source:**` line). Keep reference material under `local/`
    (ignored); screenshots go to `screenshots/` (ignored). `**Source:**` lines citing `src/…`
-   point into the public-domain Freelancer decompilation the library was modelled on (code
-   defaults and semantics, not data), for information only.
-7. **Portable.** Linux, macOS, Windows; no platform-specific code. `unsafe` is denied.
+   point into the Freelancer decompilation the library was modelled on (code defaults and
+   semantics, not data), for information only.
+7. **Portable.** Linux, macOS, Windows; no platform-specific code in the crates (the scripts
+   are bash and Python, and the tests that run them are Unix-only). `unsafe` is denied.
 8. **Bevy version.** Bevy **0.20.1** (it holds the fix bevyengine/bevy#26090 the particle
    storage buffers need; the patched `vendor/bevy_render-0.20.0` is gone since 2026-11-15).
 
@@ -138,8 +145,8 @@ What is still missing, in `docs/STATUS.md`:
   across the velocity, in the node's frame, view-space dust streaks) where the looks do not
   cover them yet.
 - The port's research on the game's effects is `~/Development/freelancer/docs/port/research/effects.md`
-  (and `docs/re/alchemy.md` there). Read it for semantics; copy **no** numbers or names from
-  the game's data into this repository (rule 6).
+  (and `docs/re/alchemy.md` there). Read it for semantics; copy **no** data from the game's
+  files into this repository (rule 6).
 
 Run them as units (`effects-unit`), one at a time, in the order the user picks; propose an
 order first (the gaps FX2 needs most: the curve inputs and transforms, then appearances).
@@ -157,6 +164,10 @@ order first (the gaps FX2 needs most: the curve inputs and transforms, then appe
   `main` holds releases only (it receives `develop` at a release; the tags `v*` and the Pages
   site come from it; CI refuses any other pull request into it). What a contributor's pull
   request needs is in [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Version 0.1.0, released as a signed tag; not on crates.io** (the user, 2026-11-29; the
+  repository variable `PUBLISH_TO_CRATES_IO` is unset, so `release.yml` publishes nothing). The
+  install lines in the READMEs, the guide, the site and AGENTS.md name the tag, and a test
+  holds them to the workspace version (SFX-199).
 - **Release and GitHub settings:** [docs/RELEASING.md](docs/RELEASING.md) is the checklist;
   `scripts/github-settings.sh OWNER/REPO` prints what it would set on GitHub (rulesets, security
   settings, environments; payloads in `.github/rulesets/` and `.github/settings/`) and changes

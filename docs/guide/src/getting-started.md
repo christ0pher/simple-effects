@@ -6,16 +6,15 @@ editor. You need a Bevy 0.20 project (Bevy 0.20.1 or later) or a checkout of the
 
 ## Add the dependency
 
-Depend on the adapter from its repository:
+The crates are not on crates.io yet: take them from a release's tag.
 
 ```toml
 [dependencies]
 bevy = "0.20.1"
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects" }
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
 ```
 
-Add `tag = "v…"` or `rev = "…"` to pin a release or a commit. A released version is the
-crate of the same name on crates.io.
+The tag is the release. With `rev = "…"` in its place the dependency is any other commit.
 
 ## Add the plugin
 

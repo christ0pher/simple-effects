@@ -8,7 +8,7 @@ hold the detail.
 
 Read [CLAUDE.md](CLAUDE.md) first: the crates, the rules (Bevy-native, an engine-free and
 deterministic core, effects as data, functional core and imperative shell, spec first, no
-third-party data in git), the dev environment and the working conventions. It applies to every
+copied third-party content in git), the dev environment and the working conventions. It applies to every
 agent, not only to Claude. The rules of behaviour are in [docs/spec.md](docs/spec.md)
 (`SFX-NNN`), the state of the work in [docs/STATUS.md](docs/STATUS.md).
 
@@ -29,6 +29,11 @@ user does in the windows. Its guide is
 [crates/simple_effects_editor/AGENTS.md](crates/simple_effects_editor/AGENTS.md); an installed
 editor prints the same text with `simple_effects_editor ctl guide`, and every command with
 `simple_effects_editor ctl --help`.
+The crates are not on crates.io yet: take them from a release's tag.
+
+```sh
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+```
 
 The skills under `.claude/skills/` are plain Markdown and usable by any agent:
 `effect-live-session` (an effect made live with the user) and `effects-unit` (one unit of

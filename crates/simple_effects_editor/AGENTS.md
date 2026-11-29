@@ -40,10 +40,12 @@ of the repository build once (`cargo build -p simple_effects_editor`) and call t
 define a function in the same command rather than an alias:
 `sfx() { target/debug/simple_effects_editor ctl "$@"; }`.
 
-Without the repository (`cargo install --locked simple_effects_editor` puts the editor on
-the `PATH`) start it in your project and define `sfx() { simple_effects_editor ctl "$@"; }`:
+Without the repository, install the editor, start it in your project and define
+`sfx() { simple_effects_editor ctl "$@"; }`.
+The crates are not on crates.io yet: take them from a release's tag.
 
 ```sh
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
 simple_effects_editor --scene pbr --control 127.0.0.1:0 &          # opens ./assets/effects
 simple_effects_editor --effects-dir fx --export-dir target/effects \
     --scene pbr --control 127.0.0.1:0 &                             # or the folders you name

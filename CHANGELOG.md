@@ -8,7 +8,11 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ## [Unreleased]
 
-The first release: everything below is new.
+## [0.1.0] - 2026-11-29
+
+The first release: everything below is new. It is a signed tag in the repository; the crates
+are not on crates.io yet, and the READMEs and the guide give the lines that depend on the
+tag.
 
 ### Documentation
 
@@ -19,9 +23,10 @@ The first release: everything below is new.
   version, read the lock file (`--locked`), install tools at exact versions and have time
   limits; zizmor and actionlint lint them in CI and in `just check` (`just lint-workflows`),
   and CodeQL scans the workflows and the Rust sources once the repository is public.
-  `release.yml` publishes a tagged version to crates.io through trusted publishing, with no
-  token stored (the job that holds the identity compiles nothing), and makes the GitHub
-  release from the changelog. Dependabot waits a week before it proposes a new version.
+  `release.yml` checks a tagged version, builds every crate from its package and makes the
+  GitHub release from the changelog; it publishes to crates.io only once the repository's
+  variable `PUBLISH_TO_CRATES_IO` is `true`, and then through trusted publishing, with no
+  token stored (the job that holds the identity compiles nothing). Dependabot waits a week before it proposes a new version.
   `just check` runs every clippy command of CI's lint job, and CI's test runs show every
   failure. `docs/RELEASING.md` is the release checklist; `SECURITY.md` says what protects
   the repository and what does not.
@@ -264,6 +269,8 @@ The first release: everything below is new.
 
 ### simple_effects_editor
 
+- **`ctl quit` always gets its answer** (SFX-037): the editor exits only when the reply is
+  written to its connection; before, the exit could win and `ctl quit` failed once in a while.
 - **The guide travels with the binary** (REL2, SFX-250): `simple_effects_editor ctl guide` prints the
   agents' guide (`AGENTS.md`) without an editor or the repository; a test keeps the guide and
   `ctl --help` naming the same commands (`control::cli::COMMANDS`); the repository's root has an `AGENTS.md` for agents

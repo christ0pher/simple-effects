@@ -1,8 +1,12 @@
 # A release (spec docs/spec.md SFX-258; the checklist is docs/RELEASING.md): a pushed tag
 # `vX.Y.Z` is checked (its commit is on main, it is the workspace's version, the changelog has
-# that version), the three crates are published to crates.io in the order they depend on each
-# other, and a GitHub release is made from the changelog's section.
+# that version), every crate is built from its package, and a GitHub release is made from
+# the changelog's section.
 #
+# The crates go to crates.io only when the repository says so: the job `publish` runs when
+# the repository variable PUBLISH_TO_CRATES_IO is `true`, and is skipped otherwise (the
+# variable is not set: the crates are not on crates.io yet). When it runs, it publishes the
+# three crates in the order they depend on each other.
 # No token is stored anywhere: crates.io's trusted publishing exchanges this workflow's
 # identity (the repository, this file's name, the environment `release`) for a token that
 # lives half an hour. Trusted publishing needs a crate that exists, so the first version of
@@ -77,9 +81,13 @@ jobs:
 
   # Nothing is compiled here: `cargo publish --no-verify` makes the packages again from the
   # same commit and uploads them.
+  # Only when the repository's variable says so. A variable that is not set reads as an
+  # empty string, so without it the job is skipped: nothing else in this workflow has the
+  # identity, the environment or a `cargo publish`.
   publish:
     name: publish to crates.io
     needs: package
+    if: vars.PUBLISH_TO_CRATES_IO == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     # The maintainer approves the run before this job starts; only tags `v*` may use the
@@ -128,9 +136,14 @@ jobs:
             cargo publish -p "$crate" --locked --no-verify
           done
 
+  # The release does not wait for a publication: GitHub skips a job that needs a skipped
+  # job unless its own condition lets it go on. So: the packages were built, and the
+  # publication succeeded or was not asked for. One that failed or was cancelled makes no
+  # release.
   github-release:
     name: the GitHub release
-    needs: publish
+    needs: [package, publish]
+    if: ${{ !cancelled() && needs.package.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:

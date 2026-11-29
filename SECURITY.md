@@ -25,7 +25,7 @@ Two kinds of protection, both held by tests in
 `crates/simple_effects/tests/it/packages.rs`. The workflows are what they are as soon as they
 are in the repository. The settings on GitHub are files under `.github/settings/` and
 `.github/rulesets/` that `scripts/github-settings.sh` sends; they are in force only once the
-maintainer has applied the script, which happens at the first release
+maintainer has applied the script, which needs a public repository
 ([docs/RELEASING.md](docs/RELEASING.md)): GitHub's free plan has most of them for a public
 repository only. Until then this section says what is set up, not what GitHub enforces.
 
@@ -50,8 +50,12 @@ repository only. Until then this section says what is set up, not what GitHub en
   the workflows and the Rust sources (once the repository is public).
 - Dependabot proposes weekly updates of the Cargo dependencies and the actions, each 7 days
   after its release at the earliest; security updates do not wait.
-- A release is published by `release.yml` through crates.io's trusted publishing: no API
-  token is stored in the repository or on GitHub.
+- A release is a signed tag. `release.yml` checks it (its commit is on `main`, it is the
+  workspace's version, the changelog has that version), builds every crate from its package
+  and makes the GitHub release. It publishes nothing to crates.io while the repository's
+  variable `PUBLISH_TO_CRATES_IO` is not `true`, and the variable is not set: the crates
+  are not on crates.io yet. Once it is, the publication goes through crates.io's trusted
+  publishing: no API token is stored in the repository or on GitHub.
 
 **The branches and tags, once the script is applied** (Rulesets)
 
@@ -95,11 +99,14 @@ repository only. Until then this section says what is set up, not what GitHub en
   bypasses.
 - **A release is the maintainer's word, not a rule's.** The admin role may put a tag `v*` on
   any commit, and the tag starts the `release.yml` of that commit. The workflow as it is
-  here refuses a tag whose commit is not on `main`, but a commit can carry another workflow
-  of that name. What then stands between the tag and crates.io is the environment: the
-  maintainer must approve the run, and may approve their own. So the last gate is the
-  maintainer looking at what they approve; crates.io ties its trust to the repository, the
-  workflow's file name and the environment, not to the workflow's content.
+  here refuses a tag whose commit is not on `main` and publishes only when the variable
+  says so, but a commit can carry another workflow of that name, without either. While no
+  trusted publisher is set up on crates.io, no workflow can publish there at all. Once one
+  is, what stands between such a tag and crates.io is the environment: the maintainer must
+  approve the run, and may approve their own. So the last gate is the maintainer looking at
+  what they approve; crates.io ties its trust to the repository, the workflow's file name
+  and the environment, not to the workflow's content. The variable itself can be set by
+  anyone with collaborator access to the repository.
 - **Nothing here holds against the maintainer's own account or token.** A personal
   repository's owner can edit or remove every ruleset and setting, create tags and approve
   deployments. The rules guard against mistakes, against a compromised workflow or
@@ -108,8 +115,9 @@ repository only. Until then this section says what is set up, not what GitHub en
 - **Signatures.** Release tags are signed by the maintainer, and GitHub shows whether it
   knows the key; no rule requires signed commits or tags, and the release workflow does not
   check a signature.
-- **The first version of each crate** is published by hand with an API token that lives a
-  day, because trusted publishing needs a crate that exists (docs/RELEASING.md).
+- **The first version of each crate** on crates.io will be published by hand with an API
+  token that lives a day, because trusted publishing needs a crate that exists
+  (docs/RELEASING.md).
 - **The GPU tests** do not run in CI (the runners have no GPU); the maintainer runs them
   before a release.
 - **What CI downloads that this repository does not pin**: the runner image itself, which

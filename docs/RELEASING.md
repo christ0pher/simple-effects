@@ -2,28 +2,137 @@
 
 The checklist a maintainer follows for a release of the three crates (`simple_effects`,
 `bevy_simple_effects`, `simple_effects_editor`; one version for all). The rules behind it are
-SFX-253 (the branches), SFX-254 (the settings on GitHub) and SFX-258 (the release workflow) in
-[spec.md](spec.md); what protects the repository and what does not is in
-[SECURITY.md](../SECURITY.md).
+SFX-199 (the version in the texts), SFX-253 (the branches), SFX-254 (the settings on GitHub)
+and SFX-258 (the release workflow) in [spec.md](spec.md); what protects the repository and
+what does not is in [SECURITY.md](../SECURITY.md).
 
-In short: the version and the changelog on `develop`, a pull request from `develop` into
-`main`, a signed tag `vX.Y.Z` on `main`, and
-[release.yml](../.github/workflows/release.yml) does the rest. The first time, in this order:
-the repository public, the settings applied, the crates published by hand, then the tag.
+A release is a signed tag `vX.Y.Z` on `main`. The tag starts
+[release.yml](../.github/workflows/release.yml), which checks it, builds every crate from its
+package and makes the GitHub release. The crates are not published to crates.io with it:
+people depend on the tag. Publishing to crates.io is a later step of its own, at the end of
+this file.
 
-## Once, before the first release
+## A release
 
-1. **`develop` is on GitHub.** The branch must be there before it can be the default branch
-   and before the first pull request into `main`:
+1. **On `develop`: the version.** In the top-level `Cargo.toml`, `version` under
+   `[workspace.package]` and the `version` of `simple_effects` and `bevy_simple_effects`
+   under `[workspace.dependencies]` (a test holds the three equal). Then the lock file, which
+   CI reads with `--locked`:
+
+   ```sh
+   cargo update --workspace
+   ```
+
+2. **On `develop`: the changelog and the texts.** In `CHANGELOG.md` the section
+   `## [Unreleased]` becomes `## [X.Y.Z] - YYYY-MM-DD`, and a new, empty `## [Unreleased]`
+   goes above it. The lines that say how to get the crates name the tag: in the top-level
+   README, the three crates' READMEs (with their compatibility tables), the guide's "Getting
+   started" and "Working with an agent", the editor's `AGENTS.md`, the root's `AGENTS.md`
+   and the skill `effect-live-session`. A test holds every one of them to the workspace's
+   version, so `just check` names the ones that were forgotten. The site's front page takes
+   its lines from the guide:
+
+   ```sh
+   just pages
+   ```
+
+3. **On `develop`: the checks.**
+
+   ```sh
+   just check
+   just test-gpu     # CI has no GPU
+   just package      # every crate built from its package (slow)
+   ```
+
+4. **`develop` into `main`.** Which way depends on whether the rulesets are applied (see
+   "Once the repository is public").
+
+   While they are not (the repository is private, or the script has not been applied),
+   `main` is moved forward by a push, without a merge commit:
+
+   ```sh
+   git switch main
+   git merge --ff-only develop
+   git push origin main
+   ```
+
+   Once they are, `main` takes no push: open a pull request from `develop` into `main`,
+   named after the version. Every check must pass: all 13 are required, and nobody bypasses
+   them on `main`. `main` takes merge commits only. Merge it.
+5. **The tag**, signed ("Signing a tag" below), on the commit `main` is at:
+
+   ```sh
+   git switch main
+   git pull --ff-only
+   git tag -s vX.Y.Z -m "simple-effects X.Y.Z"
+   git tag -v vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+
+   Once the rulesets are applied a tag `v*` cannot be moved or deleted. A mistake is mended
+   by the next version, not by a new tag of the same name.
+6. **The workflow** `release.yml` starts with the tag:
+   - *the tag is a release of main*: the tag's commit is on `main`, the tag is the
+     workspace's version, `CHANGELOG.md` has that version's section;
+   - *every crate builds from its package*: the build, in a job that has no identity and no
+     access to an environment;
+   - *publish to crates.io*: skipped. It runs only when the repository's variable
+     `PUBLISH_TO_CRATES_IO` is `true` ("Publishing to crates.io, later");
+   - *the GitHub release*: the release `vX.Y.Z` with the changelog's section as its notes.
+     It does not wait for a publication.
+
+   A run that failed half way can be run again.
+7. **Back to `develop`**, where `main` got a merge commit (the pull request's): `develop`
+   takes it, so nothing on `main` is missing there. After a fast-forward push the two
+   branches are the same commit already.
+
+   ```sh
+   git switch develop
+   git merge main
+   git push origin develop
+   ```
+
+## Signing a tag
+
+`git tag -s` signs with the key git is told about, an SSH key or a GPG key. Once, in this
+repository (or with `--global` for every repository):
+
+```sh
+# an SSH key (git 2.34 or later): the public key's file
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/KEY.pub
+
+# or a GPG key: its id
+git config --unset gpg.format
+git config user.signingkey KEYID
+```
+
+`git tag -v vX.Y.Z` verifies a tag. For a GPG key that needs nothing more. For an SSH key
+git must know whose keys to trust: a file with a line for each signer, the signer's address
+as in `user.email` followed by the public key, named in `gpg.ssh.allowedSignersFile`;
+without it git cannot verify an SSH signature and says so.
+
+```sh
+git config gpg.ssh.allowedSignersFile ~/.ssh/allowed_signers
+```
+
+GitHub shows the tag as verified when the public key is on the maintainer's account: a GPG
+key under Settings, "SSH and GPG keys"; an SSH key in the same place, added as a signing
+key (a key that is there for authentication can be added a second time for signing).
+Nothing in the repository or the workflow checks the signature (SECURITY.md).
+
+## Once the repository is public
+
+On GitHub's free plan the rulesets, secret scanning, private vulnerability reporting, the
+approval of forks' workflows, Pages and the environments exist only for a public repository.
+
+1. **`develop` is on GitHub**, so it can be the default branch:
 
    ```sh
    git push -u origin develop
    ```
 
-2. **The repository is public.** On GitHub's free plan the rulesets, secret scanning, private
-   vulnerability reporting, the approval of forks' workflows, Pages and the environments exist
-   only for a public repository.
-3. **The settings.** Everything GitHub lets a program set is in one script, with its payloads
+2. **The settings.** Everything GitHub lets a program set is in one script, with its payloads
    under `.github/settings/` and `.github/rulesets/`:
 
    ```sh
@@ -37,13 +146,14 @@ the repository public, the settings applied, the crates published by hand, then 
    there: every ruleset must read "as its file", and no active ruleset may be without a
    file. Run the script again whenever a payload changed, and after a job of a workflow was
    renamed (the rulesets name the jobs).
-4. **Pages.** The script switches Pages to "built by a workflow" and lets only `main` deploy.
+3. **Pages.** The script switches Pages to "built by a workflow" and lets only `main` deploy.
    The site appears with the next push to `main`, or run the workflow by hand: on GitHub,
    Actions, "Pages", "Run workflow", branch `main`.
-5. **What no script sets.** Two-factor authentication on the maintainer's GitHub account
-   (crates.io has no login of its own: it signs in through GitHub, so that account guards the
-   crates too); a signing key for tags, known to GitHub (Settings, "SSH and GPG keys"), so a
-   tag shows as verified.
+4. **What no script sets.** Two-factor authentication on the maintainer's GitHub account;
+   the signing key on that account ("Signing a tag").
+
+From then on `main` is changed by pull requests only (step 4 of a release), a tag `v*`
+stays where it is, and what the next section says holds.
 
 ## What the rules mean for the work
 
@@ -60,85 +170,19 @@ the repository public, the settings applied, the crates published by hand, then 
   cut before it (a `hotfix/…` from an older `main`) still reports the old names, and its
   pull request waits for the new ones for ever: bring the workflow's change into that branch.
 
-## Every release
+## Publishing to crates.io, later
 
-1. **On `develop`: the version.** In the top-level `Cargo.toml`, `version` under
-   `[workspace.package]` and the `version` of `simple_effects` and `bevy_simple_effects`
-   under `[workspace.dependencies]` (a test holds the three equal). Then the lock file, which
-   CI reads with `--locked`:
+Nothing reaches crates.io while the repository's variable `PUBLISH_TO_CRATES_IO` is not
+`true`, and it is not set. To publish from a version on: the repository is public and its
+settings are applied (the publication runs in the environment `release`, which the script
+makes); then, in this order, with that version's commit on `main` checked out and before
+its tag is pushed:
 
-   ```sh
-   cargo update --workspace
-   ```
-
-2. **On `develop`: the changelog and the texts.** In `CHANGELOG.md` the section
-   `## [Unreleased]` becomes `## [X.Y.Z]` with the date, and a new, empty `## [Unreleased]`
-   goes above it. The compatibility tables in the crates' READMEs and the install lines in
-   the guide's "Getting started" name the new version; the site's front page takes them from
-   the guide:
-
-   ```sh
-   just pages
-   ```
-
-3. **On `develop`: the checks.**
-
-   ```sh
-   just check
-   just test-gpu     # CI has no GPU
-   just package      # every crate built from its package, as crates.io gets it (slow)
-   ```
-
-4. **The pull request** from `develop` into `main`, named after the version. Every check
-   must pass: all 13 are required, and nobody bypasses them on `main`. `main` takes merge
-   commits only. Merge it.
-5. **Only for a crate's first version:** do "The first publication of a crate" below now,
-   before the tag. Trusted publishing needs a crate that exists, so a tag pushed first would
-   start a release whose publication fails.
-6. **The tag**, signed, on the merge commit:
-
-   ```sh
-   git switch main
-   git pull --ff-only
-   git tag -s vX.Y.Z -m "simple-effects X.Y.Z"
-   git push origin vX.Y.Z
-   ```
-
-   A tag `v*` cannot be moved or deleted afterwards. A mistake is mended by the next
-   version, not by a new tag of the same name.
-7. **The workflow** `release.yml` starts with the tag:
-   - *the tag is a release of main*: the tag's commit is on `main`, the tag is the
-     workspace's version, `CHANGELOG.md` has that version's section;
-   - *every crate builds from its package*: the build, in a job that has no identity and no
-     access to the environment;
-   - *publish to crates.io*: waits for the maintainer's approval (on GitHub: Actions, the
-     run, "Review deployments", the environment `release`), then publishes the crates whose
-     version is not on crates.io yet, in the order `simple_effects`, `bevy_simple_effects`,
-     `simple_effects_editor`. It holds no stored token: crates.io's trusted publishing gives
-     it one for half an hour. Look at what you approve: the approval is the last gate
-     (SECURITY.md);
-   - *the GitHub release*: the release `vX.Y.Z` with the changelog's section as its notes.
-
-   A run that failed half way can be run again: what is published is left alone.
-8. **Back to `develop`.** `main` is now one merge commit ahead; `develop` takes it (a
-   fast-forward while nothing new is on `develop`), so nothing on `main` is missing there:
-
-   ```sh
-   git switch develop
-   git merge main
-   git push origin develop
-   ```
-
-## The first publication of a crate
-
-Trusted publishing works only for a crate that is on crates.io already: its first version is
-published with an API token. So for the first release, after step 4 above and with the merge
-commit of `main` checked out:
-
-1. A token from crates.io (Account Settings, "API Tokens": the scope `publish-new` alone, an
-   expiry of a day), given to cargo with `cargo login`.
-2. The three crates, in this order; each must be in the index before the next one, and cargo
-   waits for that:
+1. **Each crate's first version, by hand.** Trusted publishing works only for a crate that
+   is on crates.io already. A token from crates.io (Account Settings, "API Tokens": the
+   scope `publish-new` alone, an expiry of a day), given to cargo with `cargo login`; then
+   the three crates in this order, each in the index before the next one (cargo waits for
+   that):
 
    ```sh
    cargo publish -p simple_effects --locked
@@ -146,32 +190,50 @@ commit of `main` checked out:
    cargo publish -p simple_effects_editor --locked
    ```
 
-3. On crates.io, for each of the three crates: Settings, "Trusted Publishing", "Add", GitHub,
-   with the repository owner `christ0pher`, the repository `simple-effects`, the workflow
-   `release.yml` and the environment `release`.
-4. Then, in the same place and for each crate, "Require trusted publishing for all new
-   versions": from then on crates.io rejects a version published with an API token. Only
-   after step 3: with the setting on and no publisher configured, the crate takes no new
-   version at all.
-5. The token revoked on crates.io, and `cargo logout`.
-6. The tag, as in step 6 above. The workflow finds the three versions on crates.io, publishes
-   nothing and makes the GitHub release. From the next version on it publishes.
+2. **The trusted publishers.** On crates.io, for each of the three crates: Settings,
+   "Trusted Publishing", "Add", GitHub, with the repository owner `christ0pher`, the
+   repository `simple-effects`, the workflow `release.yml` and the environment `release`.
+3. **Nothing but trusted publishing.** In the same place and for each crate, "Require
+   trusted publishing for all new versions": from then on crates.io rejects a version
+   published with an API token. Only after step 2: with the setting on and no publisher
+   configured, the crate takes no new version at all.
+4. The token revoked on crates.io, and `cargo logout`.
+5. **The variable**, which switches the workflow's publication on:
+
+   ```sh
+   gh variable set PUBLISH_TO_CRATES_IO --body true --repo christ0pher/simple-effects
+   ```
+
+   From then on a tag's publication waits for the maintainer's approval (on GitHub:
+   Actions, the run, "Review deployments", the environment `release`). Look at what you
+   approve: the approval is the last gate (SECURITY.md).
+6. **The texts.** The lines that say how to get the crates become the registry's (a crate
+   by its version, the editor by its name alone), and with them the rule that holds them
+   (SFX-199) and its test.
+7. The tag, as in step 5 of a release. The workflow finds the three versions on crates.io,
+   publishes nothing and makes the GitHub release. From the next version on it publishes,
+   in the order `simple_effects`, `bevy_simple_effects`, `simple_effects_editor`, with a
+   token crates.io gives it for half an hour; no token is stored.
 
 ## Afterwards
 
-- crates.io shows the version of each crate, and docs.rs has built its documentation.
-- The GitHub release is there, with the changelog's section.
-- The Pages workflow ran for the push to `main`, and the site shows the new version's install
-  lines.
-- `scripts/github-settings.sh christ0pher/simple-effects` prints the settings as they are;
-  every ruleset reads "as its file".
-- The crates' READMEs and the guide no longer say that the crates are not on crates.io.
+- The GitHub release is there, with the changelog's section, and the tag shows as verified.
+- A project that depends on the tag builds: the dependency line of the adapter's README in
+  a fresh project, and the editor's `cargo install` line.
+- Once Pages is on: the Pages workflow ran for the push to `main`, and the site shows the
+  new version's lines.
+- Once the settings are applied: `scripts/github-settings.sh christ0pher/simple-effects`
+  prints the settings as they are; every ruleset reads "as its file".
+- Once the crates are published: crates.io shows the version of each crate, and docs.rs has
+  built its documentation.
 
 ## A fix for a released version
 
 A branch `hotfix/NAME` from `main` with the fix, the new version and its changelog section;
-a pull request into `main` (besides `develop`, `main` takes only branches named `release/…`
-and `hotfix/…`); then the tag as above, and step 8, so the fix is on `develop` too.
+into `main` as `develop` goes (a pull request once the rulesets are applied: besides
+`develop`, `main` takes only branches named `release/…` and `hotfix/…`); then the tag, and
+step 7, so the fix is on `develop` too.
 
-A version that must not be used any more is yanked (`cargo yank`), not deleted: crates.io
-never gives a version's number to other contents.
+A version that must not be used any more stays a tag; once it is on crates.io it is yanked
+there (`cargo yank`), not deleted: crates.io never gives a version's number to other
+contents.

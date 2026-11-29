@@ -89,7 +89,11 @@ fn save_writes_the_shown_effect_to_its_file_with_a_backup_for_a_shipped_preset()
     assert_eq!((backup, create), (&None, &false));
     update(&mut s, A::Saved(Ok(file("thruster_flame"))));
     assert!(!s.dirty);
-    assert_eq!(s.message, "saved /fx/thruster_flame.effect.ron");
+    // The path as the platform writes it (`\` after the directory on Windows).
+    assert_eq!(
+        s.message,
+        format!("saved {}", file("thruster_flame").display())
+    );
     // The save read back by the directory changes nothing.
     let back = Box::new(s.working.clone());
     let out = update(
@@ -242,7 +246,7 @@ fn an_outside_edit_shows_live_or_waits_while_there_are_unsaved_edits() {
         s.refused
             .as_deref()
             .unwrap()
-            .starts_with("/fx/thruster_flame.effect.ron:"),
+            .starts_with(&format!("{}:", file("thruster_flame").display())),
         "{:?}",
         s.refused
     );
@@ -273,7 +277,10 @@ fn an_outside_edit_shows_live_or_waits_while_there_are_unsaved_edits() {
             def: same,
         },
     );
-    assert_eq!(s.message, "/fx/thruster_flame.effect.ron reads again");
+    assert_eq!(
+        s.message,
+        format!("{} reads again", file("thruster_flame").display())
+    );
     assert_eq!(out, vec![Effect::Print(s.message.clone())]);
     assert!(s.failed_file.is_none());
 }
