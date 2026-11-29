@@ -3678,8 +3678,10 @@ Publishing itself is the user's step.
 ### SFX-200 CI without the repository's tooling
 
 - **Oracle:** derived
-- **Rule:** `.github/workflows/ci.yml` runs on every push to `develop` or `main` and on every
-  pull request into one of them (amended with REL5: it ran on pushes to `main` and on every
+- **Rule:** `.github/workflows/ci.yml` runs on every push to `develop` or `main`, on every
+  pull request into one of them and by hand (`workflow_dispatch`; amended 2026-11-29: the
+  first push to the newly created repository started no run, and nothing could start one)
+  (amended with REL5: it ran on pushes to `main` and on every
   pull request; the two branches are SFX-253's, and so is the workflow's last job,
   `release-only`, which lets only releases into `main`),
   with plain cargo (no devenv, no just; the toolchain `rust-toolchain.toml` pins): a lint job
@@ -5537,7 +5539,7 @@ the forms and `CODEOWNERS` is seen on GitHub, not here.
   receives `develop` at a release, the tags `v*` point at it, and the site is built from it
   (SFX-203).
   **Workflows.** `ci.yml`'s `push` and `pull_request` triggers each name exactly the branches
-  `develop` and `main` (SFX-200). `pages.yml` is triggered by a push to `main` and by hand
+  `develop` and `main`, and it can be started by hand (SFX-200). `pages.yml` is triggered by a push to `main` and by hand
   (`workflow_dispatch`), by nothing else, and names no other branch. `bevy-main.yml` has no
   `push` or `pull_request` trigger (its schedule runs on the default branch).
   `.github/dependabot.yml` gives every `package-ecosystem` entry `target-branch: develop`, so
@@ -5776,7 +5778,7 @@ payload is seen only once it is applied.
 
 - **Oracle:** derived
 - **Rule:** `.github/workflows/codeql.yml` runs for pushes and pull requests to `develop`
-  and `main` and on a weekly schedule. Its one job, `analyze`, has a matrix over the
+  and `main`, on a weekly schedule and by hand (`workflow_dispatch`). Its one job, `analyze`, has a matrix over the
   languages `actions` and `rust` and is named `analyze (${{ matrix.language }})`; it checks
   the repository out, starts `github/codeql-action/init` with that language and `build-mode:
   none` (Rust is analysed without a build) and ends with `github/codeql-action/analyze`

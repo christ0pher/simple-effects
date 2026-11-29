@@ -3323,6 +3323,8 @@ fn ci_runs_for_develop_and_main_the_pages_for_main_and_dependabot_targets_develo
         [
             ("push".to_string(), both.clone()),
             ("pull_request".to_string(), both),
+            // By hand too (amended 2026-11-29 with SFX-200).
+            ("workflow_dispatch".to_string(), Vec::new()),
         ]
     );
     // The site is built from what is released, and by hand.
@@ -4335,10 +4337,11 @@ fn codeql_analyses_the_workflows_and_the_rust_sources() {
     let text = read(&root().join(".github/workflows/codeql.yml"));
     let both = vec!["branches: [develop, main]".to_string()];
     let on = triggers(&text);
-    assert_eq!(on.len(), 3);
+    assert_eq!(on.len(), 4);
     assert_eq!(on[0], ("push".to_string(), both.clone()));
     assert_eq!(on[1], ("pull_request".to_string(), both));
     assert_eq!(on[2].0, "schedule");
+    assert_eq!(on[3], ("workflow_dispatch".to_string(), Vec::new()));
     // Weekly: a minute, an hour and a day of the week, every month.
     let cron = between(&on[2].1[0], "- cron: \"", "\"");
     let fields: Vec<&str> = cron.split(' ').collect();
