@@ -5841,6 +5841,21 @@ payload is seen only once it is applied.
   evaluated before its matrix, and a job skipped by it reports the name as written, not
   `analyze (actions)` and `analyze (rust)`, which the rulesets require (SFX-254). Its
   permissions are those of SFX-201.
+  **The tests are not analysed** (amended 2026-11-30: the first runs raised alerts in the
+  tests, all false positives). The `init` step names a configuration file, `config-file:
+  ./.github/codeql/codeql-config.yml`, and has no other input than `languages`, `build-mode`
+  and that one. The file's only setting is `paths-ignore`, and its entries are exactly the
+  crates' test directories: `crates/NAME/tests` for every crate that has one, by name, each
+  the directory's path without a wildcard. The tests are not shipped (no file of a crate's
+  `tests/` is part of a library or of the editor's binary), and every test that reads a JSON
+  line of the editor's control connection would raise `rust/unsafe-deserialization` on its
+  pull request. Nothing under a crate's `src/` is ignored, so the unit tests inside the
+  sources stay analysed. No query is switched off: the file has no `query-filters`, no
+  `disable-default-queries`, no `queries` and no `packs`, and the step has no `queries`,
+  `packs` or `config` input. The file's comment gives the reason and where GitHub documents
+  that `paths-ignore` applies to Rust analysed without a build. The file reaches both
+  languages; the `actions` analysis reads the same files as before, because the ignored
+  directories hold none of the files it reads (`action.yml`, `action.yaml`, `actions.lock`).
 - **Tests:** crates/simple_effects/tests/it/packages.rs
 
 ### SFX-258 The release workflow publishes without a stored token

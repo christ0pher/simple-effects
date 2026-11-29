@@ -4385,6 +4385,8 @@ fn codeql_analyses_the_workflows_and_the_rust_sources() {
             "        if: ${{ !github.event.repository.private }}\n",
             "          languages: ${{ matrix.language }}\n",
             "          build-mode: none\n",
+            // Amended 2026-11-30: the configuration file that leaves the tests out.
+            "          config-file: ./.github/codeql/codeql-config.yml\n",
             "uses: github/codeql-action/analyze@",
             "        if: ${{ !github.event.repository.private }}\n",
             "          category: /language:${{ matrix.language }}\n",
@@ -4403,6 +4405,159 @@ fn codeql_analyses_the_workflows_and_the_rust_sources() {
     assert_eq!(pins.len(), 2);
     assert_eq!(pins[0], pins[1]);
     assert!(run_scripts(job).is_empty(), "no script, no build");
+}
+
+/// The inputs of the step of `job` that uses `action`: each `key: value` under its `with:`.
+fn step_inputs<'a>(job: &'a str, action: &str) -> Vec<(&'a str, &'a str)> {
+    let step = format!("      - uses: {action}@");
+    job.lines()
+        .skip_while(|l| !l.starts_with(step.as_str()))
+        .skip(1)
+        .take_while(|l| !l.starts_with("      - "))
+        .skip_while(|l| *l != "        with:")
+        .skip(1)
+        .take_while(|l| l.starts_with("          "))
+        .map(|l| {
+            l.trim()
+                .split_once(": ")
+                .unwrap_or_else(|| panic!("not an input: {l}"))
+        })
+        .collect()
+}
+
+/// The crates' test directories from the repository's root (`crates/NAME/tests`), by name.
+fn test_directories() -> Vec<String> {
+    let mut found: Vec<String> = std::fs::read_dir(root().join("crates"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.join("tests").is_dir())
+        .map(|p| format!("crates/{}/tests", p.file_name().unwrap().to_string_lossy()))
+        .collect();
+    found.sort();
+    found
+}
+
+// spec: SFX-257
+#[test]
+fn codeql_leaves_the_crates_tests_out_and_switches_no_query_off() {
+    let workflow = read(&root().join(".github/workflows/codeql.yml"));
+    let all = jobs(&workflow);
+    let job = &all[0].1;
+    // The step names the file. It has no input that adds, picks or drops queries (`queries`,
+    // `packs`, `config`), and neither has the analysing step.
+    let inputs = step_inputs(job, "github/codeql-action/init");
+    assert_eq!(
+        inputs,
+        [
+            ("languages", "${{ matrix.language }}"),
+            ("build-mode", "none"),
+            ("config-file", "./.github/codeql/codeql-config.yml"),
+        ]
+    );
+    assert_eq!(
+        step_inputs(job, "github/codeql-action/analyze"),
+        [("category", "/language:${{ matrix.language }}")]
+    );
+    let named = inputs[2].1.strip_prefix("./").expect("from the workspace");
+    let file = root().join(named);
+    assert!(file.is_file(), "{named} exists");
+    let text = read(&file);
+    let settings: Vec<&str> = text
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#') && !l.trim().is_empty())
+        .collect();
+
+    // No query is switched off, none replaces the default ones, and no `paths` narrows the
+    // analysis to a part of the sources.
+    let keys: Vec<&str> = settings
+        .iter()
+        .filter_map(|l| l.trim_start().trim_start_matches("- ").split_once(':'))
+        .map(|(key, _)| key.trim())
+        .collect();
+    for key in [
+        "query-filters",
+        "exclude",
+        "include",
+        "disable-default-queries",
+        "queries",
+        "packs",
+        "paths",
+    ] {
+        assert!(!keys.contains(&key), "{named} sets `{key}`");
+    }
+
+    // Its one setting: the directories that are not analysed, which are exactly the crates'
+    // test directories.
+    let (key, entries) = settings.split_first().expect("a setting");
+    assert_eq!(*key, "paths-ignore:", "{named}'s one setting");
+    let ignored: Vec<&str> = entries
+        .iter()
+        .map(|l| {
+            l.strip_prefix("  - ")
+                .unwrap_or_else(|| panic!("{named}: not an entry of paths-ignore: {l}"))
+        })
+        .collect();
+    let tests = test_directories();
+    assert_eq!(tests.len(), CRATES.len(), "every crate has its tests");
+    assert_eq!(ignored, tests, "exactly the crates' test directories");
+    for dir in &ignored {
+        // A directory's own path: no wildcard, no quotes, and no `src` in it.
+        assert!(
+            dir.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '/'),
+            "{dir}"
+        );
+        assert!(!dir.split('/').any(|part| part == "src"), "{dir}");
+        // It holds Rust tests, and none of the files the `actions` analysis reads outside
+        // `.github/` (so that analysis is unchanged).
+        let mut rust = Vec::new();
+        files_under(&root().join(dir), &[".rs"], &mut rust);
+        assert!(!rust.is_empty(), "{dir} holds tests");
+        let mut read_by_actions = Vec::new();
+        files_under(
+            &root().join(dir),
+            &["action.yml", "action.yaml", "actions.lock"],
+            &mut read_by_actions,
+        );
+        assert!(read_by_actions.is_empty(), "{read_by_actions:?}");
+    }
+    // Nothing under a crate's `src/` is ignored: every source file stays analysed.
+    for name in CRATES {
+        let mut sources = Vec::new();
+        files_under(
+            &root().join("crates").join(name).join("src"),
+            &[".rs"],
+            &mut sources,
+        );
+        assert!(!sources.is_empty(), "{name}");
+        for source in sources {
+            let path = source.strip_prefix(root()).unwrap();
+            assert!(
+                !ignored.iter().any(|dir| path.starts_with(Path::new(dir))),
+                "{} is not analysed",
+                path.display()
+            );
+        }
+    }
+
+    // The reason and the documentation it stands on are written in the file.
+    let comment: String = text
+        .lines()
+        .filter_map(|l| l.strip_prefix('#'))
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join(" ");
+    for part in [
+        "(spec docs/spec.md SFX-257)",
+        "The crates' tests are not analysed. They are not shipped:",
+        "`rust/unsafe-deserialization`",
+        "Rust is analysed without a build (`build-mode: none`)",
+        "\"Specifying directories to scan\"",
+        "Nothing under a crate's `src/` is ignored",
+        "No query is switched off",
+    ] {
+        assert!(comment.contains(part), "{named}'s comment: {part}");
+    }
 }
 
 /// The crates in the order of their dependencies on each other: a crate after every crate
