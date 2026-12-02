@@ -153,7 +153,7 @@ EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (20
 | 19 | EP19 Elements | `fire_impact` and `fire_line` (a burning strip along `+Z`, a `length` control), `frost_impact` and `ice_shatter` (a frozen body bursting into shards), `shock_impact` (a star of short SE20 arcs, sparks; chains use `lightning_arc`), `toxic_cloud` (a lingering, lit, sorted cloud over a radius), `void_singularity` (a dark core, everything drawn inward, a distortion lens, a collapse and a pop), `steam_screen` (a dense cloud that hides what is behind it), `emp_dome` (a crackling hemisphere and a ground ring) | — | done 2026-12-02 on Windows (SFX-262; `just check` 1055/1055, `just test-gpu` 537/537; reviewed) |
 | 20 | EP20 Arena | `area_telegraph` (a ground ring at a radius filling from the centre as the intensity goes 0 → 1, its rim pulsing faster near the end), `jump_pad` (rings and motes rising up a column) and `launch_burst`, `teleporter_pad`, `item_pedestal` (a beam, a spiral of motes, a slow ring; the colour a rarity), `kill_zone_wall` (a cylinder of rising motes and streaks with a shimmer, `radius` and `height` controls) | — (a dashed telegraph ring needs SE23) | done 2026-12-02 on Windows (SFX-263; `just check` 1073/1073, `just test-gpu` 555/555; reviewed) |
 
-**Arena packs EP18..EP20 (planned 2026-12-02).** The user's request: the effects a deathmatch
+**Arena packs EP12, EP18..EP20 (planned and built 2026-12-02, with SE23, SE24, SE29 and SE30).** The user's request: the effects a deathmatch
 arena shooter whose guns fire small discs needs, the discs augmented with elements and
 behaviours (a game of the user's for later). The library ships generic presets only; the game
 keeps the rules (cards, element reactions, which effect plays when, who owns a disc).
@@ -184,8 +184,11 @@ keeps the rules (cards, element reactions, which effect plays when, who owns a d
   streaks, `orbit_discs`' `count` a whole slider), orbiting discs need SE24 (done 2026-12-02: EP18's
   `orbit_discs`), a dashed telegraph ring SE23 (done 2026-12-02: `area_telegraph`'s `dashes`).
 - Each pack is a unit (`effects-unit`, made live with `effect-live-session`) with its spec rule
-  (next free after SFX-260, EP12's), screenshots and gallery images; the pack queue stays paused
-  behind REL2..REL7 unless the user says otherwise.
+  (SFX-260..SFX-263), screenshots and gallery images. Built at the user's word (2026-12-02:
+  "build out everything … building locally in a branch is fine") on the local branch
+  `arena-packs`, begun on a base from before the release and moved onto `develop` after
+  0.1.0, not pushed until the user has reviewed it; the per-instance variance (SE30) was the
+  user's request on the way.
 
 **EP1 Combat (done 2026-11-25).** Two files in `assets/effects/`, each with its texts, provenance,
 named controls and a gallery image; made offscreen in the editor over its control server and
