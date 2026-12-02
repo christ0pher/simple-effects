@@ -1648,3 +1648,68 @@ fn the_guide_and_the_repository_serve_an_installed_editor_and_other_agents() {
     assert!(text.contains("crates/simple_effects_editor/AGENTS.md"));
     assert!(text.contains("ctl guide"));
 }
+
+// spec: SFX-267
+#[test]
+fn the_shape_look_and_its_dashes_are_set_over_ctl_all_or_none_and_undone() {
+    let mut s = state();
+    let def = s.working.clone();
+    let glow = def.emitters.iter().position(|e| e.name == "glow").unwrap();
+    // `ctl set glow.look=shape glow.look.dashes=12 glow.look.duty=0.6`.
+    assert_eq!(
+        cli::request(&args(
+            "set glow.look=shape glow.look.dashes=12 glow.look.duty=0.6"
+        ))
+        .unwrap(),
+        json!({"cmd": "set", "values": [
+            ["glow.look", "shape"], ["glow.look.dashes", 12.0], ["glow.look.duty", 0.6]
+        ]})
+    );
+    let before = snapshot(&s);
+    let Plan::Apply { actions, after } = plan(
+        &s,
+        &Stats::default(),
+        Request::Set {
+            values: vec![
+                ("glow.look".into(), json!("shape")),
+                ("glow.look.dashes".into(), json!(12)),
+                ("glow.look.duty".into(), json!(0.6)),
+            ],
+        },
+    ) else {
+        panic!()
+    };
+    assert_eq!(
+        actions[0],
+        A::SetParam {
+            path: "glow.look".into(),
+            value: 12.0
+        }
+    );
+    for a in actions {
+        update(&mut s, a);
+    }
+    let a = &s.working.emitters[glow].appearance;
+    assert_eq!(a.look, "shape");
+    assert_eq!(a.params.get("dashes"), Some(&12.0));
+    assert_eq!(a.params.get("duty"), Some(&0.6));
+    assert_eq!(reply_after(&before, &s, &after, None)["ok"], true);
+    // Listed with the defaults of the numbers left unset.
+    let listed = snapshot(&s);
+    assert_eq!(listed["glow.look.kind"], 0.0);
+    assert_eq!(listed["glow.look.dashes"], 12.0);
+    assert_eq!(listed["glow.look.outline"], 0.0);
+    // All or none: a number the shape does not have takes the valid one before it along.
+    let held = s.working.clone();
+    let bad = vec![
+        ("glow.look.kind".into(), json!(2)),
+        ("glow.look.radius".into(), json!(1)),
+    ];
+    assert!(plan_set(&s, &bad).is_err());
+    assert_eq!(s.working, held);
+    // Each set an undo step, back to the flame.
+    for _ in 0..3 {
+        update(&mut s, A::Undo);
+    }
+    assert_eq!(s.working, def);
+}

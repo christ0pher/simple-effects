@@ -13,6 +13,11 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 - **An orbit field** (SE24, SFX-264..SFX-266): it holds particles circling an axis at a
   radius and speed, drawn onto the circle with a time constant and optionally into a height
   band, exact at any step rate, on the CPU and the GPU.
+- **Shape looks** (SE23, SFX-267..SFX-269): the look `shape` draws marks from signed
+  distances with no texture: a ring (solid, dashed or dotted, turned by its `shape` channel),
+  a heart, a plus, a cross, an arrow, a chevron, an exclamation mark and a warning triangle,
+  with a size, a line width, a soft edge never sharper than a pixel, a glow and an outline;
+  `look::shape_distance` and `look::shape_coverage`, the same in the adapter's shader.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 

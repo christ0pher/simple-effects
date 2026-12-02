@@ -15,9 +15,10 @@ import bevy_simple_effects::looks::spikes::spikes;
 import bevy_simple_effects::looks::wisp::wisp;
 import bevy_simple_effects::looks::sprite::sprite;
 import bevy_simple_effects::looks::six_way::six_way;
+import bevy_simple_effects::looks::shape::shape;
 
 struct LookParams {
-    // The look: 1 streak, 2 star, 3 beam, 4 flame, 5 twinkle, 6 glow, 7 spikes, 8 wisp, 9 sprite, 10 six_way (simple_effects::look::LOOKS' order).
+    // The look: 1 streak, 2 star, 3 beam, 4 flame, 5 twinkle, 6 glow, 7 spikes, 8 wisp, 9 sprite, 10 six_way, 12 shape (simple_effects::look::LOOKS' order; 11 distortion has its own material).
     look: u32,
     // The custom channel the look reads (its index in the emitter's channels); none: 0xffffffff.
     channel: u32,
@@ -79,8 +80,12 @@ fn look_color(in: ParticleVertexOutput) -> vec4<f32> {
         case 9u: {
             return sprite(in, look.a, look.b);
         }
-        // The look ids are 1..=10 (the soft glow is the particle material alone); WGSL wants a
-        // default, the last look's.
+        // SFX-269: the shape look (11, distortion, has its own material).
+        case 12u: {
+            return shape(in, look.a, look.b, ch);
+        }
+        // The look ids are 1..=10 and 12 (the soft glow is the particle material alone); WGSL
+        // wants a default, six_way's.
         case 10u, default: {
             return six_way(in, look.a, look.b);
         }

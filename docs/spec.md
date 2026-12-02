@@ -6585,3 +6585,106 @@ there, so it is exact at any step rate.
   direction). A NaN band end is the CPU's case only (the shader's `min`/`max` of a NaN is the
   device's; `param::validate` refuses one).
 - **Tests:** crates/simple_effects/tests/it/orbit.rs, crates/bevy_simple_effects/tests/it/gpu_sim.rs
+
+## Shape looks (SE23)
+
+SE23 (2026-12-02, research round 2; the arena packs' gap "a dashed telegraph ring needs SE23")
+adds marks drawn from signed distances on the particle's quad, with no texture: a ring (solid,
+dashed or dotted, turning), a heart, a plus, a cross, an arrow, a chevron, an exclamation mark
+and a warning triangle; status icons, UI rings, ground telegraphs, cozy effects. They are one
+look, `shape`, with a `kind` number, not eight looks: the marks share every other number (size,
+line width, softness, glow, outline) and the same arithmetic after the distance, the
+catalogue's eight numbers hold them all, a choice of mark is a number a control can set, and
+one shader branch (one material pipeline, as every built-in look) draws them. A look per mark
+would repeat eight near-identical entries in the parameter list, the explanations and the
+shaders. What the shader draws is a core function a test pins (CLAUDE.md rule 4):
+`look::shape_distance` and `look::shape_coverage`; the GPU's pixels are compared with them.
+
+### SFX-267 The `shape` look, its numbers and its channel
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** `look::LOOKS` continues after `distortion` with `shape` (id 12, no alias; `NAMES`
+  alike, so the earlier looks keep their ids), whose eight numbers are, in this order: `kind`
+  0 (which mark, rounded, ties to even as WGSL's `round`, and clamped to 0..7, NaN 0: 0 ring,
+  1 heart, 2 plus, 3 cross, 4 arrow, 5 chevron, 6 exclamation, 7 warning; `look::SHAPE_KINDS`
+  names them in this order), `size` 0.8 (how far the mark reaches from the quad's centre, a
+  share of its half side; a ring's radius at the middle of its line), `width` 0.15 (the line's
+  width, a share of the half side), `dashes` 0 (a ring's dashes; below 1 a solid ring), `duty`
+  0.5 (a dash's share of its period: 0 dots, 1 solid), `soft` 0.02 (the edge's softness, a
+  share of the half side), `glow` 0 (a halo's strength outside the mark, 0..1) and `outline` 0
+  (0 filled; above 0 only a line of that width along the mark's edge). Each has a title, a
+  description, a unit and a typical range that holds its default. It reads the custom channel
+  `shape`: its `x` is a turn of the mark in its quad, in turns (1 a full turn,
+  counter-clockwise in the quad's frame: x to its right, y up), added to the particle's
+  rotation; an emitter without the channel turns it by nothing. A curve over the effect's age
+  (`NodeAge`) with the `Extrapolate` loop after its last key turns a mark steadily across all
+  of an emitter's particles (a particle's `spin` would turn each from its own birth). Through
+  the catalogue it is in the parameter list (`<emitter>.look` = `shape`,
+  `<emitter>.look.kind` …) with its explanations, RON, the Rust snippet, the editor's windows
+  and `ctl set` with no code of its own; a file with an unknown number for it is refused
+  (SFX-076). The adapter registers it as every built-in look (one `LookMaterial`, shader id
+  12). It is drawing only: a particle's simulation (on the CPU or the GPU) is as with any other
+  look. NaN numbers are the CPU's case only (here and in SFX-268, SFX-269): the shader's
+  `round`, `max`, `clamp` and comparisons of a NaN are the device's, and `param::validate`
+  refuses a number that is not finite.
+- **Tests:** crates/simple_effects/tests/it/shape_look.rs, crates/simple_effects/tests/it/distortion.rs, crates/simple_effects_editor/tests/it/control.rs, crates/bevy_simple_effects/tests/it/gpu_presets.rs, crates/bevy_simple_effects/tests/it/arena_pack.rs
+
+### SFX-268 The marks' signed distances
+
+- **Source:** none (textbook distances: circle, segment, box, triangle; no code copied)
+- **Oracle:** derived, property
+- **Rule:** `look::shape_distance(p, v)` is the signed distance (negative inside) from the
+  point `p` of the quad (in its half sides, `[−1, 1]²`, already turned by the channel's turn)
+  to the mark of the numbers `v` (SFX-267's order), in the same units. With `S = max(size, 0)`,
+  `W = max(width, 0)`, `h = W/2`, `seg(p, a, b)` the distance to the segment from `a` to `b`,
+  `box(p, b)` the signed distance to the axis-aligned box of half extents `b` round the
+  origin, `tri(p, a, b, c)` the distance to the nearest of a triangle's three edges, negative
+  inside it (on the same side of all three; a triangle of no area has no inside, so a `size`
+  of 0 leaves no arrow head or warning triangle), and `r45(p) = ((x + y)/√2, (y − x)/√2)`:
+  **ring** (0): `|‖p‖ − S| − h`; dashed when `n = round(dashes)` (ties to even) is at least 1
+  and `duty < 1` (a NaN `dashes` or `duty`: solid): the period `P = 2π/n`, the dashes centred
+  at angles `k·P` from the quad's x axis, `φ = θ − P·round(θ/P)` with `θ = atan2(y, x)`, the
+  dash's half angle `α = max(duty, 0)·P/2`, and with `ρ = ‖p‖`: where `|φ| ≤ α` the ring's
+  distance, else `‖(ρ cos φ, ρ |sin φ|) − S·(cos α, sin α)‖ − h` (round ends; `duty` 0 leaves
+  dots of diameter `W`). **heart** (1): with `a = S / (½ + 1/(2√2))` and `y₀ = −a·(½ +
+  1/(2√2) − 1/√2)/2`, the union (`min`) of the square of side `a` turned by 45° round `(0,
+  y₀)` (`box(r45(p − (0, y₀)), (a/2, a/2))`) and the circles of radius `a/2` round `(±a/(2√2),
+  y₀ + a/(2√2))`: its point down, `S` to either side, as high above the centre as below.
+  **plus** (2): `min(box(p, (S, h)), box(p, (h, S)))`. **cross** (3): the plus at `r45(p)`.
+  **arrow** (4, pointing up the quad): `min(box(p − (0, −0.4S), (h, 0.6S)), tri(p, (0, S),
+  (−0.6S, 0.1S), (0.6S, 0.1S)))`. **chevron** (5, pointing up): `min(seg(p, (−S, −S/2), (0,
+  S/2)), seg(p, (0, S/2), (S, −S/2))) − h`. **exclamation** (6): `min(seg(p, (0, −0.3S), (0,
+  S − h)) − h, ‖p − (0, −S + 0.6W)‖ − 0.6W)`. **warning** (7): the triangle `(0, S), (−S,
+  −0.75S), (S, −0.75S)` with an exclamation cut out of it: `max(tri, −min(seg(p, (0, −0.1S),
+  (0, 0.4S)) − 0.4W, ‖p − (0, −0.4S)‖ − 0.5W))`. With `outline > 0` the distance is then
+  `|d| − outline/2` (a line along the edge). Each grows by at most the distance between two
+  points (1-Lipschitz, a distance bound), is exact outside a mark built as a union of exact
+  distances, and its sign tells inside from outside as the mark's description does (e.g. the
+  plus's inside is `|x| ≤ S, |y| ≤ h` or the transpose); `size` scales the marks whose line
+  is not `width`. A dashed ring repeats every dash: turning `p` by `P` changes nothing, by
+  `P/2` swaps dashes and gaps for `duty` ½.
+- **Tests:** crates/simple_effects/tests/it/shape_look.rs (proptest)
+
+### SFX-269 A mark's coverage, its edge and how it is drawn
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property, screenshot
+- **Rule:** `look::shape_coverage(q, turn, px, v)` (pure; `q` the quad's point in `[−1, 1]²`,
+  `turn` the channel's `x`, `px` the size of one screen pixel in the quad's half sides, `v`
+  the numbers) is in `0..=1`: with `p = q` turned by `−2π·turn` (so the mark turns by `turn`
+  counter-clockwise) and `d = shape_distance(p, v)`, the edge's half width `e = max(soft, px,
+  1e-4)` (a NaN `soft`, `px` or `glow` counts as 0), `fill = 1 − smoothstep(−e, e, d)`, the halo
+  `halo = clamp(glow, 0, 1)·exp(−max(d, 0)/0.1)·clamp((1 − ‖q‖)/0.3, 0, 1)` (gone at the
+  quad's inscribed circle, so the quad's edge never shows), and coverage `fill + (1 −
+  fill)·halo`. So it is 1 at least `e` inside the mark and 0 at least `e` outside it without a
+  glow; the edge is never narrower than a pixel (antialiased at any distance and slant, by the
+  screen-space derivative), and `soft` blurs it further. The shader (`looks/shape.wesl`, id 12
+  of `look.wesl`) computes the same with `px = ‖fwidth(q)‖/√2` (one pixel for a quad facing
+  the camera) and draws the particle's colour with its alpha times the coverage
+  (`particle_output`: additive, premultiplied and alpha blending alike). A still particle drawn
+  so shows its colour where the coverage is 1 and nothing where it is 0, at the places the core
+  function says, for every kind, for a dashed ring turned by its channel, for an arrow without
+  the channel (no turn) and for an arrow lying flat (`Axis`, `+Y`) turned a quarter, seen from
+  above pointing to the left: counter-clockwise.
+- **Tests:** crates/simple_effects/tests/it/shape_look.rs, crates/bevy_simple_effects/tests/it/gpu_presets.rs

@@ -166,12 +166,20 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   the GPU sort's arithmetic, which `sort.wesl` mirrors (SFX-188).
 - **Named looks** (module `look`): an emitter's `Appearance` names what its quads look like
   (`look`: `soft_glow`, `streak`, `star`, `beam`, `flame`, `twinkle`, `glow`, `spikes`, `wisp`,
-  or an app's own) and holds the look's
+  `sprite`, `six_way`, `distortion`, `shape`, or an app's own) and holds the look's
   numbers as data (`params`, by name; left out: the look's default). The catalogue explains each
   number (title, description, unit, default, typical range) and the custom channel a look reads
   (`beam`, `heat`), so the looks are parameters like any other (`<emitter>.look`,
   `<emitter>.look.<name>`), checked (`param::validate`; `look::unknown_looks` against an app's
-  looks) and written to files. The drawing is the adapter's.
+  looks) and written to files. The drawing is the adapter's; what its shaders compute is a core
+  function a test pins (`glow_terms`, `spike_terms`, `wisp_terms`, `flipbook_frames`, …).
+- **Shape looks** (the look `shape`, SE23): marks from signed distances, no texture: a ring
+  (solid, dashed or dotted), a heart, a plus, a cross, an arrow, a chevron, an exclamation mark,
+  a warning triangle (`kind` 0..7, `look::SHAPE_KINDS`), with a size, a line width, dashes and
+  their share, a soft edge, a glow and an outline. `look::shape_distance(p, numbers)` is the
+  signed distance, `look::shape_coverage(q, turn, px, numbers)` what a pixel shows (its edge
+  never sharper than a pixel `px`); the channel `shape`'s x turns the mark (a curve over the
+  effect's age turns a dashed ring steadily).
 - **Files** (`io`, feature `ron`): `to_ron`/`from_ron` (every struct refuses unknown fields;
   older files' `material` reads as `look`, one `light` as the first layer), `from_ron_with_looks`
   (also the looks' names), and `report`, which puts every error at its file and line

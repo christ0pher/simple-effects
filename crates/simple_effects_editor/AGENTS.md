@@ -351,6 +351,27 @@ sfx control add haze --title "Heat haze" --kind slider --range 0,2 --default 1 \
 sfx set control.haze=0                                   # off: the effect as without the emitter
 ```
 
+### Marks: rings, dashed rings, hearts, arrows, warnings (SE23)
+
+The look `shape` draws a mark from a signed distance, no texture: `kind` 0 ring, 1 heart, 2
+plus, 3 cross, 4 arrow (up the quad), 5 chevron, 6 exclamation mark, 7 warning triangle. On the
+ground give it `facing: Axis` (`+Y`); as an icon over a head, `Camera`.
+
+```sh
+sfx set icon.look=shape icon.look.kind=1                 # a heart
+sfx set icon.look.outline=0.06 icon.look.glow=0.4        # hollow, with a halo
+sfx set rim.look=shape rim.look.size=0.95 rim.look.width=0.03 rim.look.dashes=16 rim.look.duty=0.6
+sfx set rim.look.duty=0                                  # dots instead of dashes
+sfx params --filter look.                                # each number with its explanation
+```
+
+`size` is the mark's reach (a ring's radius) and `width` its line, both shares of the quad's half
+side: keep `size + width/2` below 1. The edge is never sharper than a pixel; `soft` blurs it
+more. To turn a dashed ring steadily, give the emitter the custom channel `shape` whose x is a
+curve over the effect's age (`NodeAge`) with the `Extrapolate` loop after its last key (x in
+turns: keys `0:0` and `1:0.02` turn it once in 50 s); a particle's `spin` would turn each
+particle from its own birth instead.
+
 ### Each particle a physics body (SE4d-c)
 
 ```sh

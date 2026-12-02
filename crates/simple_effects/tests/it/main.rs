@@ -30,6 +30,7 @@ mod prewarm;
 mod quick;
 mod ribbons;
 mod self_shadow;
+mod shape_look;
 mod shapes;
 mod sorting;
 mod space;
