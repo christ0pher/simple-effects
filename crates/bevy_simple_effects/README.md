@@ -286,7 +286,8 @@ included (they have no depth); a pixel reads the frame at its offset whatever li
 something nearer right beside a particle can be pulled into the bent area (keep `strength`
 small near edges that matter); overlapping particles add up; an emitter's `resolution` does
 not apply (it is drawn at full size); with a velocity-stretched or ribbon facing the push is
-along the camera's axes, not the quad's. `explosion` (`shock_lens`, control `distortion`),
+along the camera's axes, not the quad's. `explosion` and `ground_slam` (`shock_lens`, control
+`distortion`),
 `thruster_flame`, `campfire`, `burning` and `lava_embers` (`haze`, control `haze`) and
 `cloak_shimmer` (`bend`, control `bend`) use it; each control at 0 turns it off.
 
@@ -769,6 +770,42 @@ take the frame's velocity), and a despawn ends an effect at once, with what it l
 air. `steam_vent`'s wind blows along the world's axes, not the entity's; with the effect's
 `quick.density` below 1 the bubbles' rings are not born (one a bubble: `lod_scale` keeps
 them at any level of detail, the density has no such switch).
+
+And the movement and hits pack (EP12, SFX-260): one-shots for a body that dashes, slams, hits,
+appears and goes, one preset for every player (each has a `color` control: give each
+player's instance its colour through `EffectControls`). Every emitter lives in the effect's
+space; spawn each on its own entity with `DespawnWhenFinished`:
+
+```rust
+// A dash from `from` to `to` (body middles), in the dashing player's colour.
+commands.spawn((
+    ParticleEffect::named("dash_blink").with_seed(seed),
+    EffectTargets::point(to),
+    EffectControls::new().color("color", player_color),
+    Transform::from_translation(from),
+    DespawnWhenFinished,
+));
+// The same player respawning at `feet`, a tall one.
+commands.spawn((
+    ParticleEffect::named("spawn_in").with_seed(seed),
+    EffectControls::new().color("color", player_color).slider("height", 2.4),
+    Transform::from_translation(feet),
+    DespawnWhenFinished,
+));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `dash_blink` | a flash and a poof of light where the body leaves, motes of it drifting apart, a streak along the way that fades from the departure toward the arrival, and at the arrival motes gathering in and a burst (a flash, a ring, sparks) with a light (intensity = the dash's power) | the body's middle at the departure; the arrival is target 0 (`EffectTargets`), else `distance` units along `+Z` | 1 s | about 90 particles and two bands, 9 draws, one light | color, distance, amount, light |
+| `ground_slam` | a flash, a hot spot on the ground, two shockwave rings flat on the ground, lit dust running out with them, chips of the ground (mesh particles) thrown up to bounce and rest, a light, the front bending the ground under it (`shock_lens`, the `distortion` look) (intensity = the slam's strength) | the point of impact on the ground, `+Y` up | 2 s | about 50 particles, 7 draws, one light | color (the energy; the dust and the chips keep theirs), radius (the shockwave's reach), dust, chips, light, distortion |
+| `crit_hit` | small and very readable: a white-hot flash, a four-pointed star that pops, bold streaks thrown out every way, a thin ring, a few glints, a short light; all of it faces the camera and stays within a unit (intensity = how hard the hit was) | the hit point; its turn does not matter | 0.5 s | about 25 particles, 5 draws, one light | color, size (the whole hit, 0.25 to 4), streaks, light |
+| `spawn_in` | a ring of light closing in on the feet, a column narrowing where the body will stand, motes gathering in from a box around it, and at 0.8 s the body resolving in a flash with sparkles and a light: show the model from then (intensity = how grand the arrival is) | the character's feet, `+Y` up | 1.6 s | about 90 particles and a band, 5 draws, one light | height, radius (the body), color, amount, light |
+| `death_poof` | the body's outline bursting into light, a flash, a puff, streaks, a ring over the ground and the body coming apart into motes that drift out, rise and fade: hide the model as it starts (intensity = how violent the end is) | the character's feet, `+Y` up | 2.1 s | about 115 particles and a band, 6 draws, one light | height, radius (the body), color, amount, light |
+
+The lights are short point lights without shadows; where many players dash and hit at once,
+`light` at 0 on the small ones (`crit_hit`) keeps their count down. A burst's count cannot
+follow a control in whole numbers (`amount` is a density, its counts rounded down). Speed
+lines along a dash wait for view-space emitters (SE26).
 
 ## Adding an effect
 

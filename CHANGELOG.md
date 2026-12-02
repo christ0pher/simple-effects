@@ -8,6 +8,21 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ## [Unreleased]
 
+### bevy_simple_effects (the Bevy 0.20 adapter)
+
+- **The movement and hits pack** (EP12, SFX-260): one-shots for a body that moves, hits,
+  appears and goes, each with a `color` control for the player's colour and every emitter in
+  the effect's space: `dash_blink` (a flash and a poof where the body leaves, a streak along
+  the way fading toward the arrival, motes gathering and a burst with a light at the arrival;
+  the arrival is target 0, or a `distance` along `+Z`), `ground_slam` (a flash, a hot spot,
+  two shockwave rings flat on the ground, lit dust, bouncing chips as mesh particles, a
+  light, and the front bending the ground: the seventh preset with the `distortion` look; a
+  `radius` control), `crit_hit` (small and readable: a flash, a four-pointed star, bold
+  radial streaks, a ring, glints, a short light; a `size` control), `spawn_in` (a ring
+  closing on the feet, a column, motes gathering into the body and a flash as it resolves at
+  0.8 s) and `death_poof` (the body's outline bursting, motes drifting out and up, a puff,
+  streaks, a ring); the last two with `height` and `radius` controls for the body.
+
 ### simple_effects_editor
 
 - **`ctl` reads the editor's reply with a limit** (SFX-038 amended): a reply line is at most

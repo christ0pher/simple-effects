@@ -127,6 +127,7 @@ and the packs that wait for a feature (EP6, EP7, EP9). Then ("we need SE18 … m
 SE18 (distortion) is built right after SE22 and before those two packs, so EP15 has its
 `cloak_shimmer` and `explosion`, `thruster_flame` and `campfire` can get their shimmer. EP15 and EP10 are
 done (2026-11-26); EP11 is done (2026-11-28); the queue is paused after it at the user's word.
+EP12 is done (2026-12-02), the first of the arena packs' order.
 
 | Order | Pack | Effects | Needs | State |
 |---|---|---|---|---|
@@ -140,7 +141,7 @@ done (2026-11-26); EP11 is done (2026-11-28); the queue is paused after it at th
 | 8 | EP15 Sci-fi | `warp_tunnel` (streaks out of a point ahead and past the viewer, drawn along their real path, faster, longer and brighter with the intensity; a glow and a star at the vanishing point, hoops down the tunnel), `vacuum_explosion` (one shot: a flash, a thin ring in one plane with streaks on its edge, a sphere of sparks, glinting dust and tumbling mesh debris without any field, gas that swells and thins), `tractor_beam` (a cone of light to target 0, rings drawn down it to the source, matter and motes drawn in, a glow and a light at each end), `shield_hit` (one shot at the entity's place and `+Y`: a flash, sparks, three rings that sink with the sphere's curve over a cap of points a glow wave flashes), `cloak_shimmer` (a body-sized volume of `distortion` particles; with the intensity fine points with climbing bands, rising rings and glints) | — (SE22, SE18 for the rest) | done 2026-11-26 (`just check` 961/961, `just test-gpu` 443/443; reviewed) |
 | 9 | EP10 Status effects | `burning` (flames running up a body-sized box, tips that stream behind a body that moves, embers, a little dark smoke, a steady and a flickering light, a heat haze), `poisoned` (bubbles rising along the body and bursting into droplets, drips that leave rings on the ground, a low mist), `frozen` (frost mist sinking off the body, shard mesh crystals that cling and break off, frost, glints), `stunned` (five stars circling evenly in a tilted ring over the head, sparkles, a halo), `buff_aura` (a bright ground ring with lights circling on it, motes rising along the body, a light) and `debuff_aura` (a ring of shadow, rings of light closing in on the feet, motes winding down the body, a dark haze); each with `height` and `radius` controls for per-entity bodies | — (SE22; a real body needs SE25) | done 2026-11-26 (`just check` 975/975, `just test-gpu` 457/457; reviewed) |
 | 10 | EP11 Ambience | `torch_candle` (a small steady flame with a white-hot heart, a halo, a rare ember and one light that flickers; a `size` control from a candle to a brazier that scales everything; a carried torch's flame stays on the wick and leans back), `fireflies` (a few slow wandering points over a patch, each flashing four times in its life in its own rhythm, two of them carrying a small light; an `area` control), `steam_vent` (lit, sorted steam shot up in a burst every `interval` seconds with a spray of droplets, a thin hiss between; starts in mid-burst), `lava_embers` (embers that flicker and cool as they rise and fine ash over a patch of hot ground, both on the GPU, a shifting ground glow, one light, a low heat haze; an `area` control) `underwater_bubbles` (bubbles of many sizes wobbling up, the large ones faster, a fizz at the source, each gone at the surface a `depth` control sets, where it leaves a ring) and `marker_column` (added by the user, 2026-11-28: a slim, see-through tube of soft light that shows a place, brighter at its foot and fading out toward its top, small motes rising in it slowly and evenly; the quiet one beside `marker_ping`); all six start full | SE21 | done 2026-11-28 (`just check` 995/995, `just test-gpu` 477/477; reviewed) |
-| 11 | EP12 Movement and hits | `dash_blink` (a departure poof, a streak, an arrival burst), `ground_slam` (shockwave rings, dust, chips), `crit_hit` (a flash, radial streaks, a light), `spawn_in` and `death_poof`; `speed_lines` once SE26 | — | queued |
+| 11 | EP12 Movement and hits | `dash_blink` (a departure poof, a streak along the way to target 0 or a `distance`, an arrival burst with motes gathering), `ground_slam` (shockwave rings flat on the ground, lit dust, mesh chips, a lens on the front), `crit_hit` (a flash, a star, radial streaks, a ring, a light), `spawn_in` (a ring and a column, motes gathering into the body, a flash at 0.8 s) and `death_poof` (the outline bursting, motes drifting out and up, a puff); each with a `color` control; `speed_lines` once SE26 | — | done 2026-12-02 on Windows (`just check` 1011/1014, `just test-gpu` 493/496: the three failures are editor tests that compare paths with `/` and fail on the unchanged baseline there too; reviewed) |
 | 12 | EP13 Destruction | `glass_shatter` (lit bouncing shards, glints), `wood_splinters` (long meshes along their velocity, dust), `grinding_sparks` (a spray along a normal), `collapse_dust` (large lit billows), a neutral `liquid_splat` with a colour control | — (pieces that stay need SE27) | queued |
 | 13 | EP16 Strategy and interface | `selection_ring`, `move_order` (rotating ground rings), `capture_zone` (a wall of rising motes, intensity the progress), `construction` (dust, sparks, a scan ring); `resource_gather` with SE22 | — (dashed rings need SE23) | queued |
 | 14 | EP17 Celebration | `confetti` (tumbling flat meshes), `fireworks` (a rocket trail, a burst at its death, crackle); `soap_bubbles` with SE28, `hearts` with SE23 | — (SE28, SE23 for the rest) | queued |
@@ -180,7 +181,7 @@ keeps the rules (cards, element reactions, which effect plays when, who owns a d
 - **Gaps already known:** a burst's count cannot read a control (the split's streak count is
   a density; SE29 for whole numbers), orbiting discs need SE24, a dashed telegraph ring SE23.
 - Each pack is a unit (`effects-unit`, made live with `effect-live-session`) with its spec rule
-  (next free after SFX-249), screenshots and gallery images; the pack queue stays paused
+  (next free after SFX-260, EP12's), screenshots and gallery images; the pack queue stays paused
   behind REL2..REL7 unless the user says otherwise.
 
 **EP1 Combat (done 2026-11-25).** Two files in `assets/effects/`, each with its texts, provenance,
@@ -1338,6 +1339,95 @@ a target; only `lava_embers`' embers and ash are on the GPU.
   moved in front of the scene's wall, which its light shows; the lamp is off for it and for
   `fireflies`, `lava_embers`, `marker_column` and `underwater_bubbles`; `steam_vent` is lit by the lamp and
   seen from where its bulb is out of the frame, on its first frame.
+
+**EP12 Movement and hits (done 2026-12-02).** Five files in `assets/effects/`, each with its
+texts, provenance, named controls and a gallery image; written as files by an agent
+(generated, then saved through the editor, `io::to_ron`'s form), played offscreen in the
+editor over its control server and judged from screenshots (`screenshots/ep12/`: the PBR and
+the point-lit scene), every number invented. The first of the arena packs' order (EP12,
+EP18, EP19, EP20): the respawn, death, dash, slam and hit feedback, generic (no game, no
+rules). The pack builds nothing in the library (the portability fix it needed was already
+on `develop`, below); its rule
+SFX-260 records what the files claim and `tests/it/movement_pack.rs` (18 tests, on the
+core's CPU twin) checks it. All five are one-shots without a prewarm, every emitter in the
+effect's space (`Local`; spawn each on its own entity with `DespawnWhenFinished`), each with a
+`color` control for the player's colour (SE22 per instance), one light, no animation, all on
+the CPU; only `dash_blink` follows a target.
+
+- `dash_blink` (duration 0.5 s, finished by about 1 s; the origin the middle of the body at
+  the departure; the intensity the dash's power, about 0.6 times at 0): `depart_flash` (one
+  white-hot `glow`), `depart_puff` (20 soft puffs blown out of a ball and stopped by a drag),
+  `depart_motes` (22 `twinkle` motes from a body-sized box drifting apart), `trail_glow` and
+  `trail_core` (beam ribbons of 16 segments to the arrival, whole on the first frame and
+  fading from the departure toward the arrival by 0.3 s: their colour a curve of curves over
+  the effect's age and along the band), `arrive_motes` (18 motes on a unit sphere around the
+  arrival drawn in by a radial field there in 0.2 s), `arrive_flash`, `arrive_ring` and
+  `arrive_sparks` (a flash, a rim ring and 24 streaks at 0.1 s); the light on the arrival's
+  flash. The arrival follows target 0 (both bands' ends, the four arrival offsets, the motes'
+  field centre); without one it is `distance` units along `+Z`. Controls: `color`,
+  `distance`, `amount`, `light`. Cost: about 90 particles and two bands of 17 joints, 9
+  draws, one light.
+- `ground_slam` (0.6 s, finished by 2 s; the origin the impact on the ground, `+Y` up; the
+  intensity the slam's strength): `flash` (with the light on it, 0.3 up), `ground_glow` (a
+  flat hot spot), `ring` and `ring_slow` (two `Axis` rings, the `glow` look's rim; the first
+  ends twice the `radius` across), `dust` (30 lit, alpha-blended, sorted, soft puffs running
+  out along the ground), `chips` (16 tetrahedron mesh particles with the rock surface,
+  bouncing on a plane and coming to rest), `shock_lens` (the last: `distortion` 0.04, the
+  ring's twin lying flat, its control `distortion`). Controls: `color` (the flash, the hot
+  spot and the rings, so the light; the dust and the chips keep their earth), `radius`,
+  `dust`, `chips`, `light`, `distortion`. Cost: about 50 particles, 7 draws, one light.
+- `crit_hit` (0.2 s, finished by 0.5 s; the origin the hit; the intensity how hard): `flash`,
+  `star` (a four-pointed `spikes` glare that pops to 1.6 units and shrinks), `streaks` (12
+  bold velocity-stretched streaks every way, stopped by a drag of 10 within about 0.7 units),
+  `ring`, `glints`; all camera-facing, nothing falls, all within a unit. Controls: `color`,
+  `size` (the whole hit scaled: sizes, the balls the streaks and glints leave, their speed,
+  the stretch divided), `streaks`, `light`. Cost: about 25 particles, 5 draws, one light.
+- `spawn_in` (1 s, finished by 1.6 s; the origin the feet; `height` and `radius` first, as
+  EP10's; the intensity how grand): `ring` (a ground ring closing on the feet), `column` (a
+  beam from the feet to the head narrowing and brightening, flaring at 0.8 s), `motes` (60
+  born on the faces of a box 2.5 radii around the body, drawn in to its axis by a vortex whose
+  pull grows with the distance against a drag, critically damped, each at its own height),
+  `flash` (at 0.8 s at the body's middle: the moment to show the model), `sparkle` (30
+  thrown off the new body); the light at the middle, brightest at 0.82 s. Controls:
+  `height`, `radius`, `color`, `amount`, `light`. Cost: about 90 particles and a band of 9
+  joints, 5 draws, one light.
+- `death_poof` (0.5 s, finished by 2.1 s; the origin the feet; `height` and `radius`; the
+  intensity how violent): `flash`, `shell` (the body's outline as a beam bursting white and
+  fading in 0.3 s), `motes` (90 in three waves from inside the body's box, outward, then up on
+  the air and stirred by noise), `puff` (10 soft glows), `ring` (over the ground), `streaks`
+  (14); the light at the middle. Controls: `height`, `radius`, `color`, `amount`, `light`.
+  Cost: about 115 particles and a band of 9 joints, 6 draws, one light.
+- **The lists** (`preset_files.rs`, and the rules' texts amended): the presets that follow a
+  target have `dash_blink` (SFX-239); the bending presets have `ground_slam` (`shock_lens`,
+  `distortion`; SFX-245).
+- **A fix found on the way:** `io::to_ron` wrote `\r\n` line ends on Windows (ron's default
+  there), so on a Windows machine every file saved by the editor differed from the shipped one
+  and three tests that compare files with `to_ron` failed (`presets.rs`, `preset_files.rs`).
+  The pack was built on a base without the fix; `develop` has the same fix (SFX-028 amended,
+  REL6), which the pack kept when it was moved onto `develop`.
+- **Gaps found:** a light layer that follows particles is lit in its own colour times the
+  particle's hue, and a colour control recolours both, so `dash_blink`'s and `ground_slam`'s
+  light shows the player's hue squared (a deeper shade; the point lights of the other three
+  show the hue itself; pinned by a test as it is); a light cannot follow a target, so the
+  dash's arrival light rides on a particle of its flash; a shape's numbers cannot follow a
+  target, so nothing is born along the dash's path (the streak is two bands, not motes shed
+  along the way); a box is the nearest shape to a body (the spawn's motes start on its faces,
+  so a third come from its top and bottom); a burst's count is a density, rounded down
+  (SE29); `speed_lines` (camera-space streaks along a dash) waits for SE26 and is not in the
+  pack.
+- **Review** (independent, read-only, 2026-12-02) found and fixed: the SFX-096 amendment's
+  escapes, the rule's claim about the light's colour (now: the hue's square for a light on
+  particles), four texts (the departure motes' speed, the arrival motes' timing, the
+  death's end time, the spawn column's flare), and tests made tighter (the controls' list
+  and ranges, the dash at a distance of 20 and over the departure's whole life, four seeds
+  for the crit, the lens' strength, the colours left bit for bit, the motes' heights). The
+  crit's streaks reached 1.03 units at one seed: their drag is now 10 (they stay within 0.9).
+  `site/index.html` regenerated (it also takes up EP11's reviewed texts it had missed).
+- **Windows:** on the old base the editor's tests `files::save_writes_the_shown_effect…`,
+  `files::an_outside_edit_shows_live…` and `model::an_export_written_and_loaded_back…`
+  failed on Windows (paths with `\`); `develop` fixed them (`390eda4`, REL7).
+- `scripts/gallery.sh` has a row for each: `dash_blink` and `crit_hit` are lifted a unit
+  (their origin is the body's middle), the dash seen from the side along the world's `+X`.
 
 Later (no pack yet): tyre smoke and boat wakes (emitters on wheels, decals), character auras and
 dissolves (sampling a skinned mesh, a dissolve look), weather following the camera (an emitter

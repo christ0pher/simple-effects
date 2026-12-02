@@ -1,0 +1,721 @@
+EffectDef(
+    name: "spawn_in",
+    description: "A character appearing (a respawn, a teleport's arrival), one shot that is over within 1.6 seconds: a ring of light on the ground closes in on the feet, a column of light narrows where the body will stand, motes gather from all around into it, and at 0.8 seconds the body resolves in a flash with sparkles thrown off and a light; show the character's model from that moment. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). Spawn it with DespawnWhenFinished where the character will stand; every emitter lives in the effect's space (space: Local), so it can ride on a platform. EffectInputs::intensity is how grand the arrival is (0..1): the size of the flash (0.65 times at 0) and the light; the rest stays. Additive, unlit; one light at the middle of the body, brightest as it resolves. About 90 particles (and a band of 9 joints), 5 draws and one light. Controls: height, radius, color, amount, light.",
+    provenance: "original: made for EP12 (the movement and hits pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "ring",
+            description: "A ring of light on the ground closing in on the feet: one flat ring (facing Axis, the effect's +Y, 0.03 units up; the glow look's rim is the ring), from 2.8 units across (eight radii) to 0.8 (about two) over 0.85 seconds, brightening as it closes and gone just after the body resolves. One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.03, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.85),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.8,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.8,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.35, 0.85, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.7, 1.7, 2.0, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(1.05, 2.55, 3.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.05, 2.55, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 8.0,
+                    "whiten": 0.3,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "column",
+            description: "A column of light where the body will stand: one band from the feet to the top of the body (a beam ribbon of 8 segments to strip.to, the body's height up; it faces the camera), narrowing from 1.4 units (four radii) to 0.5 as it brightens, brightest as the body resolves at 0.8 seconds, then thinning and gone by 1 second (its size and colour over the effect's age and along the band), fading out toward its top.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 12,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 1.8, 0.0),
+                segments: 8,
+            ),
+            size: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.4,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.8, [
+                        Key(
+                            t: 0.0,
+                            value: 0.5,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.5,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.2,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.2,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.35, 0.85, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.35, 0.85, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.5, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.42, 1.02, 1.2, 0.25),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.8,
+                            value: Vec4(0.42, 1.02, 1.2, 0.15),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.42, 1.02, 1.2, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.8, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.875, 2.125, 2.5, 0.8),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.85,
+                            value: Vec4(0.875, 2.125, 2.5, 0.6),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.875, 2.125, 2.5, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.35, 0.85, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.35, 0.85, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 0.5,
+                    "rim_power": 3.0,
+                    "whiten": 0.4,
+                    "width": 0.55,
+                },
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "The body gathering: 60 motes born at rest on the faces of a box around the body (2.5 radii to each side, the body's height), drawn in to its axis by field 0, a vortex about the effect's Y axis whose pull grows with the distance (critically damped with the drag of field 1: about a sixth of the way is left at 0.8 seconds) while it turns them slowly; they brighten as they close in and are gone as the body resolves (0.75 to 0.85 seconds). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.9, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(0.875, 0.9, 0.875),
+                surface: true,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 60,
+                    repeat: None,
+                ),
+            ],
+            capacity: 200,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.06,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.07),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.525, 1.275, 1.5, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(0.525, 1.275, 1.5, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(1.05, 2.55, 3.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.05, 2.55, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    strength: Const(4.375),
+                    pull: Const(14.0),
+                    radius: 0.875,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                LinearDrag(8.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "flash",
+            description: "The body resolving: one white-hot glow at the middle of the body (half its height up) at 0.8 seconds, 1.8 to 2.8 units across over 0.3 seconds (1.2 to 1.8 at intensity 0). One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.9, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.8,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.3),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.2,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.8,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.8,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.8,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.1225, 2.7975, 3.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.35, 0.85, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.5,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sparkle",
+            description: "Sparkles thrown off the new body: 30 twinkling points born inside the body's box (a radius to each side, its height) at 0.8 seconds, leaving it outward at about 1.4 units a second (jitter 0.5), slowed by a drag of 3 a second, gone within 0.42 to 0.78 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.9, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(0.35, 0.9, 0.35),
+                aim: Outward,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.8,
+                    count: 30,
+                    repeat: None,
+                ),
+            ],
+            capacity: 100,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.3,
+            speed: Const(1.4),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.875, 2.125, 2.5, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.35, 0.85, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(3.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "peak": 3.0,
+                    "rate": 5.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(1.0),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.9, 0.0),
+            color: Const(Vec3(0.35, 0.85, 1.0)),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: 5000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.82,
+                            value: 25000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.2,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: 10000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.82,
+                            value: 50000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.2,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Const(7.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "height",
+            title: "Body height",
+            description: "The height of the body, in units (1.8 by default), the effect's origin at its feet: the column's top (column.strip.to.y), the box the motes are born on (motes.offset.y, motes.shape.half_extents.y), the middle of the body where the flash, the sparkles and the light are (flash.offset.y, sparkle.offset.y, lights[0].offset.y) and the sparkles' box (sparkle.shape.half_extents.y). The timing stays.",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 6.0,
+                default: 1.8,
+                value: 1.8,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "column.strip.to.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.offset.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.shape.half_extents.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flash.offset.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparkle.offset.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparkle.shape.half_extents.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].offset.y",
+                    mode: Set,
+                    scale: 0.5,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Body radius",
+            description: "The body's radius, its half width, in units (0.35 by default): the box the motes are born on, 2.5 radii to each side (motes.shape.half_extents.x, motes.shape.half_extents.z), the vortex that draws them in, whose radius, pull and swirl follow it so they close in in the same time (motes.fields[0].radius, motes.fields[0].pull, motes.fields[0].strength), the sparkles' box (sparkle.shape.half_extents.x, sparkle.shape.half_extents.z) and, times the radius over 0.35, the size of the ring, the column and the flash (ring.quick.size, column.quick.size, flash.quick.size).",
+            unit: "units",
+            kind: Slider(
+                min: 0.1,
+                max: 2.0,
+                default: 0.35,
+                value: 0.35,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.shape.half_extents.x",
+                    mode: Set,
+                    scale: 2.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.shape.half_extents.z",
+                    mode: Set,
+                    scale: 2.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].radius",
+                    mode: Set,
+                    scale: 2.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].pull",
+                    mode: Set,
+                    scale: 40.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].strength",
+                    mode: Set,
+                    scale: 12.5,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparkle.shape.half_extents.x",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparkle.shape.half_extents.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "column.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flash.quick.size",
+                    mode: Multiply,
+                    scale: 2.857143,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The player's colour, a cool cyan by default: every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flash stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.35, 0.85, 1.0),
+                value: Vec3(0.35, 0.85, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many motes gather and how many sparkles fly off: their number (motes.quick.density, sparkle.quick.density); 0 leaves the ring, the column and the flash.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparkle.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the respawn lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

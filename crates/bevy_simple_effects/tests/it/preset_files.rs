@@ -240,6 +240,18 @@ fn the_presets_that_follow_a_target_say_so() {
         following,
         vec![
             (
+                "dash_blink.effect.ron".to_string(),
+                vec![
+                    arc("trail_glow", FollowPoint::BeamEnd),
+                    arc("trail_core", FollowPoint::BeamEnd),
+                    arc("arrive_motes", FollowPoint::Offset),
+                    arc("arrive_motes", FollowPoint::FieldCenter(0)),
+                    arc("arrive_flash", FollowPoint::Offset),
+                    arc("arrive_ring", FollowPoint::Offset),
+                    arc("arrive_sparks", FollowPoint::Offset),
+                ]
+            ),
+            (
                 "lightning_arc.effect.ron".to_string(),
                 vec![
                     arc("glow", FollowPoint::BeamEnd),
@@ -376,6 +388,7 @@ fn the_presets_that_bend_the_air_do_it_lightly_and_a_control_turns_it_off() {
         ("campfire.effect.ron", "haze", "haze"),
         ("cloak_shimmer.effect.ron", "bend", "bend"),
         ("explosion.effect.ron", "shock_lens", "distortion"),
+        ("ground_slam.effect.ron", "shock_lens", "distortion"),
         ("lava_embers.effect.ron", "haze", "haze"),
         ("thruster_flame.effect.ron", "haze", "haze"),
     ]

@@ -153,6 +153,9 @@ clip() {
 # stick (one dark box, a mesh particle, an emitter added for the picture) and moved to 0.4
 # units in front of the scene's wall, which its light then shows (the effect's +X: the editor
 # turns an effect a quarter turn).
+# The movement and hits pack (EP12): `dash_blink`'s and `crit_hit`'s origins are a body's
+# middle, so they are lifted a unit (the dash's arrival, its bands' ends and the centre its
+# motes gather to with it); the dash runs along the effect's +Z, the world's +X.
 stand_in=$work/stand_in.ron
 stick=$work/stick.ron
 cat >"$stick" <<'RON'
@@ -253,6 +256,13 @@ lift() {
             sfx apply "$stick" --emitter stand_in
             sfx view lamp=0 ;;
         fireflies|lava_embers|marker_column|underwater_bubbles) sfx view lamp=0 ;;
+        dash_blink) sfx set depart_flash.offset.y=1 depart_puff.offset.y=1 \
+            depart_motes.offset.y=1 trail_glow.offset.y=1 trail_glow.strip.to.y=1 \
+            trail_core.offset.y=1 trail_core.strip.to.y=1 arrive_motes.offset.y=1 \
+            'arrive_motes.fields[0].center.y=1' arrive_flash.offset.y=1 arrive_ring.offset.y=1 \
+            arrive_sparks.offset.y=1 ;;
+        crit_hit) sfx set flash.offset.y=1 star.offset.y=1 streaks.offset.y=1 ring.offset.y=1 \
+            glints.offset.y=1 'lights[0].offset.y=1' ;;
         pickup_sparkle) sfx set pop.offset.y=1 ring.offset.y=1 glints.offset.y=1 \
             sparks.offset.y=1 shimmer.offset.y=1 ;;
         magic_projectile) sfx set halo.offset.y=1 core.offset.y=1 glint.offset.y=1 \
@@ -319,8 +329,11 @@ shot() {
         bullet_impact)     echo "0.04 0,0.55,1.9  0,0.3,0     still 12" ;;
         burning)           echo "2.5  0,1.5,4.8   0,1.15,0    still 11" ;;
         campfire)          echo "8    0,1.6,3.9   0,1.4,0     still 11" ;;
+        crit_hit)          echo "0.05 0,1.3,3     0,1,0       still 12" ;;
         cloak_shimmer)     echo "3    0.6,0.6,4.2 -2,0.1,-1.2 still 11" ;;
+        dash_blink)        echo "0.12 2,1.6,5.5   2,1,0       still 12" ;;
         debuff_aura)       echo "1    0,2.6,4.2   0,0.85,0    still 10" ;;
+        death_poof)        echo "0.1  0,1.6,5     0,1,0       still 11" ;;
         dust_motes)        echo "3    0,1.4,3.5   0,1,0       still 12" ;;
         dust_puff)         echo "0.3  0,1.1,3     0,0.3,0     still 10.5" ;;
         energy_tether)     echo "4.2  2.5,1.5,5.4 2.5,1,0     still 12" ;;
@@ -331,6 +344,7 @@ shot() {
         fountain)          echo "5    0,1.4,4.6   0,1.15,0    still 10.5" ;;
         frozen)            echo "3    0,1.4,3.6   0,0.95,0    still 11" ;;
         galaxy_vortex)     echo "4    11,6,8      0,0.8,0     still 12" ;;
+        ground_slam)       echo "0.12 0,2.6,7     0,0.4,0     still 11" ;;
         hail)              echo "3    2.6,0.9,3.8 0,0.45,0    still 10.5" ;;
         heal_levelup)      echo "1.4  0,1.8,6     0,1.3,0     still 11" ;;
         laser_beam)        echo "1.05 -1,1.6,4    -2.5,1,0    still 12" ;;
@@ -360,6 +374,7 @@ shot() {
         spell_charge)      echo "3.2  0,1.5,4.4   0,1.2,0     still 12" ;;
         splash)            echo "0.22 0,1,3.4     0,0.6,0     still 10.5" ;;
         spirit_ribbons)    echo "3    0,1.6,3.5   0,1.2,0     still 12" ;;
+        spawn_in)          echo "0.72 0,1.6,5     0,1,0       still 11" ;;
         steam_vent)        echo "0    1.8,1.5,5   0,1.6,0     still 10" ;;
         storm_cloud)       echo "5    0,4,12      0,3,0       still 10.5" ;;
         tesla_coil)        echo "3.1  0,2,4.6     0,2,0       still 12" ;;

@@ -14,6 +14,7 @@ mod gpu_sim;
 mod headless;
 mod mesh_particles;
 mod meshes;
+mod movement_pack;
 mod obstacles;
 mod old_presets;
 mod overrides;

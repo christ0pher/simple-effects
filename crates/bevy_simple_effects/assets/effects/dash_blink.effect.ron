@@ -1,0 +1,1083 @@
+EffectDef(
+    name: "dash_blink",
+    description: "A dash or a blink from one place to another, one shot that is over within 1.1 seconds: a flash and a poof of light where the body leaves, motes of it drifting apart, a streak of light along the way that fades from the departure toward the arrival, and at the arrival motes gathering in and a burst (a flash, a ring, sparks) with a light. How the game places it: spawn it at the departure, at the middle of the body (not at its feet), on its own entity (not as a child of the player, who is gone at once) with DespawnWhenFinished; the arrival is target 0 of the instance (EffectTargets: the middle of the body where it arrives, in the world), and without a target it is the `distance` control's units along the effect's +Z (turn the entity toward the arrival). The streak's far end, the arrival's emitters and the centre its motes are drawn to follow the target; everything lives in the effect's space (space: Local). EffectInputs::intensity is the dash's power (0..1): the size of the flashes and the ring, the speed of the puffs and the sparks and the light, from a short hop (0, about 0.6 times) to a full blink (1); the timing stays. Additive, unlit; one light, on the arrival's flash. About 90 particles (and two bands of 17 joints), 9 draws and one light. Controls: color, distance, amount, light.",
+    provenance: "original: made for EP12 (the movement and hits pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "depart_flash",
+            description: "The flash where the dash leaves: one white-hot glow (the glow look's core) at the origin, 1.3 to 2.1 units across over its 0.2 seconds (0.8 to 1.3 at intensity 0) and gone. In the effect's space (space: Local). One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.2),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.8,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.3,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.3,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.1,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.055, 2.73, 3.0, 0.6),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.055, 2.73, 3.0, 1.0),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.5,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "depart_puff",
+            description: "The poof left behind: 20 soft puffs of light born in a ball of 0.4 units around the origin, blown outward at 1.2 to 2.2 units a second with the intensity (jitter 0.4) and stopped by a drag of 5 a second, swelling from 0.4 to 1 unit and fading within 0.35 to 0.65 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 0.4,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 20,
+                    repeat: None,
+                ),
+            ],
+            capacity: 72,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.2,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.4,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.36, 0.96, 1.2, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: Vec4(0.36, 0.96, 1.2, 0.4),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.15, 0.4, 0.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(5.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "depart_motes",
+            description: "The body coming apart where it stood: 22 twinkling motes born in a body-sized box around the origin (0.28 units to each side, 0.8 up and down), drifting outward at 0.25 to 0.75 units a second and rising a little, shrinking away within 0.55 to 1.05 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Box(
+                half_extents: Vec3(0.28, 0.8, 0.28),
+                aim: Outward,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 22,
+                    repeat: None,
+                ),
+            ],
+            capacity: 80,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.3,
+            speed: Const(0.5),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 1.6, 2.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.8, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(2.0),
+                Gravity(Vec3(0.0, 0.6, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "peak": 3.0,
+                    "rate": 4.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "trail_glow",
+            description: "The streak along the dash: a wide, soft band of light from the origin to the arrival (strip.to, 4 units along +Z without a target; it follows target 0), a beam ribbon of 16 segments facing the camera, 0.45 units wide at the departure and 0.6 at the arrival. It is there at full length from the first frame and fades from the departure end toward the arrival: gone at the departure by 0.12 seconds and everywhere by 0.3 (its colour's outer curve over the effect's age, the inner one along the band).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 20,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 0.0, 4.0),
+                segments: 16,
+            ),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.45,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.04,
+                            value: Vec4(0.3, 0.8, 1.0, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.96,
+                            value: Vec4(0.3, 0.8, 1.0, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.05, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.3,
+                            value: Vec4(0.3, 0.8, 1.0, 0.12),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.96,
+                            value: Vec4(0.3, 0.8, 1.0, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.12, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.3, 0.8, 1.0, 0.12),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.96,
+                            value: Vec4(0.3, 0.8, 1.0, 0.45),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.3, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: BeamEnd,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "trail_core",
+            description: "The streak's bright thread: a thin band with the same ends as trail_glow (0.07 units wide at the departure, 0.1 at the arrival; the glow look's white middle), fading the same way a little sooner (gone by 0.22 seconds). Its far end follows target 0.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 20,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 0.0, 4.0),
+                segments: 16,
+            ),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.1,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: NodeAge,
+                inner: Strip,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.9, 2.4, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.04,
+                            value: Vec4(0.9, 2.4, 3.0, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.96,
+                            value: Vec4(0.9, 2.4, 3.0, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 2.4, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.04, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.9, 2.4, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.3,
+                            value: Vec4(0.9, 2.4, 3.0, 0.25),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.96,
+                            value: Vec4(0.9, 2.4, 3.0, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 2.4, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.1, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.9, 2.4, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.9, 2.4, 3.0, 0.2),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.96,
+                            value: Vec4(0.9, 2.4, 3.0, 0.9),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 2.4, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (0.22, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.9, 2.4, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 2.4, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "whiten": 1.0,
+                    "width": 0.4,
+                },
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: BeamEnd,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "arrive_motes",
+            description: "The body gathering at the arrival: 18 motes born at once on a sphere of a unit around the arrival (the offset follows target 0) and drawn in by field 0, a radial field there whose velocity is 12 times their distance (eased in at 30 a second), brightening as they close in; the arrival burst goes off among them at 0.1 seconds and they vanish 0.2 seconds after the start, a tenth of the way left. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 4.0),
+            space: Local,
+            shape: Sphere(
+                radius: 1.0,
+                surface: true,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 18,
+                    repeat: None,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(0.2),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.05,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.08,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 1.6, 2.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(0.6, 1.6, 2.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.9, 2.4, 3.0, 0.6),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, 4.0),
+                    strength: Const(-12.0),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 30.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: Offset,
+                    target: 0,
+                ),
+                Follow(
+                    point: FieldCenter(0),
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "arrive_flash",
+            description: "The arrival burst's flash: one white-hot glow at the arrival (the offset follows target 0) 0.1 seconds after the start, 1.4 to 2.4 units across over its 0.24 seconds (0.9 to 1.6 at intensity 0); the light stands on it. One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 4.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.24),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.9,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.6,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.4,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.055, 2.73, 3.0, 0.6),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.055, 2.73, 3.0, 1.0),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 0.8, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: Offset,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "arrive_ring",
+            description: "A ring bursting out at the arrival (the glow look's rim, facing the camera), from 0.4 to 3 units across over 0.32 seconds (0.3 to 2 at intensity 0), born with the flash. One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 4.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.32),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.3,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.4,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 3.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 1.6, 2.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.8, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 8.0,
+                    "whiten": 0.3,
+                    "width": 0.02,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: Offset,
+                    target: 0,
+                ),
+            ],
+        ),
+        EmitterDef(
+            name: "arrive_sparks",
+            description: "The arrival burst's sparks: 24 short streaks thrown out in every direction from a sphere of 0.12 units at the arrival (the offset follows target 0) with the flash, at 3.5 to 6.5 units a second with the intensity (jitter 0.35), stopped by a drag of 5 a second and gone within 0.21 to 0.43 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 4.0),
+            space: Local,
+            shape: Sphere(
+                radius: 0.12,
+                surface: true,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.1,
+                    count: 24,
+                    repeat: None,
+                ),
+            ],
+            capacity: 96,
+            lifetime: Const(0.32),
+            lifetime_jitter: 0.35,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.5,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 6.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.35,
+            inherit_velocity: 0.0,
+            size: Const(0.05),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.53, 2.58, 3.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(0.54, 1.44, 1.8, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.8, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(5.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.5,
+                ),
+                blend: Add,
+            ),
+            follow: [
+                Follow(
+                    point: Offset,
+                    target: 0,
+                ),
+            ],
+        ),
+    ],
+    duration: Some(0.5),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.3, 0.8, 1.0)),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 25000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 50000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Const(7.0),
+            count: 1,
+            spread: Particles(
+                emitter: 6,
+            ),
+            radius: Const(0.05),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The dash's colour, the player's (a cool cyan by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flashes stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.3, 0.8, 1.0),
+                value: Vec3(0.3, 0.8, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "distance",
+            title: "Distance",
+            description: "How far the dash goes without a target, in units along the effect's +Z: the far end of both bands (trail_glow.strip.to.z, trail_core.strip.to.z), the arrival (arrive_motes.offset.z, arrive_flash.offset.z, arrive_ring.offset.z, arrive_sparks.offset.z) and the centre the gathering motes are drawn to (arrive_motes.fields[0].center.z); the light on the arrival flash goes with it. While the instance has its target 0 (EffectTargets) the arrival is at the target and this does nothing.",
+            unit: "units",
+            kind: Slider(
+                min: 1.0,
+                max: 20.0,
+                default: 4.0,
+                value: 4.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "trail_glow.strip.to.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "trail_core.strip.to.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arrive_motes.offset.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arrive_flash.offset.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arrive_ring.offset.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arrive_sparks.offset.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arrive_motes.fields[0].center.z",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many puffs, motes and sparks: the number of the departure's puffs and motes, of the motes gathering at the arrival and of its sparks (depart_puff.quick.density, depart_motes.quick.density, arrive_motes.quick.density, arrive_sparks.quick.density). 0 leaves the flashes, the ring and the streak.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "depart_puff.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "depart_motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arrive_motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arrive_sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the arrival lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

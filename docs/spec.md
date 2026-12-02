@@ -1633,7 +1633,7 @@ fields' maths by transcriptions of the C++.
   new shapes and fields; values at their defaults are left out; old files read as before. The
   Rust snippet writes a sphere or cone without SE2 fields through its constructor, the rest as
   literals, and builds an equal definition.
-- **Tests:** crates/simple_effects/tests/it/fields.rs, crates/simple_effects/tests/it/shapes.rs
+- **Tests:** crates/simple_effects/tests/it/fields.rs, crates/simple_effects/tests/it/shapes.rs, crates/bevy_simple_effects/tests/it/presets.rs
 
 ### SFX-097 The editor's shape and field gizmos
 
@@ -4649,7 +4649,11 @@ without follows run bit for bit as before, and old files read the same.
   matters. Its description says so. No other preset follows a target. Amended by SFX-247
   (EP15): `tractor_beam` follows target 0 too (the ends of its `haze` and `core` beams, the
   offsets of `rings`, `stream`, `motes` and `grip`, the centres of `motes`' two fields) and
-  its description says so; these two are the presets that follow a target.
+  its description says so; these two are the presets that follow a target. Amended by
+  SFX-260 (EP12): `dash_blink` follows target 0 too (the ends of its `trail_glow` and
+  `trail_core` beams, the offsets of `arrive_motes`, `arrive_flash`, `arrive_ring` and
+  `arrive_sparks`, the centre of `arrive_motes`' field 0: the arrival) and its description
+  says so; these three are the presets that follow a target.
 - **Tests:** crates/bevy_simple_effects/tests/it/overrides.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
 
 ### SFX-240 The editor previews targets
@@ -4829,6 +4833,9 @@ drew before, and old files read the same.
   Amended by SFX-249 (EP11): `lava_embers` is the sixth, in the same way: its last emitter
   `haze` (wobbling particles rising slowly off the patch of hot ground, more of them with the
   intensity and the area; in the world) and the control `haze`.
+  Amended by SFX-260 (EP12): `ground_slam` is the seventh, in the same way: its last emitter
+  `shock_lens` (one quad lying flat on the ground with the shockwave `ring`, born, growing and
+  gone as the ring is, its bending fading out) and the control `distortion`.
 - **Tests:** crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/distortion.rs
 
 ## The weather and sky pack (EP14)
@@ -5970,3 +5977,115 @@ payload is seen only once it is applied.
   cargo-deny action's container, the advisory database, CodeQL's tools, Bevy's `main`); and
   a private repository.
 - **Tests:** crates/simple_effects/tests/it/packages.rs
+
+## The movement and hits pack (EP12)
+
+EP12 (2026-12-02) adds five presets as files and nothing to the library: one-shots for a
+body that moves, hits, appears and goes (a dash, a slam, a critical hit, a respawn, a death),
+made first for an arena game's feedback and generic. Its one rule records what the files
+claim, so that an edit which breaks a claim fails a test.
+
+### SFX-260 The movement and hits pack's presets
+
+- **Oracle:** derived, property, screenshot
+- **Rule:** `dash_blink`, `ground_slam`, `crit_hit`, `spawn_in` and `death_poof` ship as files
+  in the form `io::to_ron` writes. Each has its description and provenance (original, no
+  data), a description on every emitter and at least four controls, whose descriptions name
+  every target's path; the effect's description lists its controls in their order
+  (`Controls: a, b, ….`), says how the game
+  places it (`DespawnWhenFinished`), what `EffectInputs::intensity` is and that every emitter
+  is in the effect's space (`space: Local`), which each is. With every control at its default
+  the running definition is the file's own; every `Set` target of a slider holds, in the
+  file, exactly what the slider sets at its default (`scale × default + offset`, bit for
+  bit); every slider changes the running definition at either end, and back at its default
+  it is the file's again. The sliders' ranges and defaults are those this rule names (the
+  numbers' and `light` `0..3` and `0..4` at 1, `distortion` `0..2` at 1).
+  **One preset for every player.** Each has a colour control `color` (SE22's per-instance
+  values give each player's instance the player's colour): at another colour every colour of
+  every emitter it reaches, at any intensity, particle age, effect age and place along a
+  band, has that hue with the alpha it had, and so has the light layer's colour (a light on
+  particles, `dash_blink`'s and `ground_slam`'s, is lit in its colour times the particle's
+  hue: the hue's square; the others in the hue itself); `ground_slam`'s reaches
+  the flash, the hot spot and both rings (and so the light on the flash) and leaves the
+  `dust`, the `chips` and the `shock_lens` bit for bit as they were. A control of numbers
+  (`dash_blink`'s and `spawn_in`'s and `death_poof`'s `amount`, `crit_hit`'s `streaks`,
+  `ground_slam`'s `dust` and `chips`; each `0..3`) at 0 leaves its emitters without a
+  particle all along and at 3 gives three times as many (each burst's count rounded down) at
+  intensity 0, 0.5 and 1; `light` (`0..4`) at 0 leaves the light dark all along and at 2
+  makes it twice as bright at every moment.
+  **One-shots.** Each has a `duration` (`dash_blink` 0.5 s, `crit_hit` 0.2 s, `ground_slam`
+  0.6 s, `spawn_in` 1 s, `death_poof` 0.5 s) and no prewarm; no emitter has a rate; every
+  emitter but a beam (a band of joints, drawn while the effect plays) emits in bursts, each
+  within the duration and none repeating. At intensity 0 and 1, over three seeds, each is
+  finished after more than and within: `dash_blink` 0.9 and 1.1 s, `crit_hit` 0.4 and 0.5 s,
+  `ground_slam` 1.6 and 2 s, `spawn_in` 1.35 and 1.6 s, `death_poof` 1.8 and 2.1 s.
+  **Pools.** With every slider at its largest, every slider at its smallest and each slider
+  alone at either end, at intensity 0 and 1 and two seeds, no emitter's live particles reach
+  its capacity in 3 s.
+  **On the CPU.** No emitter of the five is simulated on the GPU and none has an animation;
+  each has one light layer; only `dash_blink` follows a target (SFX-239, whose list it
+  extends).
+  **One quad at any level of detail.** The emitters of one quad a burst (`dash_blink`'s
+  `depart_flash`, `arrive_flash` and `arrive_ring`; `crit_hit`'s `flash`, `star` and `ring`;
+  `ground_slam`'s `flash`, `ground_glow`, `ring`, `ring_slow` and `shock_lens`; `spawn_in`'s
+  and `death_poof`'s `flash` and `ring`) and no other have `lod_scale` 1 (SFX-163): at a level
+  of detail of 0.5 each still emits its one particle, while a single burst of many without a
+  jitter on its count emits half (rounded down) and the others at most 0.6 of what they
+  emit at full.
+  **`dash_blink`:** the effect's origin is the middle of the body at the departure. The
+  arrival follows target 0: the far ends of `trail_glow` and `trail_core` (`BeamEnd`), the
+  offsets of `arrive_motes`, `arrive_flash`, `arrive_ring` and `arrive_sparks` (`Offset`) and
+  the centre of `arrive_motes`' field 0 (`FieldCenter`), and the description names
+  `EffectTargets`; without a target the arrival is the `distance` control's units along
+  `+Z` (`1..20`, default 4). Wherever the entity stands and however it is turned, with a
+  target and without (at a distance of 1.5, 4, 12 and 20): both bands run from the
+  departure to the arrival (17 joints, within 0.001 units) while they show (to 0.3 s); the arrival's
+  flash and ring stand at the arrival, the flash born 0.1 s after the start (none before) with
+  the light on it, lit; a spark is born within 0.12 units of it (and a frame's flight); the
+  departure's flash, puffs and motes stay within 1.6 units of the departure all their lives
+  (1.1 s); the 18 motes
+  are born a unit (0.8 to 1 unit) from the arrival and are drawn in to it, less than 0.2
+  units away on average 0.2 s later. The bands are whole on the first frame (their ends
+  faded in) and fade from the departure toward the arrival: at 0.06 and 0.1 s their alpha a
+  fifth of the way along is less than 0.6 of that at nine tenths; from 0.3 s on it is 0
+  everywhere.
+  **`crit_hit`:** every emitter faces the camera (`Camera` or `Velocity`) and has no field but
+  a drag: nothing falls. At intensity 0 and 1 every particle stays within a unit of the hit
+  and no particle is larger than 1.6 units (four seeds); the streaks fly out in every
+  direction (over those eight runs the mean of their directions is shorter than 0.25). The `size` control (`0.25..4`) scales the whole
+  hit: at 0.25, 0.5, 2 and 4, at intensity 0 and 1, every particle is where the particle of
+  the same seed is at size 1, times the size (within a thousandth of it and 0.0005 units),
+  with its size times the size, and a streak's drawn length (its size times 1 + its stretch
+  times its speed) is times the size, not its square.
+  **`ground_slam`:** the effect's origin is the point of impact on the ground, `+Y` up. The
+  hot spot, both rings and the lens lie flat on the ground (`Axis`, `+Y`, local) at most 0.05
+  units up. The `radius` control (`1..8`, default 3) is the shockwave's reach: at 1, 3 and 8
+  the `ring`'s quad ends twice the radius across at intensity 1 and 1.2 times it at 0,
+  growing all its life; `ring_slow` is born later and ends smaller. `shock_lens` is the
+  ring's twin (the same bursts, size and lifetime; the look `distortion`, its alpha falling
+  to 0), the last emitter, with a strength of 0.04 and the control `distortion` (`0..2`)
+  multiplying it (SFX-245, whose list it extends). The light stands on the flash, 0.3 units
+  over the ground. The chips are mesh particles, never under the plane 0.03 units over the
+  ground, and every chip older than 1.3 s lies within 0.25 units of the ground; the dust is
+  alpha blended, lit, soft and sorted, born 0.39 to 0.75 units from the impact, never a unit
+  up, and a second in its mean distance from the impact is between 0.45 times the radius and
+  0.8 times it and half a unit (at a radius of 1, 3 and 8).
+  **The body (`spawn_in`, `death_poof`).** The effect's origin is the character's feet, `+Y`
+  up. Each has, as its first two controls, `height` (`0.5..6` units, default 1.8) and
+  `radius` (`0.1..2` units, default 0.35), for per-entity values through `EffectControls`;
+  they are tried on bodies of 1.8 by 0.35, 3 by 0.2, 0.5 by 2 and 6 by 0.1. On each, a beam
+  of 9 joints (`spawn_in`'s `column`, `death_poof`'s `shell`) runs from the feet to the head
+  and the light stands at the middle of the body.
+  **`spawn_in`:** its 60 motes are born on the faces of a box 2.5 radii to each side and the
+  body's height tall and drawn in to the body's axis, each at its own height (never under the
+  feet or over the head): 0.78 s in, their mean distance from the axis is less than a
+  quarter of what it was at their birth and less than 1.2 radii (at least 0.12 units). The
+  body resolves at 0.8 s (within a frame and a half): the flash is born then at the middle of
+  the body, the light is brightest at 0.82 s (within 0.05 s), and the ring on the ground
+  closes in over its life.
+  **`death_poof`:** its 90 motes are born inside the body's box (a radius to each side, the
+  body's height, within a frame's flight); between 0.8 and 0.9 s of their age their mean
+  height is more than 0.3 units over their mean height at birth and their mean distance from
+  the axis more than 0.1 units further out. The flash is born at the middle of the body and
+  the streaks within 0.2 units of it (and a frame's flight).
+- **Tests:** crates/bevy_simple_effects/tests/it/movement_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
