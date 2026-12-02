@@ -622,13 +622,66 @@ impl Ord for ControlValue {
     }
 }
 
+/// A colour control's rolled turn (SFX-274): degrees added to the hue of the modifiers it
+/// targets and a factor on their saturation, so every colour it governs turns, whether or not
+/// the control is at its default. Compared by its bits.
+#[derive(Debug, Clone, Copy)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct Turn {
+    pub hue: f32,
+    pub saturation: f32,
+}
+
+impl Turn {
+    /// No turn: hue 0, saturation 1.
+    pub const NONE: Turn = Turn {
+        hue: 0.0,
+        saturation: 1.0,
+    };
+
+    fn bits(&self) -> [u32; 2] {
+        [self.hue.to_bits(), self.saturation.to_bits()]
+    }
+
+    /// Whether it changes nothing.
+    pub fn is_none(&self) -> bool {
+        self.hue == 0.0 && self.saturation == 1.0
+    }
+}
+
+impl PartialEq for Turn {
+    fn eq(&self, other: &Self) -> bool {
+        self.bits() == other.bits()
+    }
+}
+
+impl Eq for Turn {}
+
+impl PartialOrd for Turn {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Turn {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.bits().cmp(&other.bits())
+    }
+}
+
 /// One instance's values for its effect's named controls, by name (SFX-232); a control
 /// without a value keeps the definition's. With `exact` the instance runs them as they are,
-/// without the definition's spreads (SFX-275).
+/// without the definition's spreads (SFX-275). [`varied`] adds the colour controls' rolled
+/// turns ([`Turn`], SFX-274).
 #[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ControlValues {
     values: BTreeMap<String, ControlValue>,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "BTreeMap::is_empty")
+    )]
+    turns: BTreeMap<String, Turn>,
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "crate::prop::is_default")
@@ -637,6 +690,20 @@ pub struct ControlValues {
 }
 
 impl ControlValues {
+    /// The colour control `name`'s turn (SFX-274).
+    pub fn turn(&self, name: &str) -> Option<Turn> {
+        self.turns.get(name).copied()
+    }
+
+    /// Sets the colour control `name`'s turn (SFX-274).
+    pub fn set_turn(&mut self, name: impl Into<String>, turn: Turn) {
+        self.turns.insert(name.into(), turn);
+    }
+
+    /// The turns in name order.
+    pub fn turns(&self) -> impl Iterator<Item = (&str, Turn)> {
+        self.turns.iter().map(|(n, t)| (n.as_str(), *t))
+    }
     /// No values: the definition's.
     pub fn new() -> Self {
         ControlValues::default()
@@ -689,9 +756,9 @@ impl ControlValues {
         self.values.iter().map(|(n, v)| (n.as_str(), *v))
     }
 
-    /// No values (exact or not).
+    /// No values and no turns (exact or not).
     pub fn is_empty(&self) -> bool {
-        self.values.is_empty()
+        self.values.is_empty() && self.turns.is_empty()
     }
 
     pub fn len(&self) -> usize {
@@ -703,6 +770,7 @@ impl<S: Into<String>> FromIterator<(S, ControlValue)> for ControlValues {
     fn from_iter<I: IntoIterator<Item = (S, ControlValue)>>(iter: I) -> Self {
         ControlValues {
             values: iter.into_iter().map(|(n, v)| (n.into(), v)).collect(),
+            turns: BTreeMap::new(),
             exact: false,
         }
     }
@@ -812,6 +880,44 @@ pub fn with_values(def: &EffectDef, values: &ControlValues) -> Option<EffectDef>
             out.get_or_insert_with(|| def.clone()).controls[i].kind = kind;
         }
     }
+    // SFX-274: a colour control's turn on the hue and saturation of each modifier it targets.
+    for (name, turn) in values.turns() {
+        let Some(c) = def
+            .controls
+            .iter()
+            .find(|c| c.name == name && matches!(c.kind, ControlKind::Color { .. }))
+        else {
+            continue;
+        };
+        if turn.is_none() || !(turn.hue.is_finite() && turn.saturation.is_finite()) {
+            continue;
+        }
+        let d = out.get_or_insert_with(|| def.clone());
+        let mut done: Vec<&str> = Vec::new();
+        for at in c
+            .targets
+            .iter()
+            .filter_map(|t| t.path.strip_suffix(".color"))
+        {
+            if done.contains(&at) {
+                continue;
+            }
+            done.push(at);
+            let (hue, saturation) = (format!("{at}.hue"), format!("{at}.saturation"));
+            if let (Some(h), Some(s)) = (param::get(d, &hue), param::get(d, &saturation)) {
+                let _ = param::set(d, &hue, into(h + turn.hue, bounds::HUE.0, bounds::HUE.1));
+                let _ = param::set(
+                    d,
+                    &saturation,
+                    into(
+                        s * turn.saturation,
+                        bounds::SATURATION.0,
+                        bounds::SATURATION.1,
+                    ),
+                );
+            }
+        }
+    }
     out
 }
 
@@ -914,37 +1020,25 @@ pub fn level(name: &str, part: u32, variant: u32, variants: u32) -> f32 {
     -1.0 + 2.0 * k as f32 / (n - 1) as f32
 }
 
-/// Control `c`'s value rolled for `variant` of `variants` around `centre` (SFX-274).
-fn rolled(c: &Control, centre: ControlKind, variant: u32, variants: u32) -> ControlValue {
-    match centre {
-        ControlKind::Slider {
-            min, max, value, ..
-        } => {
-            let u = level(&c.name, part::AMOUNT, variant, variants);
-            ControlValue::Slider(c.held(into(value + c.vary.amount * u, min, max)))
-        }
-        ControlKind::Color { value, .. } => {
-            let share = |p| level(&c.name, p, variant, variants);
-            let q = Quick {
-                hue: c.vary.hue * share(part::HUE),
-                saturation: 1.0 + c.vary.saturation * share(part::SATURATION),
-                ..Quick::NEUTRAL
-            };
-            let rgb = q.apply_rgb(value, false);
-            let (lo, hi) = bounds::COLOR;
-            ControlValue::Color(Vec3::new(
-                into(rgb.x, lo, hi),
-                into(rgb.y, lo, hi),
-                into(rgb.z, lo, hi),
-            ))
-        }
+/// A slider's value rolled for `variant` of `variants` around `centre` (SFX-274).
+fn rolled(c: &Control, centre: f32, (min, max): (f32, f32), variant: u32, variants: u32) -> f32 {
+    let u = level(&c.name, part::AMOUNT, variant, variants);
+    c.held(into(centre + c.vary.amount * u, min, max))
+}
+
+/// A colour control's turn rolled for `variant` of `variants` (SFX-274).
+fn turned(c: &Control, variant: u32, variants: u32) -> Turn {
+    let share = |p| level(&c.name, p, variant, variants);
+    Turn {
+        hue: c.vary.hue * share(part::HUE),
+        saturation: 1.0 + c.vary.saturation * share(part::SATURATION),
     }
 }
 
 /// The values an instance of `def` with `seed` and `values` runs (SFX-274): `values` (not
-/// exact), and with a [`variant`] each control with a spread of its kind at its value rolled
-/// around its centre: the instance's value for it (as [`with_values`] takes it), else the
-/// definition's.
+/// exact), and with a [`variant`] each slider with a spread at its value rolled around its
+/// centre (the instance's value for it as [`with_values`] takes it, else the definition's),
+/// each colour control with a spread with its rolled [`Turn`].
 pub fn varied(def: &EffectDef, seed: u64, values: &ControlValues) -> ControlValues {
     let mut out = values.clone();
     out.exact = false;
@@ -957,7 +1051,15 @@ pub fn varied(def: &EffectDef, seed: u64, values: &ControlValues) -> ControlValu
             .get(&c.name)
             .and_then(|x| valued(c, x))
             .unwrap_or(c.kind);
-        out.set(c.name.clone(), rolled(c, centre, v, n));
+        match centre {
+            ControlKind::Slider {
+                min, max, value, ..
+            } => out.set(
+                c.name.clone(),
+                ControlValue::Slider(rolled(c, value, (min, max), v, n)),
+            ),
+            ControlKind::Color { .. } => out.set_turn(c.name.clone(), turned(c, v, n)),
+        }
     }
     out
 }

@@ -294,23 +294,6 @@ fn inert(def: &EffectDef, new: &EffectDef, p: &Param) -> Option<&'static str> {
     if path == "effect.variants" && !bevy_simple_effects::simple_effects::quick::varies(new) {
         return Some("the variants pick among the controls' spreads; no control has one (SFX-273)");
     }
-    // SFX-274: a hue turn and a saturation scale keep a grey colour grey.
-    if let Some(name) = path.strip_prefix("control.").and_then(|r| {
-        r.strip_suffix(".vary.hue")
-            .or(r.strip_suffix(".vary.saturation"))
-    }) {
-        let grey = def.controls.iter().any(|c| {
-            c.name == name
-                && matches!(
-                    c.kind,
-                    bevy_simple_effects::simple_effects::ControlKind::Color { value, .. }
-                        if value.max_element() - value.min_element() < 1e-6
-                )
-        });
-        if grey {
-            return Some("a grey colour has no hue or saturation to vary (SFX-274)");
-        }
-    }
     if path.ends_with(".obstacles") || path.contains(".obstacles.") {
         return Some(
             "particles react to obstacles only while one is near; these runs have none (SFX-215)",

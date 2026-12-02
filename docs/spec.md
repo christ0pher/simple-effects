@@ -6837,10 +6837,13 @@ spread needs nothing new: a `size` control targeting `effect.quick.size` with a 
   slider's unit, and a range widened for the editor does not change the spread); a colour
   control by `hue`, degrees to either side (a turn about the grey axis keeping luminance, as
   SFX-063's hue), and `saturation`, a share to either side (the saturation multiplied by `1 ±
-  saturation` around the colour's own grey). A colour does not vary in brightness: a colour
-  control sets modifier colours, which recolour every key at the key's own peak (SFX-063), so
-  a brighter target colour draws the same; a brightness spread is a slider's (`brightness` or
-  `light`) `amount`. Builders `Control::vary(Vary)`, `Vary::amount(a)`, `Vary::color(hue,
+  saturation` around the colour's own grey), both as a turn of the modifiers the control
+  targets (SFX-274), not of the control's value: a colour control off its default recolours
+  every key to its hue (SFX-063), white cores included, while at its default it changes
+  nothing, so a colour value rolled a degree off the default would recolour the whole effect
+  at once; a turn of the targeted modifiers turns the authored keys at the default (a white
+  core stays white) and the picked colour off it, as far either way. A colour does not vary
+  in brightness: a brightness spread is a slider's (`brightness` or `light`) `amount`. Builders `Control::vary(Vary)`, `Vary::amount(a)`, `Vary::color(hue,
   saturation)`. `param::validate` refuses, at `controls[i].vary`, a spread that is not finite
   or is negative, a slider's `amount` above its `max − min`, a slider with a `hue` or
   `saturation`, a colour control with an `amount`, a `hue` above 180 and a `saturation` above
@@ -6885,15 +6888,22 @@ spread needs nothing new: a `size` control targeting `effect.quick.size` with a 
   part alike), its order its own (two controls do not rise together), and a renamed or
   reordered other control changes nothing. `quick::varied(def, seed, values)` is the values the
   instance runs: without a variant, `values` without its `exact` flag; with one, `values` (flag
-  cleared) with each control that has a spread of its kind at its rolled value. The centre is
-  the instance's value for it as `with_values` takes it (a slider's clamped into its range and
-  held, SFX-272; a colour's components into `bounds::COLOR`), else the definition's value; a
-  slider rolls `held(clamp(centre + amount × level, min, max))` (so a whole slider stays whole
+  cleared) with each slider that has a spread at its rolled value and each colour control
+  that has one with its rolled turn. A slider's centre is the instance's value for it as
+  `with_values` takes it (clamped into its range and held, SFX-272), else the definition's
+  value; it rolls `held(clamp(centre + amount × level, min, max))` (so a whole slider stays whole
   and the spread never leaves the range; the shares differ per variant, the rolled values may
   not: a whole slider's `amount` below 0.5 rounds every roll back to its centre, and a centre
-  at an end of the range clamps the rolls past it); a colour rolls `Quick { hue: hue × level₁,
-  saturation: 1 + saturation × level₂, ..NEUTRAL }.apply_rgb(centre)` (SFX-063: luminance
-  kept, never below 0), its components into `bounds::COLOR`. A given value SFX-232 reports
+  at an end of the range clamps the rolls past it). A colour control's value stays as given
+  and it gets `Turn { hue: hue × level₁, saturation: 1 + saturation × level₂ }`
+  (`ControlValues::turn`, `set_turn`, `turns`; compared by bits with the values; `Turn::NONE`
+  is hue 0, saturation 1). `with_values` (SFX-232 amended) applies a turn after the values:
+  it adds its `hue` to the `hue` of each modifier the control targets (`X.quick` for a target
+  `X.quick.color`, each once) and multiplies its `saturation`, kept within `bounds::HUE` and
+  `bounds::SATURATION`; the control's value stays, so at its default the authored keys turn
+  and off it the picked colour (SFX-063 applies the recolour, then the hue, then the
+  saturation); a turn that is none, not finite, or names no colour control does nothing.
+  A given value SFX-232 reports
   (unknown, of the other kind, not finite) does nothing as before: a control with a spread
   then rolls around the definition's value. All of it is pure: the same definition, seed and
   values give the same variant and values.
@@ -6906,7 +6916,7 @@ spread needs nothing new: a `size` control targeting `effect.quick.size` with a 
 - **Rule:** `EffectInstance::with_controls(def, seed, values)` (and `new`, `with_controls_in`)
   runs the bake of `with_values(def, varied(def, seed, values))` (SFX-232 amended): so it is,
   bit for bit and update for update, the instance of the same seed of the definition whose
-  controls hold the rolled values (particles, batches, lights, events, effect spawns, a GPU
+  controls hold the rolled values and whose targeted modifiers hold the turns (particles, batches, lights, events, effect spawns, a GPU
   emitter's tables), and an instance of a definition without a spread, or with `exact` values,
   runs as before SE30. `controls()` is the values as given, `variant()` the instance's
   `quick::variant`. Instances of one definition with different seeds run their own variants;

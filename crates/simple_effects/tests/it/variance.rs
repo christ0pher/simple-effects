@@ -9,7 +9,7 @@ use simple_effects::rng::hash_u32;
 use simple_effects::{
     BakeCache, Burst, Control, ControlKind, ControlTarget, ControlValue, ControlValues, Curve,
     DEFAULT_VARIANTS, EffectDef, EffectInstance, EmitterDef, Field, Input, Inputs, LightDef,
-    LightSpread, MAX_VARIANTS, Prop, Shape, Simulation, Vary, codegen, io, param,
+    LightSpread, MAX_VARIANTS, Prop, Shape, Simulation, Turn, Vary, codegen, io, param,
 };
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -81,12 +81,22 @@ fn hit() -> EffectDef {
         )
 }
 
-/// `def` without spreads, each control holding the value `values` gives it (as an edit of the
-/// definition sets it).
+/// `def` without spreads, each control holding the value `values` gives it and each colour
+/// control's targeted modifiers turned by its turn (as edits of the definition set them).
 fn holding(def: &EffectDef, values: &ControlValues) -> EffectDef {
     let mut out = def.clone();
     for c in &mut out.controls {
         c.vary = Vary::NONE;
+    }
+    for (name, turn) in values.turns() {
+        let c = def.controls.iter().find(|c| c.name == name).unwrap();
+        for t in &c.targets {
+            let at = t.path.strip_suffix(".color").unwrap();
+            let h = param::get(&out, &format!("{at}.hue")).unwrap();
+            let s = param::get(&out, &format!("{at}.saturation")).unwrap();
+            param::set(&mut out, &format!("{at}.hue"), h + turn.hue).unwrap();
+            param::set(&mut out, &format!("{at}.saturation"), s * turn.saturation).unwrap();
+        }
     }
     for (name, v) in values.iter() {
         match v {
@@ -578,19 +588,17 @@ fn varied_values_roll_each_varied_control_and_keep_the_rest() {
         slider(out.get("count")),
         (12.0 + 3.0 * share("count", part::AMOUNT)).round()
     );
-    // The colour: the hue turned and the saturation scaled as `Quick` does, luminance kept.
-    let q = simple_effects::Quick {
+    // The colour: a turn of its hue and saturation, its value as it is.
+    let turn = Turn {
         hue: 20.0 * share("color", part::HUE),
         saturation: 1.0 + 0.3 * share("color", part::SATURATION),
-        ..simple_effects::Quick::NEUTRAL
     };
-    let centre = Vec3::new(1.0, 0.5, 0.1);
-    let rgb = color(out.get("color"));
-    assert_eq!(rgb, q.apply_rgb(centre, false));
-    assert!(rgb.min_element() >= 0.0);
+    assert_eq!(out.turn("color"), Some(turn));
+    assert!(!turn.is_none());
+    assert_eq!(out.get("color"), None);
     // No spread: no value.
     assert_eq!(out.get("size"), None);
-    assert_eq!(out.len(), 3);
+    assert_eq!(out.len(), 2);
     // Given values are the centres; a value without a spread stays as given.
     let given = ControlValues::new()
         .slider("amount", 2.0)
@@ -602,22 +610,16 @@ fn varied_values_roll_each_varied_control_and_keep_the_rest() {
         (2.0 + 0.4 * share("amount", part::AMOUNT)).to_bits()
     );
     assert_eq!(slider(out.get("size")), 3.0);
+    assert_eq!(color(out.get("color")), Vec3::new(0.2, 0.4, 1.0));
     assert_eq!(
-        color(out.get("color")),
-        q.apply_rgb(Vec3::new(0.2, 0.4, 1.0), false)
+        out.turn("color"),
+        Some(turn),
+        "the same turn whatever the colour"
     );
     // A centre out of range is clamped first; at an end the roll stays in the range.
     let out = quick::varied(&def, seed, &ControlValues::new().slider("amount", 99.0));
     let x = slider(out.get("amount"));
     assert!((2.6..=3.0).contains(&x), "{x}");
-    // A colour centre is clamped into its bounds; so is the roll.
-    let out = quick::varied(
-        &def,
-        seed,
-        &ControlValues::new().color("color", Vec3::new(500.0, 0.0, 0.0)),
-    );
-    let c = color(out.get("color"));
-    assert!(c.max_element() <= bounds::COLOR.1 && c.min_element() >= bounds::COLOR.0);
     // A value that does nothing (the other kind, not finite, unknown): around the definition's.
     let plain = quick::varied(&def, seed, &ControlValues::new());
     for bad in [
@@ -642,7 +644,59 @@ fn varied_values_roll_each_varied_control_and_keep_the_rest() {
     let out = quick::varied(&one, seed, &ControlValues::new());
     assert_eq!(slider(out.get("amount")), 1.0);
     assert_eq!(slider(out.get("count")), 12.0);
-    assert_eq!(color(out.get("color")), centre);
+    assert_eq!(out.turn("color"), Some(Turn::NONE));
+}
+
+// spec: SFX-274
+#[test]
+fn a_turn_turns_the_modifiers_a_colour_control_targets() {
+    // Two targets; the effect's hue already turned a little, an emitter's saturation set.
+    let mut def = hit();
+    def.controls[3]
+        .targets
+        .push(ControlTarget::set("effect.quick.color"));
+    def.quick.hue = 5.0;
+    def.emitters[0].quick.saturation = 0.5;
+    let turn = Turn {
+        hue: -12.0,
+        saturation: 1.2,
+    };
+    let mut values = ControlValues::new();
+    values.set_turn("color", turn);
+    let d = quick::with_values(&def, &values).unwrap();
+    assert_eq!(d.quick.hue, 5.0 - 12.0);
+    assert_eq!(d.quick.saturation, 1.2);
+    assert_eq!(d.emitters[0].quick.hue, -12.0);
+    assert_eq!(d.emitters[0].quick.saturation, 0.5 * 1.2);
+    // The control itself stays at its default: at the default the turn turns the authored
+    // colours, off it the picked colour.
+    assert!(d.controls[3].at_default());
+    // Kept within the modifiers' bounds.
+    let mut big = ControlValues::new();
+    big.set_turn(
+        "color",
+        Turn {
+            hue: 400.0,
+            saturation: 50.0,
+        },
+    );
+    let d = quick::with_values(&def, &big).unwrap();
+    assert_eq!(d.quick.hue, bounds::HUE.1);
+    assert_eq!(d.emitters[0].quick.saturation, bounds::SATURATION.1);
+    // No turn, a slider's name, an unknown name: nothing.
+    for (name, t) in [("color", Turn::NONE), ("amount", turn), ("nope", turn)] {
+        let mut v = ControlValues::new();
+        v.set_turn(name, t);
+        assert_eq!(quick::with_values(&def, &v), None, "{name}");
+    }
+    // A white key stays white under a turn (a hue turn keeps grey grey), unlike a recolour.
+    let q = simple_effects::Quick {
+        hue: turn.hue,
+        saturation: turn.saturation,
+        ..simple_effects::Quick::NEUTRAL
+    };
+    let white = Vec3::splat(2.0);
+    assert!((q.apply_rgb(white, true) - white).abs().max_element() < 1e-5);
 }
 
 // spec: SFX-274

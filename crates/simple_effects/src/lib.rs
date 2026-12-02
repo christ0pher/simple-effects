@@ -120,7 +120,7 @@ pub use pool::{Particle, ParticlePool};
 pub use prop::{Ctx, Curve2, Input, MAX_PARAMS, Prop};
 pub use quick::{
     BakeCache, Control, ControlIssue, ControlIssueKind, ControlKind, ControlTarget, ControlValue,
-    ControlValues, DEFAULT_VARIANTS, MAX_IDLE_BAKES, MAX_VARIANTS, MapMode, Quick, Vary,
+    ControlValues, DEFAULT_VARIANTS, MAX_IDLE_BAKES, MAX_VARIANTS, MapMode, Quick, Turn, Vary,
 };
 pub use rng::Rng;
 pub use shape::{Aim, MeshSurface, Sampling, Shape};

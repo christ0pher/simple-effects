@@ -557,8 +557,9 @@ sfx control add count --title "Streaks" --unit streaks --range 0,32 --default 14
 A control may carry a spread: each instance (a game's entity, an editor copy) rolls one of the
 effect's `variants` (4 by default, `effect.variants`) from its seed and plays the control that
 far off its value, so two hits of one effect differ. A slider varies by `amount` in its own
-units to either side, a colour by `hue` (degrees) and `saturation` (a share); a grey colour
-has no hue to vary. Keep cues the player must read exactly (a telegraph's radius, a team
+units to either side, a colour by `hue` (degrees) and `saturation` (a share), turning every
+colour the control governs: at its default the effect's own colours (a white core stays
+white), off it the picked colour. Keep cues the player must read exactly (a telegraph's radius, a team
 colour that encodes a rule) without a spread.
 
 ```sh
