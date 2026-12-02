@@ -5,8 +5,8 @@
 use bevy_simple_effects::effects;
 use bevy_simple_effects::simple_effects::glam::{Affine3A, EulerRot, Quat, Vec3, Vec4};
 use bevy_simple_effects::simple_effects::{
-    ControlKind, Ctx, EffectDef, EffectInstance, Facing, FollowPoint, Inputs, MAX_PARAMS, MapMode,
-    ParticleRow, Prop, Simulation, Space, Strip, gpu, io, param, quick,
+    ControlKind, ControlValues, Ctx, EffectDef, EffectInstance, Facing, FollowPoint, Inputs,
+    MAX_PARAMS, MapMode, ParticleRow, Prop, Simulation, Space, Strip, gpu, io, param, quick,
 };
 use std::sync::Arc;
 
@@ -20,6 +20,12 @@ const PACK: [&str; 5] = [
 ];
 
 const DT: f32 = 1.0 / 60.0;
+
+/// An instance of `def` playing the authored values exactly (SFX-275): the pack's rules
+/// describe each preset's centre; its variance is SFX-278's.
+fn exact(def: Arc<EffectDef>, seed: u64) -> EffectInstance {
+    EffectInstance::with_controls(def, seed, ControlValues::new().exact())
+}
 
 fn text(stem: &str) -> String {
     let path = std::path::Path::new(effects::DIR).join(format!("{stem}.effect.ron"));
@@ -70,7 +76,7 @@ fn at(intensity: f32) -> Inputs {
 
 /// An instance of `def` after `steps` updates of 1/60 s at the identity.
 fn played(def: &EffectDef, seed: u64, inputs: &Inputs, steps: usize) -> EffectInstance {
-    let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+    let mut fx = exact(Arc::new(def.clone()), seed);
     for _ in 0..steps {
         fx.update(DT, inputs, Affine3A::IDENTITY);
     }
@@ -257,7 +263,7 @@ fn the_files_are_their_controls_defaults() {
 
 /// The seconds after which an instance of `def` is finished, at `intensity`.
 fn finished_after(def: &EffectDef, seed: u64, intensity: f32) -> f32 {
-    let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+    let mut fx = exact(Arc::new(def.clone()), seed);
     for step in 1..=600 {
         fx.update(DT, &at(intensity), Affine3A::IDENTITY);
         if fx.is_finished() {
@@ -350,7 +356,7 @@ fn no_pool_fills_at_any_sliders_ends() {
         for (case, d) in cases {
             for intensity in [0.0, 1.0] {
                 for seed in [5, 6] {
-                    let mut fx = EffectInstance::new(Arc::new(d.clone()), seed);
+                    let mut fx = exact(Arc::new(d.clone()), seed);
                     for step in 0..180 {
                         fx.update(DT, &at(intensity), Affine3A::IDENTITY);
                         for (e, emitter) in def.emitters.iter().enumerate() {
@@ -433,8 +439,8 @@ fn the_single_quads_stay_at_any_level_of_detail() {
         };
         let mut most = vec![0usize; def.emitters.len()];
         let mut full = vec![0usize; def.emitters.len()];
-        let mut a = EffectInstance::new(Arc::new(def.clone()), 2);
-        let mut b = EffectInstance::new(Arc::new(def.clone()), 2);
+        let mut a = exact(Arc::new(def.clone()), 2);
+        let mut b = exact(Arc::new(def.clone()), 2);
         for _ in 0..60 {
             a.update(DT, &half, Affine3A::IDENTITY);
             b.update(DT, &Inputs::default(), Affine3A::IDENTITY);
@@ -539,7 +545,7 @@ fn the_colour_control_gives_its_emitters_and_the_light_the_players_colour() {
         } else {
             pick
         };
-        let mut fx = EffectInstance::new(Arc::new(d), 1);
+        let mut fx = exact(Arc::new(d), 1);
         let mut lit = false;
         for _ in 0..90 {
             fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
@@ -614,7 +620,7 @@ fn the_number_controls_scale_their_emitters_counts() {
         }
         // At 0 none of them ever holds a particle.
         let none = with(&def, control, 0.0);
-        let mut fx = EffectInstance::new(Arc::new(none), 1);
+        let mut fx = exact(Arc::new(none), 1);
         for _ in 0..120 {
             fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
             for name in targets {
@@ -626,7 +632,7 @@ fn the_number_controls_scale_their_emitters_counts() {
 
 /// The light's intensity over the first 1.5 s.
 fn light_over_time(def: &EffectDef) -> Vec<f32> {
-    let mut fx = EffectInstance::new(Arc::new(def.clone()), 1);
+    let mut fx = exact(Arc::new(def.clone()), 1);
     (0..90)
         .map(|_| {
             fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
@@ -715,7 +721,7 @@ fn the_dash_runs_from_the_departure_to_its_arrival() {
     for (place, target, distance, arrival) in cases {
         let d = with(&def, "distance", distance);
         let departure = place.transform_point3(Vec3::ZERO);
-        let mut fx = EffectInstance::new(Arc::new(d.clone()), 3);
+        let mut fx = exact(Arc::new(d.clone()), 3);
         fx.set_targets([target, None, None, None]);
         let mut flash_seen = false;
         for step in 1..=66 {
@@ -766,7 +772,7 @@ fn the_dash_runs_from_the_departure_to_its_arrival() {
         }
         assert!(flash_seen);
         // The motes gather in to the arrival: from a unit away to a tenth of it.
-        let mut fx = EffectInstance::new(Arc::new(d.clone()), 5);
+        let mut fx = exact(Arc::new(d.clone()), 5);
         fx.set_targets([target, None, None, None]);
         let mut first = Vec::new();
         let mut last = Vec::new();
@@ -842,7 +848,7 @@ fn the_crit_is_small_faces_the_camera_and_flies_out_every_way() {
         .flat_map(|i| [(i, 7), (i, 8), (i, 9), (i, 10)])
     {
         let mut first = true;
-        let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+        let mut fx = exact(Arc::new(def.clone()), seed);
         for _ in 0..40 {
             fx.update(DT, &at(intensity), Affine3A::IDENTITY);
             for e in &def.emitters {
@@ -875,8 +881,8 @@ fn the_crits_size_control_scales_the_whole_hit() {
     for size in [0.25, 0.5, 2.0, 4.0] {
         let big = with(&def, "size", size);
         for intensity in [0.0, 1.0] {
-            let mut a = EffectInstance::new(Arc::new(def.clone()), 9);
-            let mut b = EffectInstance::new(Arc::new(big.clone()), 9);
+            let mut a = exact(Arc::new(def.clone()), 9);
+            let mut b = exact(Arc::new(big.clone()), 9);
             for _ in 0..30 {
                 a.update(DT, &at(intensity), Affine3A::IDENTITY);
                 b.update(DT, &at(intensity), Affine3A::IDENTITY);
@@ -962,7 +968,7 @@ fn the_slams_rings_lie_on_the_ground_and_reach_the_radius() {
         assert!(alphas.windows(2).all(|w| w[1] < w[0]) && alphas[2] == 0.0);
     }
     // The light stands on the flash, 0.3 units over the ground.
-    let mut fx = EffectInstance::new(Arc::new(def.clone()), 1);
+    let mut fx = exact(Arc::new(def.clone()), 1);
     fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
     assert!(fx.lights()[0].position.distance(Vec3::new(0.0, 0.3, 0.0)) < 1e-4);
 }
@@ -982,7 +988,7 @@ fn the_slams_chips_bounce_to_rest_and_its_dust_runs_out_low() {
     assert_ne!(dust.appearance.sort, Default::default());
     for intensity in [0.0, 1.0] {
         for seed in [1, 2, 3] {
-            let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+            let mut fx = exact(Arc::new(def.clone()), seed);
             let mut born = Vec::new();
             for step in 0..130 {
                 fx.update(DT, &at(intensity), Affine3A::IDENTITY);
@@ -1083,7 +1089,7 @@ fn the_spawn_gathers_into_the_body_and_resolves_at_its_moment() {
         let d = on_body(&def, height, radius);
         let motes = index(&d, "motes");
         for seed in [1, 2] {
-            let mut fx = EffectInstance::new(Arc::new(d.clone()), seed);
+            let mut fx = exact(Arc::new(d.clone()), seed);
             let mut start = Vec::new();
             let mut end = Vec::new();
             let mut flash_at = None;
@@ -1156,7 +1162,7 @@ fn the_body_dissolves_outward_and_up_from_where_it_stood() {
     for (height, radius) in BODIES {
         let d = on_body(&def, height, radius);
         for seed in [1, 2] {
-            let mut fx = EffectInstance::new(Arc::new(d.clone()), seed);
+            let mut fx = exact(Arc::new(d.clone()), seed);
             let mut seen = std::collections::BTreeMap::new();
             let mut born_y = Vec::new();
             let mut born_r = Vec::new();

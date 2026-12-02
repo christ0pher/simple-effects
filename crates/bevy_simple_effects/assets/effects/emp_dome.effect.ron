@@ -802,6 +802,10 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                hue: 6.0,
+                saturation: 0.1,
+            ),
         ),
         Control(
             name: "radius",
@@ -920,6 +924,9 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                amount: 0.2,
+            ),
         ),
     ],
 )

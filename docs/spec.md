@@ -6129,7 +6129,10 @@ claim, so that an edit which breaks a claim fails a test.
   height is more than 0.3 units over their mean height at birth and their mean distance from
   the axis more than 0.1 units further out. The flash is born at the middle of the body and
   the streaks within 0.2 units of it (and a frame's flight).
-- **Tests:** crates/bevy_simple_effects/tests/it/movement_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+  Amended by SE30: what this rule says of a preset is its authored centre (its controls at their
+  values, `quick::bake`), which its tests play `exact` (SFX-275); its one-shots' spreads are
+  SFX-278's.
+- **Tests:** crates/bevy_simple_effects/tests/it/movement_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/pack_variance.rs
 
 ## The disc weapons pack (EP18)
 
@@ -6290,7 +6293,10 @@ what the files claim, so that an edit which breaks a claim fails a test.
   orbit field turning at half the discs' rate: every glow lies behind a disc, against the
   turn, by at most what it falls behind in its life (`0.79` radians at any spin), a frame's
   turn and 0.02 radians. The cuts a disc leaves in a wall (SE19) are not in the pack.
-- **Tests:** crates/bevy_simple_effects/tests/it/disc_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+  Amended by SE30: what this rule says of a preset is its authored centre (its controls at their
+  values, `quick::bake`), which its tests play `exact` (SFX-275); its one-shots' spreads are
+  SFX-278's.
+- **Tests:** crates/bevy_simple_effects/tests/it/disc_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/pack_variance.rs
 
 ## The elements pack (EP19)
 
@@ -6419,7 +6425,10 @@ breaks a claim fails a test.
   and 1 are the same, bit for bit). At a `radius` of 2.5 and 5, from 0.5 s to 4 s at least 25
   puffs of more than half alpha stand within 1.5 radii of the axis, and the furthest such puff
   reaches beyond 0.6 radii and within 1.5.
-- **Tests:** crates/bevy_simple_effects/tests/it/elements_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+  Amended by SE30: what this rule says of a preset is its authored centre (its controls at their
+  values, `quick::bake`), which its tests play `exact` (SFX-275); its one-shots' spreads are
+  SFX-278's.
+- **Tests:** crates/bevy_simple_effects/tests/it/elements_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/pack_variance.rs
 
 ## The arena pack (EP20)
 
@@ -6529,7 +6538,10 @@ so that an edit which breaks a claim fails a test.
   (across the axis). Its last emitter `shimmer` bends the picture (SFX-245, whose list it
   extends; the control `shimmer`): its particles rise, its alpha at most 0.3 at intensity 0
   and 1 at its peak at 1.
-- **Tests:** crates/bevy_simple_effects/tests/it/arena_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+  Amended by SE30: what this rule says of a preset is its authored centre (its controls at their
+  values, `quick::bake`), which its tests play `exact` (SFX-275); its one-shots' spreads are
+  SFX-278's.
+- **Tests:** crates/bevy_simple_effects/tests/it/arena_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/pack_variance.rs
 
 ## An orbit field (SE24)
 
@@ -6965,3 +6977,41 @@ spread needs nothing new: a `size` control targeting `effect.quick.size` with a 
   `vary`. The gallery's script and the `bake` command show the authored centre
   (`variance=off`, `exact`).
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/shell.rs
+
+### SFX-278 The arena packs' one-shots vary; their cues do not
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** The one-shots of the packs EP12, EP18, EP19 and EP20 carry these spreads (SFX-273),
+  so hits one after another differ a little in hue, amount and light; every other control
+  of the packs' presets has none, and every preset keeps 4 variants:
+
+  | Preset | Spreads |
+  |---|---|
+  | `crit_hit` | `color` hue 8, saturation 0.15; `size` 0.12; `streaks` 0.3; `light` 0.2 |
+  | `dash_blink` | `color` hue 8, saturation 0.1; `amount` 0.3; `light` 0.2 |
+  | `death_poof` | `color` hue 10, saturation 0.15; `amount` 0.3; `light` 0.2 |
+  | `ground_slam` | `color` hue 6, saturation 0.15; `dust` 0.3; `chips` 0.4; `light` 0.2; `distortion` 0.2 |
+  | `disc_ricochet` | `color` hue 6, saturation 0.1; `sparks` 0.4; `light` 0.2 |
+  | `disc_split` | `color` hue 6, saturation 0.1; `light` 0.2 |
+  | `fire_impact` | `color` hue 8, saturation 0.15; `amount` 0.3; `light` 0.25 |
+  | `frost_impact` | `color` hue 6, saturation 0.15; `amount` 0.3; `light` 0.2 |
+  | `ice_shatter` | `color` hue 6, saturation 0.15; `amount` 0.3; `light` 0.2 |
+  | `shock_impact` | `color` hue 8, saturation 0.1; `amount` 0.3; `light` 0.25 |
+  | `emp_dome` | `color` hue 6, saturation 0.1; `light` 0.2 |
+  | `launch_burst` | `color` hue 8, saturation 0.1; `light` 0.2 |
+
+  What a game reads as a rule stays exact: a size or reach that is the gameplay's (`dash_blink`'s
+  `distance`, `ground_slam`'s, `emp_dome`'s and `launch_burst`'s `radius`, `death_poof`'s and
+  `ice_shatter`'s body `height` and `radius`, `disc_split`'s `count`), and the cues and loops
+  (`area_telegraph`, `proximity_mine`, `kill_zone_wall`, `spawn_in` and the packs' other
+  presets) have no spread. A hue spread is at most 10 degrees, so a colour keeps what it
+  cues (fire orange, frost pale blue, a team's colour), and a game that colour-codes a rule
+  plays the effect `exact`. "Default" with variance: the files' controls at their defaults
+  are each preset's centre (SFX-260..SFX-263's tests hold for it, `quick::bake` and an
+  `exact` instance play it); an instance with a seed plays its variant, each varied slider
+  within its spread of its default and inside its range, each colour control turning the
+  modifiers it targets by a hue within its hue spread and a saturation within 1 ± its spread
+  (SFX-274: the authored colours turn, a white core stays white); the four variants of a varied preset run four
+  different definitions; and no emitter's pool fills in any variant at full intensity.
+- **Tests:** crates/bevy_simple_effects/tests/it/pack_variance.rs

@@ -728,6 +728,10 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                hue: 6.0,
+                saturation: 0.15,
+            ),
         ),
         Control(
             name: "radius",
@@ -786,6 +790,9 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                amount: 0.3,
+            ),
         ),
         Control(
             name: "chips",
@@ -806,6 +813,9 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                amount: 0.4,
+            ),
         ),
         Control(
             name: "light",
@@ -826,6 +836,9 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                amount: 0.2,
+            ),
         ),
         Control(
             name: "distortion",
@@ -846,6 +859,9 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                amount: 0.2,
+            ),
         ),
     ],
 )

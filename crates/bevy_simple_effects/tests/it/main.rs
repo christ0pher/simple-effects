@@ -21,6 +21,7 @@ mod movement_pack;
 mod obstacles;
 mod old_presets;
 mod overrides;
+mod pack_variance;
 mod preset_files;
 mod presets;
 mod probe;

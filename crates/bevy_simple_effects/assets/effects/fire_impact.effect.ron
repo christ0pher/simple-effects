@@ -687,6 +687,10 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                hue: 8.0,
+                saturation: 0.15,
+            ),
         ),
         Control(
             name: "amount",
@@ -719,6 +723,9 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                amount: 0.3,
+            ),
         ),
         Control(
             name: "light",
@@ -739,6 +746,9 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            vary: Vary(
+                amount: 0.25,
+            ),
         ),
     ],
 )

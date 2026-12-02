@@ -5,8 +5,8 @@
 use bevy_simple_effects::effects;
 use bevy_simple_effects::simple_effects::glam::{Affine3A, Quat, Vec3, Vec4};
 use bevy_simple_effects::simple_effects::{
-    ControlKind, Ctx, EffectDef, EffectInstance, Facing, Inputs, LightSpread, MAX_PARAMS, MapMode,
-    ParticleRow, Prop, Simulation, Space, Strip, gpu, io, param, quick,
+    ControlKind, ControlValues, Ctx, EffectDef, EffectInstance, Facing, Inputs, LightSpread,
+    MAX_PARAMS, MapMode, ParticleRow, Prop, Simulation, Space, Strip, gpu, io, param, quick,
 };
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -22,6 +22,12 @@ const PACK: [&str; 6] = [
 ];
 
 const DT: f32 = 1.0 / 60.0;
+
+/// An instance of `def` playing the authored values exactly (SFX-275): the pack's rules
+/// describe each preset's centre; its variance is SFX-278's.
+fn exact(def: Arc<EffectDef>, seed: u64) -> EffectInstance {
+    EffectInstance::with_controls(def, seed, ControlValues::new().exact())
+}
 
 fn text(stem: &str) -> String {
     let path = std::path::Path::new(effects::DIR).join(format!("{stem}.effect.ron"));
@@ -81,7 +87,7 @@ fn at(intensity: f32) -> Inputs {
 
 /// An instance of `def` after `steps` updates of 1/60 s at the identity.
 fn played(def: &EffectDef, seed: u64, inputs: &Inputs, steps: usize) -> EffectInstance {
-    let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+    let mut fx = exact(Arc::new(def.clone()), seed);
     for _ in 0..steps {
         fx.update(DT, inputs, Affine3A::IDENTITY);
     }
@@ -288,7 +294,7 @@ fn the_files_are_their_controls_defaults() {
 
 /// The seconds after which an instance of `def` is finished, at `intensity`.
 fn finished_after(def: &EffectDef, seed: u64, intensity: f32) -> f32 {
-    let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+    let mut fx = exact(Arc::new(def.clone()), seed);
     for step in 1..=600 {
         fx.update(DT, &at(intensity), Affine3A::IDENTITY);
         if fx.is_finished() {
@@ -332,7 +338,7 @@ fn two_one_shots_and_three_loops() {
     ] {
         let def = preset(stem);
         assert_eq!((def.duration, def.prewarm), (None, prewarm), "{stem}");
-        let mut fx = EffectInstance::new(Arc::new(def.clone()), 4);
+        let mut fx = exact(Arc::new(def.clone()), 4);
         for t in 0..600 {
             fx.update(DT, &Inputs::default(), on_circle(t as f32 * DT, 10.0));
             assert!(!fx.is_finished(), "{stem}");
@@ -350,7 +356,7 @@ fn two_one_shots_and_three_loops() {
                 vec![0usize; def.emitters.len()],
             );
             for seed in 1..=5 {
-                let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+                let mut fx = exact(Arc::new(def.clone()), seed);
                 fx.update(DT, &at(intensity), Affine3A::IDENTITY);
                 for (e, n) in first.iter_mut().enumerate() {
                     *n += fx.live_of(e);
@@ -419,7 +425,7 @@ fn no_pool_fills_at_any_sliders_ends() {
         for (case, d) in cases {
             for intensity in [0.0, 1.0] {
                 for seed in [5, 6] {
-                    let mut fx = EffectInstance::new(Arc::new(d.clone()), seed);
+                    let mut fx = exact(Arc::new(d.clone()), seed);
                     for step in 0..240 {
                         // The disc flies fast (40 units a second); the others stand.
                         let place = if stem == "disc_projectile" {
@@ -544,8 +550,8 @@ fn the_single_quads_and_the_signals_stay_at_any_level_of_detail() {
             vec![0usize; def.emitters.len()],
             vec![0usize; def.emitters.len()],
         );
-        let mut a = EffectInstance::new(Arc::new(def.clone()), 2);
-        let mut b = EffectInstance::new(Arc::new(def.clone()), 2);
+        let mut a = exact(Arc::new(def.clone()), 2);
+        let mut b = exact(Arc::new(def.clone()), 2);
         for t in 0..120 {
             let place = on_circle(t as f32 * DT, 20.0);
             a.update(DT, &half, place);
@@ -652,7 +658,7 @@ fn the_colour_controls_give_their_emitters_and_the_light_their_hue() {
         } else {
             pick
         };
-        let mut fx = EffectInstance::new(Arc::new(d), 1);
+        let mut fx = exact(Arc::new(d), 1);
         let mut lit = false;
         for t in 0..90 {
             fx.update(DT, &Inputs::default(), on_circle(t as f32 * DT, 10.0));
@@ -731,7 +737,7 @@ fn the_number_controls_scale_their_emitters_counts() {
 }
 
 fn light_over_time(def: &EffectDef) -> Vec<f32> {
-    let mut fx = EffectInstance::new(Arc::new(def.clone()), 1);
+    let mut fx = exact(Arc::new(def.clone()), 1);
     (0..120)
         .map(|t| {
             fx.update(DT, &Inputs::default(), on_circle(t as f32 * DT, 10.0));
@@ -811,7 +817,7 @@ fn the_disc_rides_on_its_entity_and_leaves_its_trail_in_the_world() {
         (on_circle as fn(f32, f32) -> Affine3A, "circle"),
         (bouncing, "bounce"),
     ] {
-        let mut fx = EffectInstance::new(Arc::new(def.clone()), 9);
+        let mut fx = exact(Arc::new(def.clone()), 9);
         for step in 1..=75 {
             let place = path(step as f32 * DT, 30.0);
             fx.update(DT, &Inputs::default(), place);
@@ -859,7 +865,7 @@ fn the_trail_stays_where_the_disc_was_round_a_curve_and_a_bounce() {
             for trail_length in [0.5, 1.0, 2.0] {
                 let d = with(&def, "trail_length", trail_length);
                 let length = length * trail_length;
-                let mut fx = EffectInstance::new(Arc::new(d.clone()), 3);
+                let mut fx = exact(Arc::new(d.clone()), 3);
                 let steps = ((BOUNCE + 0.5 * length) / DT).round() as usize;
                 for step in 1..=steps {
                     fx.update(DT, &Inputs::default(), path(step as f32 * DT, 30.0));
@@ -914,7 +920,7 @@ fn the_sparks_leave_the_rim_and_fly_out_in_the_discs_plane() {
     let def = preset("disc_projectile");
     for size in [0.5, 1.0, 2.0] {
         let d = with(&def, "size", size);
-        let mut fx = EffectInstance::new(Arc::new(d.clone()), 5);
+        let mut fx = exact(Arc::new(d.clone()), 5);
         let (mut born, mut seen) = (0, HashSet::new());
         for _ in 0..60 {
             fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
@@ -935,7 +941,7 @@ fn the_sparks_leave_the_rim_and_fly_out_in_the_discs_plane() {
         assert!((36..=44).contains(&born), "{born} sparks in a second");
     }
     // None at intensity 0, where the disc itself is dark.
-    let mut fx = EffectInstance::new(Arc::new(def.clone()), 5);
+    let mut fx = exact(Arc::new(def.clone()), 5);
     for t in 0..120 {
         fx.update(DT, &at(0.0), on_circle(t as f32 * DT, 30.0));
         assert_eq!(fx.live_of(index(&def, "sparks")), 0);
@@ -982,7 +988,7 @@ fn the_motes_are_shed_by_the_distance_flown() {
     assert_eq!(played(&def, 1, &Inputs::default(), 120).live_of(motes), 0);
     // Three for every unit, at 10 and 40 units a second: count the births of a second.
     for speed in [10.0, 40.0] {
-        let mut fx = EffectInstance::new(Arc::new(def.clone()), 1);
+        let mut fx = exact(Arc::new(def.clone()), 1);
         let (mut born, mut seen) = (0, HashSet::new());
         for t in 1..=60 {
             fx.update(DT, &Inputs::default(), on_circle(t as f32 * DT, speed));
@@ -1014,7 +1020,7 @@ fn the_ricochet_fans_out_along_the_outgoing_way_and_stays_over_the_surface() {
     let axis = Vec3::new(0.0, 22f32.to_radians().sin(), 22f32.to_radians().cos());
     for intensity in [0.0, 1.0] {
         for seed in [1, 2, 3, 4] {
-            let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+            let mut fx = exact(Arc::new(def.clone()), seed);
             let mut light_seen = false;
             for step in 1..=36 {
                 fx.update(DT, &at(intensity), Affine3A::IDENTITY);
@@ -1057,7 +1063,7 @@ fn the_split_fans_short_streaks_forward() {
     let mut directions = Vec::new();
     for intensity in [0.0, 1.0] {
         for seed in [1, 2, 3, 4] {
-            let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+            let mut fx = exact(Arc::new(def.clone()), seed);
             for step in 1..=40 {
                 fx.update(DT, &at(intensity), Affine3A::IDENTITY);
                 for p in rows(&fx, &def, "streaks") {
@@ -1151,7 +1157,7 @@ fn the_grinder_throws_its_sparks_along_the_discs_plane_and_they_bounce_on_the_su
         .into_iter()
         .flat_map(|i| (1..=4).map(move |s| (i, s)))
     {
-        let mut fx = EffectInstance::new(Arc::new(def.clone()), seed);
+        let mut fx = exact(Arc::new(def.clone()), seed);
         let mut angles = Vec::new();
         let mut far = 0usize;
         let mut seen = HashSet::new();
@@ -1184,7 +1190,7 @@ fn the_grinder_throws_its_sparks_along_the_discs_plane_and_they_bounce_on_the_su
         Some(index(&def, "hot_spot"))
     );
     for (intensity, top) in [(1.0, 16000.0), (0.0, 5000.0)] {
-        let mut fx = EffectInstance::new(Arc::new(def.clone()), 1);
+        let mut fx = exact(Arc::new(def.clone()), 1);
         let mut seen = Vec::new();
         for _ in 0..180 {
             fx.update(DT, &at(intensity), Affine3A::IDENTITY);
@@ -1218,7 +1224,7 @@ fn the_mine_blinks_faster_and_brighter_as_it_nears_going_off() {
         (0.5, 12, (0.2, 0.75)),
         (1.0, 32, (0.5, 0.8)),
     ] {
-        let mut fx = EffectInstance::new(Arc::new(def.clone()), 1);
+        let mut fx = exact(Arc::new(def.clone()), 1);
         let (mut born, mut on, mut seen) = (0, 0, HashSet::new());
         let mut largest = 0.0f32;
         for _ in 0..240 {
@@ -1270,7 +1276,7 @@ fn the_mines_rings_lie_on_the_ground_at_its_radius() {
     }
     for radius in [0.5, 2.5, 8.0] {
         let d = with(&def, "radius", radius);
-        let mut fx = EffectInstance::new(Arc::new(d.clone()), 1);
+        let mut fx = exact(Arc::new(d.clone()), 1);
         let mut widest = 0.0f32;
         for _ in 0..240 {
             fx.update(DT, &at(1.0), Affine3A::IDENTITY);
@@ -1392,7 +1398,7 @@ fn the_orbiting_discs_ride_their_ring_on_the_body() {
     ] {
         let d = orbiting(radius, height, 3.0, spin);
         for moving in [false, true] {
-            let mut fx = EffectInstance::new(Arc::new(d.clone()), 3);
+            let mut fx = exact(Arc::new(d.clone()), 3);
             for step in 1..=150 {
                 let t = step as f32 * DT;
                 let place = if moving {
@@ -1490,7 +1496,7 @@ fn the_count_gives_that_many_discs_evenly_spaced_and_steady() {
                 let d = orbiting(0.9, 1.0, count, spin);
                 // The core's full alpha at this intensity.
                 let full = if intensity == 0.0 { 0.35 } else { 1.0 };
-                let mut fx = EffectInstance::new(Arc::new(d.clone()), 7);
+                let mut fx = exact(Arc::new(d.clone()), 7);
                 for step in 0..180 {
                     fx.update(DT, &at(intensity), Affine3A::IDENTITY);
                     if step % 9 != 0 {
@@ -1521,7 +1527,7 @@ fn the_count_gives_that_many_discs_evenly_spaced_and_steady() {
     // A count changed while it runs (3 to 5, SFX-233) shows fully within a turn and an
     // eighth.
     let d = preset("orbit_discs");
-    let mut fx = EffectInstance::new(Arc::new(d.clone()), 2);
+    let mut fx = exact(Arc::new(d.clone()), 2);
     for _ in 0..30 {
         fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
     }
@@ -1552,7 +1558,7 @@ fn the_count_gives_that_many_discs_evenly_spaced_and_steady() {
 fn at_a_hand_over_the_stars_stand_alike() {
     for spin in [0.25, 1.0, 3.0] {
         let d = orbiting(0.9, 1.0, 3.0, spin);
-        let mut fx = EffectInstance::new(Arc::new(d.clone()), 6);
+        let mut fx = exact(Arc::new(d.clone()), 6);
         let mut pairs = 0;
         for _ in 0..240 {
             fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
