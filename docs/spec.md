@@ -4472,6 +4472,8 @@ it runs bit for bit as before.
   `underwater_bubbles` (4 s, following its `depth`) and `marker_column` (2.75 s).
   Amended by SFX-261 (EP18): so do `grinding_sparks` (2 s) and `proximity_mine` (2 s); the
   pack's `disc_projectile` loops and has none: it flies, and its trail starts at its spawn.
+  Amended by SFX-262 (EP19): so do `fire_line` (2 s) and `toxic_cloud` (4.5 s), the pack's
+  two loops.
 - **Tests:** crates/bevy_simple_effects/tests/it/headless.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
 
 ## Per-instance controls and target points (SE22)
@@ -4838,6 +4840,13 @@ drew before, and old files read the same.
   Amended by SFX-260 (EP12): `ground_slam` is the seventh, in the same way: its last emitter
   `shock_lens` (one quad lying flat on the ground with the shockwave `ring`, born, growing and
   gone as the ring is, its bending fading out) and the control `distortion`.
+  Amended by SFX-262 (EP19): `fire_line` is the eighth and `void_singularity` the ninth, in
+  the same way: `fire_line`'s last emitter `haze` (wobbling particles rising off the strip,
+  more of them along a longer strip, their bending stronger with the intensity) and the
+  control `haze`; `void_singularity`'s last emitter `lens` (one quad at the centre whose
+  radial push is negative, so it draws the picture inward, strongest just before the pop and
+  gone with it: its alpha highest before 2.1 s and the quad gone by 2.25 s) and the control
+  `distortion`.
 - **Tests:** crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/distortion.rs
 
 ## The weather and sky pack (EP14)
@@ -6208,3 +6217,132 @@ what the files claim, so that an edit which breaks a claim fails a test.
   across and the pulse runs out to it (more than 0.95 of it, never beyond).
   Orbiting discs (SE24) and the cuts a disc leaves in a wall (SE19) are not in the pack.
 - **Tests:** crates/bevy_simple_effects/tests/it/disc_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+
+## The elements pack (EP19)
+
+EP19 (2026-12-02) adds nine presets as files and nothing to the library: the hits and the
+lingering areas of a disc tagged with an element (fire, frost, shock, poison, void, the steam
+where fire meets frost, an electromagnetic pulse), made first for an arena game and generic.
+Each element has its own shape: fire rises and flickers, frost is sharp, shock is jagged, toxic
+is round, void flows inward. Its one rule records what the files claim, so that an edit which
+breaks a claim fails a test.
+
+### SFX-262 The elements pack's presets
+
+- **Oracle:** derived, property, screenshot
+- **Rule:** `fire_impact`, `fire_line`, `frost_impact`, `ice_shatter`, `shock_impact`,
+  `toxic_cloud`, `void_singularity`, `steam_screen` and `emp_dome` ship as files in the form
+  `io::to_ron` writes. Each has its description and provenance (original, no data), a
+  description on every emitter and at least three controls, whose descriptions name every
+  target's path; the effect's description lists its controls in their order (`Controls: a,
+  b, ….`) and says what `EffectInputs::intensity` is; the one-shots' say how the game places
+  them (`DespawnWhenFinished`) and the loops' do not. Every emitter's description says where
+  its particles live (`space: Local` or `space: World`), and the effect's description names
+  each space it uses. With every control at its default the running definition is the file's
+  own; every `Set` target of a slider holds, in the file, exactly what the slider sets at its
+  default; every slider changes the running definition at either end, and back at its default
+  it is the file's again. The controls are exactly: a colour `color` first in each (the
+  element's tint, its natural colour by default; no other colour control), and the sliders
+  `fire_impact`'s, `frost_impact`'s and `shock_impact`'s `amount` (`0..3`) and `light`,
+  `fire_line`'s `length` (`1..12` units, default 4), `light` and `haze`, `ice_shatter`'s
+  `height` (`0.5..6`, default 1.8), `radius` (`0.1..2`, default 0.35), `amount` and `light`,
+  `toxic_cloud`'s `radius` (`0.5..8`, default 2.5) and `light`, `void_singularity`'s
+  `radius` (`1..8`, default 3), `light` and `distortion`, `steam_screen`'s `radius`
+  (`0.5..8`, default 2.5) and `amount`, `emp_dome`'s `radius` (`1..10`, default 4) and
+  `light`; every `light` is `0..4`, `haze` and `distortion` `0..2`, and every other default 1.
+  **One preset for every element's owner.** `color` gives every colour of every emitter it
+  reaches, at any intensity, particle age, effect age and place along a band, its hue with the
+  alpha it had; it reaches every emitter but `void_singularity`'s black `core` and its `lens`,
+  which it leaves bit for bit. The light takes the hue itself (no light stands on particles):
+  on a point, on the three lights along `fire_line`'s strip, on the void's `rim`.
+  `light` at 0 leaves the light dark all along and at 2 makes it twice as bright at every
+  moment; `steam_screen` has no light and no `light` control.
+  **Seven one-shots and two loops.** Each one-shot has a duration (`fire_impact` 0.46 s,
+  `frost_impact` and `ice_shatter` 0.1 s, `shock_impact` 0.36 s, `void_singularity` 2.25 s,
+  `steam_screen` 3.05 s, `emp_dome` 0.72 s) and no prewarm; every burst is within it and none
+  repeats, and every rate (one over the effect's age) is 0 from the duration on, at any
+  intensity. At intensity 0 and 1, over three seeds, each is finished after more than and
+  within: `fire_impact` and `frost_impact` 1.2 and 1.5 s, `ice_shatter` 2.2 and 2.75 s,
+  `shock_impact` 0.45 and 0.65 s, `void_singularity` 2.6 and 2.95 s, `steam_screen` 5.5 and
+  6.7 s, `emp_dome` 0.9 and 1.25 s. `fire_line` and `toxic_cloud` loop (no duration) and
+  never finish; they start full (a prewarm of 2 s and 4.5 s, SFX-231, whose list they
+  extend): on the first frame each emitter holds what it holds 10 s later (summed over five
+  seeds: within a fifth, or ten particles; a child, the toxic bubbles' droplets, is left out) at intensity
+  0.5 and 1. An `amount` control (`0..3`) reaches only its emitters' densities: at 0 the
+  emitters that burst at the start (`fire_impact`'s `tongues` and `embers`; `frost_impact`'s
+  `shards`, `puff` and `glints`; `ice_shatter`'s `shards`, `chunks`, `mist` and `glints`;
+  `shock_impact`'s `sparks` and `crackle`; `steam_screen`'s `billow`) have no particle, at
+  0.5 and 3 half (rounded down) and three times as many, at intensity 0, 0.5 and 1.
+  **Pools.** With every slider at its largest, every slider at its smallest and each slider
+  alone at either end, at intensity 0 and 1 and two seeds, no emitter's live particles reach
+  its capacity in 3.5 s (4.5 s for `steam_screen`).
+  **On the CPU.** No emitter of the nine is simulated on the GPU, has an animation or follows
+  a target; each preset but `steam_screen` has one light layer, of three lights on
+  `fire_line` and one on the others.
+  **Levels of detail.** Exactly the emitters of single quads (bursts of one particle, no rate,
+  not a child) have `lod_scale` 1 and hold, frame by frame, as many particles at a level of
+  detail of 0.5 as at 1; a burst of many emits half (rounded down) and a rate about half.
+  **Marks on the surface.** `fire_impact`'s and `shock_impact`'s `scorch`, `fire_line`'s
+  `bed`, `frost_impact`'s `ring` and `frost`, `ice_shatter`'s and `emp_dome`'s `ring`, and no
+  other emitter, lie flat (`Axis`, `+Y`, local) at most 0.05 units over the effect's origin.
+  **Fire rises** (`fire_impact`, `fire_line`: the origin the hit on the surface or the strip's
+  start on the ground, `+Y` up). The flames and embers are held by air rising along `+Y`: over
+  four seeds at intensity 0 and 1, 0.4 s into `fire_impact` its flames (`tongues`, `fire`)
+  are on average more than half a unit up and rising faster than half a unit a second, its
+  embers rising; `fire_line`'s flames, tips and embers are held by such air too, and
+  (over the same seeds and intensities) 1 s in its flames rise faster than a unit a second
+  and its embers rise. `fire_line` burns
+  along `+Z` for its `length`: at 1, 4 and 12 every particle is born on the line from the
+  origin to the length (each emitter at its own height, within a frame's flight), 25 flames a
+  second for every unit at full strength (within 15 % and three), and its three lights stand
+  0.6 units up from 0.5 units along to the length less 0.5. Its last emitter `haze` bends the
+  air over it (SFX-245, whose list it extends; the control `haze`): at a length of 12 it is
+  born three times as often as at 4 (within 0.6 of three), its alpha at most 0.3 at
+  intensity 0 and 1 at 1.
+  **Frost is sharp** (`frost_impact`, `ice_shatter`). The shards are mesh particles
+  (`frost_impact`'s the shard shape turned along its flight, `ice_shatter`'s shards and
+  tetrahedron chunks) and, over four seeds at intensity 0 and 1, never go under the surface
+  in 2.5 s; the frost left on the surface is a star of six rays. `ice_shatter`'s origin is the
+  character's feet: on bodies of 1.8 by 0.35, 3 by 0.2, 0.5 by 2 and 6 by 0.1 its shards,
+  chunks, mist and glints are born inside the body's box (the radius to each side, from the
+  feet to the head, within a frame's flight) and the flash and the light stand at the middle
+  of the body; on the default body every shard and chunk left 1.8 s in lies within a quarter
+  unit of the ground.
+  **Shock is jagged** (`shock_impact`, `emp_dome`). The arcs are SE20 beams' branches: each
+  of the arc emitters (`arcs`, `arcs_high`; `arcs`, `arcs_low`) is an unseen stem of two
+  segments whose halves are longer than the ribbon's `max_link` (and twice the crackle), with
+  at least three branches chosen anew at least 20 times a second (`shock_impact`). At
+  intensity 0 and 1 every branch joint of `shock_impact` stays within 1.3 units of the hit,
+  and from 0.36 s every joint's alpha is 0; its light turns from brightening to dimming and
+  back at least six times in 0.36 s and is out after. A chain between targets is
+  `lightning_arc`, one per link. `emp_dome`'s origin is the centre on the ground: at a
+  `radius` of 1, 4 and 10 its points are born on the hemisphere of the radius (within a
+  thousandth of it, never under the ground), its shell (facing `Perp`) stands 0.6 s in between
+  0.9 radii and 1.05 radii and 0.06 units from the centre, over the ground, and every branch
+  joint stays within 1.15 radii and 0.1 units of it.
+  **Toxic is round** (`toxic_cloud`, the origin the area's middle on the ground). Every
+  emitter is in the world; the cloud's puffs are the round `soft_glow`, alpha-blended, lit,
+  sorted and soft, and the bubbles pop into four droplets each (a child at their death). At intensity 0
+  no bubble is born, the puffs, the glow and the mist draw nothing (alpha 0) and the light is
+  dark, so the game fades the cloud by the intensity. At a `radius` of 0.5, 2.5 and 8 every
+  puff is born 0.6 units up within 0.85 radii of the axis, at 2.5 and 8 more than half of them
+  beyond half the radius.
+  **Void flows inward** (`void_singularity`, the origin its centre). At a `radius` of 1.5, 3
+  and 8 the motes are born on the sphere of the radius and, with the streaks, move on average
+  inward and counter-clockwise round `+Y` (after a tenth of a second of age; checked on
+  each kind at least ten frames), every mote is born on the sphere (within a thousandth of
+  the radius and a frame's flight); the motes born
+  in the first 0.3 s that live 1.1 s into the effect are within 0.3 of their first distance.
+  `radius` scales the core, its rim and the pop's flash with the reach (at 1 the motes start
+  outside the rim at its largest).
+  The pop: the flash and the 40 streaks of `burst` are born together within a frame after
+  2.2 s (none before), the light (on the rim) is brightest within 0.05 s after 2.2 s and under
+  7000 lumens before 2.18 s. Its last emitter `lens` bends the picture inward (the
+  distortion look, its `radial` negative; SFX-245, whose list it extends; the control
+  `distortion`).
+  **`steam_screen`** (the origin its middle on the ground): `billow`, `fill` and `hiss` are
+  alpha-blended, lit, sorted and soft; the intensity is not used (the batches at intensity 0
+  and 1 are the same, bit for bit). At a `radius` of 2.5 and 5, from 0.5 s to 4 s at least 25
+  puffs of more than half alpha stand within 1.5 radii of the axis, and the furthest such puff
+  reaches beyond 0.6 radii and within 1.5.
+- **Tests:** crates/bevy_simple_effects/tests/it/elements_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs

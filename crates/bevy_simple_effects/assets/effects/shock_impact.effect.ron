@@ -1,0 +1,722 @@
+EffectDef(
+    name: "shock_impact",
+    description: "An electric impact, one shot that is over within two thirds of a second: a white-hot flash, a star of short jagged arcs leaping from the hit, nearly level and steeper, chosen anew twenty times a second or more, sparks bouncing off the surface, tiny crackles zigzagging round the hit, a hot mark on the surface and a light that flickers on and off as it dies. The effect's origin is the hit on the surface, its +Y the surface's normal: spawn it there with DespawnWhenFinished. Shock is jagged: the arcs are SE20 beams' branches (the branches of two unseen stems through the hit, see arcs), the crackles zigzag. A chain from one target to the next is the lightning_arc preset with its far end on the next target (EffectTargets), one per link, with this impact at each target. EffectInputs::intensity is the hit's strength (0..1): the arcs' brightness and how long they last (0.3 s at 0, 0.35 at 1), the sparks' speed (0.6 times at 0), the flash and the light. Every emitter lives in the effect's space (space: Local). Additive, unlit; one light. About 40 particles and two bands of up to 53 joints, 6 draws and one light. Controls: color, amount, light.",
+    provenance: "original: made for EP19 (the elements pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "flash",
+            description: "The discharge's flash: one white-hot glow (the glow look's core) 0.1 units over the surface, 1 to 1.6 units across over its 0.1 seconds (0.6 to 1 at intensity 0). One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.1, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.1),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.6,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.6,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 2.88, 2.22, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 0.9, 0.35, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "arcs",
+            description: "The arcs skimming the surface: five short jagged arcs (beam branches, SE20) leaping from the hit nearly level, 78 degrees off the effect's +Y, 0.56 to 1.12 units long, each to a new random side 24 times a second. They are the branches of a beam nobody sees: a stem of two segments from 0.8 units under the origin to 0.8 over it (offset, strip.to), whose halves are longer than the ribbon's max_link (0.45) and so are not drawn; every branch forks at its one inner joint, the hit, and crackles by up to 0.09 units along its 9 segments. White-hot middles (the glow look's core) thinning toward each tip (size over the input Strip); bright for 0.16 seconds, then flickering out by 0.35 (0.3 at intensity 0: the colour over the effect's age). In the effect's space (space: Local).",
+            offset: Vec3(0.0, -0.8, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 0.8, 0.0),
+                segments: 2,
+            ),
+            beam_jitter: Some(BeamJitter(
+                amplitude: 0.09,
+                flicker: 24.0,
+                taper: 0.3,
+                wander: 0.05,
+                wander_scale: 0.5,
+                wander_speed: 3.0,
+                seed: 1,
+                branches: BeamBranches(
+                    count: 5,
+                    length: 0.7,
+                    angle: 78.0,
+                    segments: 9,
+                    width: 1.0,
+                    brightness: 1.0,
+                ),
+            )),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.1,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.0, 1.9, 1.35, 0.8),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.12,
+                            value: Vec4(2.0, 1.9, 1.35, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.2,
+                            value: Vec4(1.6, 1.44, 0.56, 0.3),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.3,
+                            value: Vec4(1.2, 1.08, 0.42, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(3.0, 2.85, 2.025, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.16,
+                            value: Vec4(3.0, 2.85, 2.025, 0.8),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.26,
+                            value: Vec4(2.0, 1.8, 0.7, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(1.5, 1.35, 0.525, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.5,
+                    "profile": 0.0,
+                    "whiten": 1.0,
+                    "width": 0.3,
+                },
+                facing: Ribbon(
+                    max_link: 0.45,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "arcs_high",
+            description: "The arcs leaping up: three more, 40 degrees off the effect's +Y, built as arcs (the branches of an unseen stem of their own through the hit, with their own seed and chosen anew 20 times a second, so the two fans do not change in step), as long and as bright, gone by 0.35 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, -0.8, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Beam(
+                to: Vec3(0.0, 0.8, 0.0),
+                segments: 2,
+            ),
+            beam_jitter: Some(BeamJitter(
+                amplitude: 0.09,
+                flicker: 20.0,
+                taper: 0.3,
+                wander: 0.05,
+                wander_scale: 0.5,
+                wander_speed: 3.0,
+                seed: 2,
+                branches: BeamBranches(
+                    count: 3,
+                    length: 0.7,
+                    angle: 40.0,
+                    segments: 9,
+                    width: 1.0,
+                    brightness: 1.0,
+                ),
+            )),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.1,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.0, 1.9, 1.35, 0.8),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.12,
+                            value: Vec4(2.0, 1.9, 1.35, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.2,
+                            value: Vec4(1.6, 1.44, 0.56, 0.3),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.3,
+                            value: Vec4(1.2, 1.08, 0.42, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(3.0, 2.85, 2.025, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.16,
+                            value: Vec4(3.0, 2.85, 2.025, 0.8),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.26,
+                            value: Vec4(2.0, 1.8, 0.7, 0.5),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(1.5, 1.35, 0.525, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 2.5,
+                    "profile": 0.0,
+                    "whiten": 1.0,
+                    "width": 0.3,
+                },
+                facing: Ribbon(
+                    max_link: 0.45,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "Sparks: 24 short streaks thrown out of the hit within 1.4 radians of the effect's +Y at 3 to 6 units a second (jitter 0.35, 0.6 times at intensity 0), falling (field 0, the effect's -Y at 9), slowed by a drag of 1.5 a second and bouncing on the surface (field 2, a plane through the origin); white-hot, then the colour, gone within 0.24 to 0.56 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 1.4,
+                radius: 0.03,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 24,
+                    repeat: None,
+                ),
+            ],
+            capacity: 96,
+            lifetime: Const(0.4),
+            lifetime_jitter: 0.4,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.7,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 4.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.35,
+            inherit_velocity: 0.0,
+            size: Const(0.03),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.0, 3.8, 2.7, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(2.0, 1.8, 0.7, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 0.9, 0.35, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.0, 0.0)),
+                LinearDrag(1.5),
+                Plane(
+                    point: Vec3(0.0, 0.0, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.4,
+                    friction: 0.3,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.3,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "crackle",
+            description: "The crackle round the hit: 16 tiny streaks born in a ball of 0.4 units over it that a jitter (field 0: random kicks of 7 units a second, 40 times a second) throws this way and that, so each zigzags and flickers (the streak look's pulse) for 0.18 to 0.42 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.2, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 0.4,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 10,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.08,
+                    count: 6,
+                    repeat: None,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(0.3),
+            lifetime_jitter: 0.4,
+            speed: Const(0.5),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Const(0.03),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.5, 3.36, 2.59, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.5, 1.35, 0.525, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Jitter(
+                    strength: Const(7.0),
+                    rate: Const(40.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "depth": 0.8,
+                    "head": 1.0,
+                    "rate": 8.0,
+                    "sharpness": 2.0,
+                    "spread": 0.8,
+                    "width": 10.0,
+                },
+                facing: Velocity(
+                    stretch: 0.2,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "scorch",
+            description: "The mark: one hot spot lying flat on the surface (facing Axis, the effect's +Y, local) 0.01 units over it, 0.8 units across, white-hot and cooling to the colour, gone within 0.5 seconds. One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.01, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.8),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.5, 2.375, 1.6875, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(1.2, 1.08, 0.42, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 0.45, 0.175, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(0.36),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.3, 0.0),
+            color: Const(Vec3(1.0, 0.9, 0.35)),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 8000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.03,
+                            value: 2000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.06,
+                            value: 7600.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.1,
+                            value: 1600.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.13,
+                            value: 6800.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.17,
+                            value: 1200.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.21,
+                            value: 5600.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.25,
+                            value: 800.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.29,
+                            value: 3600.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 22000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.03,
+                            value: 5500.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.06,
+                            value: 20900.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.1,
+                            value: 4400.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.13,
+                            value: 18700.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.17,
+                            value: 3300.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.21,
+                            value: 15400.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.25,
+                            value: 2200.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.29,
+                            value: 9900.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Const(6.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.05),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The discharge's colour (an electric yellow by default): every emitter's colour at its own brightness, the arcs' too, and the light's (effect.quick.color); the arcs' middles and the flash stay white-hot.",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.9, 0.35),
+                value: Vec3(1.0, 0.9, 0.35),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many sparks and crackles the hit throws (sparks.quick.density, crackle.quick.density): each burst's count times it, rounded down; 0 leaves the flash, the arcs, the mark and the light.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "crackle.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the discharge lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

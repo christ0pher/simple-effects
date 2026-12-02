@@ -287,9 +287,10 @@ something nearer right beside a particle can be pulled into the bent area (keep 
 small near edges that matter); overlapping particles add up; an emitter's `resolution` does
 not apply (it is drawn at full size); with a velocity-stretched or ribbon facing the push is
 along the camera's axes, not the quad's. `explosion` and `ground_slam` (`shock_lens`, control
-`distortion`),
-`thruster_flame`, `campfire`, `burning` and `lava_embers` (`haze`, control `haze`) and
-`cloak_shimmer` (`bend`, control `bend`) use it; each control at 0 turns it off.
+`distortion`), `void_singularity` (`lens`, control `distortion`: a negative radial push draws
+the picture inward),
+`thruster_flame`, `campfire`, `burning`, `lava_embers` and `fire_line` (`haze`, control `haze`)
+and `cloak_shimmer` (`bend`, control `bend`) use it; each control at 0 turns it off.
 
 ## How it works
 
@@ -303,8 +304,9 @@ along the camera's axes, not the quad's. `explosion` and `ground_slam` (`shock_l
   one costs the CPU only its births. `rain`, `snow`, `falling_leaves`, `fountain`,
   `water_spray`, `dust_motes`, `sandstorm_dust_devil`, `hail`, `aurora`,
   `wind_gust_debris`, `warp_tunnel`, `cloak_shimmer`, `stunned`, `buff_aura`, `debuff_aura`,
-  `torch_candle`, `fireflies`, `steam_vent`, `lava_embers`, `underwater_bubbles` and
-  `marker_column` start that way (`sfx set effect.prewarm=0`, or `prewarm: 0`
+  `torch_candle`, `fireflies`, `steam_vent`, `lava_embers`, `underwater_bubbles`,
+  `marker_column`, `grinding_sparks`, `proximity_mine`, `fire_line` and `toxic_cloud` start
+  that way (`sfx set effect.prewarm=0`, or `prewarm: 0`
   in a copy of the file, starts them empty).
 - `SimpleEffectsSystems::Update` (in `PostUpdate`, after transform propagation) advances every
   instance by the frame's `Time` delta at its `GlobalTransform` with its `EffectInputs` and
@@ -850,6 +852,54 @@ distance). The ricochet's sparks fall toward the surface it hit (its `-Y`), on a
 straight move that no field sees, so the ricochet's and the grinder's sparks start just over
 their surface and head away from it. Discs orbiting a player wait for an orbit field (SE24);
 cuts left in walls for decals (SE19).
+
+And the elements pack (EP19, SFX-262): the hits and lingering areas of an element, each in its
+own shape (fire rises and flickers, frost is sharp and crystalline, shock is jagged, toxic is
+round and blobby, void flows inward), each with a `color` control (the element's tint, its
+natural colour by default). The impacts' origin is the hit, `+Y` the surface's normal; an
+area's is its middle (or, `fire_line`, its start) on the ground, `+Y` up, and its size is a
+control, per entity:
+
+```rust
+// A frost hit on a wall: +Y out of the wall.
+commands.spawn((
+    ParticleEffect::named("frost_impact").with_seed(seed),
+    Transform::from_translation(hit).looking_to(normal.any_orthonormal_vector(), normal),
+    DespawnWhenFinished,
+));
+// A firewall dragged from `start` to `end`: the strip runs along the entity's +Z.
+let along = end - start;
+commands.spawn((
+    ParticleEffect::named("fire_line").with_seed(seed),
+    EffectControls::new().slider("length", along.length()),
+    Transform::from_translation(start).looking_to(-along, Vec3::Y),
+));
+// A poison cloud: fade it out by bringing its intensity to 0 over a second or two, then despawn it.
+commands.spawn((
+    ParticleEffect::named("toxic_cloud").with_seed(seed),
+    EffectControls::new().slider("radius", 3.5),
+    EffectInputs::intensity(thickness),
+    Transform::from_translation(centre),
+));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `fire_impact` | a white-hot flash, flame tongues that leap out and rise, a moment of fire at the hit, embers flying up and flickering, a scorch cooling on the surface, a flickering light (intensity = the hit's strength) | the hit, `+Y` the surface's normal | 1.5 s | about 110 particles at the most, 5 draws, one light | color, amount, light |
+| `fire_line` | flames along a strip with tips licking higher, embers, a glowing bed, three lights flickering along it, a heat haze (`haze`, the `distortion` look) (intensity = the fire's strength; fade it out before despawning) | one end of the strip on the ground, the fire along `+Z` | loops (prewarm 2 s) | about 120 particles at a length of 4, 5 draws, three lights | color, length (units, per entity), light, haze |
+| `frost_impact` | a cold flash, sharp shard mesh particles pointing along their flight that skitter on the surface, a frost puff, a thin ring and a six-pointed frost crystal on the surface, glints, a cold light (intensity = the hit's strength) | the hit, `+Y` the surface's normal | 1.5 s | about 45 particles, 6 draws, one light | color, amount, light |
+| `ice_shatter` | a frozen body bursting: a cold flash, tumbling ice shards and chunks (mesh particles) that fall and come to rest, a lit frost mist, glints, a ring racing out, a cold light; hide the body (intensity = how violent the break) | the character's feet, `+Y` up | 2.75 s | about 95 particles, 6 draws, one light | color, height, radius (the body), amount, light |
+| `shock_impact` | a flash, a star of short jagged arcs (SE20 beams' branches) nearly level and steeper, chosen anew twenty times a second or more, sparks, zigzag crackles, a hot mark, a light that flickers out; a chain to the next target is `lightning_arc` (intensity = the hit's strength) | the hit, `+Y` the surface's normal | 0.65 s | about 40 particles and two bands, 6 draws, one light | color, amount, light |
+| `toxic_cloud` | a lingering cloud of round, lit, sorted, soft puffs over an area, a faint glow of the poison inside, bubbles popping into droplets, a low mist, a dim light (intensity = the cloud's thickness: at 0 it shows nothing, so fade it by the intensity) | the area's middle on the ground, `+Y` up; every emitter in the world | loops (prewarm 4.5 s) | about 130 particles at a radius of 2.5, 5 draws, one light | color, radius (per entity), light |
+| `void_singularity` | a dark core with a glowing rim, motes and streaks drawn in along spirals, rings collapsing onto it, the picture bent inward (`lens`, the `distortion` look), then at 2.2 s a pop: a flash, a burst, a ring, the light flaring (intensity = its strength) | its centre, in the air or on the ground | 2.95 s | about 120 particles at the most, 9 draws, one light | color, radius, light, distortion |
+| `steam_screen` | a dense white billow with a hiss of jets and hot spray, kept thick for three seconds, then thinning: a lit cloud that hides what is behind it, where fire meets frost (no intensity, no light) | its middle on the ground, `+Y` up; every emitter in the world | 6.7 s | about 70 particles, 4 draws, no light | color, radius, amount |
+| `emp_dome` | a flash, a dome of flickering light thrown out to its radius and stopping there, points crackling on it, jagged arcs from the centre up into it, a ground ring racing out, sparks, a flickering light (intensity = the pulse's strength) | the centre on the ground, `+Y` up | 1.25 s | about 150 particles and two bands, 7 draws, one light | color, radius, light |
+
+What to know: the lit clouds (`toxic_cloud`, `steam_screen`, `ice_shatter`'s mist) are lit by
+the scene's lights and dark in the dark; `toxic_cloud` has an unlit inner glow, `steam_screen`
+none. Change `emp_dome`'s size with `radius`, not the entity's scale: its arcs' unseen stems
+are left out by a length in world units. The void's black core is alpha-blended under additive
+glows, so a glow that happens to draw after it can lighten it.
 
 ## Adding an effect
 

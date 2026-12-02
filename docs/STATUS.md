@@ -127,7 +127,7 @@ and the packs that wait for a feature (EP6, EP7, EP9). Then ("we need SE18 … m
 SE18 (distortion) is built right after SE22 and before those two packs, so EP15 has its
 `cloak_shimmer` and `explosion`, `thruster_flame` and `campfire` can get their shimmer. EP15 and EP10 are
 done (2026-11-26); EP11 is done (2026-11-28); the queue is paused after it at the user's word.
-EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (2026-12-02), the second.
+EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (2026-12-02), the second. EP19 is done (2026-12-02), the third.
 
 | Order | Pack | Effects | Needs | State |
 |---|---|---|---|---|
@@ -149,7 +149,7 @@ EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (20
 | 16 | EP7 Combat II | `heat_shimmer` (over fire and exhausts), the explosion's distortion ring, `scorch_mark` and `bullet_hole` decals | SE18, SE19 | queued |
 | 17 | EP9 2D feedback | `jump_dust`, `coin_pop`, `hit_star`, `enemy_poof` for platformers and UI | SE2m | queued |
 | 18 | EP18 Disc weapons | `disc_projectile` (a spinning glowing rim, sparks off its edge, a world-space ribbon trail, shed motes), `disc_ricochet` (one shot at a bounce: a flash, a spark fan along the outgoing direction, a flat ring on the surface), `grinding_sparks` (a disc stuck and spinning in a surface: sparks thrown along its plane, a hot spot, smoke; EP13 reuses it), `disc_split` (one shot: a flash and short streaks fanning out where a disc splits), `proximity_mine` (a blinking core and a pulsing warning ring, blinking faster with the intensity) | — (orbiting discs need SE24, cuts in walls SE19) | done 2026-12-02 on Windows (SFX-261; `just check` 1034/1034, `just test-gpu` 516/516; reviewed) |
-| 19 | EP19 Elements | `fire_impact` and `fire_line` (a burning strip along `+Z`, a `length` control), `frost_impact` and `ice_shatter` (a frozen body bursting into shards), `shock_impact` (a star of short SE20 arcs, sparks; chains use `lightning_arc`), `toxic_cloud` (a lingering, lit, sorted cloud over a radius), `void_singularity` (a dark core, everything drawn inward, a distortion lens, a collapse and a pop), `steam_screen` (a dense cloud that hides what is behind it), `emp_dome` (a crackling hemisphere and a ground ring) | — | proposed |
+| 19 | EP19 Elements | `fire_impact` and `fire_line` (a burning strip along `+Z`, a `length` control), `frost_impact` and `ice_shatter` (a frozen body bursting into shards), `shock_impact` (a star of short SE20 arcs, sparks; chains use `lightning_arc`), `toxic_cloud` (a lingering, lit, sorted cloud over a radius), `void_singularity` (a dark core, everything drawn inward, a distortion lens, a collapse and a pop), `steam_screen` (a dense cloud that hides what is behind it), `emp_dome` (a crackling hemisphere and a ground ring) | — | done 2026-12-02 on Windows (SFX-262; `just check` 1055/1055, `just test-gpu` 537/537; reviewed) |
 | 20 | EP20 Arena | `area_telegraph` (a ground ring at a radius filling from the centre as the intensity goes 0 → 1, its rim pulsing faster near the end), `jump_pad` (rings and motes rising up a column) and `launch_burst`, `teleporter_pad`, `item_pedestal` (a beam, a spiral of motes, a slow ring; the colour a rarity), `kill_zone_wall` (a cylinder of rising motes and streaks with a shimmer, `radius` and `height` controls) | — (a dashed telegraph ring needs SE23) | proposed |
 
 **Arena packs EP18..EP20 (planned 2026-12-02).** The user's request: the effects a deathmatch
@@ -1513,6 +1513,123 @@ control, one light layer, no animation, no target, all on the CPU.
 - `scripts/gallery.sh` has a row for each: the disc and the split are lifted a unit, the
   disc flies on the line with its trail three times as long (the editor's node is slow) and
   is followed like `magic_projectile`; `site/index.html` regenerated.
+
+**EP19 Elements (done 2026-12-02).** Nine files in `assets/effects/`, each with its texts,
+provenance, named controls and a gallery image; written as files by an agent (generated, then
+saved through the editor, `io::to_ron`'s form), played offscreen in the editor over its
+control server and judged from screenshots (`screenshots/ep19/`: the point-lit scene at
+exposure 12, the PBR scene at about 15 units), every number invented. The third of the arena
+packs' order: the hits and lingering areas of a disc tagged with an element, generic (no game,
+no rules, no reactions: the game decides when steam is made). The pack builds nothing in the
+library; its rule SFX-262 records what the files claim and `tests/it/elements_pack.rs` (21
+tests, on the core's CPU twin) checks it. Each element has its own shape language: fire rises
+and flickers (flame-look tongues held by rising air), frost is sharp (shard meshes along their
+flight, thin rings, a six-pointed crystal), shock is jagged (SE20 beam branches, zigzag
+crackles), toxic is round (round lit puffs, bubbles), void flows inward (spirals, collapsing
+rings, an inward lens). Each preset has a `color` control first (the element's tint, its
+natural colour by default; SE22 per instance) and no other colour; all on the CPU, no
+animation, no target.
+
+- `fire_impact` (0.46 s, finished by 1.5 s; the origin the hit, `+Y` the surface's normal;
+  the intensity the hit's strength): `flash`, `tongues` (24 flame-look flames and 16 more
+  0.05 s later thrown up within 0.75 rad, caught by air rising at 2.6 units a second, so they
+  slow, rise and burn out), `fire` (a moment of fire on a disc of 0.35: 200 a second dying to
+  none at 0.45 s), `embers` (30 flickering streaks carried up), `scorch` (flat, cooling from
+  white through the colour to a dull red in 1.4 s); a point light that flickers and dies by
+  0.9 s. Controls: `color`, `amount` (tongues, fire, embers), `light`. Cost: about 110
+  particles at the most, 5 draws, one light.
+- `fire_line` (a loop, prewarm 2 s; the origin one end of the strip on the ground, the fire
+  along `+Z`; the intensity the fire's strength, a low smoulder at 0): `flames` (25 a second
+  a unit), `tips` (larger, softer, licking higher), `embers`, `bed` (flat glows along the
+  strip), `haze` (the distortion look, 0.03, last; control `haze`); the lines are `Line`
+  shapes turned by the orientation so their `end.y` is the effect's `+Z`, and `length`
+  (`1..12`, default 4) sets every line's end, every emitter's density (times the length over
+  4) and the three lights (an `Axis` spread from 0.5 to the length less 0.5, flickering by a
+  repeating curve). Controls: `color`, `length`, `light`, `haze`. Cost: about 120 particles at
+  a length of 4, 5 draws, three lights.
+- `frost_impact` (0.1 s, finished by 1.5 s; the origin the hit, `+Y` the normal): `flash`,
+  `shards` (14 shard meshes oriented along their flight, falling and skittering on a plane),
+  `puff` (soft), `ring` (flat, racing out), `frost` (a flat six-rayed `star`, the crystal left
+  on the surface), `glints`; a cold point light. Controls: `color`, `amount`, `light`. Cost:
+  about 45 particles, 6 draws, one light.
+- `ice_shatter` (0.1 s, finished by 2.75 s; the origin the feet; louder than the impact):
+  `flash` (at the body's middle), `shards` (36 tumbling shard meshes) and `chunks` (8
+  tetrahedra) born inside the body's box from a tenth to nine tenths of its height (so none
+  starts on the ground) and thrown away from its middle, bouncing to rest on a plane, `mist`
+  (lit, alpha, sorted, soft, sinking), `glints`, `ring`; the light at the body's middle.
+  Controls: `color`, `height` (`0.5..6`, 1.8), `radius` (`0.1..2`, 0.35), `amount`, `light`.
+  Cost: about 95 particles, 6 draws, one light.
+- `shock_impact` (0.36 s, finished by 0.65 s): `flash`, `arcs` (five arcs 78 degrees off
+  `+Y`) and `arcs_high` (three at 40 degrees), each the branches of an unseen stem through the
+  hit (tesla_coil's way: its halves longer than `max_link`), 0.56 to 1.12 units long, chosen
+  anew 24 and 20 times a second and fading out by 0.35 s; `sparks` (bouncing), `crackle` (16
+  tiny streaks a jitter field throws this way and that), `scorch`; a point light flickering on
+  and off as it dies. A chain between targets is `lightning_arc` with its far end on the next
+  target, one per link (said in the description). Controls: `color`, `amount`, `light`. Cost:
+  about 40 particles and two bands, 6 draws, one light.
+- `toxic_cloud` (a loop, prewarm 4.5 s; the origin the area's middle on the ground; every
+  emitter in the world; the intensity the cloud's thickness): `cloud` (round, lit,
+  alpha-blended, sorted, soft puffs on a disc of 0.85 radii, 0.6 up), `glow` (an unlit inner
+  glow so it shows in the dark), `bubbles` (rims rising slowly) and `pops` (a child at their
+  death), `mist` (additive torn wisps at its feet); a dim light. At intensity 0 nothing shows
+  (every alpha and the bubbles' rate follow it), so the game fades it by the intensity.
+  Controls: `color`, `radius` (`0.5..8`, 2.5: the discs, the densities and sizes, the light's
+  range), `light`. Cost: about 130 particles at the default radius, 5 draws, one light.
+- `void_singularity` (2.25 s, finished by 2.95 s; the origin its centre): `core` (an
+  alpha-blended black ball, not recoloured), `rim` (the light stands on it), `motes` and
+  `streaks` (born on spheres of the radius and 1.2 radii, drawn in by a vortex round `+Y` and
+  a radial pull with an approach: inward spirals, faster as they fall), `rings` (four camera
+  rings collapsing onto the core), then at 2.2 s the pop: `flash`, `burst` (40 streaks),
+  `shock` (a ring racing out), the light flaring from under 7000 to 50000 lumens; `lens` (the
+  distortion look at 0.05 with a negative radial push, last; control `distortion`). Controls:
+  `color`, `radius` (`1..8`, 3), `light`, `distortion`. Cost: about 120 particles at the most,
+  9 draws, one light.
+- `steam_screen` (3.05 s, finished by 6.7 s; the origin its middle on the ground; every
+  emitter in the world; the intensity not used): `billow` (28 dense lit puffs thrown out and
+  held by the air about 2 units out), `fill` (puffs in a ball of 0.7 radii for 3 s), `hiss`
+  (thin jets for 0.6 s), `spray` (hot droplets); lit, alpha-blended, sorted, soft; no light.
+  Controls: `color`, `radius` (`0.5..8`, 2.5), `amount`. Cost: about 70 particles, 4 draws, no
+  light.
+- `emp_dome` (0.72 s, finished by 1.25 s; the origin the centre on the ground): `flash`,
+  `shell` (90 `Perp` tiles thrown out over the hemisphere and stopped by a drag at the radius,
+  `motion: Closed` so they stop exactly there; they twinkle and fade, brighter at the dome's
+  rim where they overlap), `points` (twinkling on the hemisphere, a cone of 90 degrees with
+  `min_distance` = `max_distance` = the radius), `arcs` and `arcs_low` (beam branches from the
+  centre up into the dome, 30 and 70 degrees off `+Y`), `ring`, `sparks`; a flickering point
+  light. `radius` (`1..10`, 4) scales the shell's speed and tiles, the points' distance, the
+  arcs' stems, `max_link` and crackle, the ring and the light's range. Controls: `color`,
+  `radius`, `light`. Cost: about 150 particles and two bands, 7 draws, one light.
+- **The lists** (`preset_files.rs`, the rules' texts amended): the prewarmed presets
+  (SFX-231) have `fire_line` (2 s) and `toxic_cloud` (4.5 s); the bending presets (SFX-245)
+  have `fire_line`'s `haze` and `void_singularity`'s `lens`. The adapter README's prewarm list
+  also takes up EP18's `grinding_sparks` and `proximity_mine`, which it had missed.
+- **Gaps found:** a rate over a curve (an intensity curve) cannot be a control's target, so
+  every size control reaches densities (`quick.density`) instead; a control maps linearly,
+  so a cloud's density follows its radius, not its area (a large `toxic_cloud` is a little
+  thicker); an alpha-blended black core under additive glows depends on the draw order of
+  emitters at one place (the void's rim is a ring with a dark middle so the core shows); a
+  particle's first, partial step is a straight move no field sees, so pieces born on a plane
+  sink through it (the shatter's boxes start a tenth of the body's height up); `Line` and
+  `Disc` shapes lie in the local XY plane and aim along `-Z`, so an orientation turns them
+  and the length control targets `shape.end.y`; flames are the soft `flame` look (a textured
+  flame waits for EP6). No reaction logic (fire meeting frost makes steam) is in the library:
+  the game spawns `steam_screen`.
+- **Review** (independent, read-only, 2026-12-02) found and fixed: the rule's prewarm claim
+  (the toxic droplets, a child, are left out of the count, not counted with their parent);
+  claims that no test checked (the haze's density along the strip and its alpha with the
+  intensity, the lens strongest before the pop and gone with it, the toxic puffs alpha-blended,
+  the droplets four a bubble at its death, every void mote born on its sphere, the streaks'
+  spiral checked on enough frames, the void's light on the rim, `fire_line`'s air and embers
+  over four seeds, each shatter mesh's shape pinned, the marks over the origin in x and z, the
+  dome's shell whole at 0.6 s); texts (the bands' joints, 53 and 55; the steam's billow stops
+  0.8 of the radius out; the void's vortex strengths have no keys, its streaks rise from the
+  start, its spirals turn round `+Y`; the toxic glow's own disc and the mist's size; "twenty
+  times a second or more"; the fire's factors at intensity 0; the README's cloud is despawned
+  once faded); `void_singularity`'s `radius` now scales its core, rim and flash too (at a
+  radius of 1 the motes started inside the rim) and `ice_shatter`'s `height` its flash.
+- `scripts/gallery.sh` has a row for each: `fire_line` seen from the front along the world's
+  `+X`, `void_singularity` lifted 3.4 units, the lit clouds with more light;
+  `site/index.html` regenerated.
 
 Later (no pack yet): tyre smoke and boat wakes (emitters on wheels, decals), character auras and
 dissolves (sampling a skinned mesh, a dissolve look), weather following the camera (an emitter

@@ -34,6 +34,26 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   a flash and streaks fanning forward; `count`) and `proximity_mine` (a loop: a blinking
   core and a warning ring at a `radius` with a pulse, blinking faster and brighter as the
   intensity rises).
+- **The elements pack** (EP19, SFX-262), the hits and lingering areas of an element, each
+  element in its own shape (fire rises, frost is sharp, shock is jagged, toxic is round, void
+  flows inward) and each with a `color` control for its tint: `fire_impact` (one shot: a
+  flash, flame tongues that leap and rise, embers, a scorch cooling on the surface, a
+  flickering light), `fire_line` (a loop: flames along a strip of `length` units along `+Z`
+  with tips, embers, a glowing bed, three lights along it and a heat haze: the eighth preset
+  with the `distortion` look), `frost_impact` (one shot: shard mesh particles pointing along
+  their flight that skitter on the surface, a frost puff, a ring and a six-pointed frost
+  crystal on the surface, glints, a cold light), `ice_shatter` (one shot: a frozen body of
+  `height` and `radius` bursting into tumbling shards and chunks that come to rest, a lit
+  mist, glints, a ring), `shock_impact` (one shot: a star of short jagged arcs, SE20 beams'
+  branches, sparks, zigzag crackles, a light that flickers out; chains use `lightning_arc`),
+  `toxic_cloud` (a loop: a lit, sorted, soft cloud of round puffs over a `radius`, an inner
+  glow, bubbles popping into droplets, a low mist; the intensity its thickness),
+  `void_singularity` (one shot: a dark core with a glowing rim, motes and streaks drawn in
+  along spirals, rings collapsing, a lens bending the picture inward, then a pop at 2.2 s: the
+  ninth preset with the `distortion` look), `steam_screen` (one shot that lingers six seconds:
+  a dense lit cloud that hides what is behind it) and `emp_dome` (one shot: a dome of
+  flickering light thrown out to its `radius`, crackling points on it, arcs into it, a ground
+  ring, sparks).
 
 ### simple_effects_editor
 

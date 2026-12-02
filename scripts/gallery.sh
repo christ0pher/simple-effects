@@ -160,6 +160,9 @@ clip() {
 # lifted a unit; the disc flies on the line with its trail three times as long (the editor's
 # node is far slower than a thrown disc), followed as `magic_projectile` is; the ricochet's fan
 # and the grinder's spray run along the effect's +Z, the world's +X, seen from the side.
+# The elements pack (EP19): `fire_line` burns along the effect's +Z, the world's +X, seen from
+# the front; `void_singularity` happens in the air, so it is lifted 3.4 units (its fields'
+# centres and its light with it); the lit `toxic_cloud` and `steam_screen` take more light.
 stand_in=$work/stand_in.ron
 stick=$work/stick.ron
 cat >"$stick" <<'RON'
@@ -274,6 +277,11 @@ lift() {
             motes.offset.y=1 control.trail_length=3 ;;
         disc_split) sfx set flash.offset.y=1 streaks.offset.y=1 ring.offset.y=1 \
             glints.offset.y=1 'lights[0].offset.y=1' ;;
+        void_singularity) sfx set core.offset.y=3.4 rim.offset.y=3.4 motes.offset.y=3.4 \
+            streaks.offset.y=3.4 rings.offset.y=3.4 flash.offset.y=3.4 burst.offset.y=3.4 \
+            shock.offset.y=3.4 lens.offset.y=3.4 'motes.fields[0].center.y=3.4' \
+            'motes.fields[1].center.y=3.4' 'streaks.fields[0].center.y=3.4' \
+            'streaks.fields[1].center.y=3.4' 'lights[0].offset.y=3.4' ;;
         magic_projectile) sfx set halo.offset.y=1 core.offset.y=1 glint.offset.y=1 \
             trail.offset.y=1 trail_glow.offset.y=1 motes.offset.y=1 'lights[0].offset.y=1' ;;
         magic_impact) sfx set flash.offset.y=1 glint.offset.y=1 ring.offset.y=1 \
@@ -348,18 +356,23 @@ shot() {
         disc_split)        echo "0.05 0.3,1.6,2.8 0.6,1,0     still 12" ;;
         dust_motes)        echo "3    0,1.4,3.5   0,1,0       still 12" ;;
         dust_puff)         echo "0.3  0,1.1,3     0,0.3,0     still 10.5" ;;
+        emp_dome)          echo "0.4  0,3,11      0,1.5,0     still 12" ;;
         energy_tether)     echo "4.2  2.5,1.5,5.4 2.5,1,0     still 12" ;;
         explosion)         echo "0.4  0,2.2,10    0,1.8,0     still 11" ;;
         falling_leaves)    echo "9    3.2,1,2.2   0,1,0       still 10.5" ;;
+        fire_impact)       echo "0.3  0,1.4,4.2   0,0.6,0     still 12" ;;
+        fire_line)         echo "2    2,2.2,6.5   2,0.8,0     still 12" ;;
         fireflies)         echo "4    0,1.5,7.5   0,1.1,0     still 12" ;;
         fl_particle_burst) echo "0.6  0,1.2,5     0,1,0       still 12" ;;
         fountain)          echo "5    0,1.4,4.6   0,1.15,0    still 10.5" ;;
+        frost_impact)      echo "0.35 0,1.3,3.5   0,0.4,0     still 12" ;;
         frozen)            echo "3    0,1.4,3.6   0,0.95,0    still 11" ;;
         galaxy_vortex)     echo "4    11,6,8      0,0.8,0     still 12" ;;
         ground_slam)       echo "0.12 0,2.6,7     0,0.4,0     still 11" ;;
         grinding_sparks)   echo "2    1.3,1.2,3.4 1,0.3,0     still 12" ;;
         hail)              echo "3    2.6,0.9,3.8 0,0.45,0    still 10.5" ;;
         heal_levelup)      echo "1.4  0,1.8,6     0,1.3,0     still 11" ;;
+        ice_shatter)       echo "0.5  0,1.6,5.5   0,0.8,0     still 12" ;;
         laser_beam)        echo "1.05 -1,1.6,4    -2.5,1,0    still 12" ;;
         lava_embers)       echo "2    0,2.2,9     0,1.6,0     still 11" ;;
         lightning_arc)     echo "2.3  2,1.5,4.6   2,1,0       still 12" ;;
@@ -380,6 +393,7 @@ shot() {
         sandstorm_dust_devil) echo "4  0,2.6,9.5   0,2.9,0     still 10.5" ;;
         shield_bubble)     echo "3.75 0,1.6,5.5   0,1.3,0     still 12" ;;
         shield_hit)        echo "0.16 0,2,3.4     0,1.35,0    still 12" ;;
+        shock_impact)      echo "0.15 0,1.3,3.2   0,0.3,0     still 12" ;;
         smoke_plume)       echo "6    0,3,9       0,2.5,0     still 10.5" ;;
         smoke_trail)       echo "3    3,2,6       0,1,0       line  10.5" ;;
         snow)              echo "12   4,1.5,7     0,1.4,0     still 11.5" ;;
@@ -389,14 +403,17 @@ shot() {
         splash)            echo "0.22 0,1,3.4     0,0.6,0     still 10.5" ;;
         spirit_ribbons)    echo "3    0,1.6,3.5   0,1.2,0     still 12" ;;
         spawn_in)          echo "0.72 0,1.6,5     0,1,0       still 11" ;;
+        steam_screen)      echo "1.5  0,1.8,9     0,1.2,0     still 10.5" ;;
         steam_vent)        echo "0    1.8,1.5,5   0,1.6,0     still 10" ;;
         storm_cloud)       echo "5    0,4,12      0,3,0       still 10.5" ;;
         tesla_coil)        echo "3.1  0,2,4.6     0,2,0       still 12" ;;
         thruster_flame)    echo "2    0,1.5,4     -1,1,0      still 12" ;;
         torch_candle)      echo "1    1.5,1.7,-2.4 0,1.35,-5.6 still 11" ;;
+        toxic_cloud)       echo "3    0,2.5,8     0,0.8,0     still 11" ;;
         tractor_beam)      echo "4    2.7,2.4,7.5 2.7,2.2,0   still 12" ;;
         underwater_bubbles) echo "2   0,1.7,4.2   0,1.6,0     still 12" ;;
         vacuum_explosion)  echo "0.3  0,9.5,17    0,6,0       still 12" ;;
+        void_singularity)  echo "1.2  0,3.4,9.5   0,3.4,0     still 12" ;;
         vortex)            echo "3    5,1.6,2     0,1,0       still 12" ;;
         warp_tunnel)       echo "2    0,10,8      -44,10,8    still 12" ;;
         water_spray)       echo "5    2.4,1.5,6.2 2.4,0.7,0   still 10.5" ;;
