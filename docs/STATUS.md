@@ -189,6 +189,28 @@ keeps the rules (cards, element reactions, which effect plays when, who owns a d
   `arena-packs`, begun on a base from before the release and moved onto `develop` after
   0.1.0, not pushed until the user has reviewed it; the per-instance variance (SE30) was the
   user's request on the way.
+- **Moved onto `develop` (2026-12-02).** The branch's commits were rebased from the old
+  `main` onto `develop` after 0.1.0: the rules keep their numbers SFX-260..SFX-278 after
+  develop's SFX-259; the CHANGELOG's entries are under `Unreleased`; develop already had the
+  `io::to_ron` line-end fix (SFX-028) and the Windows path fix of the editor's tests
+  (`390eda4`), so the branch's own versions of both were dropped; `next_seed` joined
+  `control::cli::COMMANDS` (SFX-250). The test counts in the pack and unit write-ups above
+  were measured on the old base. Then, as REL4 asks of a preset, the 26 presets got their
+  stills, thumbnails, data and pages (`scripts/gallery.sh` with their names; this Windows
+  machine had no ffmpeg, so its two picture calls went through a stand-in that encodes with
+  libwebp through Pillow at the script's settings), SFX-252 amended (`disc_projectile` is
+  searched like `magic_projectile`; the data are measured with variance off and intensity
+  1), and the guide names the orbit field, the `shape` look, every Nth event, whole-number
+  sliders, spreads and `dash_blink`'s target. On `develop`'s base: `cargo nextest run
+  --workspace` 1219/1220, `just test-gpu` 587/587, spec coverage 278/278, fmt, every clippy
+  command, the test layout, the API docs and `pages-check` green.
+  **Open:** (1) the stills of 85 presets are 21.2 MB together, over SFX-203's budget of
+  16 MiB (set for 59 presets, 14.7 MB): `the_pages_show_every_preset_and_the_api_docs`
+  fails until the user decides (a larger budget in the rule and its test, smaller stills, or
+  fewer presets on the site); (2) `just lint-workflows` (zizmor, actionlint) and `just guide`
+  (mdBook) were not run: none of the three is installed on this machine, and the branch
+  changes no workflow; (3) `disc_projectile`'s cost, like the other four presets pictured in
+  motion, changes from run to run (REL4's open item 3).
 
 **EP1 Combat (done 2026-11-25).** Two files in `assets/effects/`, each with its texts, provenance,
 named controls and a gallery image; made offscreen in the editor over its control server and
