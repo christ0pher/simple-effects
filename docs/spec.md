@@ -4470,6 +4470,8 @@ it runs bit for bit as before.
   Amended by SFX-249 (EP11): so do `torch_candle` (1.6 s), `fireflies` (7.5 s), `steam_vent`
   (6.2 s: one interval and 1.2 s, so it starts in mid-burst), `lava_embers` (6.5 s),
   `underwater_bubbles` (4 s, following its `depth`) and `marker_column` (2.75 s).
+  Amended by SFX-261 (EP18): so do `grinding_sparks` (2 s) and `proximity_mine` (2 s); the
+  pack's `disc_projectile` loops and has none: it flies, and its trail starts at its spawn.
 - **Tests:** crates/bevy_simple_effects/tests/it/headless.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
 
 ## Per-instance controls and target points (SE22)
@@ -6089,3 +6091,120 @@ claim, so that an edit which breaks a claim fails a test.
   the axis more than 0.1 units further out. The flash is born at the middle of the body and
   the streaks within 0.2 units of it (and a frame's flight).
 - **Tests:** crates/bevy_simple_effects/tests/it/movement_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+
+## The disc weapons pack (EP18)
+
+EP18 (2026-12-02) adds five presets as files and nothing to the library: the effects of guns
+that fire small glowing discs (a disc in flight with its trail, its bounce, a disc spinning in
+a surface, a split, a mine), made first for an arena game and generic. Its one rule records
+what the files claim, so that an edit which breaks a claim fails a test.
+
+### SFX-261 The disc weapons pack's presets
+
+- **Oracle:** derived, property, screenshot
+- **Rule:** `disc_projectile`, `disc_ricochet`, `disc_split`, `grinding_sparks` and
+  `proximity_mine` ship as files in the form `io::to_ron` writes. Each has its description and
+  provenance (original, no data), a description on every emitter and at least three
+  controls, whose descriptions name every target's path; the effect's description lists its
+  controls in their order (`Controls: a, b, ….`) and says what `EffectInputs::intensity` is;
+  the one-shots' say how the game places them (`DespawnWhenFinished`) and the loops' do not.
+  Every emitter's description says where its particles live (`space: Local`, riding on the
+  entity, or `space: World`), and the effect's description names each space it uses. With
+  every control at its default the running definition is the file's own; every `Set` target
+  of a slider holds, in the file, exactly what the slider sets at its default; every slider
+  changes the running definition at either end, and back at its default it is the file's
+  again. The controls are exactly: a colour `color` first in each, `disc_projectile`'s colour
+  `accent`, and the sliders `disc_projectile`'s `size` (`0.25..4`), `trail_length`
+  (`0.2..3`), `spin` (`0..3`) and `light`, `disc_ricochet`'s `sparks` (`0..3`) and `light`,
+  `disc_split`'s `count` (`0..3`) and `light`, `grinding_sparks`' `spin` (`0..3`), `smoke`
+  (`0..3`) and `light`, `proximity_mine`'s `radius` (`0.5..8` units, default 2.5) and
+  `light`; every `light` is `0..4`, and every default is 1 but the mine's radius.
+  **One preset for every player.** A colour control gives every colour of every emitter it
+  reaches, at any intensity, particle age, effect age and place along a band, its hue with
+  the alpha it had, and leaves the other emitters' colours bit for bit: `disc_projectile`'s
+  `color` reaches `halo`, `core`, `blades`, `trail`, `trail_glow` and `motes`, its `accent`
+  (the element's tint) `rim` and `sparks`; `grinding_sparks`' `color` reaches everything but
+  the `smoke`; the other three's reach every emitter. The light takes `color`'s hue: the hue
+  itself where it stands on a point or on an emitter's place (`disc_projectile`'s on the
+  halo, `grinding_sparks`' on the glare) and the hue's square on `proximity_mine`'s blink (a
+  light on particles, lit in its colour times the particle's hue; the file gives it the
+  colour control's default, so the default colour shows its square too); `accent` leaves it
+  as it was. `light` at 0 leaves the light dark all
+  along and at 2 makes it twice as bright at every moment.
+  **One-shots and loops.** `disc_ricochet` (duration 0.15 s) and `disc_split` (0.1 s) emit in
+  bursts within their duration, none repeating, without a rate or a prewarm, and are finished
+  after more than 0.4 s and within 0.5 s (the ricochet) and 0.56 s (the split), at intensity
+  0 and 1 over three seeds. A control of numbers (`disc_ricochet`'s `sparks` on `fan`,
+  `disc_split`'s `count` on `streaks` and `glints`) at 0 leaves its emitters without a
+  particle and at 0.5 and 3 gives half (rounded down) and three times as many at intensity
+  0, 0.5 and 1: the split's `count` is a density, not a number of discs. The other three
+  loop (no duration) and never finish; `disc_projectile` has no prewarm, `grinding_sparks` and
+  `proximity_mine` start full (a prewarm of 2 s each, SFX-231, whose list they extend): on
+  the first frame each emitter holds what it holds 10 s later (summed over five seeds: within
+  a fifth, or ten particles) at intensity 0, 0.5 and 1.
+  **Pools.** With every slider at its largest, every slider at its smallest and each slider
+  alone at either end, at intensity 0 and 1 and two seeds, no emitter's live particles reach
+  its capacity in 4 s (`disc_projectile` flying on a circle at 40 units a second, the others
+  standing), and a trail's records are never dropped for want of room: each band reaches
+  back its whole length (within a frame).
+  **On the CPU.** No emitter of the five is simulated on the GPU, has an animation or follows
+  a target; each preset has one light layer.
+  **Levels of detail.** Only these have `lod_scale` 1: the emitters of one quad a burst
+  (`disc_projectile`'s `blades`; `disc_ricochet`'s `flash`, `ring` and `spot`; `disc_split`'s
+  `flash` and `ring`), which at a level of detail of 0.5 still hold their one particle, and
+  the signals, rates that stay whole (`disc_projectile`'s `halo` and `core`, what reads at a
+  distance; every emitter of `proximity_mine`, whose blinks are its countdown), which hold as
+  many at 0.5 as at 1; any other burst of many emits half (rounded down) and a rate about
+  half.
+  **`disc_projectile`:** the effect's origin is the disc's centre, `+Z` its flight, the disc
+  in the effect's XZ plane. `halo`, `core`, `rim` and `blades` ride on the entity (`space:
+  Local`): on a disc flying at 30 units a second on a circle of 5 units and on a straight
+  way that bounces off a wall at 1 s, every particle of theirs is at the disc (within 0.001
+  units) and the light, on the halo, with it. `rim` and `blades` lie in the disc's plane
+  (`Axis`, `+Y`, local). `sparks`, `trail`, `trail_glow` and `motes` are left in the world
+  (`space: World`); the two bands are trails (`Strip::Trail`) drawn as ribbons. On both ways,
+  with `trail_length` at 0.5, 1 and 2, every joint of either band lies on the way the disc
+  went (within 0.001 units), none older than the band's length times `trail_length`, the
+  oldest within a frame of it and at the place the disc was then; on the bounce the bands
+  hold joints on both legs. The sparks are born on the rim, a ring of 0.17 units times
+  `size` (at 0.5, 1 and 2) round the disc's axis in its plane (within a frame's flight),
+  on a disc that stands flying straight out from the axis (in flight 0.3 of the disc's
+  velocity is added), 40 a second at full intensity (36 to 44 in a second);
+  their speed is 2.5 units a second times `spin`. At intensity 0 no spark is born, the riding
+  emitters draw nothing (alpha 0) and the light is dark. The star (`blades`, one particle)
+  turns at 15 radians a second times `spin` (at 0, 1 and 2.5: still at 0). The motes are
+  shed by the distance flown: none while the disc stands, three for every unit at 10 and 40
+  units a second (within a tenth and one).
+  **`disc_ricochet`:** the effect's origin is the bounce on the surface, `+Y` the surface's
+  normal, `+Z` the outgoing direction. `ring` and `spot` lie flat on the surface (`Axis`,
+  `+Y`, local) at most 0.05 units up. Over four seeds at intensity 0 and 1 the fan's sparks
+  are thrown within 0.35 radians (and a frame's fall) of `+Z` raised 22 degrees, never go
+  under the surface nor back past the bounce (0.008 units, the cone's own reach back); their
+  gravity is the effect's `-Y` (a `Local` emitter's fields are in its frame), so on a wall
+  they fall back to the wall; the light stands 0.15 units over the bounce and
+  is dark after 0.2 s.
+  **`disc_split`:** the effect's origin is the split, `+Z` the flight. The ring lies across
+  the flight (`Axis`, `+Z`, local). Over four seeds at intensity 0 and 1 every streak is
+  thrown within 0.85 radians of `+Z` and stays within 1.6 units; their mean direction is
+  forward (its `z` over 0.75, across it under 0.15).
+  **`grinding_sparks`:** the effect's origin is the contact on the surface, `+Y` the
+  surface's normal; the disc stands in the effect's YZ plane and its rim moves along `+Z` at
+  the contact. `sparks`, `bits` and `smoke` are in the world, `hot_spot` and `glow` ride. At
+  intensity 0 and 1 the sparks are thrown within 0.28 radians (and a frame's fall) of `+Z`
+  raised 22 degrees, sparks and bits never go under the surface, and sparks reach more than
+  half a unit along `+Z`. `spin` multiplies the rate of `sparks` and `bits` and `smoke`
+  multiplies the smoke's (at 0 none, at 3 three times, at intensity 0, 0.5 and 1). The light
+  stands on the glare (`hot_spot`), 0.18 units over the contact, and flickers without going
+  out: within 3 s it swings by more than 0.3 of its largest, between half its largest and its
+  largest (reached, within a hundredth), 16000 lumens at full intensity and 5000 at 0; the
+  sparks' angles are checked over four seeds.
+  **`proximity_mine`:** the effect's origin is the mine on the ground, `+Y` up. Its core
+  blinks once a second at intensity 0, three times at 0.5 and eight at 1 (4, 12 and 32
+  blinks in 4 s, within one), one at a time, each blink larger than at a lower intensity;
+  the light stands
+  on the blink and is lit in a share of the frames between 0.15 and 0.35 at 0, 0.2 and 0.75
+  at 0.5, 0.5 and 0.8 at 1. `ring` and `pulse` lie flat on the ground (`Axis`, `+Y`, local) at
+  most 0.05 units up; at a `radius` of 0.5, 2.5 and 8 the ring's quad is twice the radius
+  across and the pulse runs out to it (more than 0.95 of it, never beyond).
+  Orbiting discs (SE24) and the cuts a disc leaves in a wall (SE19) are not in the pack.
+- **Tests:** crates/bevy_simple_effects/tests/it/disc_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs

@@ -156,6 +156,10 @@ clip() {
 # The movement and hits pack (EP12): `dash_blink`'s and `crit_hit`'s origins are a body's
 # middle, so they are lifted a unit (the dash's arrival, its bands' ends and the centre its
 # motes gather to with it); the dash runs along the effect's +Z, the world's +X.
+# The disc weapons pack (EP18): `disc_projectile` and `disc_split` are in the air, so they are
+# lifted a unit; the disc flies on the line with its trail three times as long (the editor's
+# node is far slower than a thrown disc), followed as `magic_projectile` is; the ricochet's fan
+# and the grinder's spray run along the effect's +Z, the world's +X, seen from the side.
 stand_in=$work/stand_in.ron
 stick=$work/stick.ron
 cat >"$stick" <<'RON'
@@ -265,6 +269,11 @@ lift() {
             glints.offset.y=1 'lights[0].offset.y=1' ;;
         pickup_sparkle) sfx set pop.offset.y=1 ring.offset.y=1 glints.offset.y=1 \
             sparks.offset.y=1 shimmer.offset.y=1 ;;
+        disc_projectile) sfx set halo.offset.y=1 core.offset.y=1 rim.offset.y=1 \
+            blades.offset.y=1 sparks.offset.y=1 trail.offset.y=1 trail_glow.offset.y=1 \
+            motes.offset.y=1 control.trail_length=3 ;;
+        disc_split) sfx set flash.offset.y=1 streaks.offset.y=1 ring.offset.y=1 \
+            glints.offset.y=1 'lights[0].offset.y=1' ;;
         magic_projectile) sfx set halo.offset.y=1 core.offset.y=1 glint.offset.y=1 \
             trail.offset.y=1 trail_glow.offset.y=1 motes.offset.y=1 'lights[0].offset.y=1' ;;
         magic_impact) sfx set flash.offset.y=1 glint.offset.y=1 ring.offset.y=1 \
@@ -318,7 +327,7 @@ lift() {
 # than 4 units a second, and its camera and target are moved along X by the node's place.
 follow() {
     case "$1" in
-        magic_projectile) echo core ;;
+        magic_projectile|disc_projectile) echo core ;;
     esac
 }
 
@@ -334,6 +343,9 @@ shot() {
         dash_blink)        echo "0.12 2,1.6,5.5   2,1,0       still 12" ;;
         debuff_aura)       echo "1    0,2.6,4.2   0,0.85,0    still 10" ;;
         death_poof)        echo "0.1  0,1.6,5     0,1,0       still 11" ;;
+        disc_projectile)   echo "1.5  -1.6,1.5,4.2 -1.6,1,0   line  12" ;;
+        disc_ricochet)     echo "0.06 1.2,1.1,3.2 0.8,0.2,0   still 12" ;;
+        disc_split)        echo "0.05 0.3,1.6,2.8 0.6,1,0     still 12" ;;
         dust_motes)        echo "3    0,1.4,3.5   0,1,0       still 12" ;;
         dust_puff)         echo "0.3  0,1.1,3     0,0.3,0     still 10.5" ;;
         energy_tether)     echo "4.2  2.5,1.5,5.4 2.5,1,0     still 12" ;;
@@ -345,6 +357,7 @@ shot() {
         frozen)            echo "3    0,1.4,3.6   0,0.95,0    still 11" ;;
         galaxy_vortex)     echo "4    11,6,8      0,0.8,0     still 12" ;;
         ground_slam)       echo "0.12 0,2.6,7     0,0.4,0     still 11" ;;
+        grinding_sparks)   echo "2    1.3,1.2,3.4 1,0.3,0     still 12" ;;
         hail)              echo "3    2.6,0.9,3.8 0,0.45,0    still 10.5" ;;
         heal_levelup)      echo "1.4  0,1.8,6     0,1.3,0     still 11" ;;
         laser_beam)        echo "1.05 -1,1.6,4    -2.5,1,0    still 12" ;;
@@ -358,6 +371,7 @@ shot() {
         meteor)            echo "2.5  3,2,6       0,1,0       line  12" ;;
         missile_trail)     echo "2.5  3,2,6       0,1,0       line  12" ;;
         muzzle_flash)      echo "0.04 0,1.3,3     -0.4,1,0    still 12" ;;
+        proximity_mine)    echo "2    0,4,6.5     0,0,0       still 12" ;;
         pickup_sparkle)    echo "0.22 0,1.6,2.6   0,1.45,0    still 12" ;;
         poisoned)          echo "3.2  0,1.4,3.8   0,0.9,0     still 11" ;;
         portal)            echo "3    6,1.8,2.5   0,1.2,0     still 12" ;;

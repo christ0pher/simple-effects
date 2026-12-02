@@ -807,6 +807,50 @@ The lights are short point lights without shadows; where many players dash and h
 follow a control in whole numbers (`amount` is a density, its counts rounded down). Speed
 lines along a dash wait for view-space emitters (SE26).
 
+And the disc weapons pack (EP18, SFX-261): small glowing discs fired from a gun, their
+bounces, a disc stuck and still spinning in a surface, a split and a mine, one preset for
+every player (each has a `color` control for the owner's colour; the disc also an `accent`,
+the element's tint on its edge and sparks). The disc flies with its entity (`+Z` its flight,
+the disc in the entity's XZ plane): its halo, core, rim and spinning star ride on it, its
+sparks, trail and motes are left in the world, so the trail stays where the disc went, round
+curves and through bounces:
+
+```rust
+// A disc in its owner's colour with a frost accent; move the entity along the flight.
+commands.spawn((
+    ParticleEffect::named("disc_projectile").with_seed(seed),
+    EffectControls::new()
+        .color("color", owner_color)
+        .color("accent", Vec3::new(0.6, 0.85, 1.0)),
+    EffectInputs::intensity(charge),
+    Transform::from_translation(muzzle).looking_to(-direction, Vec3::Y),
+));
+// Where it glances off a wall: +Y the wall's normal, +Z the way it leaves along the wall.
+let along = outgoing.reject_from(normal);
+commands.spawn((
+    ParticleEffect::named("disc_ricochet").with_seed(seed),
+    EffectControls::new().color("color", owner_color),
+    Transform::from_translation(hit).looking_to(-along, normal),
+    DespawnWhenFinished,
+));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `disc_projectile` | a white-hot core in a halo that reads at 40 units, a glowing rim and a three-pointed star spinning in the disc's plane, sparks flung off the rim, a bright trail and a wider glow behind it (`Strip::Trail` ribbons in the world), motes shed by the distance flown, a light (intensity = the disc's charge; at 0 the disc is dark) | the disc's centre, `+Z` the flight, the disc in the XZ plane; move the entity; at the hit set the intensity to 0 and despawn it half a second later | loops | about 70 particles at 30 units a second and two bands, 8 draws, one light | color, accent (rim and sparks), size, trail_length, spin, light |
+| `disc_ricochet` | a flash, a fan of sparks along the outgoing direction that fall and bounce, a ring flat on the surface, a hot spot, a short light (intensity = how hard the hit) | the bounce on the surface, `+Y` its normal, `+Z` the outgoing direction | 0.5 s | about 25 particles, 4 draws, one light | color, sparks, light |
+| `disc_split` | a flash, short streaks fanning out forward, a ring across the flight, glints, a short light; the game spawns the new discs (intensity = the charge) | the split, `+Z` the flight | 0.55 s | about 25 particles, 4 draws, one light | color, count (a density), light |
+| `grinding_sparks` | a disc (or a grinder, a saw, a wheel) spinning against a surface: sparks thrown along the disc's plane that fall and bounce, hot bits, a flickering glare, the heat in the surface, a little smoke, a flickering light (intensity = how hard it grinds) | the contact, `+Y` the surface's normal, the disc in the YZ plane, sparks thrown toward `+Z` | loops (prewarm 2 s) | about 85 particles at intensity 1, 5 draws, one light | color, spin (more and faster sparks), smoke, light |
+| `proximity_mine` | a blinking core over a dim point, a thin warning ring at the mine's reach and a pulse running out to it, a light blinking with the core; it blinks faster, brighter and larger as the intensity goes from 0 (armed, calm) to 1 (about to blow) | the mine on the ground, `+Y` up | loops (prewarm 2 s) | about 10 particles, 4 draws, one light | color, radius (its reach, per entity), light |
+
+What to know: the mine's light stands on its blink and is lit in its colour times the blink's
+hue, so it shows the colour's square (a deeper shade). The mine keeps every blink and pulse at
+any level of detail (they are its countdown), the disc its halo and core (what reads at a
+distance). The ricochet's sparks fall toward the surface it hit (its `-Y`), on a wall too. A particle's first, partial step is a
+straight move that no field sees, so the ricochet's and the grinder's sparks start just over
+their surface and head away from it. Discs orbiting a player wait for an orbit field (SE24);
+cuts left in walls for decals (SE19).
+
 ## Adding an effect
 
 A file: write `NAME.effect.ron` (by hand, or tune it in the editor and save as), load it with

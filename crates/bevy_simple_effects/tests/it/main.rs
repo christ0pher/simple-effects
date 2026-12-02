@@ -5,6 +5,7 @@ mod ambience_pack;
 mod authoring;
 mod bodies;
 mod culling;
+mod disc_pack;
 mod distortion;
 mod events;
 mod files;

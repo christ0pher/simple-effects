@@ -22,6 +22,18 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   closing on the feet, a column, motes gathering into the body and a flash as it resolves at
   0.8 s) and `death_poof` (the body's outline bursting, motes drifting out and up, a puff,
   streaks, a ring); the last two with `height` and `radius` controls for the body.
+- **The disc weapons pack** (EP18, SFX-261), for guns that fire small glowing discs, one
+  preset for every player through a `color` control: `disc_projectile` (a loop: a core and a
+  halo that read at 40 units, a glowing rim and a spinning star in the disc's plane, sparks
+  flung off the rim in an `accent` colour, a world-space ribbon trail that stays round curves
+  and bounces, motes shed by distance, a light; `size`, `trail_length` and `spin` controls),
+  `disc_ricochet` (one shot: a flash, a spark fan along the outgoing direction that bounces,
+  a flat ring and a hot spot on the surface, a light), `grinding_sparks` (a loop for a disc,
+  a grinder or a saw spinning against a surface: sparks thrown along its plane that bounce,
+  hot bits, a flickering glare and light, a little smoke; `spin`), `disc_split` (one shot:
+  a flash and streaks fanning forward; `count`) and `proximity_mine` (a loop: a blinking
+  core and a warning ring at a `radius` with a pulse, blinking faster and brighter as the
+  intensity rises).
 
 ### simple_effects_editor
 

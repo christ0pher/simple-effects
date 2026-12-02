@@ -146,7 +146,7 @@ fn a_density_control_at_its_largest_fits_its_emitters_capacity() {
 }
 
 /// The presets that start full (SFX-231), with their prewarm in seconds.
-const PREWARMED: [(&str, f32); 21] = [
+const PREWARMED: [(&str, f32); 23] = [
     ("aurora.effect.ron", 10.0),
     ("buff_aura.effect.ron", 3.5),
     ("cloak_shimmer.effect.ron", 3.5),
@@ -155,9 +155,11 @@ const PREWARMED: [(&str, f32); 21] = [
     ("falling_leaves.effect.ron", 10.0),
     ("fireflies.effect.ron", 7.5),
     ("fountain.effect.ron", 3.0),
+    ("grinding_sparks.effect.ron", 2.0),
     ("hail.effect.ron", 4.0),
     ("lava_embers.effect.ron", 6.5),
     ("marker_column.effect.ron", 2.75),
+    ("proximity_mine.effect.ron", 2.0),
     ("rain.effect.ron", 2.0),
     ("sandstorm_dust_devil.effect.ron", 5.0),
     ("snow.effect.ron", 9.0),

@@ -127,7 +127,7 @@ and the packs that wait for a feature (EP6, EP7, EP9). Then ("we need SE18 … m
 SE18 (distortion) is built right after SE22 and before those two packs, so EP15 has its
 `cloak_shimmer` and `explosion`, `thruster_flame` and `campfire` can get their shimmer. EP15 and EP10 are
 done (2026-11-26); EP11 is done (2026-11-28); the queue is paused after it at the user's word.
-EP12 is done (2026-12-02), the first of the arena packs' order.
+EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (2026-12-02), the second.
 
 | Order | Pack | Effects | Needs | State |
 |---|---|---|---|---|
@@ -148,7 +148,7 @@ EP12 is done (2026-12-02), the first of the arena packs' order.
 | 15 | EP6 Textured | `textured_fire`, `textured_smoke` (flipbooks and `six_way` with our own textures), textured debris and leaves cards | SE17 | queued |
 | 16 | EP7 Combat II | `heat_shimmer` (over fire and exhausts), the explosion's distortion ring, `scorch_mark` and `bullet_hole` decals | SE18, SE19 | queued |
 | 17 | EP9 2D feedback | `jump_dust`, `coin_pop`, `hit_star`, `enemy_poof` for platformers and UI | SE2m | queued |
-| 18 | EP18 Disc weapons | `disc_projectile` (a spinning glowing rim, sparks off its edge, a world-space ribbon trail, shed motes), `disc_ricochet` (one shot at a bounce: a flash, a spark fan along the outgoing direction, a flat ring on the surface), `grinding_sparks` (a disc stuck and spinning in a surface: sparks thrown along its plane, a hot spot, smoke; EP13 reuses it), `disc_split` (one shot: a flash and short streaks fanning out where a disc splits), `proximity_mine` (a blinking core and a pulsing warning ring, blinking faster with the intensity) | — (orbiting discs need SE24, cuts in walls SE19) | proposed |
+| 18 | EP18 Disc weapons | `disc_projectile` (a spinning glowing rim, sparks off its edge, a world-space ribbon trail, shed motes), `disc_ricochet` (one shot at a bounce: a flash, a spark fan along the outgoing direction, a flat ring on the surface), `grinding_sparks` (a disc stuck and spinning in a surface: sparks thrown along its plane, a hot spot, smoke; EP13 reuses it), `disc_split` (one shot: a flash and short streaks fanning out where a disc splits), `proximity_mine` (a blinking core and a pulsing warning ring, blinking faster with the intensity) | — (orbiting discs need SE24, cuts in walls SE19) | done 2026-12-02 on Windows (SFX-261; `just check` 1034/1034, `just test-gpu` 516/516; reviewed) |
 | 19 | EP19 Elements | `fire_impact` and `fire_line` (a burning strip along `+Z`, a `length` control), `frost_impact` and `ice_shatter` (a frozen body bursting into shards), `shock_impact` (a star of short SE20 arcs, sparks; chains use `lightning_arc`), `toxic_cloud` (a lingering, lit, sorted cloud over a radius), `void_singularity` (a dark core, everything drawn inward, a distortion lens, a collapse and a pop), `steam_screen` (a dense cloud that hides what is behind it), `emp_dome` (a crackling hemisphere and a ground ring) | — | proposed |
 | 20 | EP20 Arena | `area_telegraph` (a ground ring at a radius filling from the centre as the intensity goes 0 → 1, its rim pulsing faster near the end), `jump_pad` (rings and motes rising up a column) and `launch_burst`, `teleporter_pad`, `item_pedestal` (a beam, a spiral of motes, a slow ring; the colour a rarity), `kill_zone_wall` (a cylinder of rising motes and streaks with a shimmer, `radius` and `height` controls) | — (a dashed telegraph ring needs SE23) | proposed |
 
@@ -1428,6 +1428,91 @@ the CPU; only `dash_blink` follows a target.
   failed on Windows (paths with `\`); `develop` fixed them (`390eda4`, REL7).
 - `scripts/gallery.sh` has a row for each: `dash_blink` and `crit_hit` are lifted a unit
   (their origin is the body's middle), the dash seen from the side along the world's `+X`.
+
+**EP18 Disc weapons (done 2026-12-02).** Five files in `assets/effects/`, each with its
+texts, provenance, named controls and a gallery image; written as files by an agent
+(generated, then saved through the editor, `io::to_ron`'s form), played offscreen in the
+editor over its control server and judged from screenshots (`screenshots/ep18/`: the point-lit
+scene, the PBR scene at 40 units, the disc on a line and a circle), every number invented.
+The second of the arena packs' order: the effects of guns that fire small glowing discs,
+generic (no game, no rules). The pack builds nothing in the library; its rule SFX-261 records
+what the files claim and `tests/it/disc_pack.rs` (20 tests, on the core's CPU twin) checks it.
+Each preset has a `color` control (the owner's colour, SE22 per instance) and a `light`
+control, one light layer, no animation, no target, all on the CPU.
+
+- `disc_projectile` (a loop, no prewarm; the origin the disc's centre, `+Z` its flight, the
+  disc in the effect's XZ plane; the intensity the disc's charge, dark at 0): riding on the
+  entity (`Local`) `halo` (a steady soft glow a unit across, what reads at 40 units), `core`
+  (a white-hot glow inside the rim), `rim` (thin `Axis` rings in the disc's plane, the
+  accent) and `blades` (one three-pointed `star` lying in the plane, turning at 15 radians a
+  second); left in the world `sparks` (40 a second flung straight out of the rim with 0.3 of
+  the disc's velocity, in the accent), `trail` and `trail_glow` (`Strip::Trail` ribbons over
+  the last 0.3 and 0.45 s, so the trail stays where the disc went, round curves and through
+  bounces) and `motes` (3 a unit flown). The light stands on the halo (an `Emitter` light, so
+  it shows the colour's hue itself). `halo` and `core` keep their rate at any level of
+  detail. Controls: `color` (halo, core, star, bands, motes), `accent` (rim and sparks: the
+  element's tint), `size`, `trail_length`, `spin` (the star's turn and the sparks' speed),
+  `light`. Cost: about 70 particles at 30 units a second and two bands of about 18 and 27
+  joints at 60 frames a second, 8 draws, one light. Tested on a circle and on a way that
+  bounces off a wall: every joint lies on the way the disc went, the bands reach back their
+  whole length, both legs of a bounce are held.
+- `disc_ricochet` (0.15 s, finished by 0.5 s; the origin the bounce, `+Y` the surface's
+  normal, `+Z` the outgoing direction; the intensity how hard): `flash`, `fan` (22 streaks in
+  a cone of 0.35 radians round `+Z` raised 22 degrees, pulled back to the surface and
+  bouncing on it), `ring` and `spot` flat on the surface (`Axis`); the light 0.15 over the
+  bounce for 0.2 s. Controls: `color`, `sparks`, `light`. Cost: about 25 particles, 4 draws,
+  one light.
+- `grinding_sparks` (a loop, prewarm 2 s; the origin the contact, `+Y` the surface's normal,
+  the disc in the YZ plane, its rim moving along `+Z` there; the intensity how hard it grinds;
+  generic: a grinder, a saw, a wheel on metal serve EP13): `sparks` (20 to 110 a second in a
+  cone of 0.28 radians round `+Z` raised 22 degrees, the world's gravity, bouncing on the
+  surface) and `bits` (larger, slower, higher) in the world, `hot_spot` (a flickering glare)
+  and `glow` (the heat flat in the surface) riding, `smoke` (lit, alpha-blended, sorted, its
+  grey kept by the colour control) rising in the world. One light on the glare flickering by
+  a repeating curve over the effect's age (half to all of 16000 lumens at full intensity).
+  Controls: `color`, `spin` (more and faster sparks and bits), `smoke`, `light`. Cost: about
+  85 particles at intensity 1 (25 at 0), 5 draws, one light.
+- `disc_split` (0.1 s, finished by 0.56 s; the origin the split, `+Z` the flight): `flash`,
+  `streaks` (14 fanning forward within 0.85 radians, stopped within 1.6 units), `ring` across
+  the flight (`Axis`, `+Z`), `glints`. Controls: `color`, `count` (a density on streaks and
+  glints, SE29's gap: not a number of discs), `light`. Cost: about 25 particles, 4 draws, one
+  light. The game spawns the new discs.
+- `proximity_mine` (a loop, prewarm 2 s; the origin the mine on the ground, `+Y` up; the
+  intensity how near it is to going off): `core` (one blink at a time, a rate of 1, 3 and 8 a
+  second at 0, 0.5 and 1, each larger and brighter), `ember` (a steady dim point), `ring` (a
+  thin warning ring at the `radius`, flat) and `pulse` (a ring running out to it, 0.5 to 3 a
+  second); the light on the blink (a light on particles: the colour's square, the file's light
+  colour the control's default so the default shows its square too). Every emitter keeps its
+  rate at any level of detail: the blinks are the countdown. Controls: `color`, `radius`
+  (`0.5..8`, default 2.5), `light`. Cost: about 10 particles, 4 draws, one light.
+- **The lists:** the prewarmed presets (SFX-231, `preset_files.rs`) have `grinding_sparks`
+  and `proximity_mine` (2 s each).
+- **Gaps found:** a particle's first, partial step is a straight move that no field sees
+  (SFX-010's birth), so a particle born behind or heading through a plane is under it in its
+  first frame: the ricochet's and the grinder's sparks start just over the surface and head
+  away from it; a rate with an intensity curve changes the blink's frequency only (the mine
+  has no "Every Nth" control of a pattern, SE29); a `Local` emitter's gravity is the effect's
+  (the ricochet's sparks fall to the surface they hit, on a wall too: kept, and said); a colour
+  control recolours a white-hot key to the pure hue at its peak, so the default colour's
+  flashes are whiter than another's (as EP12); the disc's sparks leave radially, not
+  tangentially (no tangential aim; a vortex on world particles would not follow the disc);
+  orbiting discs need SE24, cuts in walls SE19, the ricochet's fan has no `accent` of its own
+  (the game passes the element's colour as `color` for an element's bounce).
+- **Review** (independent, read-only, 2026-12-02) found and fixed: the test file unformatted;
+  the mine's particle light white in the file (its default colour then showed the hue, every
+  other its square: it now holds the control's default, and a test checks it); the rule's
+  claim that the sparks fly straight out (true of a disc that stands; qualified); texts
+  (`trail_glow`'s width, the size of the disc, the grinder's smoke rises, the ricochet's
+  gravity is the surface's, joints recorded once a frame, turns a second, when to despawn
+  the disc, the trail at intensity 0 about a third as bright); tests made tighter (the
+  trails reach back their whole length at `trail_length` 3 and 40 units a second, one blink
+  at a time, the grinder's light reaches its peak and stands on the glare, four seeds for
+  the grinder's angles, the ricochet's reach back 0.008); the mine's emitters and the disc's
+  halo and core now keep their rate at any level of detail (the review's design note: a
+  lower level of detail made the mine blink as if calmer).
+- `scripts/gallery.sh` has a row for each: the disc and the split are lifted a unit, the
+  disc flies on the line with its trail three times as long (the editor's node is slow) and
+  is followed like `magic_projectile`; `site/index.html` regenerated.
 
 Later (no pack yet): tyre smoke and boat wakes (emitters on wheels, decals), character auras and
 dissolves (sampling a skinned mesh, a dissolve look), weather following the camera (an emitter
