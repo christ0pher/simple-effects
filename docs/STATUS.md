@@ -147,6 +147,41 @@ done (2026-11-26); EP11 is done (2026-11-28); the queue is paused after it at th
 | 15 | EP6 Textured | `textured_fire`, `textured_smoke` (flipbooks and `six_way` with our own textures), textured debris and leaves cards | SE17 | queued |
 | 16 | EP7 Combat II | `heat_shimmer` (over fire and exhausts), the explosion's distortion ring, `scorch_mark` and `bullet_hole` decals | SE18, SE19 | queued |
 | 17 | EP9 2D feedback | `jump_dust`, `coin_pop`, `hit_star`, `enemy_poof` for platformers and UI | SE2m | queued |
+| 18 | EP18 Disc weapons | `disc_projectile` (a spinning glowing rim, sparks off its edge, a world-space ribbon trail, shed motes), `disc_ricochet` (one shot at a bounce: a flash, a spark fan along the outgoing direction, a flat ring on the surface), `grinding_sparks` (a disc stuck and spinning in a surface: sparks thrown along its plane, a hot spot, smoke; EP13 reuses it), `disc_split` (one shot: a flash and short streaks fanning out where a disc splits), `proximity_mine` (a blinking core and a pulsing warning ring, blinking faster with the intensity) | — (orbiting discs need SE24, cuts in walls SE19) | proposed |
+| 19 | EP19 Elements | `fire_impact` and `fire_line` (a burning strip along `+Z`, a `length` control), `frost_impact` and `ice_shatter` (a frozen body bursting into shards), `shock_impact` (a star of short SE20 arcs, sparks; chains use `lightning_arc`), `toxic_cloud` (a lingering, lit, sorted cloud over a radius), `void_singularity` (a dark core, everything drawn inward, a distortion lens, a collapse and a pop), `steam_screen` (a dense cloud that hides what is behind it), `emp_dome` (a crackling hemisphere and a ground ring) | — | proposed |
+| 20 | EP20 Arena | `area_telegraph` (a ground ring at a radius filling from the centre as the intensity goes 0 → 1, its rim pulsing faster near the end), `jump_pad` (rings and motes rising up a column) and `launch_burst`, `teleporter_pad`, `item_pedestal` (a beam, a spiral of motes, a slow ring; the colour a rarity), `kill_zone_wall` (a cylinder of rising motes and streaks with a shimmer, `radius` and `height` controls) | — (a dashed telegraph ring needs SE23) | proposed |
+
+**Arena packs EP18..EP20 (planned 2026-12-02).** The user's request: the effects a deathmatch
+arena shooter whose guns fire small discs needs, the discs augmented with elements and
+behaviours (a game of the user's for later). The library ships generic presets only; the game
+keeps the rules (cards, element reactions, which effect plays when, who owns a disc).
+
+- **Built on what exists.** One preset serves every player through SE22's per-instance
+  controls: each has a `color` (the owner's) and, where an element shows, an `accent`; the
+  intensity is the charge, strength or progress. Ribbons (SE3) draw the disc trails as the
+  game moves the entity; mesh particles (SE4c) the shards and chips; spawned effects (SE4b)
+  chain a hit into its lingering area; SE18 bends the light around the void and the kill zone;
+  SE20 crackles the shock; SE5 sorts the clouds; SE21 starts the loops full.
+- **Reused, not rebuilt:** `explosion`, `bullet_impact`, `muzzle_flash`, `sparks`, `burning`,
+  `frozen`, `poisoned`, `stunned`, `buff_aura`, `debuff_aura`, `shield_bubble`, `shield_hit`,
+  `lightning_arc`, `lightning_strike`, `meteor`, `energy_tether` (a drain to the shooter),
+  `tractor_beam` (a grapple), `vacuum_explosion` (a shockwave), `portal`, `warp_tunnel`,
+  `pickup_sparkle`, `marker_column`, `marker_ping`, `steam_vent`, `smoke_plume`, `cloak_shimmer`,
+  `heal_levelup`, `spell_charge`, `lava_embers`, `tesla_coil`, `storm_cloud`.
+- **EP12 first.** Its `dash_blink`, `ground_slam`, `crit_hit`, `spawn_in` and `death_poof` are
+  the arena's respawn, death, dash, slam and hit feedback, so the proposed order is EP12, EP18,
+  EP19, EP20, then EP7 when SE19 lands (scorch marks, frost and cuts left on walls).
+- **Readability is part of each preset's check:** an enemy's disc must read against
+  `--scene pbr` at distance (a bright core, the trail in the owner's colour, the element only an
+  accent); every element has its own shape (fire rises, frost is sharp, shock is jagged, toxic
+  is round, void flows inward); anything that hurts an area can be preceded by
+  `area_telegraph`; a disc and its trail stay within a particle budget, recorded per preset with
+  its cost.
+- **Gaps already known:** a burst's count cannot read a control (the split's streak count is
+  a density; SE29 for whole numbers), orbiting discs need SE24, a dashed telegraph ring SE23.
+- Each pack is a unit (`effects-unit`, made live with `effect-live-session`) with its spec rule
+  (next free after SFX-249), screenshots and gallery images; the pack queue stays paused
+  behind REL2..REL7 unless the user says otherwise.
 
 **EP1 Combat (done 2026-11-25).** Two files in `assets/effects/`, each with its texts, provenance,
 named controls and a gallery image; made offscreen in the editor over its control server and
