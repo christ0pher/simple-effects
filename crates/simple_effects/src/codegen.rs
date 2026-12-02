@@ -601,6 +601,30 @@ fn field(w: &mut W, field: &Field) {
             v3(*center),
             f(*radius)
         )),
+        Field::Orbit {
+            center,
+            axis,
+            radius,
+            speed,
+            pull,
+            band,
+            bounds: b,
+        } => {
+            // SFX-265.
+            w.open("Field::Orbit {");
+            w.field("center", &v3(*center));
+            w.field("axis", &v3(*axis));
+            prop(w, "radius", radius);
+            prop(w, "speed", speed);
+            w.field("pull", &f(*pull));
+            let band = match band {
+                Some((low, high)) => format!("Some(({}, {}))", f(*low), f(*high)),
+                None => "None".into(),
+            };
+            w.field("band", &band);
+            w.field("bounds", &bounds(b));
+            w.close("},");
+        }
         Field::Custom(c) => w.line(&format!(
             "// custom field {:?} (params {}) not written: add it in code",
             c.name,

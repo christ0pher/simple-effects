@@ -1,7 +1,8 @@
 //! The shape and field gizmos (spec `simple_effects.md` SFX-097) as plain data: where each
 //! emitter's particles start (its shape's outline at the emitter, its axis) and where every
 //! field acts (arrows for gravity, air and a vortex's axis and swirl, a sphere for a radial
-//! field, a square and its normal for a plane, the bounds and kill regions), in world space for
+//! field, a square and its normal for a plane, an orbit's axis, circle and band, the bounds and
+//! kill regions), in world space for
 //! an effect at a transform. The shell draws them with Bevy's gizmos; tests read them.
 
 use bevy_simple_effects::simple_effects::glam::{Affine3A, Vec3};
@@ -174,6 +175,53 @@ pub fn plan(def: &EffectDef, transform: Affine3A) -> Vec<GizmoLine> {
                     &world,
                     &mut add,
                 ),
+                // SFX-265: the axis, the circle with arrows along the turn, the band's circles.
+                Field::Orbit {
+                    center,
+                    axis,
+                    radius,
+                    speed,
+                    band,
+                    bounds,
+                    ..
+                } => {
+                    let c = world(*center);
+                    let a = dir(*axis);
+                    let r = eval(radius).max(0.0);
+                    let reach = r.max(0.5);
+                    add(GizmoKind::Field, true, c - a * reach, c + a * reach);
+                    let (u, v) = a.any_orthonormal_pair();
+                    let ring = |h: f32| {
+                        let n = 24;
+                        (0..n).map(move |k| {
+                            let (t0, t1) =
+                                (TAU * k as f32 / n as f32, TAU * (k + 1) as f32 / n as f32);
+                            let p = |t: f32| c + a * h + (u * t.cos() + v * t.sin()) * r;
+                            (k, p(t0), p(t1))
+                        })
+                    };
+                    let middle = band.map_or(0.0, |(low, high)| (low + high) / 2.0);
+                    let s = eval(speed).signum();
+                    for (k, p0, p1) in ring(middle) {
+                        // Every fourth segment an arrow along the turn.
+                        let arrow = k % 4 == 0;
+                        if s >= 0.0 {
+                            add(GizmoKind::Field, arrow, p0, p1);
+                        } else {
+                            add(GizmoKind::Field, arrow, p1, p0);
+                        }
+                    }
+                    if let Some((low, high)) = *band
+                        && low != high
+                    {
+                        for h in [low, high] {
+                            for (_, p0, p1) in ring(h) {
+                                add(GizmoKind::Field, false, p0, p1);
+                            }
+                        }
+                    }
+                    bounds_lines(bounds, &world, &mut add);
+                }
                 Field::LinearDrag(_) | Field::Jitter { .. } | Field::Custom(_) => {}
             }
         }

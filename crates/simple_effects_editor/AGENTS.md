@@ -196,18 +196,21 @@ sfx set core.shape=cone ; sfx set core.shape.inner_angle=0.2 core.shape.max_dist
 sfx set core.shape=disc ; sfx set core.shape.inner_radius=0.9   # a ring (inner = radius: a circle)
 sfx set core.per_distance=6                           # particles per unit the emitter travels (trails)
 sfx set core.size.kind=curve ; sfx set core.size.input=speed core.speed_range.max=20   # size by speed
-sfx set core.fields=3 'core.fields[2].kind=noise'     # gravity|drag|air|radial|vortex|noise|jitter|plane|kill|dust
+sfx set core.fields=3 'core.fields[2].kind=noise'     # gravity|drag|air|radial|vortex|noise|jitter|plane|kill|dust|orbit
 sfx set 'core.fields[2].strength=3' 'core.fields[2].frequency=0.5'
 sfx set 'core.fields[2].kind=vortex' 'core.fields[2].pull=2'    # swirl around .axis, pull toward it
+sfx set 'core.fields[2].kind=orbit' 'core.fields[2].radius=0.8' 'core.fields[2].speed=4' 'core.fields[2].pull=6'
+                                                      # circle .axis at .radius, .speed rad/s (exact at any frame rate)
+sfx set 'core.fields[2].band=on' 'core.fields[2].band.high=0.2'   # and stay between .band.low and .band.high
 sfx set 'core.fields[2].kind=plane' 'core.fields[2].point.y=-1' 'core.fields[2].restitution=0.5'
 sfx set 'core.fields[2].kill=on'                      # remove what crosses the plane instead
 sfx set 'core.fields[2].kind=radial' 'core.fields[2].bounds=sphere' 'core.fields[2].bounds.radius=3'
-                                                      # bounds: where a radial, vortex or noise field acts
+                                                      # bounds: where a radial, vortex, orbit or noise field acts
 sfx view shape_debug=on motion=line                   # see them; a moving emitter for trails
 ```
 
-A field's `strength`, `rate` and `pull` are properties (`.kind=curve` makes them curves, e.g.
-turbulence growing with `particle_age`); a radial or vortex field's `falloff` is a curve over the
+A field's `strength`, `rate` and `pull` (an orbit's `radius` and `speed`) are properties
+(`.kind=curve` makes them curves, e.g. turbulence growing with `particle_age`); a radial or vortex field's `falloff` is a curve over the
 distance as a share of its radius (`'core.fields[2].falloff.keys[1].value'`). A mesh shape
 emits from its file's triangles or from the mesh asset its `mesh` names (edit the RON for those);
 a new one is an octahedron. The presets `smoke_trail` (emission by distance, noise, air) and

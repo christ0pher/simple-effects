@@ -136,8 +136,9 @@ lowest and the newest Bevy patch release the manifests allow. The editor also fo
   and range, in the light's colour, to match the lights to the particles; SFX-048), the
   **shape gizmos** (`J`, `--shape-debug`: each emitter's shape outlined at the emitter, yellow,
   its `-Z` axis, and every field's influence, cyan: arrows along gravity and the wind, a radial
-  field's sphere with arrows out or in, a vortex's axis and swirl, a plane's square and normal,
-  the bounds and kill regions; SFX-097), the lights
+  field's sphere with arrows out or in, a vortex's axis and swirl, an orbit's axis, circle
+  (arrows along the turn) and band, a plane's square and normal, the bounds and kill regions;
+  SFX-097, SFX-265), the lights
   over the budget, the stress copies (`1..=1024`, in a grid; only the first one
   lights); the **reflection probe** of the PBR scene (on by default; `P`): a live cube of the
   scene on the chrome sphere, particles included, so it reflects the flame (resolution

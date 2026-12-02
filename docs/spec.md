@@ -1645,7 +1645,8 @@ fields' maths by transcriptions of the C++.
   axis (cones, and boxes and discs aiming in a cone), and for each field: an arrow along
   gravity or the wind from the emitter, a radial field's sphere with six arrows out or in, a
   vortex's axis and a circle of swirl arrows, a plane's square and normal, the bounds' and kill
-  regions' outlines. The shell draws copy 0's (shapes yellow, fields cyan) while `shape_debug`
+  regions' outlines (amended by SE24: an orbit field's axis, circle and band, SFX-265). The
+  shell draws copy 0's (shapes yellow, fields cyan) while `shape_debug`
   is on: `J`, `--shape-debug`, the View window, `ctl view shape_debug=on|off`,
   `set_shape_debug`/`toggle_shape_debug`. The new parameters are in the Advanced tree and in
   `ctl params`/`set` as every parameter; the Simple panel is unchanged.
@@ -2656,6 +2657,7 @@ instance of the same effect.
   everywhere, `1` sphere, `2` box; tested on the particle through `inverse`), the noise's seed
   already hashed with the instance's, and the first of its table rows (air: rate; radial:
   strength, falloff; vortex: strength, pull, falloff; noise: strength; jitter: strength, rate).
+  Amended by SE24: kind `10` an orbit field, its rows radius and speed (SFX-266).
 - **Tests:** crates/simple_effects/tests/it/gpu.rs
 
 ### SFX-151 The adapter simulates GPU emitters in a compute pass
@@ -4590,7 +4592,8 @@ without follows run bit for bit as before, and old files read the same.
 - **Rule:** Each vector that can follow has a parameter beside it, right after its
   components and in its group, a choice of `off`, `target0` … `target3`: `<e>.offset.follow`,
   `<e>.strip.to.follow` (only while the emitter's strip is a beam) and
-  `<e>.fields[i].center.follow` (for each field `i` with a centre), explained in `doc`; not
+  `<e>.fields[i].center.follow` (for each field `i` with a centre: radial, vortex, dust and,
+  amended by SE24, orbit), explained in `doc`; not
   structural, no control's or animation's target. Setting one to a target adds the emitter's
   `Follow` of that point or changes its target; `off` removes it. `param::set` drops the
   follows whose vector an edit took away (the strip no longer a beam, the field removed or of
@@ -6454,3 +6457,94 @@ so that an edit which breaks a claim fails a test.
   extends; the control `shimmer`): its particles rise, its alpha at most 0.3 at intensity 0
   and 1 at its peak at 1.
 - **Tests:** crates/bevy_simple_effects/tests/it/arena_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+
+## An orbit field (SE24)
+
+SE24 (2026-12-02, research round 2; the arena packs' gap "orbiting discs need SE24") adds a
+field that holds particles circling an axis at a radius: stun stars, auras, selection rings, a
+helix of rising motes, discs circling a player as a shield. A vortex (SFX-092) can only push
+toward such a circle, and holding a particle on it took a pull balanced by hand against the
+speed squared over the radius (EP10's `stunned`): right at one step rate only. The orbit field
+instead says where the particle is to be after the step and sets the velocity that takes it
+there, so it is exact at any step rate.
+
+### SFX-264 The orbit field
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `Field::Orbit { center, axis, radius, speed, pull, band, bounds }` is a velocity
+  field (SFX-010) whose centre and axis are in the effect's local space as a vortex's
+  (SFX-092, SFX-094: they move and turn with the effect; a `Local` emitter's are in its frame,
+  SFX-144; `field_space` changes nothing, SFX-168); radius and heights are world units (not
+  scaled by the effect's transform; a `Local` emitter's, simulated in its own frame, are
+  drawn through that transform and so scale with it). For a
+  particle at `p` with velocity `v`, its seed and a step `dt > 0` (`dt` not above 0: the
+  velocity as it is), `field::orbit_velocity` (pure) gives the new velocity: with `a =
+  normalize(axis)` (a zero axis: `v` as it is), `c` the centre, `rel = p − c`, its height `h =
+  rel·a`, `r⊥ = rel − a·h` and `ρ = |r⊥|`, the direction `r̂ = r⊥/ρ` (on the axis, where it
+  has none, the particle's own: `cos φ·u + sin φ·w` with `(u, w) = field::orbit_basis(a)` and
+  `φ = 2π·unit(hash_u32(seed ^ 0x2f6b_1a37))`, from its seed alone, no generator drawn);
+  `R = max(radius, 0)`, `ω = speed` (radians a second, positive counter-clockwise seen from the
+  axis's tip) and `e = exp(−max(pull, 0)·dt)` (a NaN radius or pull: 0). The place the
+  particle is to reach is `c + a·h' + r̂'·ρ'` with `ρ' = R + (ρ − R)·e`, `r̂' = r̂·cos(ω·dt) +
+  (a × r̂)·sin(ω·dt)`, and, with `band: Some((low, high))` (heights from the centre along `a`;
+  `low > high` read as swapped), `h' = h_b + (h − h_b)·e` with `h_b = clamp(h, low, high)`;
+  the new velocity is `(r̂'·ρ' − r⊥)/dt + a·(h' − h)/dt` (its first part taken exactly across
+  the axis, so no rounding builds up along it). Without a band (`None`, the
+  default) the part along the axis is the particle's own, `a·(v·a)`: the field sets only the
+  motion across the axis, so gravity, a start speed or an earlier field still raise or drop
+  it (a helix). A field before it loses its part across the axis (and along it, with a band);
+  a field after it adds to it. It is not a push: a particle's response (SFX-116) does not
+  scale it. With `bounds` it acts only on particles inside them. `radius` and `speed` are
+  properties (over the particle's age, its speed, the intensity …); `pull` (1/s) is a number.
+  Hence, as the last velocity field of an emitter stepped at any rate: a particle on the
+  circle (and in the band) stays on it, within `1e-4·R` of it after 10 s at 60 steps a
+  second; it turns by `ω·t` (within `1e-3` radians after 10 s); its speed is the chord over
+  the step, `2·ρ'·sin(|ω|·dt/2)/dt`, near `|ω|·R`; a particle off the circle comes to it with
+  the time constant `1/pull`: its distance from the axis after `t` is `R + (ρ₀ − R)·e^{−pull·t}`
+  and its height's distance from the band shrinks alike, the same at 30, 60 and 144 steps a
+  second (within `1e-4` units at 0.5, 1 and 2 s); with `pull` 0 it keeps its distance from the
+  axis and only turns. Far away it is pulled at the same rate: its speed toward the circle
+  grows with its distance (no falloff); `bounds` limit its reach. Emitters with the same birth
+  place and times, the same orbit and nothing random in their motion hold their particles at
+  the same places (a disc drawn by several emitters). Runs are bit for bit (SFX-012). Closed
+  motion (SFX-180) refuses an orbit field, and a GPU emitter with one has no box (SFX-175).
+- **Tests:** crates/simple_effects/tests/it/orbit.rs (proptest)
+
+### SFX-265 The orbit field's parameters, explanations, files, code and gizmo
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** The field kind `orbit` is the twelfth of `param::FIELDS` (after `dust`, so the
+  earlier kinds keep their numbers); chosen, it starts as `Field::orbit(Vec3::ZERO, Vec3::Y,
+  1.0, 3.0, 4.0)` (centre, axis, radius, speed, pull; no band, everywhere). Its parameters:
+  `<e>.fields[i].center` (with `.center.follow`, SFX-236, whose list of fields with a centre it
+  joins), `.axis`, the properties `.radius` (`0..10`) and `.speed` (`-20..20`), `.pull`
+  (`0..20`; a negative value set is kept as 0, as a radial field's `approach`), the structural
+  toggle `.band` and, while it is on, `.band.low` and `.band.high`
+  (`-5..5`; a band switched on starts at `(0, 0)`), and the bounds as a vortex's; each
+  explained in `doc` (`fields.orbit.*`). RON writes `Orbit(center: …, axis: …, radius: …,
+  speed: …, pull: …)`, `band: Some((low, high))` only with a band and `bounds` only when not
+  everywhere; files without them read as before. `codegen` writes `Field::Orbit { center,
+  axis, radius, speed, pull, band, bounds }`, which builds the same definition. The editor's
+  gizmo (SFX-097) draws the axis as an arrow through the centre, the circle of the radius
+  (the property at age 0) round it at the band's middle (at the centre without a band) with
+  every fourth segment an arrow along the turn (reversed for a negative speed), and, with a
+  band of some height, its low and high circles; then its bounds.
+- **Tests:** crates/simple_effects/tests/it/orbit.rs, crates/simple_effects_editor/tests/it/gizmos.rs
+
+### SFX-266 The orbit field on the GPU
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** An orbit field does not keep an emitter on the CPU (SFX-146). In the step's
+  numbers (SFX-150, amended: its kinds gain `10` orbit) it is kind `10`: `a` the centre in the
+  field frame's world and `pull` in `w`, `b` the axis (`transform_vector3`), `c` the band's
+  `(low, high)` with `flag` 1 (0 without a band), its bounds; its rows `radius` then `speed`.
+  The compute step (`simulate.wesl`, SFX-151) repeats `field::orbit_velocity` and
+  `orbit_basis`; what the GPU holds after `n` frames equals a CPU instance of the same
+  definition within the tables' and `f32` rounding's tolerance (with a band within bounds, a
+  helix after gravity, and particles born still on the axis, which take their seed's
+  direction). A NaN band end is the CPU's case only (the shader's `min`/`max` of a NaN is the
+  device's; `param::validate` refuses one).
+- **Tests:** crates/simple_effects/tests/it/orbit.rs, crates/bevy_simple_effects/tests/it/gpu_sim.rs

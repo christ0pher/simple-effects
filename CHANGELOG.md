@@ -8,6 +8,12 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ## [Unreleased]
 
+### simple_effects (the core, no engine)
+
+- **An orbit field** (SE24, SFX-264..SFX-266): it holds particles circling an axis at a
+  radius and speed, drawn onto the circle with a time constant and optionally into a height
+  band, exact at any step rate, on the CPU and the GPU.
+
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
 - **The movement and hits pack** (EP12, SFX-260): one-shots for a body that moves, hits,

@@ -23,6 +23,7 @@ mod looks;
 mod low_res;
 mod mesh_particles;
 mod obstacles;
+mod orbit;
 mod overrides;
 mod packages;
 mod prewarm;

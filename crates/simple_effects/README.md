@@ -48,7 +48,9 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   turn and move with it; its fields act in that frame).
 - **Fields** (`Field`): gravity, linear drag, air (the velocity approaches a wind), radial
   (attract or repel, a force or an approach, with a falloff curve), vortex (swirl and pull
-  around an axis), noise (seeded curl-noise turbulence, `noise`), jitter (random target
+  around an axis), orbit (holds particles circling an axis at a radius and speed, drawn onto
+  the circle with a time constant, optionally into a height band; exact at any step rate;
+  SE24), noise (seeded curl-noise turbulence, `noise`), jitter (random target
   velocities), plane (bounce with restitution and friction, or kill), kill regions, `Bounds`
   (sphere or box) for where a field acts, and `Custom` (a `fn` pointer plus four parameters: no
   allocation, no `dyn`).

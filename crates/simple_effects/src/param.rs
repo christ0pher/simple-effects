@@ -228,7 +228,7 @@ pub const LIGHT_GROUPS: [&str; MAX_LIGHT_LAYERS] = [
 /// A custom field can be listed but not chosen (it needs a function).
 pub const FIELDS: &[&str] = &[
     "gravity", "drag", "air", "radial", "vortex", "noise", "jitter", "plane", "kill", "custom",
-    "dust",
+    "dust", "orbit",
 ];
 
 /// The longest lists [`set`] makes.
@@ -2479,6 +2479,7 @@ fn field_params(
         Field::Kill { .. } => 8,
         Field::Custom(_) => 9,
         Field::Dust { .. } => 10,
+        Field::Orbit { .. } => 11,
     };
     if let Some(k) = w.choice(format!("{at}.kind"), FIELDS, kind, true)
         && k != kind
@@ -2510,6 +2511,8 @@ fn field_params(
                 center: Vec3::ZERO,
                 radius: 5.0,
             },
+            // SFX-265: the orbit field.
+            11 => Field::orbit(Vec3::ZERO, Vec3::Y, 1.0, 3.0, 4.0),
             _ => {
                 w.fail("a custom field needs its function: set it in code".into());
                 return;
@@ -2614,6 +2617,39 @@ fn field_params(
             value(w, &format!("{at}.center"), center, &[(-10.0, 10.0)]);
             center_follow(w);
             w.float(format!("{at}.radius"), (0.0, 50.0), radius);
+        }
+        // SFX-265.
+        Field::Orbit {
+            center,
+            axis,
+            radius,
+            speed,
+            pull,
+            band,
+            bounds,
+        } => {
+            value(w, &format!("{at}.center"), center, &[(-5.0, 5.0)]);
+            center_follow(w);
+            value(w, &format!("{at}.axis"), axis, &[(-1.0, 1.0)]);
+            scalar(w, "radius", radius, (0.0, 10.0));
+            scalar(w, "speed", speed, (-20.0, 20.0));
+            w.float(format!("{at}.pull"), (0.0, 20.0), pull);
+            if *pull < 0.0 {
+                *pull = 0.0;
+            }
+            let mut on = band.is_some();
+            if w.toggle(format!("{at}.band"), true, &mut on) {
+                *band = match (on, *band) {
+                    (true, Some(b)) => Some(b),
+                    (true, None) => Some((0.0, 0.0)),
+                    (false, _) => None,
+                };
+            }
+            if let Some((low, high)) = band {
+                w.float(format!("{at}.band.low"), (-5.0, 5.0), low);
+                w.float(format!("{at}.band.high"), (-5.0, 5.0), high);
+            }
+            bounds_params(w, at, bounds);
         }
     }
 }
@@ -2952,6 +2988,11 @@ pub fn props_mut<'a>(def: &'a mut EffectDef) -> Vec<PropEntry<'a>> {
                 Field::Jitter { strength, rate } => vec![
                     ("strength", &[(0.0, 20.0)], strength),
                     ("rate", &[(0.0, 10.0)], rate),
+                ],
+                // SFX-265.
+                Field::Orbit { radius, speed, .. } => vec![
+                    ("radius", &[(0.0, 10.0)], radius),
+                    ("speed", &[(-20.0, 20.0)], speed),
                 ],
                 _ => Vec::new(),
             };

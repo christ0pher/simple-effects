@@ -502,7 +502,7 @@ fn smoke_in_air_and_curl_noise_is_the_cpu_s_smoke() {
     assert!(n > 150, "{n}");
 }
 
-// spec: SFX-151
+// spec: SFX-151, SFX-266
 #[test]
 fn every_velocity_field_moves_the_particles_as_on_the_cpu() {
     if !gpu() {
@@ -558,6 +558,33 @@ fn every_velocity_field_moves_the_particles_as_on_the_cpu() {
                 bounds: Bounds::Everywhere,
             }],
         ),
+        // SFX-266.
+        (
+            "an orbit with a band within a sphere",
+            vec![Field::Orbit {
+                center: Vec3::new(0.0, 0.2, 0.0),
+                axis: Vec3::new(0.0, 1.0, 0.3),
+                radius: Prop::Const(0.9),
+                speed: age_curve(&[(0.0, 4.0), (1.0, -1.0)]),
+                pull: 5.0,
+                band: Some((0.4, -0.1)),
+                bounds: Bounds::Sphere {
+                    center: Vec3::ZERO,
+                    radius: 1.6,
+                },
+            }],
+        ),
+        (
+            "an orbit from its axis",
+            vec![Field::orbit(Vec3::ZERO, Vec3::Y, 0.8, 2.0, 3.0)],
+        ),
+        (
+            "a helix: gravity, then an orbit without a band",
+            vec![
+                Field::Gravity(Vec3::new(0.0, 1.5, 0.0)),
+                Field::orbit(Vec3::ZERO, Vec3::Y, 0.6, -3.0, 2.5),
+            ],
+        ),
         (
             "jitter",
             vec![Field::Jitter {
@@ -568,6 +595,12 @@ fn every_velocity_field_moves_the_particles_as_on_the_cpu() {
     ];
     for (name, fields) in fields {
         let mut e = smoke();
+        // SFX-266: an orbit's particles born still on its axis take their own directions.
+        if name.starts_with("an orbit from its axis") {
+            e.shape = Shape::Point;
+            e.speed = Prop::Const(0.0);
+            e.speed_jitter = 0.0;
+        }
         e.fields = fields;
         e.speed_range = (0.0, 2.0);
         // The jitter's draws come from the age's bits: one rounding apart is another draw, so

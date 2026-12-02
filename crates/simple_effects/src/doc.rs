@@ -786,8 +786,9 @@ pub fn base(key: &str) -> Doc {
              (velocity approaches a wind), radial (pushes out or pulls in), vortex (swirls \
              around an axis), noise (curl-noise turbulence), jitter (random target velocities), \
              plane (bounces or removes particles), kill (removes particles outside or inside a \
-             region), custom (a function set in code) or dust (Freelancer's: removes particles \
-             outside a sphere and sets the age of those inside by their height through it).",
+             region), custom (a function set in code), dust (Freelancer's: removes particles \
+             outside a sphere and sets the age of those inside by their height through it) or \
+             orbit (holds particles circling an axis at a radius).",
             "",
         ),
         "fields.air.wind" => d(
@@ -854,6 +855,54 @@ pub fn base(key: &str) -> Doc {
             "Falloff",
             "Swirl and pull's factor over the distance from the axis as a share of the radius.",
             "×",
+        ),
+        // SFX-265: the orbit field.
+        "fields.orbit.center" => d(
+            "Centre",
+            "A point on the orbit's axis, local; with a band its heights are measured from it.",
+            "units",
+        ),
+        "fields.orbit.axis" => d(
+            "Axis",
+            "The axis the particles circle, local; a positive speed turns them \
+             counter-clockwise seen from its tip.",
+            "direction",
+        ),
+        "fields.orbit.radius" => d(
+            "Orbit radius",
+            "The circle's distance from the axis the particles are held at.",
+            "units",
+        ),
+        "fields.orbit.speed" => d(
+            "Orbit speed",
+            "How fast the particles circle the axis (negative: clockwise seen from its tip); \
+             a turn takes 2π/speed seconds.",
+            "rad/s",
+        ),
+        "fields.orbit.pull" => d(
+            "Orbit pull",
+            "How fast a particle off the circle (or out of the band) comes to it: its \
+             distance from it shrinks by exp(−pull·t), the same at any frame rate; 0 keeps \
+             its distance from the axis. Acts as strongly at any distance: limit it with \
+             bounds.",
+            "1/s",
+        ),
+        "fields.orbit.band" => d(
+            "Height band",
+            "Off: the particles move along the axis as they would (gravity, their speed: a \
+             helix). On: they are drawn into the heights between low and high along the axis \
+             from the centre (both the same: a flat ring).",
+            "",
+        ),
+        "fields.orbit.band.low" => d(
+            "Band low",
+            "The band's lowest height along the axis from the centre.",
+            "units",
+        ),
+        "fields.orbit.band.high" => d(
+            "Band high",
+            "The band's highest height along the axis from the centre.",
+            "units",
         ),
         "fields.noise.strength" => d(
             "Turbulence",
@@ -1628,6 +1677,7 @@ fn field_key(key: &str, def: &EffectDef, p: &Param) -> String {
             crate::field::Field::Kill { .. } => "kill",
             crate::field::Field::Dust { .. } => "dust",
             crate::field::Field::Custom(_) => "custom",
+            crate::field::Field::Orbit { .. } => "orbit",
         });
     match kind {
         Some(k) if base(&format!("fields.{k}.{rest}")).title != "Value" => {

@@ -162,9 +162,14 @@ EffectDef(
 - Fields (SE2): `Gravity(Vec3)`, `LinearDrag(k)`, `Air(wind, rate)`, `Radial(center, strength,
   radius, falloff, approach, bounds)`, `Vortex(center, axis, strength, pull, radius, falloff,
   bounds)`, `Noise(strength, frequency, scroll, seed, bounds)`, `Jitter(strength, rate)`,
-  `Plane(point, normal, restitution, friction, kill)`, `Kill(bounds, inside)`; `strength`,
-  `rate` and `pull` are properties (`Const(2.0)` or curves), `falloff` a curve, `bounds`
-  `Everywhere` (default), `Sphere(center, radius)` or `Box(center, half_extents)`.
+  `Plane(point, normal, restitution, friction, kill)`, `Kill(bounds, inside)`,
+  `Orbit(center, axis, radius, speed, pull, band, bounds)` (SE24: particles held circling
+  `axis` at `radius`, `speed` radians a second, drawn onto the circle by `exp(−pull·t)`;
+  `band: Some((low, high))` holds them between two heights along the axis, without it their
+  motion along the axis is their own: a helix; simulated on the GPU too); `strength`,
+  `rate`, `pull` (a vortex's), `radius` and `speed` (an orbit's) are properties (`Const(2.0)`
+  or curves), `falloff` a curve, `bounds` `Everywhere` (default), `Sphere(center, radius)` or
+  `Box(center, half_extents)`.
 
 ### Named looks
 
@@ -329,7 +334,7 @@ control `shimmer`) use it; each control at 0 turns it off.
   (`RenderBatch::bounds`: a CPU emitter's quads, a GPU emitter's conservative box from its
   slots' spawn places, speeds and ages, its gravity, wind and largest size), never fitted to the
   mesh (`NoAutoAabb`). An emitter whose box cannot be given (`RenderBatch::unbounded`: sizes in
-  pixels; on the GPU a radial, vortex, noise, jitter, plane or custom field, a negative drag or
+  pixels; on the GPU a radial, vortex, orbit, noise, jitter, plane or custom field, a negative drag or
   an animated field, or for a while after a live edit of its fields) keeps `NoFrustumCulling`.
   A custom extension shader whose vertex stage moves quads further out than the built-in one
   needs `NoFrustumCulling` on its draws.
