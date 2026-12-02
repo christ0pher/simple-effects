@@ -784,7 +784,7 @@ EffectDef(
         Control(
             name: "count",
             title: "Discs",
-            description: "How many discs circle, evenly spaced (3 by default; use whole numbers): the time between two discs born, a turn over the count, divided by a third of it (halo.bursts[0].repeat, core.bursts[0].repeat, rim.bursts[0].repeat, blades.bursts[0].repeat, pace.bursts[0].repeat). A change while it runs shows fully within a turn and an eighth.",
+            description: "How many discs circle, evenly spaced (a whole number, 3 by default): the time between two discs born, a turn over the count, divided by a third of it (halo.bursts[0].repeat, core.bursts[0].repeat, rim.bursts[0].repeat, blades.bursts[0].repeat, pace.bursts[0].repeat). A change while it runs shows fully within a turn and an eighth.",
             unit: "discs",
             kind: Slider(
                 min: 1.0,
@@ -824,6 +824,7 @@ EffectDef(
                     offset: 0.0,
                 ),
             ],
+            whole: true,
         ),
         Control(
             name: "spin",

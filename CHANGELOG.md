@@ -48,9 +48,9 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   a flat ring and a hot spot on the surface, a light), `grinding_sparks` (a loop for a disc,
   a grinder or a saw spinning against a surface: sparks thrown along its plane that bounce,
   hot bits, a flickering glare and light, a little smoke; `spin`), `disc_split` (one shot:
-  a flash and streaks fanning forward; `count`) and `proximity_mine` (a loop: a blinking
-  core and a warning ring at a `radius` with a pulse, blinking faster and brighter as the
-  intensity rises); with SE24's orbit field, `orbit_discs` (a loop: discs with short tails
+  a flash and streaks fanning forward; `count`, the exact number of streaks since SE29) and
+  `proximity_mine` (a loop: a blinking core and a warning ring at a `radius` with a pulse,
+  blinking faster and brighter as the intensity rises); with SE24's orbit field, `orbit_discs` (a loop: discs with short tails
   circling a body as a shield; `radius`, `height`, `count`, `spin`).
 - **The elements pack** (EP19, SFX-262), the hits and lingering areas of an element, each
   element in its own shape (fire rises, frost is sharp, shock is jagged, toxic is round, void

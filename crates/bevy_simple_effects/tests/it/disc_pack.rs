@@ -201,7 +201,7 @@ const SLIDERS: [(&str, &str, f32, f32, f32); 18] = [
     ("disc_projectile", "light", 0.0, 4.0, 1.0),
     ("disc_ricochet", "sparks", 0.0, 3.0, 1.0),
     ("disc_ricochet", "light", 0.0, 4.0, 1.0),
-    ("disc_split", "count", 0.0, 3.0, 1.0),
+    ("disc_split", "count", 0.0, 32.0, 14.0),
     ("disc_split", "light", 0.0, 4.0, 1.0),
     ("grinding_sparks", "spin", 0.0, 3.0, 1.0),
     ("grinding_sparks", "smoke", 0.0, 3.0, 1.0),
@@ -688,10 +688,7 @@ fn the_colour_controls_give_their_emitters_and_the_light_their_hue() {
 #[test]
 fn the_number_controls_scale_their_emitters_counts() {
     // The one-shots' bursts: (preset, control, emitters).
-    for (stem, control, targets) in [
-        ("disc_ricochet", "sparks", &["fan"][..]),
-        ("disc_split", "count", &["streaks", "glints"][..]),
-    ] {
+    for (stem, control, targets) in [("disc_ricochet", "sparks", &["fan"][..])] {
         let def = preset(stem);
         for intensity in [0.0, 0.5, 1.0] {
             for name in targets {
@@ -1080,6 +1077,53 @@ fn the_split_fans_short_streaks_forward() {
         m.z > 0.75 && Vec3::new(m.x, m.y, 0.0).length() < 0.15,
         "{m}"
     );
+}
+
+// spec: SFX-261, SFX-271, SFX-272
+#[test]
+fn the_splits_count_is_its_number_of_streaks() {
+    // A whole slider setting the streaks' burst count exactly and the glints' to half of it,
+    // a half rounded up (SE29: before, a density rounded down).
+    let def = preset("disc_split");
+    let c = def.controls.iter().find(|c| c.name == "count").unwrap();
+    assert!(c.whole);
+    let (streaks, glints) = (index(&def, "streaks"), index(&def, "glints"));
+    for intensity in [0.0, 0.5, 1.0] {
+        for (n, halves) in [
+            (0.0, 0),
+            (1.0, 1),
+            (5.0, 3),
+            (14.0, 7),
+            (31.0, 16),
+            (32.0, 16),
+        ] {
+            let fx = played(&with(&def, "count", n), 7, &at(intensity), 3);
+            assert_eq!(fx.live_of(streaks), n as usize, "{n} at {intensity}");
+            assert_eq!(fx.live_of(glints), halves, "{n} at {intensity}");
+        }
+    }
+    // The slider holds whole numbers: 5.6 is 6 streaks and 3 glints.
+    let six = with(&def, "count", 5.6);
+    assert_eq!(param::get(&six, "control.count"), Some(6.0));
+    let fx = played(&six, 7, &at(1.0), 3);
+    assert_eq!((fx.live_of(streaks), fx.live_of(glints)), (6, 3));
+    // An instance's own value is held alike.
+    let mut fx = EffectInstance::with_controls(
+        Arc::new(def.clone()),
+        7,
+        quick::ControlValues::new().slider("count", 8.4),
+    );
+    for _ in 0..3 {
+        fx.update(DT, &at(1.0), Affine3A::IDENTITY);
+    }
+    assert_eq!((fx.live_of(streaks), fx.live_of(glints)), (8, 4));
+    // At half the level of detail the fan thins as any burst of many (rounded down).
+    let half = Inputs {
+        lod: 0.5,
+        ..at(1.0)
+    };
+    let fx = played(&with(&def, "count", 9.0), 7, &half, 3);
+    assert_eq!((fx.live_of(streaks), fx.live_of(glints)), (4, 2));
 }
 
 // --- grinding_sparks ----------------------------------------------------------------------------
@@ -1487,6 +1531,15 @@ fn the_count_gives_that_many_discs_evenly_spaced_and_steady() {
     }
     let found = discs(&fx, &d, Affine3A::IDENTITY);
     assert_eq!(found.len(), 5);
+    // SE29: the count is a whole slider, so a value between (4.6 here) is 5 discs, evenly
+    // spaced, as 5 is.
+    assert!(d.controls.iter().any(|c| c.name == "count" && c.whole));
+    let between = orbiting(0.9, 1.0, 4.6, 1.0);
+    assert_eq!(param::get(&between, "control.count"), Some(5.0));
+    assert_eq!(
+        quick::bake(&between).def,
+        quick::bake(&orbiting(0.9, 1.0, 5.0, 1.0)).def
+    );
     for (k, &(a, sum)) in found.iter().enumerate() {
         assert!((sum - 1.0).abs() < 0.02, "{sum}");
         let gap = (found[(k + 1) % 5].0 - a).rem_euclid(std::f32::consts::TAU);

@@ -6146,11 +6146,13 @@ what the files claim, so that an edit which breaks a claim fails a test.
   again. The controls are exactly: a colour `color` first in each, `disc_projectile`'s colour
   `accent`, and the sliders `disc_projectile`'s `size` (`0.25..4`), `trail_length`
   (`0.2..3`), `spin` (`0..3`) and `light`, `disc_ricochet`'s `sparks` (`0..3`) and `light`,
-  `disc_split`'s `count` (`0..3`) and `light`, `grinding_sparks`' `spin` (`0..3`), `smoke`
+  `disc_split`'s `count` (`0..32` streaks, default 14, a whole slider; amended by SE29) and
+  `light`, `grinding_sparks`' `spin` (`0..3`), `smoke`
   (`0..3`) and `light`, `proximity_mine`'s `radius` (`0.5..8` units, default 2.5) and
   `light`, `orbit_discs`' `radius` (`0.4..3` units, default 0.9), `height` (`0..4` units),
-  `count` (`1..8` discs, default 3), `spin` (`0.25..3`) and `light`; every `light` is `0..4`,
-  and every default is 1 but the mine's radius and the orbit's radius and count.
+  `count` (`1..8` discs, default 3, a whole slider since SE29), `spin` (`0.25..3`) and
+  `light`; every `light` is `0..4`, and every default is 1 but the mine's radius, the
+  orbit's radius and count and the split's count.
   **One preset for every player.** A colour control gives every colour of every emitter it
   reaches, at any intensity, particle age, effect age and place along a band, its hue with
   the alpha it had, and leaves the other emitters' colours bit for bit: `disc_projectile`'s
@@ -6166,10 +6168,15 @@ what the files claim, so that an edit which breaks a claim fails a test.
   **One-shots and loops.** `disc_ricochet` (duration 0.15 s) and `disc_split` (0.1 s) emit in
   bursts within their duration, none repeating, without a rate or a prewarm, and are finished
   after more than 0.4 s and within 0.5 s (the ricochet) and 0.56 s (the split), at intensity
-  0 and 1 over three seeds. A control of numbers (`disc_ricochet`'s `sparks` on `fan`,
-  `disc_split`'s `count` on `streaks` and `glints`) at 0 leaves its emitters without a
-  particle and at 0.5 and 3 gives half (rounded down) and three times as many at intensity
-  0, 0.5 and 1: the split's `count` is a density, not a number of discs. The other four
+  0 and 1 over three seeds. A control of numbers (`disc_ricochet`'s `sparks` on `fan`) at 0
+  leaves its emitters without a particle and at 0.5 and 3 gives half (rounded down) and
+  three times as many at intensity 0, 0.5 and 1. Amended by SE29: `disc_split`'s `count` is
+  the number of streaks, a whole slider setting `streaks.bursts[0].count` and, at half of
+  it, `glints.bursts[0].count` (SFX-271, SFX-272): at 0, 1, 5, 14, 31 and 32 exactly that
+  many streaks and 0, 1, 3, 7, 16 and 16 glints at intensity 0, 0.5 and 1; 5.6 set, or an
+  instance's 8.4, holds 6 (8) streaks and 3 (4) glints; at half the level of detail the fan
+  thins as any burst of many (9 streaks: 4 and 2). Not a number of discs (before SE29 it was
+  a density on both, rounded down). The other four
   loop (no duration) and never finish; `disc_projectile` has no prewarm, `grinding_sparks` and
   `proximity_mine` start full (a prewarm of 2 s each, SFX-231, whose list they extend) and
   `orbit_discs` too (1.8 s, a turn and an eighth): on
@@ -6258,7 +6265,8 @@ what the files claim, so that an edit which breaks a claim fails a test.
   seconds and lives a turn and an eighth, fading in over its first ninth and out over its
   last while the next one born at that point fades in on it: for a count of 1, 3, 5 and 8 at
   a spin of 1 and 2.5 and intensity 0 and 1, the cores' particles always form `count` discs
-  (particles within 0.15 radians of each other one disc) evenly spaced (within 0.05 radians),
+  (particles within 0.15 radians of each other one disc) evenly spaced (within 0.05 radians;
+  a count between whole numbers is held whole, 4.6 running as 5, amended by SE29),
   each disc's summed alpha one disc's (within 2%: 0.35 at intensity 0, 1 at 1); a count
   changed while it runs (3 to 5) shows fully within a turn and an eighth (five discs so
   spaced and summed). The stars are born unturned and turn ten thirds of a turn in each turn
@@ -6765,7 +6773,7 @@ would make it a float parameter with its own rounding at emission, and an emitte
   a value runs as the definition whose target holds the rounded number (SFX-067, SFX-232).
   `param::validate` refuses a capacity, a structural integer (a list's length) and a control's
   value as a slider's target.
-- **Tests:** crates/simple_effects/tests/it/quick.rs (proptest), crates/simple_effects_editor/tests/it/authoring_ctl.rs
+- **Tests:** crates/simple_effects/tests/it/quick.rs (proptest), crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/bevy_simple_effects/tests/it/disc_pack.rs
 
 ### SFX-272 Whole-number sliders
 
@@ -6783,4 +6791,4 @@ would make it a float parameter with its own rounding at emission, and an emitte
   `edit controls` has a `whole numbers` toggle per slider and `ctl control add|set NAME --whole
   true|false` sets it, both through `with_whole` (a change that leaves the control invalid
   changes nothing, SFX-105).
-- **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs
+- **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/bevy_simple_effects/tests/it/disc_pack.rs

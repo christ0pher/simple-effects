@@ -1,6 +1,6 @@
 EffectDef(
     name: "disc_split",
-    description: "A disc splitting into several in flight, one shot that is over within about half a second: a flash, short streaks fanning out forward, a ring across the flight, a few glints left hanging and a short light. It marks the moment only: the game spawns the new discs (each a disc_projectile) and turns them apart. The effect's origin is the point of the split and its +Z the direction of flight. Spawn it there on its own entity with DespawnWhenFinished; every emitter lives in the effect's space (space: Local), so it stays where the split was. EffectInputs::intensity is the disc's charge (0..1): the flash's and the ring's size, the streaks' speed and the light. The `count` control is a density (a burst's count times it), not a number of discs. About 25 particles, 4 draws and one light. Additive, unlit. Controls: color, count, light.",
+    description: "A disc splitting into several in flight, one shot that is over within about half a second: a flash, short streaks fanning out forward, a ring across the flight, a few glints left hanging and a short light. It marks the moment only: the game spawns the new discs (each a disc_projectile) and turns them apart. The effect's origin is the point of the split and its +Z the direction of flight. Spawn it there on its own entity with DespawnWhenFinished; every emitter lives in the effect's space (space: Local), so it stays where the split was. EffectInputs::intensity is the disc's charge (0..1): the flash's and the ring's size, the streaks' speed and the light. The `count` control is the number of streaks, exactly (a whole number, 14 by default; half as many glints), not a number of discs. About 25 particles, 4 draws and one light. Additive, unlit. Controls: color, count, light.",
     provenance: "original: made for EP18 (the disc weapons pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
     emitters: [
         EmitterDef(
@@ -265,7 +265,7 @@ EffectDef(
         ),
         EmitterDef(
             name: "glints",
-            description: "A few glints left hanging: 8 twinkling points thrown forward and out (a cone of 1.2 radians around +Z) at 1 to 2 units a second, slowed by a drag of 4 a second, blinking out within 0.28 to 0.52 seconds. In the effect's space (space: Local).",
+            description: "A few glints left hanging: 7 twinkling points (half the streaks) thrown forward and out (a cone of 1.2 radians around +Z) at 1 to 2 units a second, slowed by a drag of 4 a second, blinking out within 0.28 to 0.52 seconds. In the effect's space (space: Local).",
             offset: Vec3(0.0, 0.0, 0.0),
             orientation: Vec3(0.0, 180.0, 0.0),
             space: Local,
@@ -277,7 +277,7 @@ EffectDef(
             bursts: [
                 Burst(
                     time: 0.0,
-                    count: 8,
+                    count: 7,
                     repeat: None,
                 ),
             ],
@@ -385,28 +385,29 @@ EffectDef(
         Control(
             name: "count",
             title: "Count",
-            description: "How dense the fan is: the number of streaks and glints (streaks.quick.density, glints.quick.density), a density (each burst's count times it, rounded down), not the number of discs the game splits into; 0 leaves the flash and the ring.",
-            unit: "×",
+            description: "How many streaks fan out, exactly (a whole number, 14 by default; streaks.bursts[0].count), and half as many glints, a half rounded up (glints.bursts[0].count); not the number of discs the game splits into; 0 leaves the flash and the ring.",
+            unit: "streaks",
             kind: Slider(
                 min: 0.0,
-                max: 3.0,
-                default: 1.0,
-                value: 1.0,
+                max: 32.0,
+                default: 14.0,
+                value: 14.0,
             ),
             targets: [
                 ControlTarget(
-                    path: "streaks.quick.density",
-                    mode: Multiply,
+                    path: "streaks.bursts[0].count",
+                    mode: Set,
                     scale: 1.0,
                     offset: 0.0,
                 ),
                 ControlTarget(
-                    path: "glints.quick.density",
-                    mode: Multiply,
-                    scale: 1.0,
+                    path: "glints.bursts[0].count",
+                    mode: Set,
+                    scale: 0.5,
                     offset: 0.0,
                 ),
             ],
+            whole: true,
         ),
         Control(
             name: "light",
