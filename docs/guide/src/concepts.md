@@ -47,7 +47,8 @@ flame's core, its glow, its smoke.
 
 An emitter can also be a **child** of another emitter of the same effect (`trigger`): it then
 spawns where the parent's particles are born, where they die, or at an interval along their
-life. A splash where each raindrop lands is a child emitter.
+life, at each such event or only at every Nth. A splash where each raindrop lands is a child
+emitter.
 
 ## Properties
 
@@ -79,8 +80,9 @@ mode, such as repeating or going back and forth. The editor's curve window shows
 ## Fields
 
 A **field** acts on an emitter's own particles each step: gravity, drag, air (the velocity
-approaches a wind), a radial pull or push, a vortex, noise (turbulence), jitter, a plane to
-bounce off or die on, and regions that kill. Fields are listed per emitter, in `fields`.
+approaches a wind), a radial pull or push, a vortex, an orbit (particles held circling an
+axis at a radius and a speed), noise (turbulence), jitter, a plane to bounce off or die on,
+and regions that kill. Fields are listed per emitter, in `fields`.
 
 ## Looks
 
@@ -88,8 +90,9 @@ An emitter's **appearance** says how its particles are drawn:
 
 - the **look**, by name, with the look's own numbers in `params`. The built-in looks are
   `soft_glow`, `streak`, `star`, `beam`, `flame`, `twinkle`, `glow`, `spikes`, `wisp`,
-  `sprite` (a texture or a flipbook), `six_way` (lit smoke from lightmaps) and `distortion`
-  (no colour: it bends the picture behind the particle);
+  `sprite` (a texture or a flipbook), `six_way` (lit smoke from lightmaps), `shape` (marks
+  drawn without a texture: a ring, solid, dashed or dotted, a heart, an arrow, a warning sign
+  and others) and `distortion` (no colour: it bends the picture behind the particle);
 - the **facing**: a square facing the camera, a quad stretched along its velocity, a ribbon
   through the particles, a quad lying in a fixed plane, or one across its velocity;
 - the **blend**: `Add` (glows, never darkens), `Premultiplied` or `Alpha`.
@@ -122,6 +125,12 @@ stay as they are.
 Controls and modifiers are parameters like any other, with a path: `control.size`,
 `effect.quick.brightness`, `embers.quick.size`. A game sets a control's value per entity with
 `EffectControls`.
+
+A slider can hold whole numbers only (`whole`), so that it sets a count exactly, such as the
+number of streaks of a burst. A control can also carry a spread (`vary`): each entity then
+plays one of the effect's few variants, picked by its seed, at its own share of the spread
+around the value it is given. Two hits of one effect then differ a little in size, amount or
+hue, and the same seed still plays the same.
 
 ## Intensity and LOD
 
