@@ -2,6 +2,89 @@
  "about": "Written by scripts/gallery.sh from the editor's replies (SFX-252); scripts/gallery-page.py builds the site's pages from it. Not edited by hand.",
  "presets": [
   {
+   "name": "area_telegraph",
+   "description": "A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned: a ring of light at the danger's reach, a soft fill that grows from the centre to the ring as the countdown runs, a bright front at the fill's edge and a pulse of the rim that comes faster and brighter near the end. Everything lies flat on the ground (facing Axis, the effect's +Y) and is unlit and additive, so it reads on any floor; brighten it with `brightness` on a light floor; the rings' own glow leaves a small bright point at the centre, where the strike lands. The effect's origin is the centre on the ground, its +Y up; the ring is `radius` units out (4.0 by default, per entity through EffectControls). EffectInputs::intensity is the countdown's progress (0..1): drive it from 0 when the warning appears to 1 at the strike; the fill reaches the ring at 1, and the pulse runs from 0.7 a second at 0 to 6 at 1. At the strike, despawn it and spawn the strike's effect. It starts full (a prewarm of 1 s). Every emitter lives in the effect's space (space: Local) and keeps its rate at any level of detail (lod_scale 1: it is a fairness cue). No light: many may show at once. The rim can be dashed (`dashes`, 0 solid), its dashes turning slowly (`spin`, turns a second). About 12 particles, 4 draws and no light. Controls: color, radius, brightness, dashes, spin.",
+   "duration": null,
+   "prewarm": 1,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The warning's colour (a hot orange by default; an owner's or a team's colour): every emitter's colour at its own brightness (effect.quick.color).",
+     "default": [
+      1,
+      0.32,
+      0.08
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The danger's reach in units: the rim's, the pulse's, the fill's and the front's size (ring.quick.size, pulse.quick.size, fill.quick.size, front.quick.size; the rim twice the radius across).",
+     "range": [
+      0.5,
+      12
+     ],
+     "default": 4
+    },
+    {
+     "name": "brightness",
+     "title": "Brightness",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How bright the whole warning is, for a dark or a bright floor: every emitter's brightness (effect.quick.brightness).",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "dashes",
+     "title": "Dashes",
+     "kind": "slider",
+     "unit": "dashes",
+     "description": "The rim's dashes (rounded to a whole number); 0 (the default) a solid rim, as a fairness cue reads best; 8 to 24 a dashed warning ring (ring.look.dashes).",
+     "range": [
+      0,
+      32
+     ],
+     "default": 0
+    },
+    {
+     "name": "spin",
+     "title": "Spin",
+     "kind": "slider",
+     "unit": "turns/s",
+     "description": "How fast a dashed rim turns, in turns a second (counter-clockwise seen from above; negative: the other way; 0 still): the slope of the rim's turn over the effect's age (ring.custom.shape.keys[1].value.r, its value after one second). A solid rim shows no turn.",
+     "range": [
+      -0.25,
+      0.25
+     ],
+     "default": 0.02
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 13,
+    "capacity": 32,
+    "draws": 4,
+    "lights": 0
+   }
+  },
+  {
    "name": "aurora",
    "description": "An aurora: two curtains of light hanging in the sky, each a faint band with thin vertical rays that are brightest along their lower edge and fade upward, green below and violet above. The curtains fold and wander slowly, bands of brightness travel along them, and their colours shift along their length and over time. The effect's +Y is up and its origin is on the ground under the near curtain, which hangs 8 units up and runs about 30 units along the effect's Z, from 13 units on the origin's -Z side to 17 on its +Z side; the far one hangs 3 higher and 4 units further along +X. Look at them from the effect's -X side, from 15 units or more; turn and scale the entity for another direction and a larger sky. It loops and starts with both curtains fully hung (a prewarm of 10 s, the longest there is; 0 lets them grow out from their left ends). Additive and unlit: it shows against a dark sky. A soft light of the aurora's colour falls on the ground under it. EffectInputs::intensity is the aurora's activity, from a pale glow with faint rays (0) to bright rays (1): the rays' brightness and the light. Controls: brightness, hue, rays, ray_length, folds, height.",
    "duration": null,
@@ -555,6 +638,231 @@
    }
   },
   {
+   "name": "crit_hit",
+   "description": "A critical hit, one shot that is over within half a second: small and very readable, a white-hot flash, a four-pointed star that pops and shrinks, bold streaks thrown out in every direction, a thin ring snapping outward, a few lingering glints and a short light. Every piece faces the camera, so it reads the same from any side; nothing falls and everything stays within about a unit of the hit (at size 1). Spawn it at the hit point with DespawnWhenFinished (as a child of what was hit if it should ride along: every emitter lives in the effect's space, space: Local); its rotation does not matter. EffectInputs::intensity is how hard the hit was (0..1): the size of the flash, the star and the ring and the streaks' speed (about 0.6 times at 0) and the light (0.43 times), from a small crit (0) to a big one (1). Additive, unlit. About 25 particles, 5 draws and one light. Controls: color, size, streaks, light.",
+   "duration": 0.2,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The hit's colour, a hot gold by default (the attacker's, or one colour for every critical hit): every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flash and of the star stays white.",
+     "default": [
+      1,
+      0.75,
+      0.2
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The hit's scale (1 for a body, 0.5 for a small target, 2 for a large one): every particle's size (flash.quick.size, star.quick.size, streaks.quick.size, ring.quick.size, glints.quick.size), the ball they leave from (streaks.shape.radius, glints.shape.radius) and the speed they leave at (streaks.quick.length, glints.quick.length), so they reach that much further in the same time; the streaks' stretch is divided by it (streaks.facing.stretch), so a streak is that many times as long, not its square. The light stays.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "streaks",
+     "title": "Streaks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many streaks and glints fly out: their number (streaks.quick.density, glints.quick.density); 0 leaves the flash, the star and the ring.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the hit lights its surroundings: the light's intensity (effect.quick.light). 0 casts none (many hits at once: fewer lights).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.05,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 23,
+    "capacity": 86,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "dash_blink",
+   "description": "A dash or a blink from one place to another, one shot that is over within 1.1 seconds: a flash and a poof of light where the body leaves, motes of it drifting apart, a streak of light along the way that fades from the departure toward the arrival, and at the arrival motes gathering in and a burst (a flash, a ring, sparks) with a light. How the game places it: spawn it at the departure, at the middle of the body (not at its feet), on its own entity (not as a child of the player, who is gone at once) with DespawnWhenFinished; the arrival is target 0 of the instance (EffectTargets: the middle of the body where it arrives, in the world), and without a target it is the `distance` control's units along the effect's +Z (turn the entity toward the arrival). The streak's far end, the arrival's emitters and the centre its motes are drawn to follow the target; everything lives in the effect's space (space: Local). EffectInputs::intensity is the dash's power (0..1): the size of the flashes and the ring, the speed of the puffs and the sparks and the light, from a short hop (0, about 0.6 times) to a full blink (1); the timing stays. Additive, unlit; one light, on the arrival's flash. About 90 particles (and two bands of 17 joints), 9 draws and one light. Controls: color, distance, amount, light.",
+   "duration": 0.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The dash's colour, the player's (a cool cyan by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flashes stays white.",
+     "default": [
+      0.3,
+      0.8,
+      1
+     ]
+    },
+    {
+     "name": "distance",
+     "title": "Distance",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How far the dash goes without a target, in units along the effect's +Z: the far end of both bands (trail_glow.strip.to.z, trail_core.strip.to.z), the arrival (arrive_motes.offset.z, arrive_flash.offset.z, arrive_ring.offset.z, arrive_sparks.offset.z) and the centre the gathering motes are drawn to (arrive_motes.fields[0].center.z); the light on the arrival flash goes with it. While the instance has its target 0 (EffectTargets) the arrival is at the target and this does nothing.",
+     "range": [
+      1,
+      20
+     ],
+     "default": 4
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many puffs, motes and sparks: the number of the departure's puffs and motes, of the motes gathering at the arrival and of its sparks (depart_puff.quick.density, depart_motes.quick.density, arrive_motes.quick.density, arrive_sparks.quick.density). 0 leaves the flashes, the ring and the streak.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the arrival lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.12,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 87,
+    "capacity": 358,
+    "draws": 9,
+    "lights": 1
+   }
+  },
+  {
+   "name": "death_poof",
+   "description": "A character dissolving (a death, a player knocked out of the round), one shot that is over within about two seconds: the body's outline bursting into light, a flash at the middle of the body, a puff of soft light, streaks thrown out, a ring running out over the ground and the body coming apart into motes that drift outward, rise on the air and fade, with a short light. Hide the character's model as it starts. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). Spawn it where the character was, on its own entity with DespawnWhenFinished; every emitter lives in the effect's space (space: Local). EffectInputs::intensity is how violent the end is (0..1): the flash's size, the streaks' speed and the light; the motes, the puff and the ring stay. Additive, unlit; one light at the middle of the body. About 115 particles (and a band of 9 joints), 6 draws and one light. Controls: height, radius, color, amount, light.",
+   "duration": 0.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Body height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The height of the body, in units (1.8 by default), the effect's origin at its feet: the middle of the body, half of it up, where the flash, the motes, the puff, the streaks and the light are (flash.offset.y, motes.offset.y, puff.offset.y, streaks.offset.y, lights[0].offset.y), the top of the outline (shell.strip.to.y) and the boxes the motes and the puff are born in (motes.shape.half_extents.y, puff.shape.half_extents.y). The timing stays.",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Body radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius, its half width, in units (0.35 by default): the boxes the motes and the puff are born in (motes.shape.half_extents.x, motes.shape.half_extents.z, puff.shape.half_extents.x, puff.shape.half_extents.z) and, times the radius over 0.35, the size of the flash, the puff, the ring and the outline (flash.quick.size, puff.quick.size, ring.quick.size, shell.quick.size).",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The player's colour, a warm red by default: every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flash stays white.",
+     "default": [
+      1,
+      0.45,
+      0.3
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes the body dissolves into and how many puffs and streaks: their number (motes.quick.density, puff.quick.density, streaks.quick.density); 0 leaves the flash and the ring.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the poof lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 96,
+    "capacity": 412,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
    "name": "debuff_aura",
    "description": "A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion: a dark ring of shifting shadow on the ground around the feet over a dark stain, thin rings of cold light that close in on the feet one after another, motes that wind down the body on a narrowing spiral and a dark haze hanging on it, in a cold violet. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls); the dark ring is 1.7 times the radius. Every emitter lives in the effect's space (space: Local): the whole aura rides on the character however it moves, turns and jumps (the stain and the rings lie in the effect's XZ plane, so they leave the ground in a jump), and nothing is left behind. It starts full (prewarm 3.5 s), two rings on their way. EffectInputs::intensity is the curse's strength (0..1): brighter rings and more motes. The stain, the dark ring and the gloom are alpha blended and darken what is behind them; the closing rings and the motes are additive; no light. Controls: height, radius, color, amount, rings, gloom.",
    "duration": null,
@@ -647,6 +955,219 @@
     "capacity": 576,
     "draws": 5,
     "lights": 0
+   }
+  },
+  {
+   "name": "disc_projectile",
+   "description": "A glowing disc in flight, looping until it is despawned: a white-hot core in a halo, a glowing rim and a three-pointed star spinning in the disc's plane, sparks flung off its edge, a bright trail and a wider glow behind it, motes shed along the way, and a light in its colour on what it passes. The effect's origin is the disc's centre and it flies along the effect's +Z; the disc lies in the effect's XZ plane (its axis +Y: tilt the entity to tilt the disc). Move the entity yourself (the effect does not move it): the halo, the core, the rim and the star ride on it (space: Local), while the sparks, both trail bands and the motes are left in the world (space: World), so the trail stays where the disc was, around a curve and through a bounce (spawn disc_ricochet there). EffectInputs::intensity is the disc's charge (0..1): 1 at full power, lower dims the disc, its sparks and its light; at 0 the disc is dark and only a faint trail and the motes remain. At the hit, stop the entity, set its intensity to 0 and despawn it once the trail's length has passed (0.45 s times `trail_length`; the motes live up to 0.65 s times it), so the trail dies away instead of vanishing. Sized for a disc about 0.3 units across (the `size` control makes it 0.25 to 4 times that), its halo large enough to read at 40 units. In the editor, judge it with motion=line or motion=circle. About 70 particles at 30 units a second (and two bands of about 18 and 27 joints at 60 frames a second), 8 draws and one light. Additive, unlit. Controls: color, accent, size, trail_length, spin, light.",
+   "duration": null,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The disc's colour, its owner's (a cool blue by default): the halo, the core, the spinning star, both trail bands and the motes at their own brightness (halo.quick.color, core.quick.color, blades.quick.color, trail.quick.color, trail_glow.quick.color, motes.quick.color), and the light, which stands on the halo; the core's white-hot middle stays white.",
+     "default": [
+      0.25,
+      0.7,
+      1
+     ]
+    },
+    {
+     "name": "accent",
+     "title": "Accent",
+     "kind": "color",
+     "unit": "",
+     "description": "The element's tint on the edge (a hot white-gold by default, for a disc without an element): the rim and the sparks thrown off it (rim.quick.color, sparks.quick.color).",
+     "default": [
+      1,
+      0.8,
+      0.5
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The disc's scale: every emitter's size (effect.quick.size: the halo, the core, the rim, the star, the sparks, the bands' widths and the motes) and the ring the sparks leave from (sparks.shape.radius, sparks.shape.inner_radius).",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "trail_length",
+     "title": "Trail length",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How long the trail stays behind the disc, in time: the seconds the two bands reach back (trail.strip.length, trail_glow.strip.length) and how long the motes live (motes.quick.lifetime). In units it is this times the disc's speed: about 9 units at 30 units a second.",
+     "range": [
+      0.2,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "spin",
+     "title": "Spin",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the disc spins: the star's turn (blades.spin.min, blades.spin.max) and how hard the sparks are flung off the edge (sparks.quick.length, their speed). 0 holds the star still and lets the sparks fall off with the disc's velocity only.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the disc lights what it passes: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1.5,
+    "motion": "line",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 35,
+    "capacity": 1138,
+    "draws": 8,
+    "lights": 1
+   }
+  },
+  {
+   "name": "disc_ricochet",
+   "description": "A disc glancing off a surface, one shot that is over within half a second: a flash, a fan of sparks thrown along the outgoing direction that fall back to the surface (its -Y, also on a wall or a ceiling) and bounce, a ring bursting flat on the surface, a hot spot that cools, and a short light. The effect's origin is the point of the bounce on the surface, its +Y the surface's normal and its +Z the disc's outgoing direction (along the surface: turn the entity so). Spawn it there on its own entity with DespawnWhenFinished while the disc flies on (disc_projectile's trail runs through the bounce); every emitter lives in the effect's space (space: Local). EffectInputs::intensity is how hard the disc hits (0..1): the flash's and the ring's size, the sparks' speed and the light. About 25 particles, 4 draws and one light. Additive, unlit. Controls: color, sparks, light.",
+   "duration": 0.15,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The bounce's colour, the disc owner's (a cool blue by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the flash's middle stays white.",
+     "default": [
+      0.25,
+      0.7,
+      1
+     ]
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks the bounce throws (fan.quick.density); 0 leaves the flash, the ring and the spot.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the bounce lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.06,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 25,
+    "capacity": 102,
+    "draws": 4,
+    "lights": 1
+   }
+  },
+  {
+   "name": "disc_split",
+   "description": "A disc splitting into several in flight, one shot that is over within about half a second: a flash, short streaks fanning out forward, a ring across the flight, a few glints left hanging and a short light. It marks the moment only: the game spawns the new discs (each a disc_projectile) and turns them apart. The effect's origin is the point of the split and its +Z the direction of flight. Spawn it there on its own entity with DespawnWhenFinished; every emitter lives in the effect's space (space: Local), so it stays where the split was. EffectInputs::intensity is the disc's charge (0..1): the flash's and the ring's size, the streaks' speed and the light. The `count` control is the number of streaks, exactly (a whole number, 14 by default; half as many glints), not a number of discs. About 25 particles, 4 draws and one light. Additive, unlit. Controls: color, count, light.",
+   "duration": 0.1,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The split's colour, the disc owner's (a cool blue by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the flash's middle stays white.",
+     "default": [
+      0.25,
+      0.7,
+      1
+     ]
+    },
+    {
+     "name": "count",
+     "title": "Count",
+     "kind": "slider",
+     "unit": "streaks",
+     "description": "How many streaks fan out, exactly (a whole number, 14 by default; streaks.bursts[0].count), and half as many glints, a half rounded up (glints.bursts[0].count); not the number of discs the game splits into; 0 leaves the flash and the ring.",
+     "range": [
+      0,
+      32
+     ],
+     "default": 14
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the split lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.05,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 23,
+    "capacity": 108,
+    "draws": 4,
+    "lights": 1
    }
   },
   {
@@ -753,6 +1274,65 @@
     "capacity": 352,
     "draws": 3,
     "lights": 0
+   }
+  },
+  {
+   "name": "emp_dome",
+   "description": "An electromagnetic pulse, one shot that is over within a second and a quarter: a white-hot flash, a dome of faint flickering light thrown out over the ground to its radius and stopping there, points crackling on its surface, jagged arcs (SE20 beams' branches) leaping from the centre up into it, a ring racing out over the ground, sparks and a light that flickers as it dies. The effect's origin is the centre on the ground, its +Y up; the dome is a hemisphere of `radius` units (4 by default, per entity through EffectControls; change its size with the control, not the entity's scale: the arcs' unseen stems are left out by a length in world units). Spawn it with DespawnWhenFinished. Shock is jagged: the arcs, the crackling points. EffectInputs::intensity is the pulse's strength (0..1): the dome's and the arcs' brightness, how long the arcs last (0.55 s at 0, 0.7 at 1), the points, the sparks' speed (0.6 times at 0), the flash and the light. Every emitter lives in the effect's space (space: Local). Additive, unlit; one light. About 150 particles and two bands of up to 55 joints, 7 draws and one light. Controls: color, radius, light.",
+   "duration": 0.72,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The pulse's colour (an electric blue by default): every emitter's colour at its own brightness, the arcs' too, and the light's (effect.quick.color); the flash and the arcs' middles stay white-hot.",
+     "default": [
+      0.3,
+      0.65,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The dome's radius in units: the speed the shell is thrown at and the size of its tiles (shell.quick.length, shell.quick.size, times the radius over 4: it stops at the radius), the hemisphere the points flash on (points.shape.min_distance, points.shape.max_distance), the arcs' unseen stems, their max_link and their crackle (arcs.offset.y, arcs.strip.to.y, arcs.facing.max_link, arcs.strip.jitter.amplitude, arcs_low.offset.y, arcs_low.strip.to.y, arcs_low.facing.max_link, arcs_low.strip.jitter.amplitude), the ground ring (ring.quick.size) and the light's reach (lights[0].range).",
+     "range": [
+      1,
+      10
+     ],
+     "default": 4
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the pulse lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 143,
+    "capacity": 696,
+    "draws": 7,
+    "lights": 1
    }
   },
   {
@@ -1029,6 +1609,136 @@
    }
   },
   {
+   "name": "fire_impact",
+   "description": "A fire impact, one shot that is over within a second and a half: a white-hot flash, a burst of flame tongues that leap out and rise and curl as they burn out, embers flying up and flickering, a scorch glowing on the surface and cooling, and a warm light that flickers and dies. The effect's origin is the hit on the surface, its +Y the surface's normal (the scorch lies in its XZ plane, the flames leave along +Y): spawn it there with DespawnWhenFinished, turned so +Y points out of the surface. Fire rises: the flames and the embers are held by air rising along the effect's +Y. EffectInputs::intensity is the hit's strength (0..1): the flames' size and speed, the flash and the scorch (about 0.6 to 0.7 times at 0) and the light (0.4 times). Every emitter lives in the effect's space (space: Local). Additive, unlit; one light. A burning area that stays is fire_line (or burning on a body). About 110 particles at the most, 5 draws and one light. Controls: color, amount, light.",
+   "duration": 0.46,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The fire's colour (a hot orange by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the flash's middle stays white.",
+     "default": [
+      1,
+      0.42,
+      0.08
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many flames and embers the hit throws (tongues.quick.density, fire.quick.density, embers.quick.density): each burst's count and the rate times it (a burst's rounded down); 0 leaves the flash, the scorch and the light.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the fire lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 109,
+    "capacity": 360,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "fire_line",
+   "description": "A strip of fire burning along the ground, looping until it is despawned: flames along a line with their tips licking higher, embers rising, the ground glowing under them, the heat bending the air over them (`haze`, the distortion look; the control `haze` scales it, down to none) and three warm lights flickering along the strip. The effect's origin is one end of the strip on the ground, its +Y up, and the fire runs from it along the effect's +Z for `length` units (4 by default, per entity through EffectControls): spawn it where a firewall starts, turned along the way it was drawn. Fire rises: every flame is lifted by air rising along the effect's +Y. EffectInputs::intensity is the fire's strength (0..1): the flames' number and size, the tips, the embers, the glow, the haze and the lights; at 0 a low smoulder; fade it to 0 before despawning it. It starts full (a prewarm of 2 s). Every emitter lives in the effect's space (space: Local). Additive, unlit. About 120 particles at a length of 4 (30 a unit), 5 draws and three lights. Controls: color, length, light, haze.",
+   "duration": null,
+   "prewarm": 2,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The fire's colour (a hot orange by default): every emitter's colour at its own brightness and the lights' (effect.quick.color); the flames' middles stay white-yellow.",
+     "default": [
+      1,
+      0.42,
+      0.08
+     ]
+    },
+    {
+     "name": "length",
+     "title": "Length",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The strip's length in units, from the origin along +Z: where the line of every emitter ends (flames.shape.end.y, tips.shape.end.y, embers.shape.end.y, bed.shape.end.y, haze.shape.end.y: the shapes are turned, so their y is the effect's +Z), every rate times the length over 4, so the fire is as dense on a long strip as on a short one (flames.quick.density, tips.quick.density, embers.quick.density, bed.quick.density, haze.quick.density), and the three lights spread from 0.5 to the length less 0.5 (lights[0].offset.z, lights[0].spread.length).",
+     "range": [
+      1,
+      12
+     ],
+     "default": 4
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the fire lights its surroundings: the lights' intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "haze",
+     "title": "Haze",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the heat over the fire bends the picture: haze.look.strength times it (the distortion look); 0 bends nothing.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 117,
+    "capacity": 708,
+    "draws": 5,
+    "lights": 3
+   }
+  },
+  {
    "name": "fireflies",
    "description": "Fireflies over a patch of ground at night, looping until it is despawned: a few slow wandering points of light, each flashing on and dying away in its own rhythm. The effect's origin is the middle of the patch on the ground, its +Y up; the patch is a square 3 units to each side by default (the `area` control) and the flies are born between 0.7 and 1.7 units up (`height`). They wander: in its life a fly strays up to about 2.5 units from where it was born, also out of the patch and over the layer, never under the plane 0.12 units over the effect's origin. It starts full, with flies of every age (a prewarm of 7.5 s). EffectInputs::intensity is how many are out (0..1): about 7 (0) to 20 (1) over the default patch. The `flies` are in the world (space: World): they belong to the place, not to the entity; if the entity moves, those in the air stay where they are and new ones are born where it now is (the ground plane alone is the entity's). Two of them carry a small point light without shadows (8000 lumens each at the top of a flash, 240 between flashes, 3.5 units far): two lights an instance at any area, so twenty patches are about 400 particles, 20 draws and 40 lights. The lights sit on the two oldest flies (a per-particle light takes the pool's first), so they flash as those do: at the defaults a light is at a flash's top about a tenth of the time, and the more flies there are (a larger `area` or `amount`) the nearer their end the two oldest are and the darker the lights stay (next to never lit at `area` 8): the lights are for small patches. `light` at 0, or EffectLightSettings, makes them dark, but their entities stay and are still lights for the renderer; use a copy of the file without the light layer where they are too many. Additive, unlit: made for the dark. A despawn takes all flies at once. Controls: `area`, `height`, `amount`, `color`, `size`, `light`.",
    "duration": null,
@@ -1251,6 +1961,65 @@
    }
   },
   {
+   "name": "frost_impact",
+   "description": "A frost impact, one shot that is over within a second and a half: a cold flash, sharp ice shards (mesh particles) bursting out, falling and skittering on the surface, a puff of frost, a thin ring racing out flat on the surface, a six-pointed frost crystal left glittering on it, cold glints and a cold light. The effect's origin is the hit on the surface, its +Y the surface's normal (the ring and the crystal lie in its XZ plane, the shards bounce on it): spawn it there with DespawnWhenFinished. Frost is sharp: shards pointing along their flight, thin rings, a crystal of six points. EffectInputs::intensity is the hit's strength (0..1): the shards' speed (0.6 times at 0), the flash, the ring, the crystal and the light. Every emitter lives in the effect's space (space: Local). Additive and unlit but the shards (lit mesh particles); one light. A body frozen solid that breaks is ice_shatter. About 45 particles, 6 draws and one light. Controls: color, amount, light.",
+   "duration": 0.1,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The frost's colour (an icy blue by default): every emitter's colour at its own brightness, the shards' too, and the light's (effect.quick.color); the flash's middle stays white.",
+     "default": [
+      0.6,
+      0.88,
+      1
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many shards, puffs and glints the hit throws (shards.quick.density, puff.quick.density, glints.quick.density): each burst's count times it, rounded down; 0 leaves the flash, the ring, the frost and the light.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the hit lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.35,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 41,
+    "capacity": 166,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
    "name": "frozen",
    "description": "A frozen body, looping until it is despawned: frost mist sinks off it, small ice shards grow on it, cling and break off, its surface glitters with frost, cold glints flash on it and it glows faintly blue. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). What belongs to the character rides on it (space: Local: the emitters shards, frost, glints and chill); the `mist` is left to the world: it sinks where it was shed and stays behind a body that moves. The ground the shards end on is taken to lie at the effect's origin. EffectInputs::intensity is how deep the freeze is (0..1): more mist, shards, frost and glints. It starts as the frost sets in: a frame's births on its first frame, full within three and a half seconds. The shards are lit by the scene; the rest is additive and unlit; no light. Controls: height, radius, color, mist, shards, sparkle.",
    "duration": null,
@@ -1364,6 +2133,172 @@
     "particles": 3804,
     "capacity": 10496,
     "draws": 10,
+    "lights": 1
+   }
+  },
+  {
+   "name": "grinding_sparks",
+   "description": "Something spinning against a surface and throwing sparks, looping until it is despawned: a disc stuck in a wall or the floor and still spinning, and just as well a grinder, a saw blade, a wheel on metal or a blade dragged along stone. A spray of sparks thrown from the contact along the disc's plane that fall and bounce on the surface, hot bits that cool, a flickering glare at the contact, the heat glowing in the surface, a little smoke and a flickering light. The effect's origin is the contact point on the surface and its +Y the surface's normal; the disc stands in the effect's YZ plane (its axis +X) and its rim moves along +Z at the contact, so the sparks are thrown toward +Z (turn the entity so; to throw them the other way, turn it half a turn). It starts full (a prewarm of 2 s). The glare, the glow and the light ride on the entity (space: Local); the sparks, the bits and the smoke are in the world (space: World): the sparks and the bits fall with the world's gravity and bounce on the plane of the effect's XZ (the surface), the smoke rises. EffectInputs::intensity is how hard it grinds (0..1): from a light touch (about a fifth of the sparks, slower, a dimmer glare and light) to full contact. About 85 particles at intensity 1 (25 at 0), 5 draws and one light. Additive, unlit, but the smoke (alpha-blended, lit, sorted). Controls: color, spin, smoke, light.",
+   "duration": null,
+   "prewarm": 2,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The sparks' heat (a hot orange by default; any colour for a magic or an energy blade): the sparks, the bits, the glare and the glow in the surface (sparks.quick.color, bits.quick.color, hot_spot.quick.color, glow.quick.color) and the light, which stands on the glare; the smoke keeps its grey.",
+     "default": [
+      1,
+      0.55,
+      0.15
+     ]
+    },
+    {
+     "name": "spin",
+     "title": "Spin",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the disc (the blade, the wheel) spins against the surface: how many sparks and bits it throws and how fast (sparks.quick.density, sparks.quick.length, bits.quick.density, bits.quick.length). 0 stops the spray and leaves the glare, the glow and the smoke.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "smoke",
+     "title": "Smoke",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much smoke rises (smoke.quick.density); 0 none.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the grinding lights its surroundings: the flickering light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 89,
+    "capacity": 716,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "ground_slam",
+   "description": "A ground slam, one shot that is over within two seconds: a flash at the ground, a hot spot glowing on it, two shockwave rings racing out flat along the ground, a skirt of lit dust running out with them, chips of the ground thrown up that tumble, bounce and come to rest, and a light. The effect's origin is the point of impact on the ground, its +Y up (the rings and the hot spot lie in its XZ plane, the chips bounce on it): spawn it there with DespawnWhenFinished. EffectInputs::intensity is the slam's strength (0..1): the rings' reach (0.6 times at 0), the size of the flash, the hot spot, the dust and the chips, the dust's and the chips' speed and the light. Every emitter lives in the effect's space (space: Local). Additive, unlit, but the dust (alpha-blended, lit, sorted, soft) and the chips (lit mesh particles); one light, on the flash. The front of the shockwave bends the picture of the ground under it (`shock_lens`, the distortion look; the control `distortion` scales it, down to none). About 50 particles, 7 draws and one light. Controls: color, radius, dust, chips, light, distortion.",
+   "duration": 0.6,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The slam's energy colour, the player's (a hot orange by default): the colour of the flash, the hot spot and both rings at their own brightness (flash.quick.color, ground_glow.quick.color, ring.quick.color, ring_slow.quick.color) and so of the light on the flash; the dust and the chips keep their earthen colours.",
+     "default": [
+      1,
+      0.55,
+      0.2
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How far the shockwave reaches, in units (3 by default): the size of both rings and of the lens over the ring (ring.quick.size, ring_slow.quick.size, shock_lens.quick.size) and the speed the dust runs out at (dust.quick.length), all times the radius over 3. The flash, the hot spot and the chips stay.",
+     "range": [
+      1,
+      8
+     ],
+     "default": 3
+    },
+    {
+     "name": "dust",
+     "title": "Dust",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dust the slam kicks up: the number of puffs (dust.quick.density); 0 none.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "chips",
+     "title": "Chips",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many chips of the ground fly: their number (chips.quick.density); 0 none.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the slam lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "distortion",
+     "title": "Distortion",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the shockwave's front bends the picture behind it: shock_lens.look.strength times this; 0 none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.12,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 54,
+    "capacity": 202,
+    "draws": 7,
     "lights": 1
    }
   },
@@ -1510,6 +2445,290 @@
    }
   },
   {
+   "name": "ice_shatter",
+   "description": "A frozen body shattering, one shot that is over within three seconds: a cold flash, the body bursting into tumbling ice shards and chunks (mesh particles, lit) that fall and bounce to rest on the ground, a frost mist rolling out and sinking, cold glints, a ring racing out over the ground and a cold light; louder than frost_impact. The effect's origin is the character's feet on the ground, its +Y up: spawn it there with DespawnWhenFinished when a frozen body breaks (and hide the body). The body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls): the pieces start inside it. Frost is sharp: shards and chunks, thin rings. EffectInputs::intensity is how violent the break is (0..1): the pieces' speed (0.6 times at 0), the flash, the ring and the light. Every emitter lives in the effect's space (space: Local). Additive and unlit but the pieces (lit mesh particles) and the mist (alpha-blended, lit, sorted, soft); one light. About 95 particles, 6 draws and one light. Controls: color, height, radius, amount, light.",
+   "duration": 0.1,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The ice's colour (an icy blue by default): every emitter's colour at its own brightness, the shards' and chunks' too, and the light's (effect.quick.color); the flash's middle stays white.",
+     "default": [
+      0.6,
+      0.88,
+      1
+     ]
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body that shatters: the body's height in units (shards.offset.y, shards.shape.half_extents.y, chunks.offset.y, chunks.shape.half_extents.y, mist.offset.y, mist.shape.half_extents.y, glints.offset.y, glints.shape.half_extents.y, flash.offset.y, lights[0].offset.y: the boxes', the flash's and the light's middle at half of it, the boxes from a tenth of it to nine tenths, so no piece starts on the ground; flash.quick.size, the flash times the height over 1.8).",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius in units: the boxes the pieces start in reach it to each side (shards.shape.half_extents.x, shards.shape.half_extents.z, chunks.shape.half_extents.x, chunks.shape.half_extents.z, mist.shape.half_extents.x, mist.shape.half_extents.z, glints.shape.half_extents.x, glints.shape.half_extents.z) and the frost ring grows with it (ring.quick.size, times the radius over 0.35).",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many pieces the body bursts into: the shards, the chunks, the mist and the glints (shards.quick.density, chunks.quick.density, mist.quick.density, glints.quick.density), each burst's count times it, rounded down; 0 leaves the flash, the ring and the light.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the shattering lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.5,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 92,
+    "capacity": 324,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
+   "name": "item_pedestal",
+   "description": "An item on a pedestal, looping until it is despawned: a soft beam of light straight up, a halo where the item floats, motes spiralling up round it, a slow ring spreading on the pedestal and a light. The effect's origin is the pedestal's top, its +Y up; the beam is `height` units tall (2.0 by default, per entity through EffectControls). The `color` stands for the item's rarity. EffectInputs::intensity is whether the item is there (0..1): 1 present (bright, 10 motes a second), toward 0 away and coming back (a faint marker). It starts full (a prewarm of 3 s). Every emitter lives in the effect's space (space: Local); the halo and the ring keep their rate at any level of detail (lod_scale 1). Additive, unlit. About 30 particles and a band of 11 joints, 4 draws and one light. Controls: color, height, light.",
+   "duration": null,
+   "prewarm": 3,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The item's rarity as a colour (a gold by default; e.g. a grey-white for common, a green, a blue, a violet): every emitter's colour at its own brightness and the light's (effect.quick.color).",
+     "default": [
+      1,
+      0.72,
+      0.22
+     ]
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How high the beam reaches in units: the beam's top (beam.strip.to.y) and how long the motes climb (motes.quick.lifetime, so they reach it).",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 2
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the pedestal lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 33,
+    "capacity": 132,
+    "draws": 4,
+    "lights": 1
+   }
+  },
+  {
+   "name": "jump_pad",
+   "description": "A jump pad, looping until it is despawned: a glow and a bright edge on the pad, rings rising up a column of soft light, motes rushing up it and a light on the pad. The effect's origin is the pad's centre on its surface, its +Y up (where the launch goes); the pad is `radius` units (1.0 by default) and the column `height` units tall (4.0 by default), both per entity through EffectControls. EffectInputs::intensity is the pad's charge (0..1): 1 ready (bright, 2.5 rings and 24 motes a second), toward 0 recharging (dim, few). Spawn launch_burst at it when a player is launched. It starts full (a prewarm of 2 s). Every emitter lives in the effect's space (space: Local); the glow, the edge and the rings keep their rate at any level of detail (lod_scale 1). Additive, unlit. About 30 particles and a band of 9 joints, 5 draws and one light. Controls: color, radius, height, light.",
+   "duration": null,
+   "prewarm": 2,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The pad's colour (a cyan by default; a team's colour): every emitter's colour at its own brightness and the light's (effect.quick.color).",
+     "default": [
+      0.2,
+      0.85,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The pad's radius in units: the glow's, the edge's, the rings' and the column's size (glow.quick.size, rim.quick.size, rings.quick.size, column.quick.size), the disc the motes start on (motes.shape.radius, 0.85 of it) and their rate (motes.quick.density, times the radius).",
+     "range": [
+      0.3,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How high the column reaches in units (where a launch takes a player): the column's top (column.strip.to.y) and the speed of the rings and the motes (rings.quick.length, motes.quick.length), so they reach it in the same time.",
+     "range": [
+      1,
+      12
+     ],
+     "default": 4
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the pad lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 31,
+    "capacity": 150,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
+   "name": "kill_zone_wall",
+   "description": "The wall of a shrinking safe area, looping until it is despawned: a cylinder of twinkling motes and streaks rising round the area, a faint sheet of colour, a bright glow band round its foot and a shimmer bending the picture through it (`shimmer`, the distortion look; the control `shimmer` scales it, down to none). The effect's origin is the area's centre on the ground, its +Y up; the wall stands at `radius` units (20.0 by default) and is `height` units tall (8.0 by default), both per entity through EffectControls: the game shrinks the radius over a match by setting the control in small steps, a few times a second (each new value is a bake of the definition; a particle keeps the circle it was born on and lives at most 2.9 seconds, so a wall moved at once shows on its new circle within that). EffectInputs::intensity is how dangerous it is (0..1; e.g. how near the player is): the motes' and streaks' number (60 and 60 a second at 1, 25 and 15 at 0 at the default radius), every brightness and the shimmer. Density: every rate is times 0.4 + 0.03 times the radius and the motes', streaks', band's and shimmer's sizes times 0.5 + 0.025 times it, so the particles grow with the wall but fewer to each unit of it, and the slider's top (60 units) bounds them. No light. It starts full (a prewarm of 3 s). Every emitter lives in the effect's space (space: Local); the band keeps its rate at any level of detail (lod_scale 1). Additive, unlit. About 360 particles at the default radius (160 at 2, 770 at 60), 5 draws and no light. Controls: color, radius, height, shimmer.",
+   "duration": null,
+   "prewarm": 3,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The wall's colour (a hot magenta by default): every emitter's colour at its own brightness (effect.quick.color).",
+     "default": [
+      1,
+      0.15,
+      0.35
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The safe area's radius in units (the game shrinks it over a match): the circle every emitter starts on (motes.shape.radius, motes.shape.inner_radius, streaks.shape.radius, streaks.shape.inner_radius, band.shape.radius, band.shape.inner_radius, curtain.shape.radius, curtain.shape.inner_radius, shimmer.shape.radius, shimmer.shape.inner_radius); every rate times 0.4 + 0.03 times the radius (motes.quick.density, streaks.quick.density, band.quick.density, curtain.quick.density, shimmer.quick.density: 0.46 at 2, 1 at 20, 2.2 at 60, so the particles grow with the radius but fewer to each unit of wall) and the sizes of the motes, the streaks, the band and the shimmer times 0.5 + 0.025 times the radius (motes.quick.size, streaks.quick.size, band.quick.size, shimmer.quick.size: 2 at 60), so a large wall stays as readable with a bounded number of particles.",
+     "range": [
+      2,
+      60
+     ],
+     "default": 20
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How tall the wall is in units: the speed of the motes and the streaks (motes.quick.length, streaks.quick.length, so they climb it in the same time), the curtain's start (curtain.offset.y, 0.35 of it) and its speed (curtain.quick.length, an eighth of it a second: its glows stretch with it).",
+     "range": [
+      1,
+      20
+     ],
+     "default": 8
+    },
+    {
+     "name": "shimmer",
+     "title": "Shimmer",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the wall bends the picture behind it: shimmer.look.strength times it (the distortion look); 0 bends nothing.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 361,
+    "capacity": 1144,
+    "draws": 5,
+    "lights": 0
+   }
+  },
+  {
    "name": "laser_beam",
    "description": "Laser bolts: intensity is the trigger (0 holds fire, 1 fires 6 shots/s). Each bolt is a long, thin additive streak along -Z with a white-hot head, a soft coloured glow and a tail fading behind, growing out of the muzzle; a flash at the gun per shot; a light travels with each bolt. Test preset: an original effect inspired by Freelancer's laser munition effects; no retail data copied.",
    "duration": null,
@@ -1578,6 +2797,65 @@
     "capacity": 24,
     "draws": 2,
     "lights": 4
+   }
+  },
+  {
+   "name": "launch_burst",
+   "description": "A launch from a jump pad, one shot that is over within a second: a white-hot flash over the pad, the pad flaring, three rings rushing up and widening, a rush of streaks shooting up, a puff blown out over the pad's edge and a light that flashes and dies within 0.35 seconds. The effect's origin is the pad's centre on its surface, its +Y up; spawn it at jump_pad's place when a player is launched, with DespawnWhenFinished and the pad's `radius` (1.0 by default, per entity through EffectControls). EffectInputs::intensity is the launch's strength (0..1): the flash's, the spot's and the rings' brightness, the streaks' speed (0.6 times at 0) and the light. Every emitter lives in the effect's space (space: Local). Additive, unlit; one light. About 50 particles, 5 draws and one light. Controls: color, radius, light.",
+   "duration": 0.15,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The burst's colour (the pad's, a cyan by default): every emitter's colour at its own brightness and the light's (effect.quick.color).",
+     "default": [
+      0.2,
+      0.85,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The pad's radius in units: the flash's, the spot's and the rings' size (flash.quick.size, spot.quick.size, rings.quick.size), the disc the streaks start on (streaks.shape.radius, 0.9 of it) and the ring the puff starts on (puff.shape.radius, puff.shape.inner_radius: 1 and 0.9 of it).",
+     "range": [
+      0.3,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the burst lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 47,
+    "capacity": 68,
+    "draws": 5,
+    "lights": 1
    }
   },
   {
@@ -2375,6 +3653,101 @@
    }
   },
   {
+   "name": "orbit_discs",
+   "description": "Discs circling a body as a shield, looping until it is despawned: three glowing discs (a soft halo, a white-hot core, a thin rim and a spinning three-pointed star each, as disc_projectile's) circle the body's axis evenly spaced, each with a short comet tail along the ring, and a light in their colour at the ring's centre. The effect's origin is the body's feet, its +Y up; by default the ring is 0.9 units round the axis, 1 unit up, a turn in 1.6 seconds counter-clockwise seen from above (the controls `radius`, `height`, `count` and `spin` fit it per entity through EffectControls). The discs are held on the ring by an orbit field (SE24), exact at any frame rate, so the radius, the turn rate and the number of discs are plain numbers, not a balance of forces. Every emitter lives in the effect's space (space: Local): the ring rides on the body however it moves and turns, and nothing is left behind. It starts full (a prewarm of 1.8 s, a turn and an eighth): the discs are there on the first frame. EffectInputs::intensity is the shield's strength (0..1): dim discs, tails and light at 0, full at 1. About 130 particles for three discs (about 340 for eight), 6 draws and one light. Additive, unlit. Controls: color, radius, height, count, spin, light.",
+   "duration": null,
+   "prewarm": 1.8,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The discs' colour, their owner's (a cool blue by default): every emitter (the halos, the cores, the rims, the stars and the trails) at its own brightness, and the light (effect.quick.color); the cores' white-hot middles stay white.",
+     "default": [
+      0.25,
+      0.7,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "How far from the body's axis the discs circle, in units (0.9 by default): the point they are born at (halo.offset.x, core.offset.x, rim.offset.x, blades.offset.x, pace.offset.x), the orbits' radius (halo.fields[0].radius, core.fields[0].radius, rim.fields[0].radius, blades.fields[0].radius, pace.fields[0].radius, trail.fields[0].radius) and the speed they are born with along the ring, the radius times the turn rate (halo.speed, core.speed, rim.speed, blades.speed, pace.speed). A turn takes as long at any radius; the discs keep their size and their spacing in angle.",
+     "range": [
+      0.4,
+      3
+     ],
+     "default": 0.9
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The ring's height over the effect's origin (the body's feet), in units (1 by default): the point the discs are born at (halo.offset.y, core.offset.y, rim.offset.y, blades.offset.y, pace.offset.y), the orbits' centre (halo.fields[0].center.y, core.fields[0].center.y, rim.fields[0].center.y, blades.fields[0].center.y, pace.fields[0].center.y, trail.fields[0].center.y) and the light (lights[0].offset.y).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "count",
+     "title": "Discs",
+     "kind": "slider",
+     "unit": "discs",
+     "description": "How many discs circle, evenly spaced (a whole number, 3 by default): the time between two discs born, a turn over the count, divided by a third of it (halo.bursts[0].repeat, core.bursts[0].repeat, rim.bursts[0].repeat, blades.bursts[0].repeat, pace.bursts[0].repeat). A change while it runs shows fully within a turn and an eighth.",
+     "range": [
+      1,
+      8
+     ],
+     "default": 3
+    },
+    {
+     "name": "spin",
+     "title": "Turn rate",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the discs circle, times a turn in 1.6 seconds (1 by default): the orbits' speed (halo.fields[0].speed, core.fields[0].speed, rim.fields[0].speed, blades.fields[0].speed, pace.fields[0].speed, trail.fields[0].speed), the speed they are born with (halo.speed, core.speed, rim.speed, blades.speed, pace.speed), the time between two discs born (halo.bursts[0].repeat, core.bursts[0].repeat, rim.bursts[0].repeat, blades.bursts[0].repeat, pace.bursts[0].repeat), their lifetime and the trails' (halo.lifetime, core.lifetime, rim.lifetime, blades.lifetime, pace.lifetime, trail.lifetime), the time between two trail glows (trail.trigger.interval) and the prewarm over it (effect.prewarm), so the ring keeps its number of discs and still starts full and the trails keep their arc and their glows; and the stars' turn (blades.spin.min, blades.spin.max).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The light's strength, a multiplier (1 by default; 0 switches it off): the light layer's intensity (effect.quick.light).",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1.3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 117,
+    "capacity": 464,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
    "name": "pickup_sparkle",
    "description": "An item or a coin collected, one shot of about a second: the effect's origin at the item, its +Y up. A four-pointed glint pops where the item was, a thin ring of light runs outward around it (facing the camera, so it reads from any side), star glints burst out and rise, and a scatter of tiny twinkling sparks follows them. The idle control turns the same file into the shimmer of an item waiting to be picked up: at 1 the burst is off, the effect never ends, and glints keep appearing around the item. Spawn the burst where the item is collected with DespawnWhenFinished; controls belong to the definition, so for the shimmer set control.idle to 1 on a copy registered under its own name, and despawn it with the item. Additive, unlit: it glows in the dark. Intensity is not used. Controls: color, size, amount, idle.",
    "duration": 1.2,
@@ -2560,6 +3933,65 @@
     "capacity": 5248,
     "draws": 4,
     "lights": 0
+   }
+  },
+  {
+   "name": "proximity_mine",
+   "description": "A proximity mine, armed and waiting, looping until it is despawned: a blinking core over a steady dim point, a thin warning ring on the ground at the mine's reach and a pulse running out to it, and a light that blinks with the core. The effect's origin is the mine on the ground, its +Y up. EffectInputs::intensity is how close it is to going off (0..1): at 0 (armed, calm) it blinks once a second and pulses every 2 seconds; toward 1 (about to blow) it blinks faster (3 a second at 0.5, 8 at 1), brighter and larger, and pulses three times a second. Its reach is the `radius` control (per entity through EffectControls). It starts full (a prewarm of 2 s). Every emitter lives in the effect's space (space: Local) and rides on the entity, and keeps its rate at any level of detail (lod_scale 1: the blinks are the countdown). At the blast, despawn it and spawn the blast (an explosion) there. The light stands on the blink's particle and is lit in its colour times the blink's hue: the colour's square, a deeper shade. About 10 particles, 4 draws and one light. Additive, unlit. Controls: color, radius, light.",
+   "duration": null,
+   "prewarm": 2,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The mine's colour, its owner's (a warning red by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the blink's middle stays white.",
+     "default": [
+      1,
+      0.25,
+      0.15
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The reach of the mine in units: the warning ring's and the pulse's size (ring.quick.size, pulse.quick.size, both twice the radius across).",
+     "range": [
+      0.5,
+      8
+     ],
+     "default": 2.5
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the blink lights the ground: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 11,
+    "capacity": 32,
+    "draws": 4,
+    "lights": 1
    }
   },
   {
@@ -2954,6 +4386,65 @@
    }
   },
   {
+   "name": "shock_impact",
+   "description": "An electric impact, one shot that is over within two thirds of a second: a white-hot flash, a star of short jagged arcs leaping from the hit, nearly level and steeper, chosen anew twenty times a second or more, sparks bouncing off the surface, tiny crackles zigzagging round the hit, a hot mark on the surface and a light that flickers on and off as it dies. The effect's origin is the hit on the surface, its +Y the surface's normal: spawn it there with DespawnWhenFinished. Shock is jagged: the arcs are SE20 beams' branches (the branches of two unseen stems through the hit, see arcs), the crackles zigzag. A chain from one target to the next is the lightning_arc preset with its far end on the next target (EffectTargets), one per link, with this impact at each target. EffectInputs::intensity is the hit's strength (0..1): the arcs' brightness and how long they last (0.3 s at 0, 0.35 at 1), the sparks' speed (0.6 times at 0), the flash and the light. Every emitter lives in the effect's space (space: Local). Additive, unlit; one light. About 40 particles and two bands of up to 53 joints, 6 draws and one light. Controls: color, amount, light.",
+   "duration": 0.36,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The discharge's colour (an electric yellow by default): every emitter's colour at its own brightness, the arcs' too, and the light's (effect.quick.color); the arcs' middles and the flash stay white-hot.",
+     "default": [
+      1,
+      0.9,
+      0.35
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks and crackles the hit throws (sparks.quick.density, crackle.quick.density): each burst's count times it, rounded down; 0 leaves the flash, the arcs, the mark and the light.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the discharge lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.15,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 41,
+    "capacity": 292,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
    "name": "smoke_plume",
    "description": "A dense column of smoke rising from a ball and stirred by curl-noise turbulence as it ages, with thousands of particles alive at once: its emitter is simulated on the GPU (`simulation: Gpu`), so the CPU only decides what is born. Intensity 0..1 is how hard it smokes. Without a GPU backend (a headless app) the same effect runs on the CPU. Test preset: an original effect, no external data.",
    "duration": null,
@@ -3202,6 +4693,89 @@
    }
   },
   {
+   "name": "spawn_in",
+   "description": "A character appearing (a respawn, a teleport's arrival), one shot that is over within 1.6 seconds: a ring of light on the ground closes in on the feet, a column of light narrows where the body will stand, motes gather from all around into it, and at 0.8 seconds the body resolves in a flash with sparkles thrown off and a light; show the character's model from that moment. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). Spawn it with DespawnWhenFinished where the character will stand; every emitter lives in the effect's space (space: Local), so it can ride on a platform. EffectInputs::intensity is how grand the arrival is (0..1): the size of the flash (0.65 times at 0) and the light; the rest stays. Additive, unlit; one light at the middle of the body, brightest as it resolves. About 90 particles (and a band of 9 joints), 5 draws and one light. Controls: height, radius, color, amount, light.",
+   "duration": 1,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Body height",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The height of the body, in units (1.8 by default), the effect's origin at its feet: the column's top (column.strip.to.y), the box the motes are born on (motes.offset.y, motes.shape.half_extents.y), the middle of the body where the flash, the sparkles and the light are (flash.offset.y, sparkle.offset.y, lights[0].offset.y) and the sparkles' box (sparkle.shape.half_extents.y). The timing stays.",
+     "range": [
+      0.5,
+      6
+     ],
+     "default": 1.8
+    },
+    {
+     "name": "radius",
+     "title": "Body radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The body's radius, its half width, in units (0.35 by default): the box the motes are born on, 2.5 radii to each side (motes.shape.half_extents.x, motes.shape.half_extents.z), the vortex that draws them in, whose radius, pull and swirl follow it so they close in in the same time (motes.fields[0].radius, motes.fields[0].pull, motes.fields[0].strength), the sparkles' box (sparkle.shape.half_extents.x, sparkle.shape.half_extents.z) and, times the radius over 0.35, the size of the ring, the column and the flash (ring.quick.size, column.quick.size, flash.quick.size).",
+     "range": [
+      0.1,
+      2
+     ],
+     "default": 0.35
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The player's colour, a cool cyan by default: every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flash stays white.",
+     "default": [
+      0.35,
+      0.85,
+      1
+     ]
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes gather and how many sparkles fly off: their number (motes.quick.density, sparkle.quick.density); 0 leaves the ring, the column and the flash.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the respawn lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.72,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 61,
+    "capacity": 316,
+    "draws": 5,
+    "lights": 1
+   }
+  },
+  {
    "name": "spell_charge",
    "description": "Magic gathering into a point, e.g. a caster's hand or a staff's tip, looping while the spell charges: the effect's origin is that point; it reads the same from every side (the swirl turns around the effect's +Y). Twinkling motes appear in the air around it and are drawn in, faster the closer they come, on a slow spiral; thin streaks of light rush in between them; rings of light close in on the point one after another; and at the point a core with a star glint and a halo grows and brightens, with a light in its colour on the caster. Intensity is the charge, 0 just begun to 1 ready: it thickens and speeds the motes and streaks and grows and brightens the core, the rings and the light. Every particle lives in the effect's own frame (space: Local), so the whole effect stays on a hand that moves: make it the hand's child, raise EffectInputs::intensity while the spell charges and despawn it when the spell is cast or dropped. Additive, unlit. Controls: color, radius, amount.",
    "duration": null,
@@ -3363,6 +4937,65 @@
     "particles": 259,
     "capacity": 1296,
     "draws": 8,
+    "lights": 0
+   }
+  },
+  {
+   "name": "steam_screen",
+   "description": "A screen of steam, one shot that lingers about six seconds: a dense white billow thrown out of the middle at the start with a hiss of thin jets and a spray of hot droplets, kept thick for three seconds, then thinning and gone, a cloud that hides what is behind it; the reaction when fire meets frost. The effect's origin is the middle of it on the ground, its +Y up; the screen reaches about `radius` units round it (2.5 by default, per entity through EffectControls) and stands about 3 units tall. Spawn it with DespawnWhenFinished. EffectInputs::intensity is not used (the screen is always whole; the `amount` control thins it). Every emitter is in the world (space: World): the screen stays where it was made and rises and drifts along the world's axes. The puffs are alpha-blended and lit by the scene's lights (no light of its own: dark in the dark), sorted back to front and soft where they meet the ground; the spray additive. About 70 particles at its thickest, 4 draws and no light. Controls: color, radius, amount.",
+   "duration": 3.05,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The steam's colour (a cool white by default): every emitter's colour at its own brightness (effect.quick.color); lit, so the scene's light colours it too.",
+     "default": [
+      0.92,
+      0.95,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The screen's reach in units: how far the billow is thrown (billow.quick.length, its speed: it stops about 0.8 of the radius out) and how large its puffs are (billow.quick.size), the ball the screen is kept thick in (fill.shape.radius, 0.7 of it) and its puffs' size (fill.quick.size), all times the radius over 2.5.",
+     "range": [
+      0.5,
+      8
+     ],
+     "default": 2.5
+    },
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How thick the screen is: the billow's, the fill's and the hiss's puffs (billow.quick.density, fill.quick.density, hiss.quick.density), each burst's count and each rate times it.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1.5,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 43,
+    "capacity": 430,
+    "draws": 4,
     "lights": 0
    }
   },
@@ -3628,6 +5261,77 @@
    }
   },
   {
+   "name": "teleporter_pad",
+   "description": "A teleporter pad, looping until it is despawned: a ring of light on the floor with a faint glow inside it, a curtain of motes rising off the ring and a column of motes up the middle in a soft column of light, a gentle shimmer over the pad (`shimmer`, the distortion look; the control `shimmer` scales it, down to none) and a light. The effect's origin is the pad's centre on the floor, its +Y up; the ring is `radius` units out (1.25 by default, per entity through EffectControls). EffectInputs::intensity is the pad's state (0..1): 1 active (bright, 30 and 12 motes a second), toward 0 idle or recharging (dim, a third as many). The arrival and the departure are EP12's dash_blink and spawn_in, spawned by the game. It starts full (a prewarm of 3 s). Every emitter lives in the effect's space (space: Local); the ring and the floor keep their rate at any level of detail (lod_scale 1). Additive, unlit. About 100 particles and a band of 11 joints, 6 draws and one light. Controls: color, radius, light, shimmer.",
+   "duration": null,
+   "prewarm": 3,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The teleporter's colour (a violet by default; a team's colour or where it leads): every emitter's colour at its own brightness and the light's (effect.quick.color).",
+     "default": [
+      0.6,
+      0.35,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The pad's radius in units: the ring's, the floor's, the column's and the shimmer's size (ring.quick.size, floor.quick.size, column.quick.size, shimmer.quick.size), the circle the curtain starts on (curtain.shape.radius, curtain.shape.inner_radius) and its rate (curtain.quick.density, times the radius over 1.25), and the disc the shimmer starts on (shimmer.shape.radius, 0.72 of it).",
+     "range": [
+      0.4,
+      4
+     ],
+     "default": 1.25
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the pad lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "shimmer",
+     "title": "Shimmer",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the air over the pad bends the picture: shimmer.look.strength times it (the distortion look); 0 bends nothing.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 104,
+    "capacity": 388,
+    "draws": 6,
+    "lights": 1
+   }
+  },
+  {
    "name": "tesla_coil",
    "description": "A Tesla coil's discharge, looping until it is despawned: jagged violet arcs with white-hot middles leap from one point upward and outward, each to a new random direction and length many times a second, around a flickering ball of light that throws sparks and lights the surroundings. The effect's origin is the point the arcs leave (the coil's top electrode), its +Y the way the crown points; the longest arcs reach 2.4 units. The arcs are the branches of three unseen beams through the origin (crown, arcs, tendrils: steep, slanted and nearly level), so every arc is chosen anew from the effect's seed at each flicker and two coils never match. Change its size with the reach control, not with the entity's scale: the unseen beams are left out by a length in world units (the ribbons' max_link), which holds for an entity scale between about 0.6 and 2 only. Additive, unlit. EffectInputs::intensity is the coil's power, from idling (0: five short, dim arcs around a small ball) to full (1: twelve long ones): the arcs' number, length and brightness, the ball, the sparks and the light. Controls: color, reach, spread, arcs.",
    "duration": null,
@@ -3825,6 +5529,65 @@
     "particles": 42,
     "capacity": 120,
     "draws": 4,
+    "lights": 1
+   }
+  },
+  {
+   "name": "toxic_cloud",
+   "description": "A lingering cloud of poison gas, looping until it is despawned: round, lit, sickly puffs heaving slowly over an area, a faint glow of the poison inside them, bubbles rising off the ground and popping into droplets, a low mist creeping at its feet and a dim light in its colour. The effect's origin is the middle of the area on the ground, its +Y up; the cloud covers a circle of `radius` units (2.5 by default, per entity through EffectControls) and stands about two units tall. Toxic is round: round puffs, bubbles. EffectInputs::intensity is the cloud's thickness (0..1): the puffs', the glow's and the mist's alpha, the bubbles and the light, all none at 0, so the game fades the cloud out by bringing the intensity down to 0 over a second or two (every alpha follows it at once) and then despawns it. It starts full (a prewarm of 4.5 s). Every emitter is in the world (space: World): the cloud stays where it was left. The puffs are alpha-blended, lit, sorted and soft; the glow, the mist, the bubbles and the droplets additive. About 130 particles at the default radius, 5 draws and one light. Controls: color, radius, light.",
+   "duration": null,
+   "prewarm": 4.5,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The poison's colour (a sickly green by default): every emitter's colour at its own brightness and the light's (effect.quick.color).",
+     "default": [
+      0.45,
+      1,
+      0.2
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The cloud's reach in units: the discs its puffs, glows, bubbles and mist start on (cloud.shape.radius, glow.shape.radius, bubbles.shape.radius, mist.shape.radius, 0.85, 0.8, 0.8 and 0.95 of it), their rates times the radius over 2.5 (cloud.quick.density, glow.quick.density, bubbles.quick.density, mist.quick.density) and the puffs', the glows' and the mist's size (cloud.quick.size, glow.quick.size, mist.quick.size: half as large again at twice the radius) and the light's reach (lights[0].range).",
+     "range": [
+      0.5,
+      8
+     ],
+     "default": 2.5
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the cloud glows on its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 114,
+    "capacity": 820,
+    "draws": 5,
     "lights": 1
    }
   },
@@ -4142,6 +5905,77 @@
     "frames": 90,
     "fps": 30,
     "fade": 15
+   }
+  },
+  {
+   "name": "void_singularity",
+   "description": "A singularity, one shot that collapses and pops within three seconds: a dark core with a glowing rim swelling at the centre, twinkling motes and streaks drawn in toward it along spirals, faster as they fall, rings collapsing onto it one after another, the picture round it bent inward like a lens (`lens`, the distortion look; the control `distortion` scales it, down to none), then at 2.2 seconds the pop: the core is gone in a white flash, a burst of streaks and a ring racing out, and a dim light flares bright. The effect's origin is the singularity's centre (in the air or on the ground; the spirals turn round its +Y). Spawn it with DespawnWhenFinished. Void flows inward: the motes, the streaks and the rings move toward the centre while the core swells. Its reach is the `radius` control (3 units by default, per entity through EffectControls). EffectInputs::intensity is its strength (0..1): the motes' and streaks' numbers (half and 0.4 times at 0), the pop's flash and speed and the light. Every emitter lives in the effect's space (space: Local). Additive and unlit but the core (alpha-blended black); one light, on the rim. About 120 particles at the most, 9 draws and one light. Controls: color, radius, light, distortion.",
+   "duration": 2.25,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The void's colour (a deep violet by default): the rim, the motes, the streaks, the rings, the pop's flash, burst and ring at their own brightness (rim.quick.color, motes.quick.color, streaks.quick.color, rings.quick.color, flash.quick.color, burst.quick.color, shock.quick.color), and the light, which stands on the rim; the dark core and the lens keep theirs.",
+     "default": [
+      0.6,
+      0.25,
+      1
+     ]
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "units",
+     "description": "The reach of the pull in units: the spheres the motes and streaks start on (motes.shape.radius, streaks.shape.radius: the radius and 1.2 times it), the vortex that turns them (motes.fields[0].strength, streaks.fields[0].strength, times the radius over 3), the collapsing rings, the pop's ring and the lens (rings.quick.size, shock.quick.size, lens.quick.size), the dark core, its rim and the pop's flash (core.quick.size, rim.quick.size, flash.quick.size), all times the radius over 3, and the light's reach (lights[0].range).",
+     "range": [
+      1,
+      8
+     ],
+     "default": 3
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the void lights its surroundings, the dim glow while it pulls and the flash of the pop: the light's intensity (effect.quick.light). 0 casts none.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "distortion",
+     "title": "Distortion",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the void bends the picture behind it: lens.look.strength times it (the distortion look); 0 bends nothing.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1.2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 108,
+    "capacity": 422,
+    "draws": 9,
+    "lights": 1
    }
   },
   {

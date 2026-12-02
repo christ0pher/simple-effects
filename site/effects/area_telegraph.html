@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>area_telegraph · simple-effects</title>
+  <meta name="description" content="A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned: a ring of light at the danger&#x27;s reach, a soft fill that grows from the centre to the ring as the countdown runs, a bright front at the fill&#x27;s edge and a pulse of the rim that comes faster and brighter near the end.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#area_telegraph">All presets</a>
+    <a rel="next" href="aurora.html"><code>aurora</code> →</a>
+  </nav>
+  <header>
+    <h1><code>area_telegraph</code></h1>
+    <p>Loops, and starts full: as if it had already played 1 s.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/area_telegraph.webp" alt="A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned" width="960" height="540">
+  </figure>
+  <p class="description">A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned: a ring of light at the danger's reach, a soft fill that grows from the centre to the ring as the countdown runs, a bright front at the fill's edge and a pulse of the rim that comes faster and brighter near the end. Everything lies flat on the ground (facing Axis, the effect's +Y) and is unlit and additive, so it reads on any floor; brighten it with `brightness` on a light floor; the rings' own glow leaves a small bright point at the centre, where the strike lands. The effect's origin is the centre on the ground, its +Y up; the ring is `radius` units out (4.0 by default, per entity through EffectControls). EffectInputs::intensity is the countdown's progress (0..1): drive it from 0 when the warning appears to 1 at the strike; the fill reaches the ring at 1, and the pulse runs from 0.7 a second at 0 to 6 at 1. At the strike, despawn it and spawn the strike's effect. It starts full (a prewarm of 1 s). Every emitter lives in the effect's space (space: Local) and keeps its rate at any level of detail (lod_scale 1: it is a fairness cue). No light: many may show at once. The rim can be dashed (`dashes`, 0 solid), its dashes turning slowly (`spin`, turns a second). About 12 particles, 4 draws and no light. Controls: color, radius, brightness, dashes, spin.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of area_telegraph">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>color</code></td><td>color</td><td>linear RGB</td><td>1, 0.32, 0.08</td><td>The warning's colour (a hot orange by default; an owner's or a team's colour): every emitter's colour at its own brightness (effect.quick.color).</td></tr>
+        <tr><td><code>radius</code></td><td>slider</td><td>0.5 to 12 units</td><td>4</td><td>The danger's reach in units: the rim's, the pulse's, the fill's and the front's size (ring.quick.size, pulse.quick.size, fill.quick.size, front.quick.size; the rim twice the radius across).</td></tr>
+        <tr><td><code>brightness</code></td><td>slider</td><td>0.25 to 4 ×</td><td>1</td><td>How bright the whole warning is, for a dark or a bright floor: every emitter's brightness (effect.quick.brightness).</td></tr>
+        <tr><td><code>dashes</code></td><td>slider</td><td>0 to 32 dashes</td><td>0</td><td>The rim's dashes (rounded to a whole number); 0 (the default) a solid rim, as a fairness cue reads best; 8 to 24 a dashed warning ring (ring.look.dashes).</td></tr>
+        <tr><td><code>spin</code></td><td>slider</td><td>-0.25 to 0.25 turns/s</td><td>0.02</td><td>How fast a dashed rim turns, in turns a second (counter-clockwise seen from above; negative: the other way; 0 still): the slope of the rim's turn over the effect's age (ring.custom.shape.keys[1].value.r, its value after one second). A solid rim shows no turn.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns area_telegraph"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_area_telegraph(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("area_telegraph"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .color("color", Vec3::new(1.0, 0.32, 0.08))
+            .slider("radius", 4.0)
+            .slider("brightness", 1.0)
+            .slider("dashes", 0.0)
+            .slider("spin", 0.02),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>13 <span>of 32 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>4</dd></div>
+    <div><dt>Lights</dt><dd>0</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 2 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#area_telegraph">All presets</a>
+    <a rel="next" href="aurora.html"><code>aurora</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

@@ -5500,9 +5500,12 @@ right is a reviewer's work, not these tests'.
   live `particles`, the `capacity` (the sum of the emitters' capacities), the `draws` and the
   `lights` cast at that moment, with what they were measured under (`at`, the table's seconds
   since the effect's start; `motion`, the table's `still` or `line`; `intensity` 1 and `lod`
-  1; `copies` 1; the `viewport`, 960 x 540; every control at its default). That moment is the
-  still's, but for a preset whose still is searched from there (the script's `follow`:
-  `magic_projectile`, shown at the first later moment its node flies the right way).
+  1; `copies` 1; the `viewport`, 960 x 540; every control at its default, without a variant's
+  share of a spread: the view's `variance` off, SFX-277). That moment is the still's, but for
+  a preset whose still is searched from there (the script's `follow`: `magic_projectile` and
+  `disc_projectile`, each shown at the first later moment its node flies the right way).
+  Amended with the arena packs (2026-12-02): `disc_projectile` follows too (SFX-261), and the
+  intensity a picture's lift set for the preset before is set back to 1 before the data.
   **What the tests hold.** Against the effect file as the library reads it: an entry's `name`,
   `description`, `duration` and `prewarm`; its controls' number, order and each one's `name`,
   `title`, `kind`, `unit`, `description`, `range` and `default`; `capacity` as the emitters'

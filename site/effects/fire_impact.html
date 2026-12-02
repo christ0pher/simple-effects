@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fire_impact · simple-effects</title>
+  <meta name="description" content="A fire impact, one shot that is over within a second and a half: a white-hot flash, a burst of flame tongues that leap out and rise and curl as they burn out, embers flying up and flickering, a scorch glowing on the surface and cooling, and a warm light that flickers and dies.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#fire_impact">All presets</a>
+    <a rel="prev" href="falling_leaves.html">← <code>falling_leaves</code></a>
+    <a rel="next" href="fire_line.html"><code>fire_line</code> →</a>
+  </nav>
+  <header>
+    <h1><code>fire_impact</code></h1>
+    <p>One shot: it emits for 0.46 s and is finished once its last particle is gone.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/fire_impact.webp" alt="A fire impact, one shot that is over within a second and a half" width="960" height="540">
+  </figure>
+  <p class="description">A fire impact, one shot that is over within a second and a half: a white-hot flash, a burst of flame tongues that leap out and rise and curl as they burn out, embers flying up and flickering, a scorch glowing on the surface and cooling, and a warm light that flickers and dies. The effect's origin is the hit on the surface, its +Y the surface's normal (the scorch lies in its XZ plane, the flames leave along +Y): spawn it there with DespawnWhenFinished, turned so +Y points out of the surface. Fire rises: the flames and the embers are held by air rising along the effect's +Y. EffectInputs::intensity is the hit's strength (0..1): the flames' size and speed, the flash and the scorch (about 0.6 to 0.7 times at 0) and the light (0.4 times). Every emitter lives in the effect's space (space: Local). Additive, unlit; one light. A burning area that stays is fire_line (or burning on a body). About 110 particles at the most, 5 draws and one light. Controls: color, amount, light.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of fire_impact">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>color</code></td><td>color</td><td>linear RGB</td><td>1, 0.42, 0.08</td><td>The fire's colour (a hot orange by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the flash's middle stays white.</td></tr>
+        <tr><td><code>amount</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How many flames and embers the hit throws (tongues.quick.density, fire.quick.density, embers.quick.density): each burst's count and the rate times it (a burst's rounded down); 0 leaves the flash, the scorch and the light.</td></tr>
+        <tr><td><code>light</code></td><td>slider</td><td>0 to 4 ×</td><td>1</td><td>How brightly the fire lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns fire_impact"><code>use bevy::prelude::*;
+use bevy_simple_effects::{DespawnWhenFinished, EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_fire_impact(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("fire_impact"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .color("color", Vec3::new(1.0, 0.42, 0.08))
+            .slider("amount", 1.0)
+            .slider("light", 1.0),
+        // It finishes by itself; this then removes the entity.
+        DespawnWhenFinished,
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>109 <span>of 360 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>5</dd></div>
+    <div><dt>Lights</dt><dd>1</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 0.3 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#fire_impact">All presets</a>
+    <a rel="prev" href="falling_leaves.html">← <code>falling_leaves</code></a>
+    <a rel="next" href="fire_line.html"><code>fire_line</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

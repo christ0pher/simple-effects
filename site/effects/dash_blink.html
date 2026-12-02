@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dash_blink · simple-effects</title>
+  <meta name="description" content="A dash or a blink from one place to another, one shot that is over within 1.1 seconds: a flash and a poof of light where the body leaves, motes of it drifting apart, a streak of light along the way that fades from the departure toward the arrival, and at the arrival motes gathering in and a burst (a flash, a ring, sparks) with a light.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#dash_blink">All presets</a>
+    <a rel="prev" href="crit_hit.html">← <code>crit_hit</code></a>
+    <a rel="next" href="death_poof.html"><code>death_poof</code> →</a>
+  </nav>
+  <header>
+    <h1><code>dash_blink</code></h1>
+    <p>One shot: it emits for 0.5 s and is finished once its last particle is gone.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/dash_blink.webp" alt="A dash or a blink from one place to another, one shot that is over within 1.1 seconds" width="960" height="540">
+  </figure>
+  <p class="description">A dash or a blink from one place to another, one shot that is over within 1.1 seconds: a flash and a poof of light where the body leaves, motes of it drifting apart, a streak of light along the way that fades from the departure toward the arrival, and at the arrival motes gathering in and a burst (a flash, a ring, sparks) with a light. How the game places it: spawn it at the departure, at the middle of the body (not at its feet), on its own entity (not as a child of the player, who is gone at once) with DespawnWhenFinished; the arrival is target 0 of the instance (EffectTargets: the middle of the body where it arrives, in the world), and without a target it is the `distance` control's units along the effect's +Z (turn the entity toward the arrival). The streak's far end, the arrival's emitters and the centre its motes are drawn to follow the target; everything lives in the effect's space (space: Local). EffectInputs::intensity is the dash's power (0..1): the size of the flashes and the ring, the speed of the puffs and the sparks and the light, from a short hop (0, about 0.6 times) to a full blink (1); the timing stays. Additive, unlit; one light, on the arrival's flash. About 90 particles (and two bands of 17 joints), 9 draws and one light. Controls: color, distance, amount, light.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of dash_blink">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>color</code></td><td>color</td><td>linear RGB</td><td>0.3, 0.8, 1</td><td>The dash's colour, the player's (a cool cyan by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the middle of the flashes stays white.</td></tr>
+        <tr><td><code>distance</code></td><td>slider</td><td>1 to 20 units</td><td>4</td><td>How far the dash goes without a target, in units along the effect's +Z: the far end of both bands (trail_glow.strip.to.z, trail_core.strip.to.z), the arrival (arrive_motes.offset.z, arrive_flash.offset.z, arrive_ring.offset.z, arrive_sparks.offset.z) and the centre the gathering motes are drawn to (arrive_motes.fields[0].center.z); the light on the arrival flash goes with it. While the instance has its target 0 (EffectTargets) the arrival is at the target and this does nothing.</td></tr>
+        <tr><td><code>amount</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How many puffs, motes and sparks: the number of the departure's puffs and motes, of the motes gathering at the arrival and of its sparks (depart_puff.quick.density, depart_motes.quick.density, arrive_motes.quick.density, arrive_sparks.quick.density). 0 leaves the flashes, the ring and the streak.</td></tr>
+        <tr><td><code>light</code></td><td>slider</td><td>0 to 4 ×</td><td>1</td><td>How brightly the arrival lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns dash_blink"><code>use bevy::prelude::*;
+use bevy_simple_effects::{DespawnWhenFinished, EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_dash_blink(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("dash_blink"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .color("color", Vec3::new(0.3, 0.8, 1.0))
+            .slider("distance", 4.0)
+            .slider("amount", 1.0)
+            .slider("light", 1.0),
+        // It finishes by itself; this then removes the entity.
+        DespawnWhenFinished,
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>87 <span>of 358 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>9</dd></div>
+    <div><dt>Lights</dt><dd>1</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 0.12 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#dash_blink">All presets</a>
+    <a rel="prev" href="crit_hit.html">← <code>crit_hit</code></a>
+    <a rel="next" href="death_poof.html"><code>death_poof</code> →</a>
+  </nav>
+</main>
+</body>
+</html>
