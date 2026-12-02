@@ -636,6 +636,13 @@ pub fn base(key: &str) -> Doc {
              inherited velocity of the parent particle's speed.",
             "particles",
         ),
+        "trigger.every" => d(
+            "Every",
+            "Spawns at each n-th event only (1: each), counted since the effect started: 3 puts \
+             particles at one parent death in three (the 1st, 4th, 7th, …), exactly, at any \
+             density. Each interval a parent particle passes counts as one event.",
+            "events",
+        ),
         "events.birth" => d(
             "Report births",
             "The effect reports each particle this emitter emits as an event (a Bevy message \

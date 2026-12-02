@@ -313,6 +313,10 @@ struct EmitterState {
     /// last changed (SFX-191), and the rules they were counted for.
     spawn_seen: Vec<u64>,
     spawn_rules: Vec<crate::emitter::EffectSpawn>,
+    /// A child's parent events counted since the instance started or its trigger last changed
+    /// (SFX-270), and the trigger they were counted for.
+    trigger_seen: u64,
+    trigger_rule: Option<crate::emitter::Trigger>,
 }
 
 impl EmitterState {
@@ -514,6 +518,8 @@ impl EffectInstance {
                 trail_seed: 0,
                 spawn_seen: Vec::new(),
                 spawn_rules: Vec::new(),
+                trigger_seen: 0,
+                trigger_rule: None,
                 gpu: None,
             })
             .collect();
@@ -1366,6 +1372,23 @@ impl EffectInstance {
             let from = parents[c].map_or(Space::World, |p| self.run.emitters[p].space);
             let local = def.space == Space::Local;
             let state = &mut self.emitters[c];
+            // SFX-270: every event counted (a live edit of the trigger counts afresh); each
+            // takes the passes that fall on a multiple of `every`.
+            if state.trigger_rule.as_ref() != Some(trigger) {
+                state.trigger_rule = Some(trigger.clone());
+                state.trigger_seen = 0;
+            }
+            let every = u64::from(trigger.every.max(1));
+            let spawns: Vec<Spawn> = spawns
+                .into_iter()
+                .filter_map(|ev| {
+                    let first = state.trigger_seen;
+                    state.trigger_seen += u64::from(ev.times);
+                    let times = u32::try_from(multiples(first, state.trigger_seen, every))
+                        .unwrap_or(u32::MAX);
+                    (times > 0).then_some(Spawn { times, ..ev })
+                })
+                .collect();
             let born_from = state.pool.len();
             let held_before = state.held();
             'events: for ev in &spawns {
@@ -2243,6 +2266,16 @@ impl Spawn {
             times,
         }
     }
+}
+
+/// How many of the counts `from..to` are multiples of `every` (at least 1; SFX-270).
+pub fn multiples(from: u64, to: u64, every: u64) -> u64 {
+    let every = every.max(1);
+    if to <= from {
+        return 0;
+    }
+    // Multiples below `to` minus those below `from`.
+    to.div_ceil(every) - from.div_ceil(every)
 }
 
 /// The most interval events one particle makes in one update (a huge step over a tiny

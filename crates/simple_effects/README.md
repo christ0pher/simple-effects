@@ -199,7 +199,8 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   emitter's) and the light layers follow the colour. An effect also declares **named
   controls** (`EffectDef::controls`, `Control`): one slider or colour each, mapped onto
   modifiers or any float parameter (`ControlTarget`: multiply, divide or set, with a scale and
-  offset). Both are parameters (`effect.quick.size`, `core.quick.color.r`, `control.length`),
+  offset), or a whole-number one such as a burst's count (rounded half away from zero; SE29), a
+  slider of whole numbers only with `Control::whole`. Both are parameters (`effect.quick.size`, `core.quick.color.r`, `control.length`),
   saved in RON and Rust when they do something. An instance runs `quick::bake`'s definition (the
   controls applied, the modifiers folded into the keys); neutral values run bit for bit as
   none. `quick::recolor_prop` recolours a colour property's keys themselves;

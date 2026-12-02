@@ -386,6 +386,13 @@ pub struct Control {
     pub unit: String,
     pub kind: ControlKind,
     pub targets: Vec<ControlTarget>,
+    /// A slider of whole numbers (SFX-272): its value is rounded half away from zero wherever
+    /// it is set. False by default (left out of files).
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "crate::prop::is_default")
+    )]
+    pub whole: bool,
 }
 
 impl Control {
@@ -408,6 +415,7 @@ impl Control {
                 value: default,
             },
             targets: Vec::new(),
+            whole: false,
         }
     }
 
@@ -430,6 +438,44 @@ impl Control {
     pub fn unit(mut self, unit: impl Into<String>) -> Self {
         self.unit = unit.into();
         self
+    }
+
+    /// A slider of whole numbers (SFX-272).
+    pub fn whole(mut self) -> Self {
+        self.whole = true;
+        self
+    }
+
+    /// The control with `whole` set to `on` (SFX-272); turned on, a slider's min, max, default
+    /// and value rounded half away from zero.
+    pub fn with_whole(&self, on: bool) -> Self {
+        let mut c = self.clone();
+        c.whole = on;
+        if let (
+            true,
+            ControlKind::Slider {
+                min,
+                max,
+                default,
+                value,
+            },
+        ) = (on, &mut c.kind)
+        {
+            for x in [min, max, default, value] {
+                *x = x.round();
+            }
+        }
+        c
+    }
+
+    /// `x` as this control holds it (SFX-272): rounded half away from zero for a whole slider,
+    /// as it is otherwise.
+    pub fn held(&self, x: f32) -> f32 {
+        if self.whole && matches!(self.kind, ControlKind::Slider { .. }) {
+            x.round()
+        } else {
+            x
+        }
     }
 
     pub fn target(mut self, target: ControlTarget) -> Self {
@@ -609,11 +655,11 @@ fn into(x: f32, min: f32, max: f32) -> f32 {
 /// The control's kind with `value` as its value (SFX-232): a slider's clamped into its range,
 /// a colour's components into [`bounds::COLOR`]; none for a value of the other kind or one
 /// that is not finite.
-fn valued(kind: &ControlKind, value: ControlValue) -> Option<ControlKind> {
+fn valued(c: &Control, value: ControlValue) -> Option<ControlKind> {
     if !value.is_finite() {
         return None;
     }
-    match (*kind, value) {
+    match (c.kind, value) {
         (
             ControlKind::Slider {
                 min, max, default, ..
@@ -623,7 +669,8 @@ fn valued(kind: &ControlKind, value: ControlValue) -> Option<ControlKind> {
             min,
             max,
             default,
-            value: into(x, min, max),
+            // SFX-272: a whole slider's value clamped, then rounded.
+            value: c.held(into(x, min, max)),
         }),
         (ControlKind::Color { default, .. }, ControlValue::Color(c)) => Some(ControlKind::Color {
             default,
@@ -654,7 +701,7 @@ pub fn with_values(def: &EffectDef, values: &ControlValues) -> Option<EffectDef>
     }
     let mut out: Option<EffectDef> = None;
     for (i, c) in def.controls.iter().enumerate() {
-        let Some(kind) = values.get(&c.name).and_then(|v| valued(&c.kind, v)) else {
+        let Some(kind) = values.get(&c.name).and_then(|v| valued(c, v)) else {
             continue;
         };
         if value_of(&kind) != value_of(&c.kind) {
@@ -672,7 +719,7 @@ pub fn value_issues(def: &EffectDef, values: &ControlValues) -> Vec<ControlIssue
         .filter_map(|(name, v)| {
             let kind = match def.controls.iter().find(|c| c.name == name) {
                 None => ControlIssueKind::Unknown,
-                Some(c) if valued(&c.kind, v).is_some() => return None,
+                Some(c) if valued(c, v).is_some() => return None,
                 Some(c)
                     if matches!(
                         (&c.kind, v),

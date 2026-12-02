@@ -819,6 +819,10 @@ fn effect_simple(ui: &mut egui::Ui, s: &EditorState, out: &mut Vec<A>) {
                     } => {
                         let mut v = value;
                         let mut slider = egui::Slider::new(&mut v, min..=max).text(&c.title);
+                        // SFX-272: a whole slider steps by 1.
+                        if c.whole {
+                            slider = slider.integer();
+                        }
                         if !c.unit.is_empty() && c.unit != "×" {
                             slider = slider.suffix(format!(" {}", c.unit));
                         }
@@ -1347,6 +1351,17 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                         }
                                     });
                                 }
+                                // SFX-272: a slider of whole numbers.
+                                let mut whole = c.whole;
+                                if ui
+                                    .checkbox(&mut whole, "whole numbers")
+                                    .on_hover_text(
+                                        "The slider holds whole numbers only (a count of                                          particles or discs); turned on, its min, max and                                          default are rounded.",
+                                    )
+                                    .changed()
+                                {
+                                    set(out, c.with_whole(whole));
+                                }
                             }
                             ControlKind::Color { default, .. } => {
                                 ui.horizontal(|ui| {
@@ -1443,8 +1458,9 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                             if ui
                                 .add_enabled(!path.is_empty(), egui::Button::new("add target"))
                                 .on_hover_text(
-                                    "A float parameter's path (see Advanced and ctl params), or a \
-                                     modifier colour for a colour control.",
+                                    "A float or whole-number parameter's path (see Advanced \
+                                     and ctl params), or a modifier colour for a colour \
+                                     control.",
                                 )
                                 .clicked()
                             {

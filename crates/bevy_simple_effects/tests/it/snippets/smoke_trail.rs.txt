@@ -140,6 +140,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "smoke.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                     ControlTarget { path: "exhaust.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
             Control {
                 name: "turbulence".into(),
@@ -151,6 +152,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "smoke.fields[0].strength.keys[0].value".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                     ControlTarget { path: "smoke.fields[0].strength.keys[1].value".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
             Control {
                 name: "rise".into(),
@@ -161,6 +163,7 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "smoke.fields[1].wind.y".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
             Control {
                 name: "lifetime".into(),
@@ -171,6 +174,7 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "smoke.quick.lifetime".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
             Control {
                 name: "tint".into(),
@@ -181,6 +185,7 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "smoke.quick.color".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
         ],
         ..Default::default()

@@ -583,10 +583,29 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                         }
                     }
                 }
+                // SFX-272: a whole slider's numbers are whole.
+                if c.whole {
+                    for (what, x) in [
+                        ("min", min),
+                        ("max", max),
+                        ("default", default),
+                        ("value", value),
+                    ] {
+                        if x.fract() != 0.0 {
+                            err(
+                                at.clone(),
+                                format!("a whole slider's {what} {x} is not a whole number"),
+                            );
+                        }
+                    }
+                }
             }
             ControlKind::Color { default, value } => {
                 if !(default.is_finite() && value.is_finite()) {
                     err(at.clone(), "a colour must be finite".into());
+                }
+                if c.whole {
+                    err(at.clone(), "a colour control cannot be whole".into());
                 }
             }
         }
@@ -606,8 +625,17 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                         && !p.path.starts_with("control.")
                 })
             };
+            // SFX-271: a whole-number parameter, but not a capacity (the pool's size).
+            let whole = |path: &str| {
+                list.iter().any(|p| {
+                    p.path == path
+                        && matches!(p.kind, ParamKind::Int { .. })
+                        && !p.structural
+                        && !(p.emitter.is_some() && p.label == "capacity")
+                })
+            };
             let ok = match c.kind {
-                ControlKind::Slider { .. } => float(&t.path),
+                ControlKind::Slider { .. } => float(&t.path) || whole(&t.path),
                 ControlKind::Color { .. } => {
                     t.path.ends_with(".quick.color")
                         && ["r", "g", "b"]
@@ -618,8 +646,8 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
             if !ok {
                 let why = match c.kind {
                     ControlKind::Slider { .. } => format!(
-                        "`{}` is not a float parameter (see params; controls and lists cannot \
-                         be targets)",
+                        "`{}` is not a float or whole-number parameter (see params; controls, \
+                         lists' lengths and capacities cannot be targets)",
                         t.path
                     ),
                     ControlKind::Color { .. } => format!(
@@ -795,7 +823,9 @@ impl<'p> Walker<'p> {
                     return None;
                 }
                 let v = make(value);
-                if matches!(kind, ParamKind::Float { .. }) && !v.is_finite() {
+                // SFX-023, SFX-271: a non-finite float or integer is refused.
+                if matches!(kind, ParamKind::Float { .. } | ParamKind::Int { .. }) && !v.is_finite()
+                {
                     *result = Some(Err(format!("not a finite number ({v})")));
                     return None;
                 }
@@ -1395,6 +1425,7 @@ fn trigger(w: &mut Walker, n: &str, e: &mut EmitterDef, names: &[String]) {
                 parent: names.iter().find(|m| *m != n).cloned().unwrap_or_default(),
                 event,
                 count: 1,
+                every: 1,
             },
         });
     }
@@ -1409,6 +1440,8 @@ fn trigger(w: &mut Walker, n: &str, e: &mut EmitterDef, names: &[String]) {
         t.parent = m.clone();
     }
     w.int(format!("{n}.trigger.count"), 0, 16, false, &mut t.count);
+    // SFX-270: every Nth event.
+    w.int(format!("{n}.trigger.every"), 1, 16, false, &mut t.every);
     if let TriggerEvent::Every { interval } = &mut t.event {
         w.float(format!("{n}.trigger.interval"), (0.01, 1.0), interval);
     }
@@ -2807,7 +2840,10 @@ fn control(w: &mut Walker, c: &mut Control) {
             min, max, value, ..
         } => {
             let (lo, hi) = (*min, *max);
-            w.bounded(at, (lo, hi), (lo, hi), value);
+            // SFX-272: a whole slider keeps the value rounded (refused outside the range first).
+            if w.bounded(at, (lo, hi), (lo, hi), value) && c.whole {
+                *value = value.round().clamp(lo, hi);
+            }
         }
         ControlKind::Color { value, .. } => {
             for (i, comp) in ["r", "g", "b"].iter().enumerate() {

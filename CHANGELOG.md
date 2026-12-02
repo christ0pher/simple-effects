@@ -18,6 +18,12 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   a heart, a plus, a cross, an arrow, a chevron, an exclamation mark and a warning triangle,
   with a size, a line width, a soft edge never sharper than a pixel, a glow and an outline;
   `look::shape_distance` and `look::shape_coverage`, the same in the adapter's shader.
+- **Every Nth event** (SE29, SFX-270): a child emitter's trigger can fire at every Nth birth,
+  death or interval of its parent (`Trigger::every`).
+- **Whole numbers from a control** (SE29, SFX-271, SFX-272): a slider's target may be a
+  whole-number parameter (a burst's count, a trigger's count or step, a beam's branch count;
+  not a capacity), its value rounded half away from zero, so a `count` slider sets an exact
+  number of particles; a slider can hold whole numbers only (`Control::whole`).
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
@@ -90,6 +96,8 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   whatever `ctl` had connected to grew its memory without end. The editor's longest replies
   are far below the limit (`params` of the largest preset is 1.25 MB), and a test keeps them
   there.
+- **Whole-number sliders** (SE29) step by 1; `ctl control add|set --whole true|false` and a
+  `whole numbers` toggle in the controls' editor.
 
 ## [0.1.0] - 2026-11-29
 

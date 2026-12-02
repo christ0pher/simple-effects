@@ -147,6 +147,7 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "swirl.fields[0].strength".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
             Control {
                 name: "pull".into(),
@@ -157,6 +158,7 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "swirl.fields[0].pull".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
             Control {
                 name: "density".into(),
@@ -168,6 +170,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "swirl.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                     ControlTarget { path: "core.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
             Control {
                 name: "color".into(),
@@ -178,6 +181,7 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "swirl.quick.color".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
         ],
         ..Default::default()

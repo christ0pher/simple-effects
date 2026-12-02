@@ -1101,11 +1101,23 @@ pub struct Trigger {
     /// Particles spawned per event (times the effect's density and LOD, as a burst's count).
     #[cfg_attr(feature = "serde", serde(default = "one_u32"))]
     pub count: u32,
+    /// Spawns at every `every`th event only (SFX-270): the 1st, the `1 + every`th, … counted
+    /// since the instance started (1, the default, left out of files: each; 0 counts as 1).
+    #[cfg_attr(
+        feature = "serde",
+        serde(default = "one_u32", skip_serializing_if = "is_one_u32")
+    )]
+    pub every: u32,
 }
 
 #[cfg(feature = "serde")]
 fn one_u32() -> u32 {
     1
+}
+
+#[cfg(feature = "serde")]
+fn is_one_u32(n: &u32) -> bool {
+    *n == 1
 }
 
 /// A parent particle's event a child emitter spawns at (SFX-141).
@@ -1337,7 +1349,16 @@ impl EmitterDef {
             parent: parent.into(),
             event,
             count,
+            every: 1,
         });
+        self
+    }
+
+    /// Its trigger spawns at every `every`th event only (SFX-270); nothing without a trigger.
+    pub fn trigger_every(mut self, every: u32) -> Self {
+        if let Some(t) = self.trigger.as_mut() {
+            t.every = every;
+        }
         self
     }
 

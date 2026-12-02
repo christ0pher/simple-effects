@@ -76,6 +76,7 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "motes.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
             Control {
                 name: "drift".into(),
@@ -87,6 +88,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "motes.quick.length".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                     ControlTarget { path: "motes.fields[0].y".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
             },
         ],
         ..Default::default()

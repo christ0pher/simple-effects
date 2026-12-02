@@ -87,7 +87,8 @@ USAGE: simple_effects_editor ctl [--addr HOST:PORT] COMMAND [ARGS]
                                       EMITTER.description
   new NAME                            a new effect with one emitter (and its file)
   control add|set NAME [--title T] [--description D] [--unit U] [--kind slider|color]
-          [--range MIN,MAX] [--default V|R,G,B] [--rename NEW] [--remove-target PATH]
+          [--range MIN,MAX] [--default V|R,G,B] [--whole true|false] [--rename NEW]
+          [--remove-target PATH]
           [--target PATH [--map multiply|divide|set] [--scale S] [--offset O]]…
   control remove NAME                 a named control made, changed (a target of a path it
                                       has changes) or removed
@@ -269,6 +270,14 @@ fn control_spec(args: &[String]) -> Result<Value, String> {
             }
             "--default" => {
                 spec.insert("default".into(), json!(comps(v)?));
+            }
+            "--whole" => {
+                let on = match v.as_str() {
+                    "true" | "on" | "1" => true,
+                    "false" | "off" | "0" => false,
+                    other => return Err(format!("control --whole: true|false, not {other}")),
+                };
+                spec.insert("whole".into(), json!(on));
             }
             "--target" => targets.push(serde_json::Map::from_iter([("path".into(), json!(v))])),
             "--map" => {

@@ -368,7 +368,9 @@ analytic).
   `p.outer`, `p.inner`, `p.curves`, `p.curves[j].at` and its keys. `param::set(def, path, v)`
   changes that value and nothing else: a float as given (a non-finite one refused), a key's time
   or an outer key clamped between its neighbours' (the order and indices stay), an integer
-  rounded and at least its minimum (a list's length at most its maximum), a toggle on for
+  rounded half away from zero and at least its minimum (a list's length, and any integer
+  whose maximum is hard, at most its maximum; amended by SE29, SFX-271: a non-finite one
+  refused, it was read as the minimum or the largest), a toggle on for
   non-zero, a choice by its rounded index (out of range refused; a custom field cannot be
   chosen). Structural parameters (kinds, list lengths, shape, facing, the light toggle) reshape
   the definition: a constant becomes a curve of two equal keys over its default input (the
@@ -1146,7 +1148,10 @@ they do something, and folded into the definition an instance runs.
   (group `controls`, titled, described and with the unit from the control). `validate` refuses
   a name that is not ASCII letters, digits and `_`, a repeated name, a range not finite and
   rising, a default or value outside it, a control without targets, and a target that is not a
-  non-structural float parameter (a colour control's: a modifier colour).
+  non-structural float parameter (a colour control's: a modifier colour). Amended by SE29: a
+  slider's target may also be a non-structural integer parameter other than a capacity,
+  rounded half away from zero (SFX-271), and a slider may hold whole numbers only
+  (`Control::whole`, SFX-272).
 - **Tests:** crates/simple_effects/tests/it/quick.rs
 
 ### SFX-067 An instance runs the definition with its controls and modifiers baked in
@@ -1202,7 +1207,8 @@ they do something, and folded into the definition an instance runs.
   { … }` literal (every field) when it is not neutral and the controls as `Control { … }`
   literals, and closes each `EffectDef` and `EmitterDef` literal that leaves one of them out with
   `..Default::default()` (`EffectDef::default()` is `EffectDef::new("")`, `EmitterDef::default()`
-  `EmitterDef::new("")`). Both read back equal.
+  `EmitterDef::new("")`). Both read back equal. (Amended by SE29: a control's `whole` is left
+  out of RON when false and always written in its Rust literal, SFX-272.)
 - **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects/tests/it/lights.rs, crates/simple_effects/tests/it/curve_modes.rs
 
 ### SFX-071 The editor opens on the Simple panel; resets; one drag is one undo step
@@ -1830,7 +1836,8 @@ session missed.
   colour's default picker, per target its path field, mapping, scale and offset and its removal
   (not the last), a new target by path, the control's removal; a new slider (on
   `effect.quick.size`) or colour control (setting `effect.quick.color`) by name. A short list
-  (three or fewer) shows each control open.
+  (three or fewer) shows each control open. Amended by SE29: a target may be a whole-number
+  parameter (SFX-271); `--whole true|false` and a `whole numbers` toggle per slider (SFX-272).
 - **Tests:** crates/simple_effects_editor/tests/it/authoring.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/ui_authoring.rs, crates/simple_effects_editor/tests/it/wiring.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ### SFX-106 A whole curve at once, and a curve copied
@@ -2456,7 +2463,7 @@ emitter's particles' births, deaths or intervals.
   first other emitter as the parent and count 1, `every` with interval 0.1), `.trigger.parent`
   (the parent's index), `.trigger.count` and `.trigger.interval`, explained in `doc`. Renaming the
   parent renames it in its children's triggers; removing it removes their triggers (named in
-  `Removed::children`).
+  `Removed::children`). Amended by SE29: `every` spawns at every Nth event only (SFX-270).
 - **Tests:** crates/simple_effects/tests/it/children.rs
 
 ## Axis facing and screen-space size (SE2l)
@@ -4530,7 +4537,8 @@ without follows run bit for bit as before, and old files read the same.
   played again (SFX-227), and it returns `true`. Only when the values move an emitter between
   the CPU and the GPU (`gpu::effective` of the running definitions differ, SFX-146) does the
   instance start afresh with its seed (the next epoch, SFX-219) and return `false`; no control
-  can change the layout otherwise (its targets are float parameters, SFX-066). The values stay
+  can change the layout otherwise (its targets are float parameters and, amended by SE29,
+  integer ones other than a capacity, SFX-066, SFX-271). The values stay
   with the instance: `restart` and a `set_def` (kept or afresh) run the definition with them,
   a value whose control a new definition does not have does nothing while it lacks it and
   applies again with a definition that has it.
@@ -6697,3 +6705,82 @@ shaders. What the shader draws is a core function a test pins (CLAUDE.md rule 4)
   the channel (no turn) and for an arrow lying flat (`Axis`, `+Y`) turned a quarter, seen from
   above pointing to the left: counter-clockwise.
 - **Tests:** crates/simple_effects/tests/it/shape_look.rs, crates/bevy_simple_effects/tests/it/gpu_presets.rs
+
+## Every Nth triggers and whole-number controls (SE29)
+
+SE29 (2026-12-02, research round 2; the gaps EP2, EP5 and EP8 and the arena packs named: "a
+burst's count cannot read a control (the split's streak count is a density; SE29 for whole
+numbers)") lets a child emitter spawn at every Nth event of its parent (a spawned effect could
+already, SFX-191's `every`), lets a slider set whole-number parameters (a burst's count, a
+beam's branch count, a trigger's count) so a `count` slider sets an exact number instead of a
+density rounded down, and lets a slider hold whole numbers only. A burst's count as a property
+over the intensity is not added: a burst's count is a whole number of its firing, a property
+would make it a float parameter with its own rounding at emission, and an emitter's
+`lod_scale` as a curve over the intensity (SFX-163) already scales its counts by the intensity.
+
+### SFX-270 A child emitter at every Nth event
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `Trigger` (SFX-141) has `every: u32`: default 1, left out of a file when 1 (a
+  file without it reads 1), 0 counted as 1. A child counts its parent's events in the order
+  SFX-141 gathers them, each `Birth` and each `Death` one and each interval an `Every`
+  particle passes one (an event of `times` passes counts `times`), across updates from 0 when
+  the instance starts (made, restarted, rebuilt, or a `set_def` started afresh) and again from
+  0 when its trigger changes (any of its parent, event, interval, count or `every`), as
+  SFX-191's spawn rules count. The pass counted `n` spawns only when `n mod every = 0` (the
+  1st, the `1 + every`th, …): an event of `times` passes from count `s` spawns
+  `#{j ∈ s..s+times : j mod every = 0} · floor(count · density · lod)` particles. Every event
+  is counted, whether its particles fit in the pool or not and with a count of 0 too; a
+  disabled child and a trail or beam child (which take no particles, SFX-184) count none. With
+  `every` 1 a child is SFX-141's, bit for bit. Runs are bit for bit (SFX-012), a prewarm's
+  steps count as any update's, and what a child spawns is decided on the CPU before any
+  particle reaches a GPU child, so a GPU child is thinned as a CPU one. Parameter
+  `<e>.trigger.every` (an integer, at least 1, typical `1..16`) after `.trigger.count`,
+  explained in `doc`; RON `Trigger(parent: "drops", event: Death, every: 3)`; Rust
+  `Trigger { parent, event, count, every }` (always written) and the builder
+  `EmitterDef::trigger_every(n)` (on an emitter with a trigger). The editor shows it in the
+  Advanced tree and `ctl set E.trigger.every=N` sets it, as every parameter.
+- **Tests:** crates/simple_effects/tests/it/children.rs (proptest)
+
+### SFX-271 Whole-number parameters as a slider's targets
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** A slider's target (SFX-066) may be an integer parameter (`ParamKind::Int`) that
+  is not structural, other than an emitter's `capacity` (its pool is sized from the
+  definition, SFX-009, which a control does not change): a burst's `count`, a trigger's
+  `count` and `every` (SFX-270), a spawn rule's `every` and `limit` (SFX-191), a beam's
+  branch count, segments and seed, a trail's segments, a light layer's count. Its new value is
+  SFX-066's `r = map(current, value)` (`current × x`, `current / x` or `x`, with `x = scale ×
+  value + offset`) through `param::set`'s integer rule (SFX-023, amended): a non-finite `r` is
+  refused (the target is skipped, as a float's), else `r` is rounded half away from zero
+  (`f32::round`: 2.5 → 3, 2.49 → 2, 13.999999 → 14, −0.4 → 0), then made at least the
+  parameter's minimum and, where the maximum is hard (an index, a table's size, a light
+  count), at most it. So `Set` with scale 1 sets exactly a whole slider value, and the rounding
+  of `scale × value` in `f32` (`0.1 × 30`) never loses one as `floor` would. A burst's count so
+  set is the count SFX-008 fires: `floor(count × density × lod)` at emission (SFX-064), exact
+  at a level of detail of 1 and a density of 1 and at any level of detail with `lod_scale` 1
+  (SFX-163), as any burst's count; runs are bit for bit, and an instance with the control at
+  a value runs as the definition whose target holds the rounded number (SFX-067, SFX-232).
+  `param::validate` refuses a capacity, a structural integer (a list's length) and a control's
+  value as a slider's target.
+- **Tests:** crates/simple_effects/tests/it/quick.rs (proptest), crates/simple_effects_editor/tests/it/authoring_ctl.rs
+
+### SFX-272 Whole-number sliders
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** `Control::whole: bool` (false by default, left out of a file when false; the Rust
+  snippet's `Control { … }` writes it) makes a slider hold whole numbers: `param::set` of
+  `control.<name>` refuses a value outside the range as before, else keeps it rounded half
+  away from zero; an instance's value (SFX-232) is clamped into the range, then rounded; so
+  the value the targets read is whole wherever it is set. `param::validate` refuses `whole`
+  on a colour control and on a slider whose min, max, default or value is not a whole number.
+  A slider that is not whole behaves as before, bit for bit. `Control::with_whole(on)` sets
+  it; turned on, a slider's min, max, default and value are rounded half away from zero. The
+  editor's slider for a whole control steps by 1 and shows no decimals; the Advanced tree's
+  `edit controls` has a `whole numbers` toggle per slider and `ctl control add|set NAME --whole
+  true|false` sets it, both through `with_whole` (a change that leaves the control invalid
+  changes nothing, SFX-105).
+- **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs

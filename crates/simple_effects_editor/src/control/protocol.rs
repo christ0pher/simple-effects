@@ -148,6 +148,9 @@ pub struct ControlSpec {
     /// Targets removed by path.
     #[serde(default)]
     pub remove_targets: Vec<String>,
+    /// A slider of whole numbers or not (SFX-272); turned on, its numbers are rounded.
+    #[serde(default)]
+    pub whole: Option<bool>,
 }
 
 /// One target of a `control add|set` (SFX-105).
@@ -2079,6 +2082,9 @@ fn plan_control(
     };
     if let Some(kind) = keep {
         c.kind = kind;
+    }
+    if let Some(on) = spec.whole {
+        c = c.with_whole(on);
     }
     for path in &spec.remove_targets {
         let before = c.targets.len();

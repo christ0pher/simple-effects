@@ -540,6 +540,15 @@ sfx quick                                                   # what the effect's 
 A slider's target is any float parameter (`params`), moved by `multiply` (target × (scale·v +
 offset)), `divide` or `set`; a colour control sets modifier colours (`core.quick.color`,
 `quick.color`). A control must keep at least one target and its default within its range.
+A slider's target may also be a whole-number parameter (a burst's `count`, `trigger.count`,
+`trigger.every`, a beam's `branches.count`; not a `capacity` or a list's length): the mapped
+value is rounded half away from zero (2.5 → 3), so `--map set` sets an exact number. `--whole
+true` makes the slider hold whole numbers (it steps by 1 in the window; turned on, its range
+and default are rounded; `set control.count=5.6` keeps 6):
+
+```sh
+sfx control add count --title "Streaks" --unit streaks --range 0,32 --default 14 --whole true     --target streaks.bursts[0].count --map set
+```
 
 ### A whole curve, a copy
 
@@ -628,7 +637,9 @@ An emitter can spawn at another emitter's particles: `sfx set smoke.trigger=deat
 `smoke.trigger.interval=0.1` (for `every`). The child keeps its own shape (around the parent
 particle), speed, life and look; `smoke.inherit_velocity` takes a share of the parent particle's
 velocity. Put children after their parents in the list (a child of a child sees its parent's
-spawns only then). `trigger=none` makes it ordinary again.
+spawns only then). `trigger=none` makes it ordinary again. `smoke.trigger.every=3` spawns at every third event
+only (the 1st, 4th, 7th, … since the effect started; each interval passed is an event), exactly
+at any density: one splash in three drops.
 
 ### What costs what
 

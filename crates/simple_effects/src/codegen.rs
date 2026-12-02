@@ -143,6 +143,8 @@ fn control(w: &mut W, c: &Control) {
         }
         w.close("],");
     }
+    // SFX-272: always written (the literal names every field).
+    w.field("whole", &c.whole.to_string());
     w.close("},");
 }
 
@@ -875,8 +877,8 @@ fn emitter(w: &mut W, e: &EmitterDef) {
         w.field(
             "trigger",
             &format!(
-                "Some(Trigger {{ parent: {:?}.into(), event: {event}, count: {} }})",
-                t.parent, t.count
+                "Some(Trigger {{ parent: {:?}.into(), event: {event}, count: {}, every: {} }})",
+                t.parent, t.count, t.every
             ),
         );
     }

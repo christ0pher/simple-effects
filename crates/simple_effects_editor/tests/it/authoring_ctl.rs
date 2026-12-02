@@ -726,3 +726,62 @@ fn emitter_commands_refuse_extra_arguments() {
     assert!(cli::request(&args("emitter duplicate glow")).is_ok());
     assert!(cli::request(&args("emitter move glow 0")).is_ok());
 }
+
+// spec: SFX-271, SFX-272
+#[test]
+fn a_whole_control_sets_a_bursts_count() {
+    let mut s = state();
+    // A burst on `core`, then a whole slider setting its count.
+    try_update(
+        &mut s,
+        A::SetParam {
+            path: "core.bursts".into(),
+            value: 1.0,
+        },
+    )
+    .unwrap();
+    let line = "control add count --range 0,32 --default 14.4 --whole true \
+                --target core.bursts[0].count --map set";
+    let (got, _) = actions(&s, line);
+    let [A::AddControl(c)] = got.as_slice() else {
+        panic!("{got:?}")
+    };
+    assert!(c.whole);
+    assert_eq!(
+        c.kind,
+        ControlKind::Slider {
+            min: 0.0,
+            max: 32.0,
+            default: 14.0,
+            value: 14.0
+        },
+        "turned on, its numbers are rounded"
+    );
+    for a in got {
+        try_update(&mut s, a).unwrap();
+    }
+    // The value is held whole; the running definition fires that many.
+    try_update(
+        &mut s,
+        A::SetParam {
+            path: "control.count".into(),
+            value: 5.6,
+        },
+    )
+    .unwrap();
+    assert_eq!(param::get(&s.working, "control.count"), Some(6.0));
+    let run = bevy_simple_effects::simple_effects::quick::bake(&s.working).def;
+    assert_eq!(run.emitters[0].bursts[0].count, 6);
+    // Turned off again, then a fraction is kept.
+    let (got, _) = actions(&s, "control set count --whole false");
+    let [A::SetControl { control, .. }] = got.as_slice() else {
+        panic!("{got:?}")
+    };
+    assert!(!control.whole);
+    // A capacity is no target; `--whole` takes true or false.
+    error(
+        &s,
+        "control add cap --range 1,64 --default 8 --target core.capacity --map set",
+    );
+    assert!(cli::request(&args("control add x --whole maybe --target core.speed")).is_err());
+}
