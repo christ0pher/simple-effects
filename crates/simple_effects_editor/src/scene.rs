@@ -19,8 +19,9 @@ use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
 use bevy::prelude::*;
 use bevy_simple_effects::simple_effects::{Inputs, MAX_TARGETS, Timeline};
 use bevy_simple_effects::{
-    EffectInputs, EffectLightSettings, EffectLights, EffectProbeCamera, EffectReflectionProbe,
-    EffectState, EffectTarget, EffectTargets, EmitterMeshes, ParticleEffect, ProbeAnchor,
+    EffectControls, EffectInputs, EffectLightSettings, EffectLights, EffectProbeCamera,
+    EffectReflectionProbe, EffectState, EffectTarget, EffectTargets, EmitterMeshes, ParticleEffect,
+    ProbeAnchor,
 };
 use std::f32::consts::FRAC_PI_2;
 
@@ -73,6 +74,8 @@ struct ScrubKey {
     inputs: Inputs,
     /// The instance's target points, as bits (SFX-240).
     targets: [Option<[u32; 3]>; MAX_TARGETS],
+    /// Its values, `exact` with them (SFX-277).
+    controls: bevy_simple_effects::simple_effects::ControlValues,
     motion: crate::Motion,
     start: u32,
     copy: u32,
@@ -177,6 +180,10 @@ pub fn setup(
             EffectCopy(0),
             ParticleEffect::named(s.working.name.clone()).with_seed(s.seed),
             EffectInputs::intensity(s.intensity),
+            EffectControls {
+                exact: !s.variance,
+                ..default()
+            },
             EffectLightSettings::default(),
             Transform::default(),
         ))
@@ -441,12 +448,15 @@ pub fn orbit_input(
     orbit.distance = (orbit.distance * (1.0 - lines * 0.1)).clamp(1.0, 400.0);
 }
 
-/// Each frame: the core's time settings onto virtual time and its inputs and preview targets
-/// (SFX-240) onto every copy.
+/// Each frame: the core's time settings onto virtual time and its inputs, preview targets
+/// (SFX-240) and variance (SFX-277) onto every copy.
 pub fn apply_frame(
     mut model: ResMut<Model>,
     mut time: ResMut<Time<Virtual>>,
-    mut copies: Query<(&mut EffectInputs, &mut EffectTargets), With<EffectCopy>>,
+    mut copies: Query<
+        (&mut EffectInputs, &mut EffectTargets, &mut EffectControls),
+        With<EffectCopy>,
+    >,
 ) {
     let s = &mut model.0;
     time.set_relative_speed(s.time_scale);
@@ -467,7 +477,7 @@ pub fn apply_frame(
         s.targets
             .map(|t| t.map(|p| EffectTarget::Point(Vec3::from_array(p)))),
     );
-    for (mut inputs, mut have) in &mut copies {
+    for (mut inputs, mut have, mut controls) in &mut copies {
         let want = EffectInputs {
             intensity: s.intensity,
             lod: s.lod,
@@ -478,6 +488,10 @@ pub fn apply_frame(
         }
         if *have != targets {
             *have = targets;
+        }
+        // SFX-277: only a change reaches the instance (a bake).
+        if controls.exact == s.variance {
+            controls.exact = !s.variance;
         }
     }
 }
@@ -634,6 +648,11 @@ impl EffectsShell<'_, '_> {
                     EffectCopy(i),
                     ParticleEffect::named(s.working.name.clone())
                         .with_seed(s.seed.wrapping_add(u64::from(i))),
+                    // SFX-277: built with the view's variance from its first frame.
+                    EffectControls {
+                        exact: !s.variance,
+                        ..default()
+                    },
                     EffectInputs {
                         intensity: s.intensity,
                         lod: s.lod,
@@ -1089,6 +1108,7 @@ pub fn perform_seek(
             seed: st.0.seed(),
             inputs,
             targets: state.targets.map(|t| t.map(|p| p.map(f32::to_bits))),
+            controls: st.0.controls().clone(),
             motion: state.motion,
             start: start.to_bits(),
             copy: copy.0,

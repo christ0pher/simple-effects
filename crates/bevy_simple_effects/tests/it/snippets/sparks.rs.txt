@@ -96,6 +96,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "sparks.quick.density".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
                 whole: false,
+                vary: Vary::NONE,
             },
             Control {
                 name: "cooling".into(),
@@ -109,6 +110,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "lights[0].intensity.keys[1].t".into(), mode: MapMode::Divide, scale: 1.0, offset: 0.0 },
                 ],
                 whole: false,
+                vary: Vary::NONE,
             },
         ],
         ..Default::default()

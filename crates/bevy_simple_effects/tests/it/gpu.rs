@@ -2116,3 +2116,84 @@ fn a_beam_whose_end_follows_a_target_entity_is_drawn_to_it() {
     assert!(lit(&px, w, -1.0, -0.5) < 10.0);
     assert!(lit(&px, w, 1.0, 0.0) < 10.0);
 }
+
+// spec: SFX-276
+#[test]
+fn entities_of_a_varied_definition_are_drawn_in_their_variants_and_exact_ones_alike() {
+    use bevy_simple_effects::simple_effects::glam::Vec4;
+    use bevy_simple_effects::simple_effects::{
+        Control, ControlTarget, ControlValues, EffectDef, EmitterDef, Vary, quick,
+    };
+    use bevy_simple_effects::{EffectControls, SimpleEffectsApp};
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    // A still orange orb whose colour control turns its hue by up to 90 degrees per instance.
+    let orb = EffectDef::new("orb")
+        .emitter(
+            EmitterDef::new("orb")
+                .rate(0.0)
+                .burst(bevy_simple_effects::simple_effects::Burst {
+                    time: 0.0,
+                    count: 1,
+                    ..Default::default()
+                })
+                .capacity(4)
+                .lifetime(1000.0, 0.0)
+                .speed(0.0, 0.0)
+                .size(1.0)
+                // Its own colour the control's default (as the presets have it): at the
+                // default the control changes nothing.
+                .color(Vec4::new(0.9, 0.36, 0.09, 1.0)),
+        )
+        .control(
+            Control::color("color", "Colour", Vec3::new(1.0, 0.4, 0.1))
+                .target(ControlTarget::set("effect.quick.color"))
+                .vary(Vary::color(90.0, 0.0)),
+        );
+    // Two seeds whose variants turn the hue fully one way and the other.
+    let share = |seed: u64| {
+        let v = quick::variant(&orb, seed, &ControlValues::new()).unwrap();
+        quick::level("color", quick::part::HUE, v, orb.variants)
+    };
+    let one_way = (0..100u64).find(|s| share(*s) == -1.0).unwrap();
+    let other = (0..100u64).find(|s| share(*s) == 1.0).unwrap();
+    let (mut app, target) = offscreen_app(front_camera());
+    app.register_effect(orb);
+    for (seed, exact, x, y) in [
+        (one_way, false, -1.6, 1.2),
+        (other, false, 1.6, 1.2),
+        (one_way, true, -1.6, -1.2),
+        (other, true, 1.6, -1.2),
+    ] {
+        let controls = if exact {
+            EffectControls::new().exact()
+        } else {
+            EffectControls::new()
+        };
+        app.world_mut().spawn((
+            ParticleEffect::named("orb").with_seed(seed),
+            controls,
+            Transform::from_xyz(x, y, 0.0),
+        ));
+    }
+    offscreen::finish(&mut app);
+    for _ in 0..40 {
+        offscreen::pump(&mut app).unwrap();
+    }
+    let (px, w, _) = capture(&mut app, target, Some("se30_variants"));
+    let (a, b) = (mean_at(&px, w, -1.6, 1.2), mean_at(&px, w, 1.6, 1.2));
+    let (ea, eb) = (mean_at(&px, w, -1.6, -1.2), mean_at(&px, w, 1.6, -1.2));
+    let lit = |m: [f32; 3]| m.iter().cloned().fold(0.0, f32::max) > 60.0;
+    assert!(
+        lit(a) && lit(b) && lit(ea) && lit(eb),
+        "{a:?} {b:?} {ea:?} {eb:?}"
+    );
+    let apart = |p: [f32; 3], q: [f32; 3]| (0..3).map(|c| (p[c] - q[c]).abs()).fold(0.0, f32::max);
+    // The two variants: hues 180 degrees apart.
+    assert!(apart(a, b) > 60.0, "the variants differ: {a:?} {b:?}");
+    // Exact: both the definition's orange, whatever their seeds.
+    assert!(apart(ea, eb) < 6.0, "exact ones alike: {ea:?} {eb:?}");
+    assert!(ea[0] > ea[1] && ea[1] > ea[2], "orange: {ea:?}");
+}

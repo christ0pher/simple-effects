@@ -266,7 +266,7 @@ pub(crate) fn set_number(def: &mut EffectDef, path: &str, value: f32) {
 }
 
 /// Every parameter of `def`, in a fixed order: the effect's (`effect.duration`,
-/// `effect.prewarm`, `effect.lights`, `effect.light_budget`, then each layer's `lights[i].…`), then each
+/// `effect.prewarm`, `effect.lights`, `effect.light_budget`, `effect.variants`, then each layer's `lights[i].…`), then each
 /// emitter's in definition order (SFX-023, SFX-040).
 pub fn params(def: &EffectDef) -> Vec<Param> {
     let mut copy = def.clone();
@@ -409,6 +409,17 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                 "the light layers cast {} lights, over the budget of {}",
                 def.lights_requested(),
                 def.light_budget
+            ),
+        );
+    }
+    // SFX-273: how many variants the instances take.
+    if def.variants == 0 || def.variants > crate::quick::MAX_VARIANTS {
+        err(
+            "effect.variants".into(),
+            format!(
+                "{} variants, not in 1..={}",
+                def.variants,
+                crate::quick::MAX_VARIANTS
             ),
         );
     }
@@ -606,6 +617,46 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                 }
                 if c.whole {
                     err(at.clone(), "a colour control cannot be whole".into());
+                }
+            }
+        }
+        // SFX-273: a spread of the control's kind, finite, not negative, within its bounds.
+        let v = c.vary;
+        let vat = format!("{at}.vary");
+        let bad = |x: f32| !(x.is_finite() && x >= 0.0);
+        if bad(v.amount) || bad(v.hue) || bad(v.saturation) {
+            err(vat.clone(), "a spread is finite and not negative".into());
+        }
+        match c.kind {
+            ControlKind::Slider { min, max, .. } => {
+                if v.hue != 0.0 || v.saturation != 0.0 {
+                    err(
+                        vat.clone(),
+                        "a slider varies by `amount`, not by `hue` or `saturation`".into(),
+                    );
+                }
+                if v.amount > max - min {
+                    err(
+                        vat.clone(),
+                        format!("amount {} is wider than the range {min}..{max}", v.amount),
+                    );
+                }
+            }
+            ControlKind::Color { .. } => {
+                if v.amount != 0.0 {
+                    err(
+                        vat.clone(),
+                        "a colour varies by `hue` and `saturation`, not by `amount`".into(),
+                    );
+                }
+                if v.hue > 180.0 {
+                    err(vat.clone(), format!("hue {} is above 180 degrees", v.hue));
+                }
+                if v.saturation > 1.0 {
+                    err(
+                        vat.clone(),
+                        format!("saturation {} is above 1", v.saturation),
+                    );
                 }
             }
         }
@@ -1334,6 +1385,14 @@ fn walk(def: &mut EffectDef, w: &mut Walker) {
         MAX_LIGHT_BUDGET,
         true,
         &mut def.light_budget,
+    );
+    // SFX-273: how many rolls of the controls' spreads the instances take.
+    w.int(
+        "effect.variants".into(),
+        1,
+        crate::quick::MAX_VARIANTS,
+        true,
+        &mut def.variants,
     );
     // SFX-062: the effect-wide modifiers; SFX-066: the named controls.
     w.group = "quick";
@@ -2834,7 +2893,9 @@ fn quick(w: &mut Walker, at: &str, q: &mut Quick) {
 }
 
 /// A named control's value (SFX-066): `control.<name>` for a slider (refused outside its
-/// range), `control.<name>.r`/`.g`/`.b` for a colour.
+/// range), `control.<name>.r`/`.g`/`.b` for a colour; then its spread (SFX-273):
+/// `control.<name>.vary` for a slider, `control.<name>.vary.hue` and `.vary.saturation` for a
+/// colour.
 fn control(w: &mut Walker, c: &mut Control) {
     let at = format!("control.{}", c.name);
     match &mut c.kind {
@@ -2843,9 +2904,16 @@ fn control(w: &mut Walker, c: &mut Control) {
         } => {
             let (lo, hi) = (*min, *max);
             // SFX-272: a whole slider keeps the value rounded (refused outside the range first).
-            if w.bounded(at, (lo, hi), (lo, hi), value) && c.whole {
+            if w.bounded(at.clone(), (lo, hi), (lo, hi), value) && c.whole {
                 *value = value.round().clamp(lo, hi);
             }
+            let span = (hi - lo).max(0.0);
+            w.bounded(
+                format!("{at}.vary"),
+                (0.0, span * 0.5),
+                (0.0, span),
+                &mut c.vary.amount,
+            );
         }
         ControlKind::Color { value, .. } => {
             for (i, comp) in ["r", "g", "b"].iter().enumerate() {
@@ -2856,6 +2924,18 @@ fn control(w: &mut Walker, c: &mut Control) {
                     &mut value[i],
                 );
             }
+            w.bounded(
+                format!("{at}.vary.hue"),
+                (0.0, 30.0),
+                (0.0, 180.0),
+                &mut c.vary.hue,
+            );
+            w.bounded(
+                format!("{at}.vary.saturation"),
+                (0.0, 0.5),
+                (0.0, 1.0),
+                &mut c.vary.saturation,
+            );
         }
     }
 }

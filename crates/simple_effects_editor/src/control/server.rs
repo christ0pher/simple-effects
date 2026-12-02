@@ -315,6 +315,8 @@ impl StatsParam<'_, '_> {
             effects: self.copies.iter().count(),
             // SFX-230: without the prewarm (what a seek sets).
             age: self.first().map_or(0.0, |s| s.0.elapsed()),
+            // SFX-277: copy 0's variant.
+            variant: self.first().and_then(|s| s.0.variant()),
             lights: self.first().map_or(Vec::new(), |s| s.0.lights().to_vec()),
             batches: match (batches, self.first()) {
                 (true, Some(s)) => s.0.batches().to_vec(),

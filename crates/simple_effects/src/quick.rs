@@ -12,6 +12,10 @@
 //! the bake of the definition with those values ([`with_values`]), and instances of one
 //! definition with equal values share that bake through a [`BakeCache`] (SFX-234).
 //!
+//! A control may carry a spread ([`Vary`], SFX-273): each instance rolls one of the effect's
+//! variants from its seed ([`variant`]) and runs its controls moved by that variant's share of
+//! the spread around the values it is given ([`varied`], SFX-274); `exact` values turn it off.
+//!
 //! A colour is recoloured at its own peak: it takes the target's hue and saturation and keeps
 //! its brightest channel ([`recolor`]), so a picked red reads red at the key's brightness.
 
@@ -393,6 +397,62 @@ pub struct Control {
         serde(default, skip_serializing_if = "crate::prop::is_default")
     )]
     pub whole: bool,
+    /// How far each instance's value may lie from the value it is given (SFX-273): none by
+    /// default (left out of files).
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Vary::is_none")
+    )]
+    pub vary: Vary,
+}
+
+/// A control's spread (SFX-273): how far an instance's value may lie to either side of the
+/// value it is given. A slider varies by `amount` (in its own units), a colour control by `hue`
+/// (degrees) and `saturation` (a share of the saturation). All 0: no spread.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
+pub struct Vary {
+    /// A slider's spread, in its units, to either side.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "crate::prop::is_zero"))]
+    pub amount: f32,
+    /// A colour's hue spread, degrees to either side (a turn keeping luminance).
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "crate::prop::is_zero"))]
+    pub hue: f32,
+    /// A colour's saturation spread: the saturation times `1 ± saturation`.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "crate::prop::is_zero"))]
+    pub saturation: f32,
+}
+
+impl Vary {
+    /// No spread.
+    pub const NONE: Vary = Vary {
+        amount: 0.0,
+        hue: 0.0,
+        saturation: 0.0,
+    };
+
+    /// A slider's spread of `amount` (its units) to either side.
+    pub fn amount(amount: f32) -> Self {
+        Vary {
+            amount,
+            ..Vary::NONE
+        }
+    }
+
+    /// A colour's spread: `hue` degrees and a `saturation` share to either side.
+    pub fn color(hue: f32, saturation: f32) -> Self {
+        Vary {
+            hue,
+            saturation,
+            ..Vary::NONE
+        }
+    }
+
+    /// Every field 0 (either zero).
+    pub fn is_none(&self) -> bool {
+        self.amount == 0.0 && self.hue == 0.0 && self.saturation == 0.0
+    }
 }
 
 impl Control {
@@ -416,6 +476,7 @@ impl Control {
             },
             targets: Vec::new(),
             whole: false,
+            vary: Vary::NONE,
         }
     }
 
@@ -483,6 +544,21 @@ impl Control {
         self
     }
 
+    /// With a spread (SFX-273): [`Vary::amount`] for a slider, [`Vary::color`] for a colour.
+    pub fn vary(mut self, vary: Vary) -> Self {
+        self.vary = vary;
+        self
+    }
+
+    /// Whether it has a spread of its kind (SFX-274): a slider an `amount`, a colour a `hue` or
+    /// `saturation`.
+    pub fn varies(&self) -> bool {
+        match self.kind {
+            ControlKind::Slider { .. } => self.vary.amount != 0.0,
+            ControlKind::Color { .. } => self.vary.hue != 0.0 || self.vary.saturation != 0.0,
+        }
+    }
+
     /// Whether it is at its default (and so changes nothing).
     pub fn at_default(&self) -> bool {
         match self.kind {
@@ -547,15 +623,39 @@ impl Ord for ControlValue {
 }
 
 /// One instance's values for its effect's named controls, by name (SFX-232); a control
-/// without a value keeps the definition's.
+/// without a value keeps the definition's. With `exact` the instance runs them as they are,
+/// without the definition's spreads (SFX-275).
 #[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct ControlValues(BTreeMap<String, ControlValue>);
+pub struct ControlValues {
+    values: BTreeMap<String, ControlValue>,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "crate::prop::is_default")
+    )]
+    exact: bool,
+}
 
 impl ControlValues {
     /// No values: the definition's.
     pub fn new() -> Self {
         ControlValues::default()
+    }
+
+    /// The same values, run exactly: without the definition's spreads (SFX-275).
+    pub fn exact(mut self) -> Self {
+        self.exact = true;
+        self
+    }
+
+    /// Turns the spreads off (`true`) or on again (SFX-275).
+    pub fn set_exact(&mut self, exact: bool) {
+        self.exact = exact;
+    }
+
+    /// Whether the instance runs these values without the definition's spreads (SFX-275).
+    pub fn is_exact(&self) -> bool {
+        self.exact
     }
 
     /// With the slider `name` at `value`.
@@ -572,35 +672,39 @@ impl ControlValues {
 
     /// Sets (or replaces) the value of `name`.
     pub fn set(&mut self, name: impl Into<String>, value: ControlValue) {
-        self.0.insert(name.into(), value);
+        self.values.insert(name.into(), value);
     }
 
     /// Takes the value of `name` away: the definition's again.
     pub fn remove(&mut self, name: &str) -> Option<ControlValue> {
-        self.0.remove(name)
+        self.values.remove(name)
     }
 
     pub fn get(&self, name: &str) -> Option<ControlValue> {
-        self.0.get(name).copied()
+        self.values.get(name).copied()
     }
 
     /// The values in name order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, ControlValue)> {
-        self.0.iter().map(|(n, v)| (n.as_str(), *v))
+        self.values.iter().map(|(n, v)| (n.as_str(), *v))
     }
 
+    /// No values (exact or not).
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.values.is_empty()
     }
 
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.values.len()
     }
 }
 
 impl<S: Into<String>> FromIterator<(S, ControlValue)> for ControlValues {
     fn from_iter<I: IntoIterator<Item = (S, ControlValue)>>(iter: I) -> Self {
-        ControlValues(iter.into_iter().map(|(n, v)| (n.into(), v)).collect())
+        ControlValues {
+            values: iter.into_iter().map(|(n, v)| (n.into(), v)).collect(),
+            exact: false,
+        }
     }
 }
 
@@ -739,6 +843,125 @@ pub fn value_issues(def: &EffectDef, values: &ControlValues) -> Vec<ControlIssue
         .collect()
 }
 
+/// How many variants an effect's instances take by default (SFX-273).
+pub const DEFAULT_VARIANTS: u32 = 4;
+
+/// The most variants an effect may have (SFX-273).
+pub const MAX_VARIANTS: u32 = 64;
+
+/// The salt of the variant's hash ("vary"), so it is no other hash of the seed (SFX-274).
+const VARY_SALT: u32 = 0x7661_7279;
+
+/// Whether some control of `def` has a spread of its kind (SFX-274).
+pub fn varies(def: &EffectDef) -> bool {
+    def.controls.iter().any(Control::varies)
+}
+
+/// The variant an instance of `def` with `seed` and `values` runs (SFX-274): none when the
+/// values are exact or nothing varies, else a hash of the seed modulo the effect's variants
+/// (drawn from no generator).
+pub fn variant(def: &EffectDef, seed: u64, values: &ControlValues) -> Option<u32> {
+    use crate::rng::hash_u32;
+    if values.is_exact() || !varies(def) {
+        return None;
+    }
+    let (lo, hi) = (seed as u32, (seed >> 32) as u32);
+    Some(hash_u32(hash_u32(lo ^ VARY_SALT) ^ hi) % variants_of(def))
+}
+
+/// The definition's variants, `1..=MAX_VARIANTS` (`validate` refuses others).
+fn variants_of(def: &EffectDef) -> u32 {
+    def.variants.clamp(1, MAX_VARIANTS)
+}
+
+/// FNV-1a over `bytes`, 32 bits: a stable hash of a control's name.
+fn fnv1a32(bytes: &[u8]) -> u32 {
+    let mut h: u32 = 0x811c_9dc5;
+    for b in bytes {
+        h ^= u32::from(*b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    h
+}
+
+/// The part of a control a share of its spread is for (SFX-274).
+pub mod part {
+    /// A slider's amount.
+    pub const AMOUNT: u32 = 0;
+    /// A colour's hue.
+    pub const HUE: u32 = 1;
+    /// A colour's saturation.
+    pub const SATURATION: u32 = 2;
+}
+
+/// The share of its spread, `-1..=1`, that variant `variant` of `variants` takes for `part` of
+/// the control `name` (SFX-274): 0 for one variant; else the `k`th of `variants` evenly spaced
+/// shares from −1 to 1, `k` the variant's place in a Fisher–Yates shuffle keyed by the name and
+/// part, so each share is taken by exactly one variant.
+pub fn level(name: &str, part: u32, variant: u32, variants: u32) -> f32 {
+    use crate::rng::hash_u32;
+    let n = variants.clamp(1, MAX_VARIANTS);
+    if n <= 1 {
+        return 0.0;
+    }
+    let key = fnv1a32(name.as_bytes()) ^ hash_u32(part);
+    let mut order: Vec<u32> = (0..n).collect();
+    for i in (1..n).rev() {
+        let j = hash_u32(key ^ hash_u32(i)) % (i + 1);
+        order.swap(i as usize, j as usize);
+    }
+    let k = order[(variant % n) as usize];
+    -1.0 + 2.0 * k as f32 / (n - 1) as f32
+}
+
+/// Control `c`'s value rolled for `variant` of `variants` around `centre` (SFX-274).
+fn rolled(c: &Control, centre: ControlKind, variant: u32, variants: u32) -> ControlValue {
+    match centre {
+        ControlKind::Slider {
+            min, max, value, ..
+        } => {
+            let u = level(&c.name, part::AMOUNT, variant, variants);
+            ControlValue::Slider(c.held(into(value + c.vary.amount * u, min, max)))
+        }
+        ControlKind::Color { value, .. } => {
+            let share = |p| level(&c.name, p, variant, variants);
+            let q = Quick {
+                hue: c.vary.hue * share(part::HUE),
+                saturation: 1.0 + c.vary.saturation * share(part::SATURATION),
+                ..Quick::NEUTRAL
+            };
+            let rgb = q.apply_rgb(value, false);
+            let (lo, hi) = bounds::COLOR;
+            ControlValue::Color(Vec3::new(
+                into(rgb.x, lo, hi),
+                into(rgb.y, lo, hi),
+                into(rgb.z, lo, hi),
+            ))
+        }
+    }
+}
+
+/// The values an instance of `def` with `seed` and `values` runs (SFX-274): `values` (not
+/// exact), and with a [`variant`] each control with a spread of its kind at its value rolled
+/// around its centre: the instance's value for it (as [`with_values`] takes it), else the
+/// definition's.
+pub fn varied(def: &EffectDef, seed: u64, values: &ControlValues) -> ControlValues {
+    let mut out = values.clone();
+    out.exact = false;
+    let Some(v) = variant(def, seed, values) else {
+        return out;
+    };
+    let n = variants_of(def);
+    for c in def.controls.iter().filter(|c| c.varies()) {
+        let centre = values
+            .get(&c.name)
+            .and_then(|x| valued(c, x))
+            .unwrap_or(c.kind);
+        out.set(c.name.clone(), rolled(c, centre, v, n));
+    }
+    out
+}
+
 /// The definition an instance of `def` with `values` runs and its burst factors (SFX-067,
 /// SFX-232): the bake of [`with_values`]; `def` itself when nothing is to bake.
 pub fn running(def: &Arc<EffectDef>, values: &ControlValues) -> (Arc<EffectDef>, Vec<f32>) {
@@ -760,7 +983,7 @@ fn baked(def: &Arc<EffectDef>) -> (Arc<EffectDef>, Vec<f32>) {
 }
 
 /// The most bakes a [`BakeCache`] keeps that no instance runs any more (SFX-234).
-pub const MAX_IDLE_BAKES: usize = 32;
+pub const MAX_IDLE_BAKES: usize = 64;
 
 /// One shared bake: the definition it was made of (kept, so its address names nothing else),
 /// what an instance runs, and when it was last asked for.

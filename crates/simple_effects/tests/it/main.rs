@@ -37,3 +37,4 @@ mod space;
 mod spawns;
 mod structure;
 mod targets;
+mod variance;

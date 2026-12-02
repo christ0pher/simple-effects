@@ -388,7 +388,7 @@ commands.spawn((
   `heal_levelup` 0.6 ms, `lightning_arc` 1.0 ms). So it is made
   when the values or the definition change, never per frame, and it is shared: every entity
   of one definition with equal values runs the same baked definition (`EffectBakes`; finding
-  it again costs well under a microsecond), and the 32 that were used last and nobody runs
+  it again costs well under a microsecond), and the 64 that were used last and nobody runs
   any more are kept, so a one-shot spawned again with the same values bakes nothing. Give an
   effect a handful of variants, not a new value every frame (each new value is a bake, and
   the effect's GPU tables are built again): what changes every frame belongs in
@@ -413,6 +413,16 @@ commands.spawn((
   own definition has; nothing is logged for the others; what the spawner's definition itself
   holds is not handed on): an entity given `EffectControls::new().color("color", red)` plays
   a red firework whose spawned sparks are red when both effects declare a `color` control.
+- **Variance** (SE30): when the effect's controls carry a spread (`vary` in the file, as the
+  arena packs' one-shots do), each entity plays the variant its `ParticleEffect`'s seed rolls:
+  its controls a little off the values it is given (or the definition's), one of the effect's
+  `variants` (4 by default), so hits spawned one after another do not look the same. Give
+  each entity its own seed for that (`ParticleEffect::named("fire_impact").with_seed(n)`,
+  e.g. a counter of your own); without one every entity has seed 0 and plays alike, as its
+  particles do. Effects spawned by `spawn_effects` have seeds of their own already. The same
+  seed plays the same look, so replays stay exact; `EffectControls::new().exact()` turns the
+  variance off for an entity (a fairness cue, a test). Each variant is one more bake (1 to 10
+  ms for a varied arena preset, once; shared by every entity of that variant).
 
 ## Moving obstacles
 

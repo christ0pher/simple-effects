@@ -10,7 +10,9 @@ use bevy::time::TimeUpdateStrategy;
 use bevy_simple_effects::compat::RenderLayers;
 use bevy_simple_effects::compat::offscreen::{self, RenderTarget, Screenshot, ScreenshotCaptured};
 use bevy_simple_effects::simple_effects::{EffectDef, look};
-use bevy_simple_effects::{EffectInputs, ParticleEffect, SimpleEffectsApp, SimpleEffectsPlugin};
+use bevy_simple_effects::{
+    EffectControls, EffectInputs, ParticleEffect, SimpleEffectsApp, SimpleEffectsPlugin,
+};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -323,6 +325,8 @@ pub fn run(spec: &BakeSpec) -> Result<(u32, u32), String> {
         app.world_mut().spawn((
             ParticleEffect::named(name.clone()).with_seed(spec.seed),
             EffectInputs::intensity(spec.intensity),
+            // SFX-277: the authored look, not a variant of its spreads.
+            EffectControls::new().exact(),
             Transform::IDENTITY,
             RenderLayers::layer(layer),
         ));

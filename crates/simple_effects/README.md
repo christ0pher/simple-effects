@@ -222,6 +222,19 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   one: its offset, its beam's far end, a field's centre (module `target`). Without a target
   the vector is the definition's; without values and follows everything runs as before.
 
+- **Variance between instances** (SE30): a control may carry a spread, `Control::vary(Vary::
+  amount(0.2))` for a slider (in its units, to either side) or `Vary::color(hue_degrees,
+  saturation_share)` for a colour (`vary: Vary(amount: 0.2)` in RON; parameters
+  `control.<name>.vary`, `.vary.hue`, `.vary.saturation`). Each instance rolls one of the
+  effect's `variants` (`EffectDef::variants`, 4 by default) from its seed, a hash that draws
+  nothing from the particles' generators (`quick::variant`), and runs every varied control at
+  that variant's share of its spread around the value it is given or the definition's
+  (`quick::varied`; each variant takes another evenly spaced share from −1 to 1 per control,
+  `quick::level`). So the same seed plays the same, two seeds two looks, and the bake of each
+  variant is shared through a `BakeCache` (a varied preset's bake measured 1 to 10 ms once per
+  variant). `ControlValues::new().exact()` plays the values exactly; `quick::bake` of a
+  definition is always its centre.
+
 ```rust
 use simple_effects::*;
 let def = EffectDef::new("flame")

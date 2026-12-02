@@ -62,6 +62,7 @@ USAGE: simple_effects_editor ctl [--addr HOST:PORT] COMMAND [ARGS]
                                       shape_debug, bloom…, tonemap, exposure, background, aa, fps, copies, …)
   intensity X | lod X                 the inputs
   restart | pause | resume | step [N] run control
+  next_seed                           every copy at the next seed (other variants)
   export [--dir D] | load FILE        files (exports and loads)
   list                                the effects directory's files, their effects, the shown
                                       one with its unsaved edits, the effects without a file
@@ -88,6 +89,7 @@ USAGE: simple_effects_editor ctl [--addr HOST:PORT] COMMAND [ARGS]
   new NAME                            a new effect with one emitter (and its file)
   control add|set NAME [--title T] [--description D] [--unit U] [--kind slider|color]
           [--range MIN,MAX] [--default V|R,G,B] [--whole true|false] [--rename NEW]
+          [--vary A | --vary-hue DEG --vary-saturation S]
           [--remove-target PATH]
           [--target PATH [--map multiply|divide|set] [--scale S] [--offset O]]…
   control remove NAME                 a named control made, changed (a target of a path it
@@ -118,7 +120,7 @@ pub const GUIDE: &str = include_str!("../../AGENTS.md");
 /// Every command of the command line (SFX-250). [`request`] refuses any
 /// other word as unknown, so a command exists only once it is named here; a test holds the
 /// help and the guide to this list.
-pub const COMMANDS: [&str; 43] = [
+pub const COMMANDS: [&str; 44] = [
     "status",
     "lights",
     "seek",
@@ -135,6 +137,7 @@ pub const COMMANDS: [&str; 43] = [
     "intensity",
     "lod",
     "restart",
+    "next_seed",
     "pause",
     "resume",
     "step",
@@ -287,6 +290,10 @@ fn control_spec(args: &[String]) -> Result<Value, String> {
                 let x = number(key, Some(v))?;
                 target(&mut targets, key)?.insert(key[2..].into(), json!(x));
             }
+            "--vary" | "--vary-hue" | "--vary-saturation" => {
+                let x = number(key, Some(v))?;
+                spec.insert(key[2..].replace('-', "_"), json!(x));
+            }
             "--remove-target" => removes.push(json!(v)),
             other => return Err(format!("control: unexpected {other}")),
         }
@@ -351,8 +358,23 @@ pub fn request(args: &[String]) -> Result<Value, String> {
     }
     let mut rest = rest.to_vec();
     let simple = [
-        "status", "effects", "schema", "restart", "pause", "resume", "undo", "redo", "revert",
-        "lights", "quick", "quit", "save", "list", "reload", "keep",
+        "status",
+        "effects",
+        "schema",
+        "restart",
+        "next_seed",
+        "pause",
+        "resume",
+        "undo",
+        "redo",
+        "revert",
+        "lights",
+        "quick",
+        "quit",
+        "save",
+        "list",
+        "reload",
+        "keep",
     ];
     let v = match cmd.as_str() {
         c if simple.contains(&c) => {

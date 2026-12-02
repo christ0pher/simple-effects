@@ -151,6 +151,15 @@ pub struct ControlSpec {
     /// A slider of whole numbers or not (SFX-272); turned on, its numbers are rounded.
     #[serde(default)]
     pub whole: Option<bool>,
+    /// A slider's spread, in its units, to either side (SFX-273, SFX-277).
+    #[serde(default)]
+    pub vary: Option<f32>,
+    /// A colour's hue spread, degrees to either side (SFX-273, SFX-277).
+    #[serde(default)]
+    pub vary_hue: Option<f32>,
+    /// A colour's saturation spread, a share to either side (SFX-273, SFX-277).
+    #[serde(default)]
+    pub vary_saturation: Option<f32>,
 }
 
 /// One target of a `control add|set` (SFX-105).
@@ -231,6 +240,8 @@ pub enum Request {
         value: f32,
     },
     Restart,
+    /// Every copy at the next seed (SFX-277): other particles, other variants.
+    NextSeed,
     Pause,
     Resume,
     Step {
@@ -411,6 +422,8 @@ pub struct Stats {
     /// The seconds since the edited effect started (its `elapsed()`, SFX-230: what a seek
     /// sets; a prewarm is not counted).
     pub age: f32,
+    /// Copy 0's variant of the effect's spreads (SFX-277); none without one.
+    pub variant: Option<u32>,
     /// The edited effect's lights after the last update (copy 0), in sample order.
     pub lights: Vec<LightSample>,
     /// The camera (none in an app without the editor's camera).
@@ -651,7 +664,8 @@ pub fn expanded(s: &EditorState, paths: &[String]) -> Vec<String> {
 }
 
 /// A named control as JSON: name, path, title, description, unit, whether it is whole
-/// (SFX-272), kind, value, default, range and targets (SFX-072, SFX-105).
+/// (SFX-272), its spread (SFX-277), kind, value, default, range and targets (SFX-072,
+/// SFX-105).
 pub fn control_json(c: &bevy_simple_effects::simple_effects::Control) -> Value {
     use bevy_simple_effects::simple_effects::ControlKind;
     let mut o = json!({
@@ -662,6 +676,11 @@ pub fn control_json(c: &bevy_simple_effects::simple_effects::Control) -> Value {
         "unit": c.unit,
         "at_default": c.at_default(),
         "whole": c.whole,
+        "vary": json!({
+            "amount": num(c.vary.amount),
+            "hue": num(c.vary.hue),
+            "saturation": num(c.vary.saturation),
+        }),
         "targets": c.targets.iter().map(|t| json!({
             "path": t.path,
             "mode": format!("{:?}", t.mode).to_lowercase(),
@@ -854,6 +873,10 @@ pub const VIEW_KEYS: &[(&str, &str)] = &[
     ("target1", "X,Y,Z|off"),
     ("target2", "X,Y,Z|off"),
     ("target3", "X,Y,Z|off"),
+    (
+        "variance",
+        "on|off (each copy its variant of the controls' spreads; off: the authored centre)",
+    ),
     ("ui", "on|off"),
     ("docs", "on|off"),
 ];
@@ -955,6 +978,7 @@ pub fn view_values(s: &EditorState) -> BTreeMap<&'static str, Value> {
         ("target1", json!(target_text(s.targets[1]))),
         ("target2", json!(target_text(s.targets[2]))),
         ("target3", json!(target_text(s.targets[3]))),
+        ("variance", json!(on(s.variance))),
         ("ui", json!(on(s.ui))),
         ("docs", json!(on(s.show_docs))),
     ])
@@ -1152,6 +1176,7 @@ pub fn plan_view(s: &EditorState, pairs: &[(String, Value)]) -> Result<Vec<Edito
                     point: parse_target(k, &text(v))?,
                 });
             }
+            "variance" => actions.push(A::SetVariance(toggle(k, v)?)),
             "ui" => actions.push(A::SetUi(toggle(k, v)?)),
             "docs" => actions.push(A::SetShowDocs(toggle(k, v)?)),
             other => {
@@ -1307,6 +1332,8 @@ pub fn status(s: &EditorState, stats: &Stats) -> Value {
         "paused": s.paused,
         "time_scale": num(s.time_scale),
         "seed": s.seed,
+        "variant": stats.variant,
+        "variance": on(s.variance),
         "dirty": s.dirty,
         "file": s.files.get(&s.working.name).map(|p| p.display().to_string()),
         "changed_on_disk": s.pending.is_some(),
@@ -1626,6 +1653,10 @@ pub const ACTION_FORMS: &[(&str, &str)] = &[
         r#"{"set_target":{"k":0,"point":[1.0,2.0,3.0]}}"#,
         "the preview point of target k in the world (or null: not given)",
     ),
+    (
+        r#"{"set_variance":false}"#,
+        "the copies' variants of the controls' spreads on, or off (the authored centre)",
+    ),
     (r#"{"set_time_scale":0.5}"#, "time scale"),
     (r#""toggle_pause""#, "pause or resume"),
     (r#"{"set_paused":true}"#, "pause (true) or resume (false)"),
@@ -1884,7 +1915,7 @@ pub fn schema() -> Value {
             {"cmd": "curve", "path": "PATH", "inner": 0, "edit": {"op": "loop", "side": "before|after", "mode": "clamp|repeat|repeat_offset|ping_pong|extrapolate"}},
             {"cmd": "view", "set": [["KEY", "VALUE"]]},
             {"cmd": "intensity", "value": 0.5}, {"cmd": "lod", "value": 1.0},
-            {"cmd": "restart"}, {"cmd": "pause"}, {"cmd": "resume"}, {"cmd": "step", "frames": 1},
+            {"cmd": "restart"}, {"cmd": "next_seed"}, {"cmd": "pause"}, {"cmd": "resume"}, {"cmd": "step", "frames": 1},
             {"cmd": "export", "dir": "DIR|null"}, {"cmd": "load", "file": "FILE.ron"},
             {"cmd": "undo"}, {"cmd": "redo"}, {"cmd": "revert"},
             {"cmd": "save"}, {"cmd": "save_as", "name": "NAME"}, {"cmd": "open", "target": "NAME|FILE"},
@@ -2004,13 +2035,14 @@ fn plan_control(
     spec: ControlSpec,
 ) -> Result<EditorAction, String> {
     use EditorAction as A;
-    use bevy_simple_effects::simple_effects::{Control, ControlKind, ControlTarget, MapMode};
+    use bevy_simple_effects::simple_effects::{Control, ControlKind, ControlTarget, MapMode, Vary};
     let mut c = match op {
         "add" => Control::slider(name, name, (0.0, 2.0), 1.0),
         "set" => s.working.controls[crate::model::control_index(&s.working, name)?].clone(),
         "remove" => return Ok(A::RemoveControl(name.to_string())),
         other => return Err(format!("control: no operation {other} (add, set, remove)")),
     };
+    let before = c.clone();
     if let Some(n) = spec.rename {
         c.name = n;
     }
@@ -2084,8 +2116,22 @@ fn plan_control(
     if let Some(kind) = keep {
         c.kind = kind;
     }
+    // SFX-273: a new kind drops the old kind's spread.
+    if std::mem::discriminant(&c.kind) != std::mem::discriminant(&before.kind) {
+        c.vary = Vary::NONE;
+    }
     if let Some(on) = spec.whole {
         c = c.with_whole(on);
+    }
+    // SFX-277: the spreads given.
+    if let Some(a) = spec.vary {
+        c.vary.amount = a;
+    }
+    if let Some(h) = spec.vary_hue {
+        c.vary.hue = h;
+    }
+    if let Some(s) = spec.vary_saturation {
+        c.vary.saturation = s;
     }
     for path in &spec.remove_targets {
         let before = c.targets.len();
@@ -2356,6 +2402,7 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
             return apply(vec![A::SetLod(value)], After::Changed);
         }
         Request::Restart => return apply(vec![A::Restart], After::Changed),
+        Request::NextSeed => return apply(vec![A::NextSeed], After::Changed),
         Request::Pause => return apply(vec![A::SetPaused(true)], After::Changed),
         Request::Seek { seconds } => {
             if !seconds.is_finite() || seconds < 0.0 {

@@ -824,32 +824,32 @@ fn an_instance_made_through_the_cache_is_the_instance_made_without() {
 // spec: SFX-234
 #[test]
 fn the_cache_keeps_what_runs_and_a_few_that_just_ran() {
-    assert_eq!(MAX_IDLE_BAKES, 32);
+    assert_eq!(MAX_IDLE_BAKES, 64);
     let def = Arc::new(impact());
     let mut cache = BakeCache::new();
     let values = |k: usize| ControlValues::new().slider("power", 1.5 + 0.01 * k as f32);
-    // Sixty running instances, each with its own values: every bake stays.
-    let running: Vec<EffectInstance> = (0..60)
+    // A hundred running instances, each with its own values: every bake stays.
+    let running: Vec<EffectInstance> = (0..100)
         .map(|k| EffectInstance::with_controls_in(def.clone(), k as u64, values(k), &mut cache))
         .collect();
-    assert_eq!((cache.len(), cache.bakes()), (60, 60));
+    assert_eq!((cache.len(), cache.bakes()), (100, 100));
     for (k, fx) in running.iter().enumerate() {
         let (run, _) = cache.get(&def, &values(k));
         assert!(Arc::ptr_eq(&run, fx.running()), "{k}");
     }
-    assert_eq!(cache.bakes(), 60, "all found");
-    // They end: nothing runs those bakes any more. The next misses keep the 32 used last.
+    assert_eq!(cache.bakes(), 100, "all found");
+    // They end: nothing runs those bakes any more. The next misses keep the 64 used last.
     drop(running);
-    assert_eq!(cache.len(), 60, "dropped at a miss, not before");
+    assert_eq!(cache.len(), 100, "dropped at a miss, not before");
     let _ = cache.get(&def, &values(1000));
     assert_eq!(cache.len(), MAX_IDLE_BAKES + 1);
-    assert_eq!(cache.bakes(), 61);
+    assert_eq!(cache.bakes(), 101);
     // The ones used last are still there (no new bake), the oldest are made again.
-    let _ = cache.get(&def, &values(59));
-    let _ = cache.get(&def, &values(40));
-    assert_eq!(cache.bakes(), 61);
+    let _ = cache.get(&def, &values(99));
+    let _ = cache.get(&def, &values(70));
+    assert_eq!(cache.bakes(), 101);
     let _ = cache.get(&def, &values(0));
-    assert_eq!(cache.bakes(), 62);
+    assert_eq!(cache.bakes(), 102);
     // A bake that an instance runs is never dropped, however many idle ones come after.
     let keeper = EffectInstance::with_controls_in(def.clone(), 1, values(2000), &mut cache);
     for k in 3000..3100 {

@@ -850,3 +850,84 @@ fn preview_targets_reach_every_copy_and_a_seek_plays_with_them() {
         EffectTargets::default()
     );
 }
+
+// spec: SFX-277
+#[test]
+fn copies_run_their_variants_and_variance_off_runs_the_centre() {
+    use bevy_simple_effects::EffectControls;
+    use bevy_simple_effects::simple_effects::{ControlValues, EffectInstance, quick};
+    let mut app = editor_app(EditorConfig {
+        effect: Some(thruster_flame::NAME.into()),
+        ..EditorConfig::default()
+    });
+    // A spread on the plume's length and the flame's hue, set as parameters.
+    for (path, value) in [
+        ("control.length.vary", 0.5),
+        ("control.color.vary.hue", 40.0),
+    ] {
+        send(
+            &mut app,
+            A::SetParam {
+                path: path.into(),
+                value,
+            },
+        );
+    }
+    send(&mut app, A::SetCopies(6));
+    app.update();
+    let seed = app.world().resource::<Model>().0.seed;
+    let runs = |app: &mut App| {
+        let mut q = app
+            .world_mut()
+            .query::<(&EffectCopy, &ParticleEffect, &EffectState, &EffectControls)>();
+        let mut v: Vec<_> = q
+            .iter(app.world())
+            .map(|(c, p, s, k)| {
+                (
+                    c.0,
+                    p.seed,
+                    s.0.variant(),
+                    s.0.running().clone(),
+                    s.0.def().clone(),
+                    k.exact,
+                )
+            })
+            .collect();
+        v.sort_by_key(|r| r.0);
+        v
+    };
+    // Each copy its seed's variant, as the core runs it.
+    let all = runs(&mut app);
+    assert_eq!(all.len(), 6);
+    let mut variants = std::collections::BTreeSet::new();
+    for (i, s, v, run, def, exact) in &all {
+        assert_eq!(*s, seed + u64::from(*i));
+        assert!(!exact);
+        let alone = EffectInstance::new(def.clone(), *s);
+        assert_eq!(*v, alone.variant());
+        assert_eq!(**run, **alone.running(), "copy {i}");
+        assert_eq!(*v, quick::variant(def, *s, &ControlValues::new()));
+        variants.insert(v.unwrap());
+    }
+    assert!(variants.len() > 1, "six copies, one look: {variants:?}");
+    // Variance off: every copy the authored centre, exactly, off the undo stack.
+    let undo = app.world().resource::<Model>().0.undo_depth();
+    send(&mut app, A::SetVariance(false));
+    for (i, _, v, run, def, exact) in runs(&mut app) {
+        assert!(exact, "copy {i}");
+        assert_eq!(v, None);
+        assert_eq!(*run, *quick::running(&def, &ControlValues::new()).0);
+    }
+    assert_eq!(app.world().resource::<Model>().0.undo_depth(), undo);
+    // New copies are made exact too; on again, their variants back.
+    send(&mut app, A::SetCopies(8));
+    assert!(runs(&mut app).iter().all(|r| r.5 && r.2.is_none()));
+    send(&mut app, A::SetVariance(true));
+    assert!(runs(&mut app).iter().all(|r| !r.5 && r.2.is_some()));
+    // The next seed: every copy one seed on.
+    send(&mut app, A::NextSeed);
+    for (i, s, v, _, def, _) in runs(&mut app) {
+        assert_eq!(s, seed + 1 + u64::from(i));
+        assert_eq!(v, quick::variant(&def, s, &ControlValues::new()));
+    }
+}

@@ -18,7 +18,8 @@
 //! * [`ControlValues`] and target points: an instance's own values for its effect's controls
 //!   (`EffectInstance::with_controls`, `set_controls`) and up to [`MAX_TARGETS`] points in the
 //!   world (`set_targets`) that an emitter's offset, a beam's far end or a field's centre
-//!   follow ([`Follow`]).
+//!   follow ([`Follow`]). A control's spread ([`Vary`]) gives each instance its own variant
+//!   of the effect, rolled from its seed; `ControlValues::exact` turns it off.
 //! * [`EffectInstance`]: a running effect. `update(dt, &inputs, transform)` steps it and packs one
 //!   [`RenderBatch`] per emitter in a documented layout ([`batch`]); [`batch::wesl_module`]
 //!   writes the matching shader struct.
@@ -119,7 +120,7 @@ pub use pool::{Particle, ParticlePool};
 pub use prop::{Ctx, Curve2, Input, MAX_PARAMS, Prop};
 pub use quick::{
     BakeCache, Control, ControlIssue, ControlIssueKind, ControlKind, ControlTarget, ControlValue,
-    ControlValues, MAX_IDLE_BAKES, MapMode, Quick,
+    ControlValues, DEFAULT_VARIANTS, MAX_IDLE_BAKES, MAX_VARIANTS, MapMode, Quick, Vary,
 };
 pub use rng::Rng;
 pub use shape::{Aim, MeshSurface, Sampling, Shape};

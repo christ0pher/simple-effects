@@ -74,6 +74,26 @@ pub struct EffectDef {
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub controls: Vec<Control>,
+    /// How many different rolls of its controls' spreads its instances take,
+    /// `1..=quick::MAX_VARIANTS` (SFX-273, SFX-274); 4 by default and then left out of files.
+    #[cfg_attr(
+        feature = "serde",
+        serde(
+            default = "default_variants",
+            skip_serializing_if = "is_default_variants"
+        )
+    )]
+    pub variants: u32,
+}
+
+#[cfg(feature = "serde")]
+fn default_variants() -> u32 {
+    crate::quick::DEFAULT_VARIANTS
+}
+
+#[cfg(feature = "serde")]
+fn is_default_variants(n: &u32) -> bool {
+    *n == crate::quick::DEFAULT_VARIANTS
 }
 
 impl Default for EffectDef {
@@ -109,6 +129,8 @@ struct EffectDefFile {
     quick: Quick,
     #[serde(default)]
     controls: Vec<Control>,
+    #[serde(default = "default_variants")]
+    variants: u32,
 }
 
 #[cfg(feature = "serde")]
@@ -127,6 +149,7 @@ impl From<EffectDefFile> for EffectDef {
             light_budget: f.light_budget,
             quick: f.quick,
             controls: f.controls,
+            variants: f.variants,
         }
     }
 }
@@ -144,6 +167,7 @@ impl EffectDef {
             light_budget: DEFAULT_LIGHT_BUDGET,
             quick: Quick::NEUTRAL,
             controls: Vec::new(),
+            variants: crate::quick::DEFAULT_VARIANTS,
         }
     }
 
@@ -233,6 +257,11 @@ impl EffectDef {
     }
 
     /// The seconds the effect has already played when it starts (SFX-227).
+    pub fn variants(mut self, n: u32) -> Self {
+        self.variants = n;
+        self
+    }
+
     pub fn prewarm(mut self, seconds: f32) -> Self {
         self.prewarm = seconds;
         self
@@ -357,6 +386,9 @@ impl EmitterState {
     }
 }
 
+/// What an instance runs: the definition and its burst factors (SFX-067).
+type Running = (Arc<EffectDef>, Vec<f32>);
+
 /// A running effect: its emitters' particles, generators and clock. Plain data; deterministic
 /// for a given definition, seed and sequence of `update` arguments (SFX-012).
 #[derive(Debug, Clone, PartialEq)]
@@ -396,6 +428,10 @@ pub struct EffectInstance {
     epoch: u64,
     /// Its own values for the definition's controls (SFX-232).
     controls: ControlValues,
+    /// The values it runs: `controls` rolled for its variant (SFX-274, SFX-275).
+    varied: ControlValues,
+    /// Its variant of the definition's spreads (SFX-274).
+    variant: Option<u32>,
     /// Its target points in the world (SFX-235).
     targets: Targets,
 }
@@ -479,9 +515,12 @@ impl EffectInstance {
 
     /// A fresh instance of `def` with its own values for the definition's controls
     /// (SFX-232): it runs the bake of the definition with them.
+    /// With spreads in the definition it runs its variant (SFX-275): the values rolled from its
+    /// seed around them ([`crate::quick::varied`]), unless they are exact.
     pub fn with_controls(def: Arc<EffectDef>, seed: u64, values: ControlValues) -> Self {
-        let (run, burst_scale) = crate::quick::running(&def, &values);
-        EffectInstance::fresh(def, run, burst_scale, seed, values)
+        let varied = crate::quick::varied(&def, seed, &values);
+        let (run, burst_scale) = crate::quick::running(&def, &varied);
+        EffectInstance::fresh(def, run, burst_scale, seed, values, varied)
     }
 
     /// [`Self::with_controls`], its bake shared through `cache` (SFX-234).
@@ -491,18 +530,22 @@ impl EffectInstance {
         values: ControlValues,
         cache: &mut BakeCache,
     ) -> Self {
-        let (run, burst_scale) = cache.get(&def, &values);
-        EffectInstance::fresh(def, run, burst_scale, seed, values)
+        let varied = crate::quick::varied(&def, seed, &values);
+        let (run, burst_scale) = cache.get(&def, &varied);
+        EffectInstance::fresh(def, run, burst_scale, seed, values, varied)
     }
 
-    /// A fresh instance of `def` that runs `run` with the burst factors `burst_scale`.
+    /// A fresh instance of `def` that runs `run` with the burst factors `burst_scale`: the bake of
+    /// `varied`, the values `controls` rolled.
     fn fresh(
         def: Arc<EffectDef>,
         run: Arc<EffectDef>,
         burst_scale: Vec<f32>,
         seed: u64,
         controls: ControlValues,
+        varied: ControlValues,
     ) -> Self {
+        let variant = crate::quick::variant(&def, seed, &controls);
         let emitters = def
             .emitters
             .iter()
@@ -570,6 +613,8 @@ impl EffectInstance {
             bodies: false,
             epoch: 0,
             controls,
+            varied,
+            variant,
             targets: [None; MAX_TARGETS],
         }
     }
@@ -582,7 +627,8 @@ impl EffectInstance {
         // SFX-214: the obstacles stay until set again.
         let obstacles = std::mem::take(&mut self.obstacles);
         let controls = std::mem::take(&mut self.controls);
-        *self = EffectInstance::fresh(def, run, burst_scale, self.seed, controls);
+        let varied = std::mem::take(&mut self.varied);
+        *self = EffectInstance::fresh(def, run, burst_scale, self.seed, controls, varied);
         self.gpu = gpu;
         self.obstacles = obstacles;
         // SFX-219: the caller still moves the bodies; their ids start again.
@@ -608,23 +654,42 @@ impl EffectInstance {
     /// has: nothing happens. Otherwise it runs the definition with them from the next update,
     /// keeping its particles as [`Self::set_def`] does, and returns `true`; when they move an
     /// emitter between the CPU and the GPU it starts afresh and returns `false`.
+    ///
+    /// Values that roll what it runs already (SFX-275: `exact` turned on or off where nothing
+    /// varies) are kept without a bake.
     pub fn set_controls(&mut self, values: ControlValues) -> bool {
-        if values == self.controls {
-            return true;
-        }
-        let (run, burst_scale) = crate::quick::running(&self.def, &values);
-        self.controls = values;
-        self.take(self.def.clone(), run, burst_scale)
+        self.set_controls_by(values, &mut |def, v| crate::quick::running(def, v))
     }
 
     /// [`Self::set_controls`], the bake shared through `cache` (SFX-234).
     pub fn set_controls_in(&mut self, values: ControlValues, cache: &mut BakeCache) -> bool {
+        self.set_controls_by(values, &mut |def, v| cache.get(def, v))
+    }
+
+    /// [`Self::set_controls`] with `bake` making what the values run.
+    fn set_controls_by(
+        &mut self,
+        values: ControlValues,
+        bake: &mut dyn FnMut(&Arc<EffectDef>, &ControlValues) -> Running,
+    ) -> bool {
         if values == self.controls {
             return true;
         }
-        let (run, burst_scale) = cache.get(&self.def, &values);
+        let varied = crate::quick::varied(&self.def, self.seed, &values);
+        self.variant = crate::quick::variant(&self.def, self.seed, &values);
         self.controls = values;
+        if varied == self.varied {
+            return true;
+        }
+        let (run, burst_scale) = bake(&self.def, &varied);
+        self.varied = varied;
         self.take(self.def.clone(), run, burst_scale)
+    }
+
+    /// Its variant of the definition's spreads (SFX-274): none when its values are exact or
+    /// no control varies.
+    pub fn variant(&self) -> Option<u32> {
+        self.variant
     }
 
     /// Its target points in the world (SFX-235).
@@ -784,15 +849,24 @@ impl EffectInstance {
     /// generators, owed fractions, age and last frame stay and the next update uses `def`;
     /// returns `true`. Otherwise the instance starts afresh with `def` and the same seed;
     /// returns `false`. Its control values stay (SFX-233): it runs `def` with them.
+    /// It rolls its variant with `def`'s spreads (SFX-275).
     pub fn set_def(&mut self, def: Arc<EffectDef>) -> bool {
-        let (run, burst_scale) = crate::quick::running(&def, &self.controls);
+        self.reroll(&def);
+        let (run, burst_scale) = crate::quick::running(&def, &self.varied);
         self.take(def, run, burst_scale)
     }
 
     /// [`Self::set_def`], the bake shared through `cache` (SFX-234).
     pub fn set_def_in(&mut self, def: Arc<EffectDef>, cache: &mut BakeCache) -> bool {
-        let (run, burst_scale) = cache.get(&def, &self.controls);
+        self.reroll(&def);
+        let (run, burst_scale) = cache.get(&def, &self.varied);
         self.take(def, run, burst_scale)
+    }
+
+    /// Its variant and the values it runs with `def` (SFX-275).
+    fn reroll(&mut self, def: &EffectDef) {
+        self.varied = crate::quick::varied(def, self.seed, &self.controls);
+        self.variant = crate::quick::variant(def, self.seed, &self.controls);
     }
 
     /// Takes `def` running `run` (SFX-026, SFX-233): kept, `true`, or afresh, `false`.

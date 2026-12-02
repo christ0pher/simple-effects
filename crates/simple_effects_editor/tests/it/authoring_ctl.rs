@@ -785,3 +785,70 @@ fn a_whole_control_sets_a_bursts_count() {
     );
     assert!(cli::request(&args("control add x --whole maybe --target core.speed")).is_err());
 }
+
+// spec: SFX-277, SFX-273
+#[test]
+fn control_add_and_set_give_a_control_its_spread() {
+    use bevy_simple_effects::simple_effects::Vary;
+    let mut s = state();
+    // A slider with a spread.
+    let (got, _) = actions(
+        &s,
+        "control add size --range 0.25,4 --default 1 --vary 0.3 --target core.quick.size",
+    );
+    let [A::AddControl(c)] = got.as_slice() else {
+        panic!("{got:?}")
+    };
+    assert_eq!(c.vary, Vary::amount(0.3));
+    for a in got {
+        try_update(&mut s, a).unwrap();
+    }
+    assert_eq!(param::get(&s.working, "control.size.vary"), Some(0.3));
+    // A colour's hue and saturation, set on the flame's colour; the rest of it stays.
+    let before = s.working.controls[0].clone();
+    let (got, _) = actions(&s, "control set color --vary-hue 12 --vary-saturation 0.2");
+    let [A::SetControl { control, .. }] = got.as_slice() else {
+        panic!("{got:?}")
+    };
+    assert_eq!(control.vary, Vary::color(12.0, 0.2));
+    assert_eq!(control.kind, before.kind);
+    assert_eq!(control.targets, before.targets);
+    for a in got {
+        try_update(&mut s, a).unwrap();
+    }
+    // The replies list it.
+    let q = reply(&s, &Stats::default(), "quick");
+    let color = q["controls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "color")
+        .unwrap()
+        .clone();
+    assert_eq!(color["vary"]["hue"], 12.0);
+    assert_eq!(color["vary"]["saturation"], 0.2);
+    assert_eq!(color["vary"]["amount"], 0.0);
+    // A spread of the other kind, or out of bounds: refused, nothing changed.
+    for line in [
+        "control set color --vary 0.5",
+        "control set size --vary-hue 10",
+        "control set size --vary 9",
+        "control set size --vary -1",
+        "control set color --vary-hue 200",
+        "control set color --vary-saturation 2",
+    ] {
+        let why = error(&s, line);
+        assert!(why.contains(".vary"), "{line}: {why}");
+    }
+    // A new kind drops the old kind's spread.
+    let (got, _) = actions(
+        &s,
+        "control set size --kind color --remove-target core.quick.size          --target core.quick.color",
+    );
+    let [A::SetControl { control, .. }] = got.as_slice() else {
+        panic!("{got:?}")
+    };
+    assert!(control.vary.is_none());
+    // Not a number: refused on the command line.
+    assert!(cli::request(&args("control set size --vary lots")).is_err());
+}

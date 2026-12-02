@@ -1,15 +1,16 @@
 //! Control values and targets on effect entities (spec docs/spec.md SFX-237, SFX-239),
 //! headless: entities of one definition with their own values against registered copies that
 //! hold them, change detection, shared bakes, reported names, target points and entities, hot
-//! reload, spawned effects, and the `lightning_arc` preset.
+//! reload, spawned effects, and the `lightning_arc` preset; each entity's variant of a
+//! definition with spreads (SFX-276).
 
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy_simple_effects::simple_effects::glam::Vec4;
 use bevy_simple_effects::simple_effects::{
-    Burst, Control, ControlIssueKind, ControlTarget, ControlValue, EffectDef, EffectInstance,
-    EffectSpawn, EmitterDef, Facing, FollowPoint, MAX_IDLE_BAKES, MAX_TARGETS, Prop, Shape,
-    SpawnOn, Strip, io, param,
+    Burst, Control, ControlIssueKind, ControlTarget, ControlValue, ControlValues, EffectDef,
+    EffectInstance, EffectSpawn, EmitterDef, Facing, FollowPoint, MAX_IDLE_BAKES, MAX_TARGETS,
+    Prop, Shape, SpawnOn, Strip, Vary, io, param, quick,
 };
 use bevy_simple_effects::{
     DespawnWhenFinished, EffectBakes, EffectControlValue, EffectControls, EffectDepth,
@@ -937,4 +938,156 @@ fn removing_the_values_gives_the_definitions_back_and_keeps_the_particles() {
     app.world_mut().despawn(red);
     app.update();
     assert!(app.world().get_entity(red).is_err());
+}
+
+/// `sparks` with a spread on its size and colour (SFX-273).
+fn varied_sparks(name: &str) -> EffectDef {
+    let mut def = sparks(name);
+    def.controls[0].vary = Vary::color(30.0, 0.2);
+    def.controls[1].vary = Vary::amount(0.5);
+    def
+}
+
+// spec: SFX-276, SFX-275
+#[test]
+fn entities_run_the_variant_of_their_seed_and_exact_ones_the_centre() {
+    let mut app = app();
+    app.register_effect(varied_sparks("sparks"));
+    let def = app
+        .world()
+        .resource::<EffectRegistry>()
+        .get("sparks")
+        .unwrap()
+        .clone();
+    let world = app.world_mut();
+    let seeded: Vec<(u64, Entity)> = (0..16u64)
+        .map(|s| {
+            (
+                s,
+                world
+                    .spawn(ParticleEffect::named("sparks").with_seed(s))
+                    .id(),
+            )
+        })
+        .collect();
+    let twin = world
+        .spawn(ParticleEffect::named("sparks").with_seed(3))
+        .id();
+    let exact = world
+        .spawn((
+            ParticleEffect::named("sparks").with_seed(3),
+            EffectControls::new().exact(),
+        ))
+        .id();
+    for _ in 0..10 {
+        app.update();
+    }
+    // Each entity is the core's instance of its seed: its variant and what it runs.
+    let mut variants = std::collections::BTreeSet::new();
+    for (s, e) in &seeded {
+        let fx = state(&app, *e);
+        let alone = EffectInstance::new(def.clone(), *s);
+        assert_eq!(fx.variant(), alone.variant(), "{s}");
+        assert_eq!(fx.running(), alone.running(), "{s}");
+        variants.insert(fx.variant().unwrap());
+    }
+    assert_eq!(variants.len(), 4, "four variants among sixteen seeds");
+    // The same seed: the same bake. At most one bake per variant.
+    assert!(Arc::ptr_eq(
+        state(&app, twin).running(),
+        state(&app, seeded[3].1).running()
+    ));
+    assert_eq!(bakes(&app), 4);
+    // Exact: the definition itself, drawn as the centre.
+    assert_eq!(state(&app, exact).variant(), None);
+    assert!(Arc::ptr_eq(state(&app, exact).running(), &def));
+    assert_ne!(state(&app, exact).running(), state(&app, twin).running());
+    // A game turns the variance off on a running entity: the centre, the particles kept.
+    let live = state(&app, twin).live();
+    app.world_mut()
+        .entity_mut(twin)
+        .insert(EffectControls::new().exact());
+    app.update();
+    assert_eq!(state(&app, twin).variant(), None);
+    assert!(Arc::ptr_eq(state(&app, twin).running(), &def));
+    assert!(state(&app, twin).live() >= live);
+    assert!(state(&app, twin).controls().is_exact());
+    // And on again: its variant back, from the cache.
+    app.world_mut()
+        .entity_mut(twin)
+        .insert(EffectControls::new());
+    app.update();
+    assert!(Arc::ptr_eq(
+        state(&app, twin).running(),
+        state(&app, seeded[3].1).running()
+    ));
+    assert_eq!(bakes(&app), 4);
+}
+
+// spec: SFX-276
+#[test]
+fn spawned_effects_roll_their_own_variants_and_take_exact_from_their_spawner() {
+    for exact in [false, true] {
+        let mut app = app();
+        let mut e = EmitterDef::new("e")
+            .rate(0.0)
+            .lifetime(0.15, 0.0)
+            .burst(Burst {
+                time: 0.0,
+                count: 6,
+                ..Burst::default()
+            });
+        e.spawn_effects = vec![EffectSpawn {
+            on: SpawnOn::Death,
+            effect: "puff".into(),
+            limit: 6,
+            ..EffectSpawn::default()
+        }];
+        app.register_effect(EffectDef::new("rocket").emitter(e));
+        let mut puff = varied_sparks("puff");
+        puff.duration = Some(1.0);
+        app.register_effect(puff);
+        let puff = app
+            .world()
+            .resource::<EffectRegistry>()
+            .get("puff")
+            .unwrap()
+            .clone();
+        let controls = if exact {
+            EffectControls::new().exact()
+        } else {
+            EffectControls::new()
+        };
+        app.world_mut()
+            .spawn((ParticleEffect::named("rocket"), controls.clone()));
+        for _ in 0..20 {
+            app.update();
+        }
+        let mut q = app
+            .world_mut()
+            .query_filtered::<(Entity, &ParticleEffect, &EffectControls), With<DespawnWhenFinished>>();
+        let spawned: Vec<(Entity, u64, EffectControls)> = q
+            .iter(app.world())
+            .map(|(e, p, c)| (e, p.seed, c.clone()))
+            .collect();
+        assert_eq!(spawned.len(), 6);
+        let mut variants = std::collections::BTreeSet::new();
+        for (e, seed, c) in &spawned {
+            assert_eq!(c, &controls);
+            let fx = state(&app, *e);
+            if exact {
+                assert_eq!(fx.variant(), None);
+            } else {
+                let want = quick::variant(&puff, *seed, &ControlValues::new());
+                assert_eq!(fx.variant(), want, "{seed}");
+                variants.insert(fx.variant().unwrap());
+            }
+        }
+        if !exact {
+            assert!(
+                variants.len() > 1,
+                "six spawned puffs, one look: {variants:?}"
+            );
+        }
+    }
 }

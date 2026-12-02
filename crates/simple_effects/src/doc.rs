@@ -117,6 +117,11 @@ pub fn base(key: &str) -> Doc {
              intensity and spread; adding one adds a warm point light.",
             "layers",
         ),
+        "variants" => d(
+            "Variants",
+            "How many different looks the instances of the effect take when its controls have              a spread (vary): each instance picks one from its seed, and each varied control              takes an evenly spaced share of its spread per variant. More variants, more              variety; each variant in use is one more baked copy of the effect (instances of              one variant share it). 1: every instance the same. Does nothing without a spread.",
+            "variants",
+        ),
         "light_budget" => d(
             "Light budget",
             "The most lights the effect may cast over all its layers. Lights cost shading \
@@ -1987,13 +1992,38 @@ pub fn describe(def: &EffectDef, params: &mut [Param]) {
         if let Some(rest) = p.path.strip_prefix("control.") {
             let name = rest.split('.').next().unwrap_or(rest);
             if let Some(c) = def.controls.iter().find(|c| c.name == name) {
-                p.title = format!("{}{comp_text}", c.title);
-                p.description = c.description.clone();
-                p.unit = if c.unit.is_empty() && rest.contains('.') {
-                    "linear RGB".into()
-                } else {
-                    c.unit.clone()
-                };
+                // SFX-273: the control's spread.
+                match rest.split_once(".vary").map(|(_, which)| which) {
+                    Some("") => {
+                        p.title = format!("{} · vary ±", c.title);
+                        p.description = format!(
+                            "How far each instance's {} may lie to either side of the value it                              is given, in the slider's units: each instance rolls one of the                              effect's variants from its seed (0: every instance the same).",
+                            c.title.to_lowercase()
+                        );
+                        p.unit = c.unit.clone();
+                    }
+                    Some(".hue") => {
+                        p.title = format!("{} · vary hue ±", c.title);
+                        p.description = "How far each instance's colour may turn in hue to                                          either side, keeping its brightness: each instance                                          rolls one of the effect's variants from its seed (0:                                          every instance the same hue)."
+                            .into();
+                        p.unit = "degrees".into();
+                    }
+                    Some(_) => {
+                        p.title = format!("{} · vary saturation ±", c.title);
+                        p.description = "How far each instance's colour may be more or less                                          saturated: its saturation times 1 ± this, rolled per                                          instance as the hue (0: every instance the same)."
+                            .into();
+                        p.unit = "share".into();
+                    }
+                    None => {
+                        p.title = format!("{}{comp_text}", c.title);
+                        p.description = c.description.clone();
+                        p.unit = if c.unit.is_empty() && rest.contains('.') {
+                            "linear RGB".into()
+                        } else {
+                            c.unit.clone()
+                        };
+                    }
+                }
             }
         }
         // SFX-075: the look and its numbers explain themselves from the catalogue.

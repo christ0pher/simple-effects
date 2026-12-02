@@ -65,6 +65,8 @@ pub struct EditorState {
     pub params: [f32; MAX_PARAMS],
     /// The preview point of each target (SFX-240), in the world; none: not given.
     pub targets: [Option<[f32; 3]>; MAX_TARGETS],
+    /// Whether the copies run their variants of the effect's spreads (SFX-277); off: `exact`.
+    pub variance: bool,
     pub time_scale: f32,
     pub paused: bool,
     /// Frames left for a step, plus one (the shell counts it down).
@@ -309,6 +311,9 @@ pub enum EditorAction {
         k: usize,
         point: Option<[f32; 3]>,
     },
+    /// The copies' variance on (their variants) or off (`exact`, the authored centre) (SFX-277):
+    /// a view setting.
+    SetVariance(bool),
     SetTimeScale(f32),
     TogglePause,
     Step,
@@ -549,6 +554,7 @@ impl EditorState {
             lod: finite_or(config.lod, 1.0).clamp(0.0, 1.0),
             params: config.params.map(|p| finite_or(p, 0.0)),
             targets: [None; MAX_TARGETS],
+            variance: true,
             time_scale: 1.0,
             paused: false,
             step: 0,
@@ -1215,6 +1221,10 @@ fn apply(s: &mut EditorState, action: EditorAction) -> Vec<Effect> {
                 return s.refuse(format!("target {k}: not a finite point"));
             }
             s.targets[k] = point;
+            Vec::new()
+        }
+        A::SetVariance(on) => {
+            s.variance = on;
             Vec::new()
         }
         A::SetTimeScale(x) => {

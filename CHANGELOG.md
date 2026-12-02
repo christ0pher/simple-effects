@@ -25,9 +25,22 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   not a capacity, an index or a light count), its value rounded half away from zero, so a
   `count` slider sets an exact number of particles; a slider can hold whole numbers only
   (`Control::whole`).
+- **Per-instance variance** (SE30, SFX-273..SFX-277): a control may carry a spread
+  (`Control::vary`, a `Vary`: a slider's `amount` in its units, a colour's `hue` in degrees
+  and `saturation` share); each instance rolls one of the effect's `variants` (4 by default,
+  `EffectDef::variants`) from its seed, a hash drawn from no generator, and runs its controls
+  at that variant's evenly spaced share of the spread around the values it is given
+  (`quick::variant`, `quick::level`, `quick::varied`; `EffectInstance::variant`), so two hits
+  of one effect differ in size, amount or hue while the same seed still plays the same;
+  `ControlValues::exact` turns it off. Instances of one variant share its bake;
+  `MAX_IDLE_BAKES` is 64.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
+- **Per-instance variance** (SE30): each entity of an effect whose controls have a spread
+  plays the variant of its `ParticleEffect`'s seed; `EffectControls::exact` (`.exact()`)
+  plays the authored values exactly; spawned effects roll their own and take their spawner's
+  `exact`.
 - **The movement and hits pack** (EP12, SFX-260): one-shots for a body that moves, hits,
   appears and goes, each with a `color` control for the player's colour and every emitter in
   the effect's space: `dash_blink` (a flash and a poof where the body leaves, a streak along
@@ -99,6 +112,11 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   there.
 - **Whole-number sliders** (SE29) step by 1; `ctl control add|set --whole true|false` and a
   `whole numbers` toggle in the controls' editor.
+- **Variance** (SE30): the copies (`view copies=N`) each play their seed's variant; `view
+  variance=off` shows the authored centre; `ctl next_seed`; `status` lists copy 0's
+  `variant`; a control's spread is a parameter (`control.NAME.vary`, `.vary.hue`,
+  `.vary.saturation`), set by `ctl control add|set --vary A | --vary-hue D --vary-saturation
+  S` and in the controls' editor; the gallery and `bake` show the authored centre.
 
 ## [0.1.0] - 2026-11-29
 

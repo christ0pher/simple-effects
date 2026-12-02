@@ -72,7 +72,17 @@ pub fn to_rust(def: &EffectDef) -> String {
         }
         w.close("],");
     }
-    if neutral || def.controls.is_empty() || def.provenance.is_empty() || def.prewarm == 0.0 {
+    // SFX-273: only variants other than the default.
+    let variants = def.variants == crate::quick::DEFAULT_VARIANTS;
+    if !variants {
+        w.field("variants", &def.variants.to_string());
+    }
+    if neutral
+        || def.controls.is_empty()
+        || def.provenance.is_empty()
+        || def.prewarm == 0.0
+        || variants
+    {
         w.line("..Default::default()");
     }
     w.close("}");
@@ -145,6 +155,18 @@ fn control(w: &mut W, c: &Control) {
     }
     // SFX-272: always written (the literal names every field).
     w.field("whole", &c.whole.to_string());
+    // SFX-273: always written too.
+    let vary = if c.vary.is_none() {
+        "Vary::NONE".to_string()
+    } else {
+        format!(
+            "Vary {{ amount: {}, hue: {}, saturation: {} }}",
+            f(c.vary.amount),
+            f(c.vary.hue),
+            f(c.vary.saturation)
+        )
+    };
+    w.field("vary", &vary);
     w.close("},");
 }
 

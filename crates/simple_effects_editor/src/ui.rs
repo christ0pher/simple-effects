@@ -1368,6 +1368,26 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                 {
                                     set(out, c.with_whole(whole));
                                 }
+                                // SFX-277: the slider's spread per instance.
+                                ui.horizontal(|ui| {
+                                    ui.label("vary ±");
+                                    let mut a = c.vary.amount;
+                                    if ui
+                                        .add(
+                                            egui::DragValue::new(&mut a)
+                                                .speed(0.01)
+                                                .range(0.0..=(max - min).max(0.0)),
+                                        )
+                                        .on_hover_text(
+                                            "How far each instance's value may lie to either                                              side of the value it is given, in the slider's                                              units: each instance rolls one of the effect's                                              variants from its seed. 0: every instance the same.",
+                                        )
+                                        .changed()
+                                    {
+                                        let mut n = c.clone();
+                                        n.vary.amount = a;
+                                        set(out, n);
+                                    }
+                                });
                             }
                             ControlKind::Color { default, .. } => {
                                 ui.horizontal(|ui| {
@@ -1385,6 +1405,39 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                         set(out, n);
                                     }
                                 });
+                                // SFX-277: the colour's spread per instance.
+                                for (label, i, top, tip) in [
+                                    (
+                                        "vary hue ±",
+                                        0,
+                                        180.0,
+                                        "Degrees each instance's colour may turn in hue to                                          either side, keeping its brightness (rolled per                                          instance from its seed).",
+                                    ),
+                                    (
+                                        "vary saturation ±",
+                                        1,
+                                        1.0,
+                                        "How much more or less saturated each instance's                                          colour may be: its saturation times 1 ± this.",
+                                    ),
+                                ] {
+                                    ui.horizontal(|ui| {
+                                        ui.label(label);
+                                        let mut x = [c.vary.hue, c.vary.saturation][i];
+                                        if ui
+                                            .add(
+                                                egui::DragValue::new(&mut x)
+                                                    .speed(if i == 0 { 0.5 } else { 0.01 })
+                                                    .range(0.0..=top),
+                                            )
+                                            .on_hover_text(tip)
+                                            .changed()
+                                        {
+                                            let mut n = c.clone();
+                                            *[&mut n.vary.hue, &mut n.vary.saturation][i] = x;
+                                            set(out, n);
+                                        }
+                                    });
+                                }
                             }
                         }
                         for (k, t) in c.targets.iter().enumerate() {

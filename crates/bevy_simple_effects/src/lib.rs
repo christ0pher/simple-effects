@@ -330,10 +330,16 @@ pub enum EffectControlValue {
 /// A change costs a bake of the definition (shared by every entity of that effect with equal
 /// values), so set values when something happens, not every frame: what changes every frame
 /// belongs in [`EffectInputs`] (intensity, parameters) or [`EffectTargets`].
+///
+/// A definition whose controls have a spread (`vary`) runs a variant of its own per entity,
+/// rolled from the [`ParticleEffect`]'s seed around these values (SFX-276); `exact` turns that
+/// off (a replay, a test, a cue that must look the same every time).
 #[derive(Component, Debug, Clone, Default, PartialEq, Reflect)]
 #[reflect(Component, Debug, Default, PartialEq)]
 pub struct EffectControls {
     pub values: BTreeMap<String, EffectControlValue>,
+    /// Run the values as they are, without the definition's spreads (SFX-276).
+    pub exact: bool,
 }
 
 impl EffectControls {
@@ -365,8 +371,15 @@ impl EffectControls {
         self.values.remove(name)
     }
 
+    /// The values run exactly: no variant of the definition's spreads (SFX-276).
+    pub fn exact(mut self) -> Self {
+        self.exact = true;
+        self
+    }
+
     pub fn to_core(&self) -> ControlValues {
-        self.values
+        let mut values: ControlValues = self
+            .values
             .iter()
             .map(|(name, v)| {
                 let v = match *v {
@@ -375,7 +388,9 @@ impl EffectControls {
                 };
                 (name.as_str(), v)
             })
-            .collect()
+            .collect();
+        values.set_exact(self.exact);
+        values
     }
 }
 
@@ -914,8 +929,13 @@ pub(crate) fn apply_controls(
     }
     let bakes = bakes.bypass_change_detection();
     for (entity, effect, controls, mut state, draws, depth) in &mut effects {
-        // A new entity without values (the required component, just added).
-        if controls.values.is_empty() && state.0.controls().is_empty() {
+        // A new entity without values (the required component, just added); SFX-276: `exact`
+        // is a value too.
+        if controls.values.is_empty()
+            && !controls.exact
+            && state.0.controls().is_empty()
+            && !state.0.controls().is_exact()
+        {
             continue;
         }
         let values = controls.to_core();

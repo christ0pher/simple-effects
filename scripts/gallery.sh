@@ -572,8 +572,9 @@ for name in "${names[@]}"; do
     read -r at pos look motion exposure <<<"$(shot "$name")"
     sfx open "$name"
     # What a lift may have set for the preset before: the scene, a target's preview point and
-    # the intensity (`open` keeps the intensity).
-    sfx view scene=point target0=off lamp=1
+    # the intensity (`open` keeps the intensity); the authored look, not a variant of its
+    # spreads (SFX-277).
+    sfx view scene=point target0=off lamp=1 variance=off
     sfx intensity 1
     # The data, before anything is changed for the picture: the effect as its file has it, at
     # the picture's moment and with the picture's motion, intensity 1 (set above), every

@@ -1151,7 +1151,9 @@ they do something, and folded into the definition an instance runs.
   non-structural float parameter (a colour control's: a modifier colour). Amended by SE29: a
   slider's target may also be a non-structural integer parameter other than a capacity,
   rounded half away from zero (SFX-271), and a slider may hold whole numbers only
-  (`Control::whole`, SFX-272).
+  (`Control::whole`, SFX-272). Amended by SE30: a control may carry a spread (`vary`) that
+  each instance rolls a share of from its seed (SFX-273, SFX-274); the definition's value is
+  the centre.
 - **Tests:** crates/simple_effects/tests/it/quick.rs
 
 ### SFX-067 An instance runs the definition with its controls and modifiers baked in
@@ -1208,7 +1210,9 @@ they do something, and folded into the definition an instance runs.
   literals, and closes each `EffectDef` and `EmitterDef` literal that leaves one of them out with
   `..Default::default()` (`EffectDef::default()` is `EffectDef::new("")`, `EmitterDef::default()`
   `EmitterDef::new("")`). Both read back equal. (Amended by SE29: a control's `whole` is left
-  out of RON when false and always written in its Rust literal, SFX-272.)
+  out of RON when false and always written in its Rust literal, SFX-272. Amended by SE30: a
+  control's `vary` is left out of RON without a spread and always written in its Rust
+  literal, an effect's `variants` left out of both at 8, SFX-273.)
 - **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects/tests/it/lights.rs, crates/simple_effects/tests/it/curve_modes.rs
 
 ### SFX-071 The editor opens on the Simple panel; resets; one drag is one undo step
@@ -4520,7 +4524,9 @@ without follows run bit for bit as before, and old files read the same.
   of the same seed of a definition whose controls hold those (clamped) values (`param::set` of
   `control.<name>`, SFX-066): particles, generators, batches, lights, events and effect
   spawns; and without values the instance of before SE22. Two instances of one definition
-  with different values run at once, each as its own definition would.
+  with different values run at once, each as its own definition would. Amended by SE30: the
+  values it runs are `quick::varied(def, seed, values)` (SFX-274, SFX-275), the given ones
+  when no control has a spread or the values are `exact`.
 - **Tests:** crates/simple_effects/tests/it/overrides.rs
 
 ### SFX-233 An instance's values change while it runs
@@ -4560,7 +4566,10 @@ without follows run bit for bit as before, and old files read the same.
   `Arc` without an entry when nothing bakes (no value changes a control and `quick::is_plain`).
   At a miss the cache drops the entries no instance runs any more beyond the
   `MAX_IDLE_BAKES` = 32 used last, so it holds what runs and a few that just ran (a one-shot
-  spawned again finds its bake), and a definition that was replaced is let go.
+  spawned again finds its bake), and a definition that was replaced is let go. Amended by
+  SE30: an instance asks for the values it rolls (SFX-275), so the instances of a varied
+  definition share one bake per variant, and `MAX_IDLE_BAKES` is 64 (one-shots of a dozen
+  varied effects keep their variants' bakes between hits).
 - **Tests:** crates/simple_effects/tests/it/overrides.rs
 
 ### SFX-235 Target points and the vectors that follow them
@@ -4642,6 +4651,7 @@ without follows run bit for bit as before, and old files read the same.
   on, keeping its particles (the required component comes back empty; amended 2026-11-26: it
   kept its last values before). Works alike for registered
   effects and effect files (`asset`), and a despawned entity's bake is let go by the cache.
+  Amended by SE30: `EffectControls::exact` turns the entity's variance off (SFX-276).
 - **Tests:** crates/bevy_simple_effects/tests/it/overrides.rs
 
 ### SFX-238 Values and targets with the GPU and in the picture
@@ -4688,7 +4698,8 @@ without follows run bit for bit as before, and old files read the same.
   changed for `k` not below `MAX_TARGETS` or a point that is not finite). Every copy of the
   previewed effect has these targets (`EffectTargets`), a seek (SFX-140) plays with them, and
   the follow parameters themselves are edited as any parameter (`set core.strip.to.follow=target0`,
-  the Emitters tab's row beside the vector; SFX-236).
+  the Emitters tab's row beside the vector; SFX-236). Amended by SE30: the copies hold no
+  values but run their variants, `exact` with the view setting `variance=off` (SFX-277).
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ## Distortion (SE18)
@@ -6796,3 +6807,149 @@ would make it a float parameter with its own rounding at emission, and an emitte
   true|false` sets it, both through `with_whole` (a change that leaves the control invalid
   changes nothing, SFX-105).
 - **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/bevy_simple_effects/tests/it/disc_pack.rs
+
+## Per-instance variance (SE30)
+
+SE30 (2026-12-02, the user's request: "a way to add a bit of variance to effects so they don't
+look uniform all the time"). Particles already vary inside one instance (the seed, per-particle
+ranges, the `*_jitter` numbers), but two instances of one effect spawned a second apart looked
+the same apart from that noise: the same size, amount and hue. SE30 lets a named control
+(SFX-066) carry a spread, and lets each instance run its controls moved by a share of that
+spread that it rolls once from its own seed. It builds on SE22's per-instance values: a rolled
+value is an instance value (SFX-232), so the instance is, bit for bit, the instance of the
+definition holding the rolled values, and instances that roll alike share their bake
+(SFX-234). The rolls are quantized into the effect's `variants` (4 by default), so an effect
+bakes at most that many definitions per set of given values. A spread is opt-in (a control without one, and
+so every file before SE30, runs as before, bit for bit), and `exact` values turn it off for an
+instance (tests, replays, a game that wants exact repeats, a fairness cue).
+
+A playback-rate or time-offset spread is not added: the core has no playback rate (the caller's
+`dt` is the time), and a game that wants one scales its own `dt` per entity. A uniform scale
+spread needs nothing new: a `size` control targeting `effect.quick.size` with a spread is one.
+
+### SFX-273 A control's spread, its parameters, files and code
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** `Control::vary: Vary { amount, hue, saturation }` (all `f32`, default 0: `Vary::
+  NONE`; `Vary::is_none` when each is 0). A slider varies by `amount`, in the slider's own
+  units, to either side of its centre (chosen over a share of its range: an author reads the
+  slider's unit, and a range widened for the editor does not change the spread); a colour
+  control by `hue`, degrees to either side (a turn about the grey axis keeping luminance, as
+  SFX-063's hue), and `saturation`, a share to either side (the saturation multiplied by `1 ±
+  saturation` around the colour's own grey). A colour does not vary in brightness: a colour
+  control sets modifier colours, which recolour every key at the key's own peak (SFX-063), so
+  a brighter target colour draws the same; a brightness spread is a slider's (`brightness` or
+  `light`) `amount`. Builders `Control::vary(Vary)`, `Vary::amount(a)`, `Vary::color(hue,
+  saturation)`. `param::validate` refuses, at `controls[i].vary`, a spread that is not finite
+  or is negative, a slider's `amount` above its `max − min`, a slider with a `hue` or
+  `saturation`, a colour control with an `amount`, a `hue` above 180 and a `saturation` above
+  1. Parameters (group `controls`, after the control's value): a slider's
+  `control.<name>.vary` (float, typical `0..(max − min)/2`, refused outside `0..=max − min`), a
+  colour's `control.<name>.vary.hue` (`0..=180`, typical `0..30`, degrees) and
+  `control.<name>.vary.saturation` (`0..=1`, typical `0..0.5`), titled after the control and
+  explained in `doc`; not structural and, as every `control.` path, no control's target.
+  `EffectDef::variants: u32` (default `quick::DEFAULT_VARIANTS` = 4, `1..=quick::MAX_VARIANTS`
+  = 64; `validate` refuses others): how many different rolls the effect's instances take
+  (SFX-274), so at most that many bakes per set of given values (SFX-275); parameter
+  `effect.variants` (an integer `1..=64`, after `effect.light_budget`), explained in `doc`.
+  Four by default: a bake of a varied arena preset measured 1 to 10 ms (test profile, this
+  machine; its colour control's targets take four walks each, SFX-234), paid once per variant
+  the first time an instance rolls it, so a default of 8 doubled the hitches for little more
+  variety beside the particles' own noise. RON writes `vary: Vary(amount: 0.25)` with only
+  the non-zero fields and only for a control with a spread, and `variants` only when it is not
+  4; a file without them reads no spread and 4, so every file before SE30 reads and writes back
+  as before. The Rust snippet writes `vary` in every `Control { … }` literal (`Vary::NONE` or
+  `Vary { amount, hue, saturation }`) and `variants` only when it is not 4 (`EffectDef::
+  default()` has 4). `quick::bake` reads neither: the bake of a definition is its centre
+  (SFX-067), and a spread never changes what the definition with its controls at their
+  defaults runs (its controls' "defaults" are their centres).
+- **Tests:** crates/simple_effects/tests/it/variance.rs
+
+### SFX-274 An instance's variant and the values it rolls
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `quick::varies(def)` is whether some control has a spread of its kind (a slider a
+  non-zero `amount`, a colour a non-zero `hue` or `saturation`). `quick::variant(def, seed,
+  values)` is `None` when `values.is_exact()` or nothing varies, else `Some(v)` with `v =
+  hash_u32(hash_u32(lo ^ 0x7661_7279) ^ hi) mod variants` (`lo`, `hi` the seed's low and high
+  32 bits; `hash_u32` SFX-115's): drawn from no generator, so the particles' draws (SFX-012)
+  are those of an instance without a spread. `quick::level(name, part, v, n)` is the share of
+  the spread variant `v` of `n` takes for part `part` of control `name` (0 a slider's amount, 1
+  a colour's hue, 2 its saturation): 0 for `n ≤ 1`; else `−1 + 2k/(n − 1)` with `k = p[v]` and
+  `p` the order of `0..n` that a Fisher–Yates shuffle makes with `j = hash_u32(key ^
+  hash_u32(i)) mod (i + 1)` for `i` from `n − 1` down to 1 and `key = fnv1a32(name) ^
+  hash_u32(part)`. So over the `n` variants each part of each control takes each of the `n`
+  evenly spaced shares from −1 to 1 exactly once (for `n ≥ 2` no two variants roll a varied
+  part alike), its order its own (two controls do not rise together), and a renamed or
+  reordered other control changes nothing. `quick::varied(def, seed, values)` is the values the
+  instance runs: without a variant, `values` without its `exact` flag; with one, `values` (flag
+  cleared) with each control that has a spread of its kind at its rolled value. The centre is
+  the instance's value for it as `with_values` takes it (a slider's clamped into its range and
+  held, SFX-272; a colour's components into `bounds::COLOR`), else the definition's value; a
+  slider rolls `held(clamp(centre + amount × level, min, max))` (so a whole slider stays whole
+  and the spread never leaves the range); a colour rolls `Quick { hue: hue × level₁,
+  saturation: 1 + saturation × level₂, ..NEUTRAL }.apply_rgb(centre)` (SFX-063: luminance
+  kept, never below 0), its components into `bounds::COLOR`. A given value SFX-232 reports
+  (unknown, of the other kind, not finite) does nothing as before: a control with a spread
+  then rolls around the definition's value. All of it is pure: the same definition, seed and
+  values give the same variant and values.
+- **Tests:** crates/simple_effects/tests/it/variance.rs (proptest)
+
+### SFX-275 An instance runs its variant
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `EffectInstance::with_controls(def, seed, values)` (and `new`, `with_controls_in`)
+  runs the bake of `with_values(def, varied(def, seed, values))` (SFX-232 amended): so it is,
+  bit for bit and update for update, the instance of the same seed of the definition whose
+  controls hold the rolled values (particles, batches, lights, events, effect spawns, a GPU
+  emitter's tables), and an instance of a definition without a spread, or with `exact` values,
+  runs as before SE30. `controls()` is the values as given, `variant()` the instance's
+  `quick::variant`. Instances of one definition with different seeds run their own variants;
+  with one seed the same (`restart` and `set_def` keep the seed and so the variant).
+  `set_controls(values)`: the values it has do nothing (SFX-233); other values whose `varied`
+  equals the running ones (`exact` turned on or off where nothing varies) are kept without a
+  bake or a flash, returning `true`; others are taken as SFX-233 says. `set_def` rolls with the
+  new definition. Through a `BakeCache` (SFX-234) the instances of one definition with equal
+  given values share at most `variants` bakes, one per variant they roll. `ControlValues` has
+  `exact` (false by default; `.exact()`, `set_exact`, `is_exact`): it turns the variance off
+  and is compared with the values. A bake costs 1 to 10 ms for a varied arena preset
+  (SFX-273), once per variant while the cache keeps it (SFX-234).
+- **Tests:** crates/simple_effects/tests/it/variance.rs (proptest)
+
+### SFX-276 Variance on a Bevy entity
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, screenshot
+- **Rule:** `EffectControls` has `exact: bool` (false by default, reflected; `.exact()`), handed
+  to the instance with the values (SFX-237): an entity runs the variant of its
+  `ParticleEffect`'s seed, and one with `exact` the definition with its values as before SE30;
+  a change of `exact` is a change of `EffectControls`, taken as SFX-233 and SFX-275 say. The
+  seed stays the one the game gives (`ParticleEffect::with_seed`; 0 when it gives none, so
+  entities spawned without seeds are alike, as their particles are), and an effect a spawn
+  rule spawns has its own hashed seed (SFX-191) and so its own variant, taking its spawner's
+  `EffectControls`, `exact` with them (SFX-237). Entities of one definition with equal values
+  share the bake of each variant through `EffectBakes`. In a rendering app two entities of a
+  varied definition with different seeds are drawn differently, and with `exact` alike.
+- **Tests:** crates/bevy_simple_effects/tests/it/overrides.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-277 The editor shows and edits variance
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** The editor's copies (`view copies=N`, side by side on a grid; copy `i` the seed
+  `seed + i`) each run their own variant, so copies show the effect's variance; the view
+  setting `variance` (`on`, the default, or `off`: `EditorAction::SetVariance`, a view setting:
+  not in the file, not on the undo stack) gives every copy `exact` values when off, to see the
+  authored centre. `ctl next_seed` (as the `seed +` button and the S key) moves every copy to
+  the next seed, so to other variants; `status` lists `seed` and copy 0's `variant` (`null`
+  without one). The spreads are parameters (SFX-273): `set control.size.vary=0.2`, the Advanced
+  tree; `ctl control add|set NAME --vary A` (a slider) and `--vary-hue D --vary-saturation S`
+  (a colour) set them, `edit controls` has a `vary ±` field per slider and `vary hue ±` and
+  `vary saturation ±` per colour, all through `SetControl` (one undo step; a spread the
+  definition refuses changes nothing, SFX-105); `ctl quick` and the control replies list
+  `vary`. The gallery's script and the `bake` command show the authored centre
+  (`variance=off`, `exact`).
+- **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/shell.rs

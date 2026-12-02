@@ -552,6 +552,29 @@ sfx control add count --title "Streaks" --unit streaks --range 0,32 --default 14
     --target 'streaks.bursts[0].count' --map set
 ```
 
+### Variance: each instance a little different (SE30)
+
+A control may carry a spread: each instance (a game's entity, an editor copy) rolls one of the
+effect's `variants` (4 by default, `effect.variants`) from its seed and plays the control that
+far off its value, so two hits of one effect differ. A slider varies by `amount` in its own
+units to either side, a colour by `hue` (degrees) and `saturation` (a share); a grey colour
+has no hue to vary. Keep cues the player must read exactly (a telegraph's radius, a team
+colour that encodes a rule) without a spread.
+
+```sh
+sfx control set amount --vary 0.25                       # density 1 ± 0.25 per instance
+sfx control set color --vary-hue 8 --vary-saturation 0.15
+sfx set control.size.vary=0.15 effect.variants=6         # the same as parameters
+sfx view copies=6                                         # six copies side by side, seeds seed..seed+5
+sfx next_seed                                             # every copy at the next seed: other variants
+sfx view variance=off                                     # all copies at the authored centre; on again
+sfx status                                                # `seed`, `variance`, copy 0's `variant`
+```
+
+`quick` and the control replies list each control's `vary`. The gallery's pictures and `bake`
+show the authored centre. A game passes `EffectControls::new().exact()` to turn it off for an
+entity, and gives each entity its own seed (`ParticleEffect::with_seed`) to get variety.
+
 ### A whole curve, a copy
 
 ```sh

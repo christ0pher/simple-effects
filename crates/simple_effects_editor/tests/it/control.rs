@@ -1713,3 +1713,47 @@ fn the_shape_look_and_its_dashes_are_set_over_ctl_all_or_none_and_undone() {
     }
     assert_eq!(s.working, def);
 }
+
+// spec: SFX-277
+#[test]
+fn variance_is_a_view_setting_and_next_seed_a_command() {
+    let mut s = state();
+    assert!(s.variance, "on by default");
+    assert_eq!(
+        plan_view(&s, &[("variance".into(), json!("off"))]).unwrap(),
+        [A::SetVariance(false)]
+    );
+    assert!(plan_view(&s, &[("variance".into(), json!("maybe"))]).is_err());
+    let working = s.working.clone();
+    let undo = s.undo_depth();
+    let fx = update(&mut s, A::SetVariance(false));
+    assert!(fx.is_empty() && s.refused.is_none());
+    assert!(!s.variance);
+    assert_eq!(s.working, working);
+    assert_eq!(s.undo_depth(), undo, "off the undo stack");
+    assert!(!s.dirty);
+    let list = simple_effects_editor::control::protocol::view_list(&s);
+    let view = list["view"].as_array().unwrap();
+    let value = |key: &str| view.iter().find(|v| v["key"] == key).unwrap()["value"].clone();
+    assert_eq!(value("variance"), "off");
+    // `status` says the seed, the view's variance and copy 0's variant.
+    let stats = Stats {
+        variant: Some(2),
+        ..Stats::default()
+    };
+    let st = simple_effects_editor::control::protocol::status(&s, &stats);
+    assert_eq!(st["variant"], 2);
+    assert_eq!(st["variance"], "off");
+    assert_eq!(st["seed"], s.seed);
+    let st = simple_effects_editor::control::protocol::status(&s, &Stats::default());
+    assert!(st["variant"].is_null());
+    // `next_seed`: the command line's request, the windows' action.
+    let v = cli::request(&args("next_seed")).unwrap();
+    assert_eq!(v, json!({"cmd": "next_seed"}));
+    assert_eq!(parse_request(&v.to_string()), Ok(Request::NextSeed));
+    match plan(&s, &Stats::default(), Request::NextSeed) {
+        Plan::Apply { actions, .. } => assert_eq!(actions, [A::NextSeed]),
+        other => panic!("{other:?}"),
+    }
+    assert!(cli::request(&args("next_seed 3")).is_err());
+}

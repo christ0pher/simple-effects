@@ -290,6 +290,27 @@ fn inert(def: &EffectDef, new: &EffectDef, p: &Param) -> Option<&'static str> {
         .and_then(|i| i.parse::<usize>().ok());
     let is_const_zero =
         |path: &str| get(def, &format!("{path}.kind")) == Some(0.0) && get(def, path) == Some(0.0);
+    // SFX-273: the variants pick among the controls' spreads.
+    if path == "effect.variants" && !bevy_simple_effects::simple_effects::quick::varies(new) {
+        return Some("the variants pick among the controls' spreads; no control has one (SFX-273)");
+    }
+    // SFX-274: a hue turn and a saturation scale keep a grey colour grey.
+    if let Some(name) = path.strip_prefix("control.").and_then(|r| {
+        r.strip_suffix(".vary.hue")
+            .or(r.strip_suffix(".vary.saturation"))
+    }) {
+        let grey = def.controls.iter().any(|c| {
+            c.name == name
+                && matches!(
+                    c.kind,
+                    bevy_simple_effects::simple_effects::ControlKind::Color { value, .. }
+                        if value.max_element() - value.min_element() < 1e-6
+                )
+        });
+        if grey {
+            return Some("a grey colour has no hue or saturation to vary (SFX-274)");
+        }
+    }
     if path.ends_with(".obstacles") || path.contains(".obstacles.") {
         return Some(
             "particles react to obstacles only while one is near; these runs have none (SFX-215)",
@@ -725,7 +746,9 @@ fn check_param(
             .iter()
             .any(|q| q.path == path && q.group == "appearance")
     };
-    let control_of_looks = p.path.strip_prefix("control.").is_some_and(|n| {
+    // SFX-273: a control's spread moves what the control moves.
+    let control_of_looks = p.path.strip_prefix("control.").is_some_and(|rest| {
+        let n = rest.split('.').next().unwrap_or(rest);
         def.controls
             .iter()
             .find(|c| c.name == n)

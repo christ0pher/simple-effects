@@ -427,6 +427,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "glow.quick.color".into(), mode: MapMode::Set, scale: 1.0, offset: 0.0 },
                 ],
                 whole: false,
+                vary: Vary::NONE,
             },
             Control {
                 name: "length".into(),
@@ -440,6 +441,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "haze.quick.length".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
                 whole: false,
+                vary: Vary::NONE,
             },
             Control {
                 name: "haze".into(),
@@ -451,6 +453,7 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "haze.look.strength".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
                 whole: false,
+                vary: Vary::NONE,
             },
         ],
         ..Default::default()
