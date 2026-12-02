@@ -39,7 +39,8 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   hot bits, a flickering glare and light, a little smoke; `spin`), `disc_split` (one shot:
   a flash and streaks fanning forward; `count`) and `proximity_mine` (a loop: a blinking
   core and a warning ring at a `radius` with a pulse, blinking faster and brighter as the
-  intensity rises).
+  intensity rises); with SE24's orbit field, `orbit_discs` (a loop: discs with short tails
+  circling a body as a shield; `radius`, `height`, `count`, `spin`).
 - **The elements pack** (EP19, SFX-262), the hits and lingering areas of an element, each
   element in its own shape (fire rises, frost is sharp, shock is jagged, toxic is round, void
   flows inward) and each with a `color` control for its tint: `fire_impact` (one shot: a

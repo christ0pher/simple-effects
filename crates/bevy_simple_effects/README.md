@@ -312,7 +312,8 @@ control `shimmer`) use it; each control at 0 turns it off.
   `wind_gust_debris`, `warp_tunnel`, `cloak_shimmer`, `stunned`, `buff_aura`, `debuff_aura`,
   `torch_candle`, `fireflies`, `steam_vent`, `lava_embers`, `underwater_bubbles`,
   `marker_column`, `grinding_sparks`, `proximity_mine`, `fire_line`, `toxic_cloud`,
-  `area_telegraph`, `jump_pad`, `teleporter_pad`, `item_pedestal` and `kill_zone_wall` start
+  `area_telegraph`, `jump_pad`, `teleporter_pad`, `item_pedestal`, `kill_zone_wall` and
+  `orbit_discs` start
   that way (`sfx set effect.prewarm=0`, or `prewarm: 0`
   in a copy of the file, starts them empty).
 - `SimpleEffectsSystems::Update` (in `PostUpdate`, after transform propagation) advances every
@@ -851,14 +852,18 @@ commands.spawn((
 | `disc_split` | a flash, short streaks fanning out forward, a ring across the flight, glints, a short light; the game spawns the new discs (intensity = the charge) | the split, `+Z` the flight | 0.55 s | about 25 particles, 4 draws, one light | color, count (a density), light |
 | `grinding_sparks` | a disc (or a grinder, a saw, a wheel) spinning against a surface: sparks thrown along the disc's plane that fall and bounce, hot bits, a flickering glare, the heat in the surface, a little smoke, a flickering light (intensity = how hard it grinds) | the contact, `+Y` the surface's normal, the disc in the YZ plane, sparks thrown toward `+Z` | loops (prewarm 2 s) | about 85 particles at intensity 1, 5 draws, one light | color, spin (more and faster sparks), smoke, light |
 | `proximity_mine` | a blinking core over a dim point, a thin warning ring at the mine's reach and a pulse running out to it, a light blinking with the core; it blinks faster, brighter and larger as the intensity goes from 0 (armed, calm) to 1 (about to blow) | the mine on the ground, `+Y` up | loops (prewarm 2 s) | about 10 particles, 4 draws, one light | color, radius (its reach, per entity), light |
+| `orbit_discs` (SE24) | discs circling a body as a shield: a halo, a white-hot core, a flat rim and a spinning star each, a smooth short tail along the ring behind each, a light at the ring's centre; held on the ring by an orbit field, exact at any frame rate (intensity = the shield's strength) | the body's feet, `+Y` up; everything rides on the entity | loops (prewarm 1.8 s) | about 125 particles for three discs, 5 draws, one light | color, radius, height, count (discs, evenly spaced), spin (turn rate), light |
 
 What to know: the mine's light stands on its blink and is lit in its colour times the blink's
 hue, so it shows the colour's square (a deeper shade). The mine keeps every blink and pulse at
 any level of detail (they are its countdown), the disc its halo and core (what reads at a
 distance). The ricochet's sparks fall toward the surface it hit (its `-Y`), on a wall too. A particle's first, partial step is a
 straight move that no field sees, so the ricochet's and the grinder's sparks start just over
-their surface and head away from it. Discs orbiting a player wait for an orbit field (SE24);
-cuts left in walls for decals (SE19).
+their surface and head away from it. `orbit_discs`' discs are a repeating burst of one at one
+point of the ring, each living a turn and an eighth and handed over to the next one born
+there (additive fades that sum to one disc), so `count` and `spin` change them live; its tails
+are glows held on the ring by their own orbit field at half the discs' rate. Cuts left in
+walls wait for decals (SE19).
 
 And the elements pack (EP19, SFX-262): the hits and lingering areas of an element, each in its
 own shape (fire rises and flickers, frost is sharp and crystalline, shock is jagged, toxic is

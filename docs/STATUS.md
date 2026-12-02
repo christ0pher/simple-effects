@@ -148,7 +148,7 @@ EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (20
 | 15 | EP6 Textured | `textured_fire`, `textured_smoke` (flipbooks and `six_way` with our own textures), textured debris and leaves cards | SE17 | queued |
 | 16 | EP7 Combat II | `heat_shimmer` (over fire and exhausts), the explosion's distortion ring, `scorch_mark` and `bullet_hole` decals | SE18, SE19 | queued |
 | 17 | EP9 2D feedback | `jump_dust`, `coin_pop`, `hit_star`, `enemy_poof` for platformers and UI | SE2m | queued |
-| 18 | EP18 Disc weapons | `disc_projectile` (a spinning glowing rim, sparks off its edge, a world-space ribbon trail, shed motes), `disc_ricochet` (one shot at a bounce: a flash, a spark fan along the outgoing direction, a flat ring on the surface), `grinding_sparks` (a disc stuck and spinning in a surface: sparks thrown along its plane, a hot spot, smoke; EP13 reuses it), `disc_split` (one shot: a flash and short streaks fanning out where a disc splits), `proximity_mine` (a blinking core and a pulsing warning ring, blinking faster with the intensity) | — (orbiting discs need SE24, cuts in walls SE19) | done 2026-12-02 on Windows (SFX-261; `just check` 1034/1034, `just test-gpu` 516/516; reviewed) |
+| 18 | EP18 Disc weapons | `disc_projectile` (a spinning glowing rim, sparks off its edge, a world-space ribbon trail, shed motes), `disc_ricochet` (one shot at a bounce: a flash, a spark fan along the outgoing direction, a flat ring on the surface), `grinding_sparks` (a disc stuck and spinning in a surface: sparks thrown along its plane, a hot spot, smoke; EP13 reuses it), `disc_split` (one shot: a flash and short streaks fanning out where a disc splits), `proximity_mine` (a blinking core and a pulsing warning ring, blinking faster with the intensity) | — (orbiting discs: SE24, its `orbit_discs` added 2026-12-02; cuts in walls SE19) | done 2026-12-02 on Windows (SFX-261; `just check` 1034/1034, `just test-gpu` 516/516; reviewed) |
 | 19 | EP19 Elements | `fire_impact` and `fire_line` (a burning strip along `+Z`, a `length` control), `frost_impact` and `ice_shatter` (a frozen body bursting into shards), `shock_impact` (a star of short SE20 arcs, sparks; chains use `lightning_arc`), `toxic_cloud` (a lingering, lit, sorted cloud over a radius), `void_singularity` (a dark core, everything drawn inward, a distortion lens, a collapse and a pop), `steam_screen` (a dense cloud that hides what is behind it), `emp_dome` (a crackling hemisphere and a ground ring) | — | done 2026-12-02 on Windows (SFX-262; `just check` 1055/1055, `just test-gpu` 537/537; reviewed) |
 | 20 | EP20 Arena | `area_telegraph` (a ground ring at a radius filling from the centre as the intensity goes 0 → 1, its rim pulsing faster near the end), `jump_pad` (rings and motes rising up a column) and `launch_burst`, `teleporter_pad`, `item_pedestal` (a beam, a spiral of motes, a slow ring; the colour a rarity), `kill_zone_wall` (a cylinder of rising motes and streaks with a shimmer, `radius` and `height` controls) | — (a dashed telegraph ring needs SE23) | done 2026-12-02 on Windows (SFX-263; `just check` 1073/1073, `just test-gpu` 555/555; reviewed) |
 
@@ -179,7 +179,8 @@ keeps the rules (cards, element reactions, which effect plays when, who owns a d
   `area_telegraph`; a disc and its trail stay within a particle budget, recorded per preset with
   its cost.
 - **Gaps already known:** a burst's count cannot read a control (the split's streak count is
-  a density; SE29 for whole numbers), orbiting discs need SE24, a dashed telegraph ring SE23.
+  a density; SE29 for whole numbers), orbiting discs need SE24 (done 2026-12-02: EP18's
+  `orbit_discs`), a dashed telegraph ring SE23.
 - Each pack is a unit (`effects-unit`, made live with `effect-live-session`) with its spec rule
   (next free after SFX-260, EP12's), screenshots and gallery images; the pack queue stays paused
   behind REL2..REL7 unless the user says otherwise.
@@ -1496,7 +1497,7 @@ control, one light layer, no animation, no target, all on the CPU.
   control recolours a white-hot key to the pure hue at its peak, so the default colour's
   flashes are whiter than another's (as EP12); the disc's sparks leave radially, not
   tangentially (no tangential aim; a vortex on world particles would not follow the disc);
-  orbiting discs need SE24, cuts in walls SE19, the ricochet's fan has no `accent` of its own
+  orbiting discs needed SE24 (since done), cuts in walls SE19, the ricochet's fan has no `accent` of its own
   (the game passes the element's colour as `color` for an element's bounce).
 - **Review** (independent, read-only, 2026-12-02) found and fixed: the test file unformatted;
   the mine's particle light white in the file (its default colour then showed the hue, every
@@ -1513,6 +1514,34 @@ control, one light layer, no animation, no target, all on the CPU.
 - `scripts/gallery.sh` has a row for each: the disc and the split are lifted a unit, the
   disc flies on the line with its trail three times as long (the editor's node is slow) and
   is followed like `magic_projectile`; `site/index.html` regenerated.
+- **`orbit_discs` (added with SE24, 2026-12-02).** A sixth preset: discs circling a body as a
+  shield, made as a file by an agent (generated, saved in `io::to_ron`'s form), played
+  offscreen in the editor over its control server round the status pack's stand-in body and
+  judged from screenshots (`screenshots/se24/`: the point-lit scene from the side and from
+  above with six wider discs, a fast spin, the PBR scene near and at 40 units). The origin
+  the body's feet, everything riding on it (`space: Local`). Each disc is four emitters born
+  alike (`halo`, `core`, `rim`, `blades`) by a repeating burst of one at one point of the
+  ring (exact times, unlike a rate's end-of-frame births), held by an orbit field with a flat
+  band and a pull of 40; each lives a turn and an eighth and hands over to the next one born
+  there by complementary fades, so `count` (1..8, a third of it divides the bursts'
+  `repeat`) and `spin` (0.25..3: speeds times it, lifetimes, the repeat, the trail's
+  interval and the prewarm over it) change it live and evenly. The stars turn ten thirds of
+  a turn a ring's turn, so a hand-over's two stars stand alike. The tails are glows left
+  every `0.024/spin` s by a clear fifth emitter `pace` that lives exactly a turn (a parent
+  that crossfades would double a tail at every hand-over: the review's catch), drawn along
+  their motion and held on the ring by their own orbit at half the discs' rate, so each
+  tail is a smooth arc of 0.79 radians at any spin. Controls: color, radius (0.4..3, 0.9),
+  height (0..4, 1), count (3), spin, light; the light at the ring's centre (6000 to 24000
+  lumens with the intensity). Cost: about 130 particles for three discs (about 340 for
+  eight), 6 draws, one light; prewarm 1.8 s. Tests: `disc_pack.rs` (the pack's 20 extended
+  to it and 5 more: the ring at four radii, heights and spins, standing and walking; the
+  turn's direction and rate and the emitters together; the count's discs evenly spaced and
+  steady in their hand-overs, and a count changed live; the stars alike at a hand-over; the
+  tails behind their discs, as many at any spin, none doubled) and `preset_files.rs` (its
+  prewarm). Gaps: a ribbon is one band per emitter, so the tails are held streaks, not
+  ribbons; the light stands at the ring's centre, inside the body: it shows as a pool on the
+  floor round the feet, not on the body's front (lights on the discs would jump from disc to
+  disc at the hand-overs).
 
 **EP19 Elements (done 2026-12-02).** Nine files in `assets/effects/`, each with its texts,
 provenance, named controls and a gallery image; written as files by an agent (generated, then

@@ -1,4 +1,4 @@
-//! EP18's presets, the disc weapons pack (spec docs/spec.md SFX-261): what the five files claim
+//! EP18's presets, the disc weapons pack (spec docs/spec.md SFX-261): what the six files claim
 //! (their form and texts, one-shots and loops, pools at every slider's ends, the controls, and
 //! each preset's own mechanism), on the core's CPU twin.
 
@@ -12,12 +12,13 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 /// The pack's presets, by file stem.
-const PACK: [&str; 5] = [
+const PACK: [&str; 6] = [
     "disc_projectile",
     "disc_ricochet",
     "disc_split",
     "grinding_sparks",
     "proximity_mine",
+    "orbit_discs",
 ];
 
 const DT: f32 = 1.0 / 60.0;
@@ -193,7 +194,7 @@ fn the_packs_files_are_saved_files_with_their_texts() {
 }
 
 /// Each slider of the pack: (preset, control, min, max, default).
-const SLIDERS: [(&str, &str, f32, f32, f32); 13] = [
+const SLIDERS: [(&str, &str, f32, f32, f32); 18] = [
     ("disc_projectile", "size", 0.25, 4.0, 1.0),
     ("disc_projectile", "trail_length", 0.2, 3.0, 1.0),
     ("disc_projectile", "spin", 0.0, 3.0, 1.0),
@@ -207,6 +208,11 @@ const SLIDERS: [(&str, &str, f32, f32, f32); 13] = [
     ("grinding_sparks", "light", 0.0, 4.0, 1.0),
     ("proximity_mine", "radius", 0.5, 8.0, 2.5),
     ("proximity_mine", "light", 0.0, 4.0, 1.0),
+    ("orbit_discs", "radius", 0.4, 3.0, 0.9),
+    ("orbit_discs", "height", 0.0, 4.0, 1.0),
+    ("orbit_discs", "count", 1.0, 8.0, 3.0),
+    ("orbit_discs", "spin", 0.25, 3.0, 1.0),
+    ("orbit_discs", "light", 0.0, 4.0, 1.0),
 ];
 
 /// The colour controls besides each preset's `color`.
@@ -317,11 +323,12 @@ fn two_one_shots_and_three_loops() {
             }
         }
     }
-    // The loops: no duration, never finished; the two that stand still start full.
+    // The loops: no duration, never finished; those that stand still start full.
     for (stem, prewarm) in [
         ("disc_projectile", 0.0),
         ("grinding_sparks", 2.0),
         ("proximity_mine", 2.0),
+        ("orbit_discs", 1.8),
     ] {
         let def = preset(stem);
         assert_eq!((def.duration, def.prewarm), (None, prewarm), "{stem}");
@@ -482,11 +489,13 @@ fn singles(stem: &str) -> &'static [&'static str] {
     }
 }
 
-/// The emitters with a rate that keep it at any level of detail, by preset.
+/// The emitters with a rate (or, `orbit_discs`' discs, a repeating burst of one) that keep it
+/// at any level of detail, by preset.
 fn steady(stem: &str) -> &'static [&'static str] {
     match stem {
         "disc_projectile" => &["halo", "core"],
         "proximity_mine" => &["core", "ember", "ring", "pulse"],
+        "orbit_discs" => &["halo", "core", "rim", "blades", "pace"],
         _ => &[],
     }
 }
@@ -513,7 +522,11 @@ fn the_single_quads_and_the_signals_stay_at_any_level_of_detail() {
         for name in steady(stem) {
             let e = &def.emitters[index(&def, name)];
             assert_eq!(e.lod_scale, Some(Prop::Const(1.0)), "{stem}/{name}");
-            assert!(e.bursts.is_empty(), "{stem}/{name}");
+            let one_repeating = e.bursts.len() == 1
+                && e.bursts[0].count == 1
+                && e.bursts[0].repeat.is_some()
+                && e.rate == Prop::Const(0.0);
+            assert!(e.bursts.is_empty() || one_repeating, "{stem}/{name}");
         }
         for name in singles(stem) {
             let e = &def.emitters[index(&def, name)];
@@ -594,6 +607,7 @@ fn reached(stem: &str, control: &str) -> &'static [&'static str] {
         ("disc_split", "color") => &["flash", "streaks", "ring", "glints"],
         ("grinding_sparks", "color") => &["sparks", "bits", "hot_spot", "glow"],
         ("proximity_mine", "color") => &["core", "ember", "ring", "pulse"],
+        ("orbit_discs", "color") => &["halo", "core", "rim", "blades", "pace", "trail"],
         _ => unreachable!(),
     }
 }
@@ -1226,5 +1240,345 @@ fn the_mines_rings_lie_on_the_ground_at_its_radius() {
         }
         // The pulse runs out to the ring.
         assert!(widest > 0.95 * 2.0 * radius, "{radius}: {widest}");
+    }
+}
+
+// --- orbit_discs (SE24) ------------------------------------------------------------------------
+
+/// The emitters that draw the discs, born and held alike (with `pace`, the trail's parent,
+/// which lives one turn and is drawn clear).
+const DISCS: [&str; 4] = ["halo", "core", "rim", "blades"];
+/// A turn's seconds at `spin` 1.
+const TURN: f32 = 1.6;
+
+/// `orbit_discs` with its sliders at these values.
+fn orbiting(radius: f32, height: f32, count: f32, spin: f32) -> EffectDef {
+    let mut d = preset("orbit_discs");
+    for (c, v) in [
+        ("radius", radius),
+        ("height", height),
+        ("count", count),
+        ("spin", spin),
+    ] {
+        param::set(&mut d, &format!("control.{c}"), v).unwrap();
+    }
+    d
+}
+
+/// A body that walks a circle of 5 units round the world's `Y` at 2 units a second, turning
+/// along its way, its feet on the ground.
+fn walking(t: f32) -> Affine3A {
+    on_circle(t, 2.0) * Affine3A::from_translation(Vec3::new(0.0, -1.0, 0.0))
+}
+
+/// A point's angle round the ring's axis (the effect's `+Y`), counter-clockwise seen from
+/// above: from `+X` toward `-Z`.
+fn angle(local: Vec3) -> f32 {
+    (-local.z).atan2(local.x)
+}
+
+/// The discs as clusters of the core's particles within 0.15 radians of each other: each
+/// cluster's angle (its last particle's) and summed alpha.
+fn discs(fx: &EffectInstance, def: &EffectDef, place: Affine3A) -> Vec<(f32, f32)> {
+    let inverse = place.inverse();
+    let mut parts: Vec<(f32, f32)> = rows(fx, def, "core")
+        .iter()
+        .map(|p| (angle(inverse.transform_point3(p.position)), p.color[3]))
+        .collect();
+    parts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out: Vec<(f32, f32)> = Vec::new();
+    for (a, alpha) in parts {
+        match out.last_mut() {
+            Some((last, sum)) if a - *last < 0.15 => {
+                *last = a;
+                *sum += alpha;
+            }
+            _ => out.push((a, alpha)),
+        }
+    }
+    // The first and the last cluster may be one across ±π.
+    if out.len() > 1 {
+        let (first, last) = (out[0], out[out.len() - 1]);
+        if first.0 + std::f32::consts::TAU - last.0 < 0.15 {
+            out[0].1 += last.1;
+            out.pop();
+        }
+    }
+    out
+}
+
+// spec: SFX-261
+#[test]
+fn the_orbiting_discs_ride_their_ring_on_the_body() {
+    let def = preset("orbit_discs");
+    for e in &def.emitters {
+        assert_eq!(e.space, Space::Local, "{}", e.name);
+    }
+    for name in DISCS.into_iter().chain(["pace"]) {
+        let e = &def.emitters[index(&def, name)];
+        assert!(
+            matches!(
+                e.fields.as_slice(),
+                [bevy_simple_effects::simple_effects::Field::Orbit {
+                    band: Some((0.0, 0.0)),
+                    ..
+                }]
+            ),
+            "{name}"
+        );
+    }
+    for name in ["rim", "blades"] {
+        assert_eq!(
+            def.emitters[index(&def, name)].appearance.facing,
+            Facing::Axis {
+                normal: Vec3::Y,
+                local: true
+            },
+            "{name}"
+        );
+    }
+    // At several radii, heights and turn rates, standing and walking: every disc particle 0.15 s
+    // old is on the ring (within a thousandth of a unit), its trail near it; the light stands
+    // at the ring's centre.
+    for (radius, height, spin) in [
+        (0.9, 1.0, 1.0),
+        (0.4, 0.0, 0.25),
+        (3.0, 2.5, 3.0),
+        (1.5, 1.8, 2.0),
+    ] {
+        let d = orbiting(radius, height, 3.0, spin);
+        for moving in [false, true] {
+            let mut fx = EffectInstance::new(Arc::new(d.clone()), 3);
+            for step in 1..=150 {
+                let t = step as f32 * DT;
+                let place = if moving {
+                    walking(t)
+                } else {
+                    Affine3A::IDENTITY
+                };
+                fx.update(DT, &Inputs::default(), place);
+                let inverse = place.inverse();
+                let off = |p: Vec3| {
+                    let l = inverse.transform_point3(p);
+                    (Vec3::new(l.x, 0.0, l.z).length() - radius)
+                        .abs()
+                        .max((l.y - height).abs())
+                };
+                for name in DISCS {
+                    for p in rows(&fx, &d, name).iter().filter(|p| p.age > 0.15) {
+                        let o = off(p.position);
+                        assert!(o < 1e-3, "{radius} {height} {spin} {name}: {o}");
+                    }
+                }
+                // A glow is left between two frames' places (on the chord) and a disc's first
+                // glows carry what its birth's straight step left off the ring.
+                let w = std::f32::consts::TAU / TURN * spin;
+                let near = 1e-3 + radius * (w * DT) * (w * DT) / 2.0;
+                for p in rows(&fx, &d, "trail") {
+                    let o = off(p.position);
+                    assert!(o < near, "{radius} {height} {spin} trail: {o} {near}");
+                }
+                let light = fx.lights()[0].position;
+                let centre = place.transform_point3(Vec3::new(0.0, height, 0.0));
+                assert!(light.distance(centre) < 1e-4, "{light} {centre}");
+            }
+        }
+    }
+}
+
+// spec: SFX-261
+#[test]
+fn the_discs_turn_counter_clockwise_at_the_spin_and_move_together() {
+    for spin in [0.25, 1.0, 3.0] {
+        let d = orbiting(0.9, 1.0, 3.0, spin);
+        let mut fx = played(&d, 5, &Inputs::default(), 30);
+        // One disc followed by its seed for 20 frames.
+        let span = 20;
+        let seed = rows(&fx, &d, "core")
+            .iter()
+            .find(|p| p.age_norm < 0.5)
+            .unwrap()
+            .seed;
+        let at = |fx: &EffectInstance| {
+            rows(fx, &d, "core")
+                .iter()
+                .find(|p| p.seed == seed)
+                .map(|p| angle(p.position))
+                .unwrap()
+        };
+        let mut turned = 0.0;
+        let mut last = at(&fx);
+        for _ in 0..span {
+            fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
+            let now = at(&fx);
+            let mut step = now - last;
+            if step < -std::f32::consts::PI {
+                step += std::f32::consts::TAU;
+            }
+            turned += step;
+            last = now;
+        }
+        let want = std::f32::consts::TAU / TURN * spin * span as f32 * DT;
+        assert!((turned - want).abs() < 1e-3, "{spin}: {turned} {want}");
+        // The four emitters' particles are at the same places, bit for bit; each of the
+        // pace-maker's (one a disc, a turn long) is at one of them.
+        let places = |name: &str| fx.pool(index(&d, name)).position.clone();
+        for name in DISCS {
+            assert_eq!(places(name), places("core"), "{spin}: {name}");
+        }
+        for p in places("pace") {
+            assert!(places("core").contains(&p), "{spin}: pace at {p}");
+        }
+        assert!(
+            rows(&fx, &d, "pace").iter().all(|p| p.color[3] == 0.0),
+            "{spin}: the pace-maker is clear"
+        );
+        assert!(fx.pool(index(&d, "core")).len() >= 3);
+    }
+}
+
+// spec: SFX-261
+#[test]
+fn the_count_gives_that_many_discs_evenly_spaced_and_steady() {
+    for count in [1.0, 3.0, 5.0, 8.0] {
+        for spin in [1.0, 2.5] {
+            for intensity in [0.0, 1.0] {
+                let d = orbiting(0.9, 1.0, count, spin);
+                // The core's full alpha at this intensity.
+                let full = if intensity == 0.0 { 0.35 } else { 1.0 };
+                let mut fx = EffectInstance::new(Arc::new(d.clone()), 7);
+                for step in 0..180 {
+                    fx.update(DT, &at(intensity), Affine3A::IDENTITY);
+                    if step % 9 != 0 {
+                        continue;
+                    }
+                    let found = discs(&fx, &d, Affine3A::IDENTITY);
+                    let n = count as usize;
+                    assert_eq!(found.len(), n, "{count} {spin}: {found:?}");
+                    for (k, &(a, sum)) in found.iter().enumerate() {
+                        // Steady: a disc in its hand-over sums to one disc's alpha.
+                        assert!(
+                            (sum - full).abs() < 0.02 * full,
+                            "{count} {spin}: {sum} {found:?}"
+                        );
+                        // Evenly spaced, within 0.05 radians.
+                        let next = found[(k + 1) % n].0;
+                        let mut gap = next - a;
+                        if gap <= 0.0 {
+                            gap += std::f32::consts::TAU;
+                        }
+                        let want = std::f32::consts::TAU / count;
+                        assert!((gap - want).abs() < 0.05, "{count} {spin}: {gap} {want}");
+                    }
+                }
+            }
+        }
+    }
+    // A count changed while it runs (3 to 5, SFX-233) shows fully within a turn and an
+    // eighth.
+    let d = preset("orbit_discs");
+    let mut fx = EffectInstance::new(Arc::new(d.clone()), 2);
+    for _ in 0..30 {
+        fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
+    }
+    fx.set_controls(quick::ControlValues::new().slider("count", 5.0));
+    for _ in 0..110 {
+        fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
+    }
+    let found = discs(&fx, &d, Affine3A::IDENTITY);
+    assert_eq!(found.len(), 5);
+    for (k, &(a, sum)) in found.iter().enumerate() {
+        assert!((sum - 1.0).abs() < 0.02, "{sum}");
+        let gap = (found[(k + 1) % 5].0 - a).rem_euclid(std::f32::consts::TAU);
+        assert!((gap - std::f32::consts::TAU / 5.0).abs() < 0.05, "{gap}");
+    }
+}
+
+// spec: SFX-261
+#[test]
+fn at_a_hand_over_the_stars_stand_alike() {
+    for spin in [0.25, 1.0, 3.0] {
+        let d = orbiting(0.9, 1.0, 3.0, spin);
+        let mut fx = EffectInstance::new(Arc::new(d.clone()), 6);
+        let mut pairs = 0;
+        for _ in 0..240 {
+            fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
+            let stars = rows(&fx, &d, "blades");
+            for (i, a) in stars.iter().enumerate() {
+                for b in &stars[i + 1..] {
+                    if a.position.distance(b.position) < 0.05 {
+                        pairs += 1;
+                        // Three rays: alike every third of a turn.
+                        let third = std::f32::consts::TAU / 3.0;
+                        let off = (a.rotation - b.rotation).rem_euclid(third);
+                        let off = off.min(third - off);
+                        assert!(off < 1e-2, "{spin}: {} {}", a.rotation, b.rotation);
+                    }
+                }
+            }
+        }
+        assert!(pairs > 0, "{spin}: no hand-over seen");
+    }
+}
+
+// spec: SFX-261
+#[test]
+fn each_disc_trails_a_short_tail_behind_it() {
+    // The tail's glows are as many at any spin (its time between glows and its life both over
+    // the spin), and a hand-over does not double them: every disc's tail holds as many.
+    let glows = |spin: f32| {
+        let d = orbiting(0.9, 1.0, 3.0, spin);
+        let fx = played(&d, 4, &Inputs::default(), 240);
+        fx.live_of(index(&d, "trail"))
+    };
+    let (slow, one, fast) = (glows(0.25), glows(1.0), glows(3.0));
+    for n in [slow, fast] {
+        assert!(
+            (n as f32 - one as f32).abs() <= 0.15 * one as f32,
+            "{slow} {one} {fast}"
+        );
+    }
+    let d = preset("orbit_discs");
+    let mut fx = played(&d, 4, &Inputs::default(), 60);
+    for _ in 0..96 {
+        fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
+        let found = discs(&fx, &d, Affine3A::IDENTITY);
+        let mut per = vec![0usize; found.len()];
+        for p in rows(&fx, &d, "trail") {
+            let a = angle(p.position);
+            let k = (0..found.len())
+                .min_by(|&i, &j| {
+                    let bi = (found[i].0 - a).rem_euclid(std::f32::consts::TAU);
+                    let bj = (found[j].0 - a).rem_euclid(std::f32::consts::TAU);
+                    bi.total_cmp(&bj)
+                })
+                .unwrap();
+            per[k] += 1;
+        }
+        let (lo, hi) = (*per.iter().min().unwrap(), *per.iter().max().unwrap());
+        assert!(hi <= lo + 4, "a tail doubled: {per:?}");
+    }
+    for spin in [0.25, 1.0, 2.5] {
+        let d = orbiting(0.9, 1.0, 3.0, spin);
+        let mut fx = played(&d, 4, &Inputs::default(), 120);
+        for _ in 0..20 {
+            fx.update(DT, &Inputs::default(), Affine3A::IDENTITY);
+            let found = discs(&fx, &d, Affine3A::IDENTITY);
+            let trail = rows(&fx, &d, "trail");
+            assert!(trail.len() > 20, "{spin}: {}", trail.len());
+            // Each glow is behind a disc (against the turn) by at most what it falls behind in
+            // its life (it turns at half the disc's rate for 0.4 s over the spin: 0.79 radians
+            // at any spin) and a frame's turn.
+            let w = std::f32::consts::TAU / TURN * spin;
+            let reach = w / 2.0 * (0.4 / spin) + w * DT + 0.02;
+            for p in &trail {
+                let a = angle(p.position);
+                let behind = found
+                    .iter()
+                    .map(|&(disc, _)| (disc - a).rem_euclid(std::f32::consts::TAU))
+                    .fold(f32::MAX, f32::min);
+                assert!(behind < reach, "{spin}: {behind} {reach}");
+            }
+        }
     }
 }

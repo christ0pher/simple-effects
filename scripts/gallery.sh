@@ -159,7 +159,8 @@ clip() {
 # The disc weapons pack (EP18): `disc_projectile` and `disc_split` are in the air, so they are
 # lifted a unit; the disc flies on the line with its trail three times as long (the editor's
 # node is far slower than a thrown disc), followed as `magic_projectile` is; the ricochet's fan
-# and the grinder's spray run along the effect's +Z, the world's +X, seen from the side.
+# and the grinder's spray run along the effect's +Z, the world's +X, seen from the side;
+# `orbit_discs` (SE24) circles the status effects' stand-in body.
 # The elements pack (EP19): `fire_line` burns along the effect's +Z, the world's +X, seen from
 # the front; `void_singularity` happens in the air, so it is lifted 3.4 units (its fields'
 # centres and its light with it); the lit `toxic_cloud` and `steam_screen` take more light.
@@ -257,7 +258,7 @@ EmitterDef(
 RON
 lift() {
     case "$1" in
-        burning|poisoned|frozen|stunned|buff_aura|debuff_aura)
+        burning|poisoned|frozen|stunned|buff_aura|debuff_aura|orbit_discs)
             sfx apply "$stand_in" --emitter stand_in ;;
         torch_candle) sfx set flame.offset.y=1.42 core.offset.y=1.43 glow.offset.y=1.56 \
             embers.offset.y=1.5 flame.offset.x=5.6 core.offset.x=5.6 glow.offset.x=5.6 \
@@ -394,6 +395,7 @@ shot() {
         missile_trail)     echo "2.5  3,2,6       0,1,0       line  12" ;;
         muzzle_flash)      echo "0.04 0,1.3,3     -0.4,1,0    still 12" ;;
         proximity_mine)    echo "2    0,4,6.5     0,0,0       still 12" ;;
+        orbit_discs)       echo "1.3  0,2.6,4.2   0,0.9,0     still 12" ;;
         pickup_sparkle)    echo "0.22 0,1.6,2.6   0,1.45,0    still 12" ;;
         poisoned)          echo "3.2  0,1.4,3.8   0,0.9,0     still 11" ;;
         portal)            echo "3    6,1.8,2.5   0,1.2,0     still 12" ;;

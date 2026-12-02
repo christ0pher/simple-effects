@@ -4479,6 +4479,7 @@ it runs bit for bit as before.
   Amended by SFX-263 (EP20): so do `area_telegraph` (1 s), `jump_pad` (2 s), `teleporter_pad`,
   `item_pedestal` and `kill_zone_wall` (3 s each), the pack's five loops; its `launch_burst` is
   a one-shot.
+  Amended by SE24 (SFX-261): so does `orbit_discs` (1.8 s, a turn and an eighth of its discs).
 - **Tests:** crates/bevy_simple_effects/tests/it/headless.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
 
 ## Per-instance controls and target points (SE22)
@@ -6115,14 +6116,16 @@ claim, so that an edit which breaks a claim fails a test.
 
 EP18 (2026-12-02) adds five presets as files and nothing to the library: the effects of guns
 that fire small glowing discs (a disc in flight with its trail, its bounce, a disc spinning in
-a surface, a split, a mine), made first for an arena game and generic. Its one rule records
+a surface, a split, a mine), made first for an arena game and generic. SE24 (2026-12-02) adds
+a sixth, `orbit_discs` (discs circling a player as a shield), with its orbit field. Its one rule records
 what the files claim, so that an edit which breaks a claim fails a test.
 
 ### SFX-261 The disc weapons pack's presets
 
 - **Oracle:** derived, property, screenshot
-- **Rule:** `disc_projectile`, `disc_ricochet`, `disc_split`, `grinding_sparks` and
-  `proximity_mine` ship as files in the form `io::to_ron` writes. Each has its description and
+- **Rule:** `disc_projectile`, `disc_ricochet`, `disc_split`, `grinding_sparks`,
+  `proximity_mine` and (amended by SE24) `orbit_discs` ship as files in the form `io::to_ron`
+  writes. Each has its description and
   provenance (original, no data), a description on every emitter and at least three
   controls, whose descriptions name every target's path; the effect's description lists its
   controls in their order (`Controls: a, b, ….`) and says what `EffectInputs::intensity` is;
@@ -6137,15 +6140,17 @@ what the files claim, so that an edit which breaks a claim fails a test.
   (`0.2..3`), `spin` (`0..3`) and `light`, `disc_ricochet`'s `sparks` (`0..3`) and `light`,
   `disc_split`'s `count` (`0..3`) and `light`, `grinding_sparks`' `spin` (`0..3`), `smoke`
   (`0..3`) and `light`, `proximity_mine`'s `radius` (`0.5..8` units, default 2.5) and
-  `light`; every `light` is `0..4`, and every default is 1 but the mine's radius.
+  `light`, `orbit_discs`' `radius` (`0.4..3` units, default 0.9), `height` (`0..4` units),
+  `count` (`1..8` discs, default 3), `spin` (`0.25..3`) and `light`; every `light` is `0..4`,
+  and every default is 1 but the mine's radius and the orbit's radius and count.
   **One preset for every player.** A colour control gives every colour of every emitter it
   reaches, at any intensity, particle age, effect age and place along a band, its hue with
   the alpha it had, and leaves the other emitters' colours bit for bit: `disc_projectile`'s
   `color` reaches `halo`, `core`, `blades`, `trail`, `trail_glow` and `motes`, its `accent`
   (the element's tint) `rim` and `sparks`; `grinding_sparks`' `color` reaches everything but
-  the `smoke`; the other three's reach every emitter. The light takes `color`'s hue: the hue
+  the `smoke`; the other four's reach every emitter. The light takes `color`'s hue: the hue
   itself where it stands on a point or on an emitter's place (`disc_projectile`'s on the
-  halo, `grinding_sparks`' on the glare) and the hue's square on `proximity_mine`'s blink (a
+  halo, `grinding_sparks`' on the glare, `orbit_discs`' at the ring's centre) and the hue's square on `proximity_mine`'s blink (a
   light on particles, lit in its colour times the particle's hue; the file gives it the
   colour control's default, so the default colour shows its square too); `accent` leaves it
   as it was. `light` at 0 leaves the light dark all
@@ -6156,9 +6161,10 @@ what the files claim, so that an edit which breaks a claim fails a test.
   0 and 1 over three seeds. A control of numbers (`disc_ricochet`'s `sparks` on `fan`,
   `disc_split`'s `count` on `streaks` and `glints`) at 0 leaves its emitters without a
   particle and at 0.5 and 3 gives half (rounded down) and three times as many at intensity
-  0, 0.5 and 1: the split's `count` is a density, not a number of discs. The other three
+  0, 0.5 and 1: the split's `count` is a density, not a number of discs. The other four
   loop (no duration) and never finish; `disc_projectile` has no prewarm, `grinding_sparks` and
-  `proximity_mine` start full (a prewarm of 2 s each, SFX-231, whose list they extend): on
+  `proximity_mine` start full (a prewarm of 2 s each, SFX-231, whose list they extend) and
+  `orbit_discs` too (1.8 s, a turn and an eighth): on
   the first frame each emitter holds what it holds 10 s later (summed over five seeds: within
   a fifth, or ten particles) at intensity 0, 0.5 and 1.
   **Pools.** With every slider at its largest, every slider at its smallest and each slider
@@ -6166,13 +6172,15 @@ what the files claim, so that an edit which breaks a claim fails a test.
   its capacity in 4 s (`disc_projectile` flying on a circle at 40 units a second, the others
   standing), and a trail's records are never dropped for want of room: each band reaches
   back its whole length (within a frame).
-  **On the CPU.** No emitter of the five is simulated on the GPU, has an animation or follows
+  **On the CPU.** No emitter of the six is simulated on the GPU, has an animation or follows
   a target; each preset has one light layer.
   **Levels of detail.** Only these have `lod_scale` 1: the emitters of one quad a burst
   (`disc_projectile`'s `blades`; `disc_ricochet`'s `flash`, `ring` and `spot`; `disc_split`'s
   `flash` and `ring`), which at a level of detail of 0.5 still hold their one particle, and
   the signals, rates that stay whole (`disc_projectile`'s `halo` and `core`, what reads at a
-  distance; every emitter of `proximity_mine`, whose blinks are its countdown), which hold as
+  distance; every emitter of `proximity_mine`, whose blinks are its countdown; `orbit_discs`'
+  `halo`, `core`, `rim`, `blades` and `pace`, a repeating burst of one, whose number is the
+  number of discs), which hold as
   many at 0.5 as at 1; any other burst of many emits half (rounded down) and a rate about
   half.
   **`disc_projectile`:** the effect's origin is the disc's centre, `+Z` its flight, the disc
@@ -6225,7 +6233,36 @@ what the files claim, so that an edit which breaks a claim fails a test.
   at 0.5, 0.5 and 0.8 at 1. `ring` and `pulse` lie flat on the ground (`Axis`, `+Y`, local) at
   most 0.05 units up; at a `radius` of 0.5, 2.5 and 8 the ring's quad is twice the radius
   across and the pulse runs out to it (more than 0.95 of it, never beyond).
-  Orbiting discs (SE24) and the cuts a disc leaves in a wall (SE19) are not in the pack.
+  **`orbit_discs`** (added by SE24): discs circling a body as a shield; the effect's origin is
+  the body's feet, `+Y` up, and every emitter rides on it (`space: Local`). Its discs are
+  four emitters born alike (`halo`, `core`, `rim`, `blades`: a repeating burst of one at one
+  point of the ring, the same times, speed and orbit, SFX-264), each held by one orbit field
+  round `+Y` through the height with a flat band (low and high 0), so their particles are at
+  the same places bit for bit; `rim` and `blades` lie flat (`Axis`, `+Y`, local). At a
+  radius, height and spin of (0.9, 1, 1), (0.4, 0, 0.25), (3, 2.5, 3) and (1.5, 1.8, 2),
+  standing and walking a circle, every disc particle 0.15 s old is on the ring (within 0.001
+  units; a disc is born moving straight along the ring for the part of a frame it is old, and
+  its pull of 40 a second takes it onto the ring), every trail glow within `0.001 +
+  R·(ω/60)²/2` units of it (`ω` the turn rate: a glow is left on the chord between two
+  frames' places) and the light at the ring's centre (within 0.0001). A disc turns
+  counter-clockwise seen from above at `2π/1.6·spin` radians a second (within 0.001 radians
+  over 20 frames at a spin of 0.25, 1 and 3). One disc is born every `1.6/(count·spin)`
+  seconds and lives a turn and an eighth, fading in over its first ninth and out over its
+  last while the next one born at that point fades in on it: for a count of 1, 3, 5 and 8 at
+  a spin of 1 and 2.5 and intensity 0 and 1, the cores' particles always form `count` discs
+  (particles within 0.15 radians of each other one disc) evenly spaced (within 0.05 radians),
+  each disc's summed alpha one disc's (within 2%: 0.35 at intensity 0, 1 at 1); a count
+  changed while it runs (3 to 5) shows fully within a turn and an eighth (five discs so
+  spaced and summed). The stars are born unturned and turn ten thirds of a turn in each turn
+  of the ring, so at a hand-over (two stars within 0.05 units) they stand alike, three rays
+  on three (within 0.01 radians, at a spin of 0.25, 1 and 3). The trail is a child of a fifth
+  emitter born as the discs, `pace`, drawn clear (alpha 0) and living exactly one turn, so a
+  hand-over does not double a tail (every disc's tail holds as many glows, within four); two
+  glows every `0.024/spin` s of its life, gone within `0.4/spin` s (as many at a spin of
+  0.25 and 3 as at 1, within 15%), drawn along their motion and held on the ring by their own
+  orbit field turning at half the discs' rate: every glow lies behind a disc, against the
+  turn, by at most what it falls behind in its life (`0.79` radians at any spin), a frame's
+  turn and 0.02 radians. The cuts a disc leaves in a wall (SE19) are not in the pack.
 - **Tests:** crates/bevy_simple_effects/tests/it/disc_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
 
 ## The elements pack (EP19)
