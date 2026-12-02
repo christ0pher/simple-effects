@@ -1416,7 +1416,8 @@ interface gets `save`, `save_as`, `open`, `list`, `reload` and `keep` (SFX-085).
   (`tests/it/old_presets`, frozen) migrated once: its materials to their looks, the SE1c
   shaders' uniform defaults (`FlameParams`, `FlashParams`, `LaserParams`, which are the looks'
   defaults) as the looks' numbers, a provenance, and its descriptions naming the looks instead of
-  the shader files; the embedded text is the shipped file. Drawn offscreen from its file through
+  the shader files (amended by SE31: and its preview height, SFX-281); the embedded text is the
+  shipped file. Drawn offscreen from its file through
   the asset server, each is the image drawn by name (and, checked once when the files were made,
   the image of the SE1c `.rs` presets with their own shaders, byte for byte). The `.rs` route
   stays: `examples/code_effect.rs` registers a code-defined effect beside a file.
@@ -3676,8 +3677,10 @@ scene lights the effect from one point only.
 
 - **Oracle:** derived, screenshot
 - **Rule:** `SceneView::Point` (`--scene point`, `view scene=point`, the toolbar's `point`; `V`
-  cycles wire → PBR → point → wire): a matte grey floor at the effect's origin (`y = 0`:
-  ground effects such as impacts have their origin on the ground) and a matte wall behind the
+  cycles wire → PBR → point → wire): a matte grey floor at `y = 0`, where the effect's origin
+  stands unless the effect has a preview height (ground effects such as impacts have their
+  origin on the ground; amended by SE31: an effect in the air stands its `preview_height`
+  above it, SFX-280) and a matte wall behind the
   effect (`z = −6`), lit only by one shadow-casting `PointLight` at
   `POINT_LIGHT_AT` (`(3, 3.5, 2)`, `POINT_LIGHT_LUMENS` 1.2 million lumens, range 40) shown as a
   small glowing bulb there; no environment light, and the global ambient light at
@@ -4704,6 +4707,9 @@ without follows run bit for bit as before, and old files read the same.
   the follow parameters themselves are edited as any parameter (`set core.strip.to.follow=target0`,
   the Emitters tab's row beside the vector; SFX-236). Amended by SE30: the copies hold no
   values but run their variants, `exact` with the view setting `variance=off` (SFX-277).
+  Amended by SE31: a preview point is given relative to the lifted origin's height, its world
+  point raised by the node's height (SFX-280); at a height of 0 (every effect before SE31 in
+  the point and wire scenes) the world point is the one given.
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ## Distortion (SE18)
@@ -7022,3 +7028,130 @@ spread needs nothing new: a `size` control targeting `effect.quick.size` with a 
   (SFX-274: the authored colours turn, a white core stays white); the four variants of a varied preset run four
   different definitions; and no emitter's pool fills in any variant at full intensity.
 - **Tests:** crates/bevy_simple_effects/tests/it/pack_variance.rs
+
+## The preview height (SE31)
+
+Until SE31 the editor showed every effect with its origin on the scene's floor (`y = 0`), so
+an effect whose origin is meant to be in the air (a hit at a body's middle, a disc in flight,
+a nozzle, a portal's centre) was cut in half by the floor, and the gallery's script raised
+such effects for their pictures by moving every emitter, field and light of each, one preset
+at a time. SE31 makes the height data: each effect says how high above the floor a preview
+shows its origin, the editor stands its node there, and the gallery takes it from the file.
+
+### SFX-279 An effect's preview height
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `EffectDef::preview_height: f32` (default 0; builder `EffectDef::preview_height(h)`):
+  how high above the floor a preview (the editor, the gallery) shows the effect's origin, the
+  height that origin is meant to have where the effect is used: about 1 for a hit at a
+  body's middle, a nozzle or a muzzle a little higher, 0 for an effect on the ground or on a
+  surface. It is a viewing hint only: nothing in the core or the adapter reads it, so an
+  instance of a definition that differs only in it runs bit for bit the same (SFX-012), and a
+  game places an effect with its entity's transform as before. Named for what reads it
+  (`preview`: only previews) and what it is (`height`: a distance up from the floor along the
+  world's up, not an offset of the effect: it moves no emitter, field, light or beam end
+  relative to the effect's origin, so the effect's own frame stays the game's). Parameter
+  `effect.preview_height` (group `effect`, after `effect.variants`; a float, typical
+  `0..10`, refused below 0, above `MAX_PREVIEW_HEIGHT` (1000: a kilometre is past any preview,
+  and the editor's camera moves by the change of height, SFX-280, which a huge height would
+  round away) or not finite; not structural), explained in `doc` (title "Preview
+  height", unit "units above the floor", saying that only previews read it and that the
+  editor's view setting `lift` overrides it). `validate` refuses a negative height or one
+  above 1000 at `effect.preview_height` (a NaN with every number). RON writes `preview_height: 1.2` after
+  `duration` and `prewarm` only when it is not 0; a file without it reads 0, so every file
+  before SE31 reads and writes back as before. The Rust snippet writes `preview_height` only
+  when it is not 0 (`..Default::default()` gives 0).
+- **Tests:** crates/simple_effects/tests/it/preview_height.rs (proptest)
+
+### SFX-280 The editor shows an effect at its preview height
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** The editor stands its preview node (every copy's origin) `model::node_height(s)`
+  high in the world: the scene's floor (`model::floor_height`: the wire scene's grid and the
+  point scene's floor at 0, the PBR scene's metal floor at `PBR_FLOOR` = −1.2; a textured
+  floor where its scene's flat one is, SFX-207) plus the lift (`model::lift`): the view
+  setting `lift` when it is given, else the edited definition's `preview_height`. So a
+  ground effect stands on the floor in every scene (in the PBR scene too, where every effect
+  stood 1.2 above the metal before SE31), and the engine presets, raised 1.2 (SFX-281), stand
+  in the PBR scene exactly where they stood, beside its hull. The motion paths (`line`,
+  `circle`) and the copies' grid run at that height (`scene::node_pose`: `copy_pose` raised);
+  what is placed relative to a copy follows it (the shape, light and hover gizmos, the PBR
+  scene's hull, which never lies lower than its radius above the floor, the test body's
+  sweep, orbit and drop, SFX-217); a seek (SFX-140) plays at that height, its timeline's key
+  holding it. The targets' preview points (SFX-240, amended) are given relative to the
+  lifted origin's height: the world point of `X,Y,Z` is `(X, Y + node_height, Z)`
+  (`model::preview_targets`), so a point at the origin's height reads `Y = 0` in every scene
+  and at any lift. The view setting `lift` (`ctl view lift=auto|Y`: `auto`, the default, the
+  effect's own; or a height `Y` in `0..=1000`; `EditorAction::SetLift(Option<f32>)`, JSON
+  `{"set_lift":1.5}` or `null`) is a view setting like `variance` (SFX-277): not in the file,
+  not on the undo stack, kept while other effects are shown (a session's), refused with
+  nothing changed for a height outside `0..=1000` or not finite (all or none with the rest of a
+  `view`); `view` lists it (`auto` or the number), `status` gives `lift` (the height above
+  the floor in use), and the View tab has a row (a check box `lift: the effect's (h)`, off
+  for a value of the session). The camera follows the node: whenever an action changes the
+  node's height (another effect, another scene, the effect's `preview_height` edited, an
+  undo, a reload, the `lift` setting) the orbit's target, and so the camera, moves up by the
+  change, so the effect stays framed as it was; a camera placed (`ctl camera`, SFX-108) is
+  where it was placed until the height next changes. At the start the orbit's target is at
+  the node's height. The effect is the same in its own frame wherever the node stands
+  (SFX-279: nothing reads the height), up to what depends on world coordinates: float rounding
+  at another height (a few particles more or fewer of an emission by distance on a moving
+  node) and world-space noise sampled at other places. The test body's Avian floor for a
+  dropped ball stays where it was (SFX-221: −1.2 in the wire scene, under its grid).
+- **Tests:** crates/simple_effects_editor/tests/it/model.rs, crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs, crates/simple_effects_editor/tests/it/gpu.rs
+
+### SFX-281 The presets' preview heights
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** A shipped preset whose origin is meant to be in the air carries a preview height
+  (SFX-279): by its description, and for the test presets whose description does not place
+  their origin (`sparks`, `fl_particle_burst`) by what they show (a spray from a nozzle, a
+  puff in the air). Every other preset has none (0): an origin on the ground, at a
+  character's feet, on a surface, a pad, a pedestal's top, a basin's water, a vent's mouth,
+  under a cloud or a canopy, and `spirit_ribbons`, whose own offsets already hold the spirit
+  about 1.1 over its origin:
+
+  | Height | Presets | Where the origin is |
+  |---|---|---|
+  | 0.9 | `cloak_shimmer` | a body's middle (its rings start 0.9 below it, at the feet) |
+  | 1 | `crit_hit`, `dash_blink`, `pickup_sparkle`, `disc_projectile`, `disc_split`, `magic_projectile`, `magic_impact`, `lightning_arc`, `energy_tether`, `water_spray`, `fl_particle_burst` | a hit at a body's middle, an item, a disc or a bolt in flight, an arc's or a tether's end, a hose's nozzle (its ground control, −1 by default, then on the floor), a demonstration puff |
+  | 1.2 | `spell_charge`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`, `laser_beam`, `sparks`, `fl_beam` | a caster's hand, a ship's nozzle, a gun's muzzle, a weapon's beam: where the PBR scene showed them before SE31 |
+  | 1.3 | `shield_bubble`, `tesla_coil` | a shield around a character's chest, a coil's top electrode (its arcs' unseen stems reach 1.2 below) |
+  | 1.4 | `torch_candle` | a torch's head |
+  | 1.5 | `tractor_beam` | the projector |
+  | 1.6 | `shield_hit` | a hit on top of a shield whose centre is 1.2 below it |
+  | 2.6 | `dust_motes` | the middle of a ball of dust 2.5 in radius |
+  | 3 | `vortex` | the centre of an upright ring 2.6 in radius |
+  | 3.4 | `void_singularity` | a singularity in the air, its spirals clear of the floor |
+  | 3.5 | `portal` | the centre of an upright portal whose rim is about 3.2 out |
+  | 6 | `vacuum_explosion` | a blast in space |
+  | 9 | `galaxy_vortex` | the core of a whirlpool whose disc reaches 8.5 out |
+  | 10 | `warp_tunnel` | a viewer in space |
+
+  The built-in presets' old definitions (SFX-082) migrate with these heights. The gallery's
+  script (SFX-203) shows each preset at its own height (`view lift=auto`, with the other view
+  settings it resets per preset): what it raised by hand before (every emitter's offset,
+  field centres, beam ends and light offsets of `dash_blink`, `crit_hit`, `pickup_sparkle`,
+  `disc_projectile`, `disc_split`, `void_singularity`, `magic_projectile`, `magic_impact`,
+  `spell_charge`, `shield_bubble`, `water_spray` with its ground control, `lightning_arc`,
+  `tesla_coil`, `energy_tether`, `warp_tunnel`, `vacuum_explosion`, `tractor_beam`,
+  `shield_hit` and `torch_candle`) is gone. Their stills stay as they were (within the
+  renderer's noise), but for `warp_tunnel`, `shield_bubble`, `magic_projectile` and
+  `disc_projectile`: the old way moved their emitters off the origin inside the effect's own
+  frame, where their noise and spawn shapes then drew other particles; at the preview height
+  every emitter is where the file puts it, so the same picture shows other particles (made
+  again). It keeps what is not a
+  height (the stand-ins, `torch_candle`'s and `warp_tunnel`'s moves along the floor,
+  `tractor_beam`'s target, now `5.5,1.5,0` relative to the lifted origin, the lamp,
+  `cloak_shimmer`'s picture in the metal scene at its old place, `lift=1.2`,
+  `disc_projectile`'s longer trail). The stills of
+  the presets it did not raise and the floor cut (`portal`, `vortex`, `galaxy_vortex`,
+  `dust_motes`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`,
+  `laser_beam`, `sparks`, `fl_particle_burst`; `fl_beam` draws nothing without the port's
+  textures, its still the same) are made again at their heights: the cameras of
+  the tall ones (`portal`, `vortex`, `galaxy_vortex`, `dust_motes`) raised and drawn back to
+  hold them, the others' cameras, which looked about a unit up already, as they were.
+- **Tests:** crates/bevy_simple_effects/tests/it/preview_heights.rs, crates/bevy_simple_effects/tests/it/preset_files.rs

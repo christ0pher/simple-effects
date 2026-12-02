@@ -22,6 +22,10 @@ fn default_budget() -> u32 {
     DEFAULT_LIGHT_BUDGET
 }
 
+/// The highest [`EffectDef::preview_height`] (SFX-279): a kilometre over the floor is past
+/// any preview.
+pub const MAX_PREVIEW_HEIGHT: f32 = 1000.0;
+
 /// A named composition of emitters.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -55,6 +59,16 @@ pub struct EffectDef {
         serde(default, skip_serializing_if = "crate::prop::is_zero")
     )]
     pub prewarm: f32,
+    /// How high above the floor a preview (the editor, the gallery) shows the effect's origin
+    /// (SFX-279): the height its origin is meant to have, a hit at a body's middle or a
+    /// nozzle; `0` (the default, left out of its files) for an effect on the ground. A viewing
+    /// hint only: no instance and no adapter reads it (the entity's transform places an
+    /// effect), so it never changes a particle.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "crate::prop::is_zero")
+    )]
+    pub preview_height: f32,
     /// The light layers the effect casts, in order (SFX-027, SFX-040); none for no light.
     pub lights: Vec<LightDef>,
     /// The most lights the effect casts, `1..=MAX_LIGHT_BUDGET` (SFX-044): the layers' lights
@@ -120,6 +134,8 @@ struct EffectDefFile {
     #[serde(default)]
     prewarm: f32,
     #[serde(default)]
+    preview_height: f32,
+    #[serde(default)]
     light: Option<LightDef>,
     #[serde(default)]
     lights: Vec<LightDef>,
@@ -145,6 +161,7 @@ impl From<EffectDefFile> for EffectDef {
             emitters: f.emitters,
             duration: f.duration,
             prewarm: f.prewarm,
+            preview_height: f.preview_height,
             lights,
             light_budget: f.light_budget,
             quick: f.quick,
@@ -163,6 +180,7 @@ impl EffectDef {
             emitters: Vec::new(),
             duration: None,
             prewarm: 0.0,
+            preview_height: 0.0,
             lights: Vec::new(),
             light_budget: DEFAULT_LIGHT_BUDGET,
             quick: Quick::NEUTRAL,
@@ -265,6 +283,12 @@ impl EffectDef {
     /// The seconds the effect has already played when it starts (SFX-227).
     pub fn prewarm(mut self, seconds: f32) -> Self {
         self.prewarm = seconds;
+        self
+    }
+
+    /// How high above the floor a preview shows the effect's origin (SFX-279).
+    pub fn preview_height(mut self, height: f32) -> Self {
+        self.preview_height = height;
         self
     }
 

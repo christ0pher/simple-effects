@@ -26,6 +26,7 @@ mod obstacles;
 mod orbit;
 mod overrides;
 mod packages;
+mod preview_height;
 mod prewarm;
 mod quick;
 mod ribbons;

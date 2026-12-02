@@ -80,6 +80,8 @@ struct ScrubKey {
     start: u32,
     copy: u32,
     copies: u32,
+    /// The node's height, as bits (SFX-280).
+    height: u32,
 }
 
 /// Part of the lit scene (shown in [`SceneView::Pbr`]).
@@ -123,6 +125,9 @@ pub struct Hull;
 pub struct EnvLight(pub EnvironmentMapLight);
 
 const COPY_SPACING: f32 = 3.0;
+
+/// The PBR scene's hull's radius (its capsule's).
+const HULL_RADIUS: f32 = 0.42;
 
 /// The chrome sphere's place in the lit scene (the probe sits on it by default).
 pub const SPHERE_AT: Vec3 = Vec3::new(-2.4, 0.0, -1.7);
@@ -185,7 +190,8 @@ pub fn setup(
                 ..default()
             },
             EffectLightSettings::default(),
-            Transform::default(),
+            // SFX-280: at the node's height from its first frame.
+            Transform::from_xyz(0.0, crate::model::node_height(s), 0.0),
         ))
         .id();
     commands.insert_resource(Copies(vec![first]));
@@ -207,7 +213,8 @@ pub fn setup(
     let hidden = Visibility::Hidden;
     // SFX-207: each lit scene's floor is flat, or textured and uneven when a set is chosen
     // (`floor::show_floors` shows the one that applies).
-    for (scene, y) in [(SceneView::Pbr, -1.2), (SceneView::Point, 0.0)] {
+    for scene in [SceneView::Pbr, SceneView::Point] {
+        let y = crate::model::floor_height(scene);
         commands.spawn((
             crate::floor::Floor {
                 scene,
@@ -231,7 +238,7 @@ pub fn setup(
             perceptual_roughness: 0.18,
             ..default()
         })),
-        Transform::from_xyz(0.0, -1.2, 0.0),
+        Transform::from_xyz(0.0, crate::model::PBR_FLOOR, 0.0),
         hidden,
     ));
     commands.spawn((
@@ -251,7 +258,7 @@ pub fn setup(
         Hull,
         Mesh3d(
             meshes.add(
-                Capsule3d::new(0.42, 2.4)
+                Capsule3d::new(HULL_RADIUS, 2.4)
                     .mesh()
                     .longitudes(48)
                     .latitudes(24),
@@ -473,8 +480,9 @@ pub fn apply_frame(
     } else {
         time.unpause();
     }
+    // SFX-280: the preview points relative to the lifted origin's height.
     let targets = EffectTargets(
-        s.targets
+        crate::model::preview_targets(s)
             .map(|t| t.map(|p| EffectTarget::Point(Vec3::from_array(p)))),
     );
     for (mut inputs, mut have, mut controls) in &mut copies {
@@ -662,7 +670,7 @@ impl EffectsShell<'_, '_> {
                         enabled: false,
                         scale: 1.0,
                     },
-                    Transform::default(),
+                    Transform::from_xyz(0.0, crate::model::node_height(s), 0.0),
                 ))
                 .id();
             self.copies.0.push(entity);
@@ -824,13 +832,18 @@ pub fn move_emitter(
     let r = &model.0;
     let t = time.elapsed_secs() + clock.0;
     let n = r.copies;
+    let height = crate::model::node_height(r);
+    // SFX-280: the hull lies on the floor rather than in it under a node lower than its radius.
+    let lowest = crate::model::floor_height(r.scene) + HULL_RADIUS;
     for (copy, mut transform) in &mut q {
-        *transform = copy_pose(r.motion, t, copy.0, n);
+        *transform = node_pose(r.motion, t, copy.0, n, height);
         if copy.0 == 0
             && let Ok(mut h) = hull.single_mut()
         {
             // The capsule's axis along the emitter's Z, its tail at the nozzle.
-            *h = Transform::from_translation(transform.translation + transform.back() * 1.55)
+            let mut at = transform.translation + transform.back() * 1.55;
+            at.y = at.y.max(lowest);
+            *h = Transform::from_translation(at)
                 .with_rotation(transform.rotation * Quat::from_rotation_x(FRAC_PI_2));
         }
     }
@@ -866,6 +879,15 @@ pub fn copy_pose(motion: crate::Motion, t: f32, copy: u32, copies: u32) -> Trans
     base.with_translation(position + offset)
 }
 
+/// Copy `copy` of `copies` on `motion`'s path at time `t` with the preview node `height` up
+/// (SFX-280, pure): [`copy_pose`] raised by `height`, so the path, the copies' grid and all
+/// that rides on a copy stand that high.
+pub fn node_pose(motion: crate::Motion, t: f32, copy: u32, copies: u32, height: f32) -> Transform {
+    let mut pose = copy_pose(motion, t, copy, copies);
+    pose.translation.y += height;
+    pose
+}
+
 /// The camera as `ctl camera` reads it (SFX-108): the orbit's position and target, the
 /// projection's vertical field of view in degrees.
 pub fn camera_view(orbit: &Orbit, projection: Option<&Projection>) -> CameraView {
@@ -884,6 +906,14 @@ impl EffectsShell<'_, '_> {
     /// The camera now (SFX-108).
     pub fn camera(&self) -> CameraView {
         camera_view(&self.orbit, self.projection.single().ok())
+    }
+
+    /// The camera and what it looks at `dy` up (SFX-280: with the preview node); nothing for
+    /// no change.
+    pub fn raise_camera(&mut self, dy: f32) {
+        if dy != 0.0 && dy.is_finite() {
+            self.orbit.target.y += dy;
+        }
     }
 }
 
@@ -1094,6 +1124,9 @@ pub fn perform_seek(
     };
     let state = &model.0;
     let now = time.elapsed_secs() + clock.0;
+    // SFX-280: played where the copies stand, with the preview points they have.
+    let height = crate::model::node_height(state);
+    let targets = crate::model::preview_targets(state);
     let mut first_age = None;
     for (entity, copy, mut st, inputs, scrub) in &mut states {
         // SFX-230: the time since it started, without its prewarm.
@@ -1107,16 +1140,17 @@ pub fn perform_seek(
             def: std::sync::Arc::as_ptr(st.0.def()) as usize,
             seed: st.0.seed(),
             inputs,
-            targets: state.targets.map(|t| t.map(|p| p.map(f32::to_bits))),
+            targets: targets.map(|t| t.map(|p| p.map(f32::to_bits))),
             controls: st.0.controls().clone(),
             motion: state.motion,
             start: start.to_bits(),
             copy: copy.0,
             copies: state.copies,
+            height: height.to_bits(),
         };
         let (motion, n, c) = (state.motion, state.copies, copy.0);
         let pose = move |tau: f32| {
-            let a = copy_pose(motion, start + tau, c, n).compute_affine();
+            let a = node_pose(motion, start + tau, c, n, height).compute_affine();
             bevy_simple_effects::simple_effects::glam::Affine3A::from_cols_array(&a.to_cols_array())
         };
         st.0 = match scrub {
@@ -1128,7 +1162,7 @@ pub fn perform_seek(
                     st.0.seed(),
                     st.0.controls().clone(),
                 );
-                fresh.set_targets(state.targets.map(|t| t.map(Vec3::from_array)));
+                fresh.set_targets(targets.map(|t| t.map(Vec3::from_array)));
                 let mut timeline =
                     Timeline::new(fresh, SEEK_STEP, SEEK_SNAPSHOT_EVERY, SEEK_SNAPSHOTS);
                 let shown = timeline.seek(t, &inputs, pose);

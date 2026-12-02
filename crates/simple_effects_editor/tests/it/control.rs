@@ -1768,3 +1768,55 @@ fn variance_is_a_view_setting_and_next_seed_a_command() {
         assert!(schema.contains(key), "{key}");
     }
 }
+
+// spec: SFX-280
+#[test]
+fn lift_is_a_view_setting_listed_with_the_status() {
+    use simple_effects_editor::control::protocol::{schema, status, view_list};
+    let mut s = state();
+    assert_eq!(s.working.preview_height, 1.2, "the flame's nozzle");
+    assert_eq!(
+        plan_view(&s, &[("lift".into(), json!("1.5"))]).unwrap(),
+        [A::SetLift(Some(1.5))]
+    );
+    assert_eq!(
+        plan_view(&s, &[("lift".into(), json!(0))]).unwrap(),
+        [A::SetLift(Some(0.0))]
+    );
+    assert_eq!(
+        plan_view(&s, &[("lift".into(), json!("auto"))]).unwrap(),
+        [A::SetLift(None)]
+    );
+    // Not a height: the whole view is refused.
+    for bad in [
+        json!(-1),
+        json!(1001),
+        json!("-0.5"),
+        json!("nan"),
+        json!("high"),
+        json!("on"),
+    ] {
+        let pairs = [("ambient".into(), json!(0.5)), ("lift".into(), bad.clone())];
+        assert!(plan_view(&s, &pairs).is_err(), "{bad}");
+    }
+    let value = |s: &EditorState| {
+        let list = view_list(s);
+        let view = list["view"].as_array().unwrap().clone();
+        view.iter().find(|v| v["key"] == "lift").unwrap().clone()
+    };
+    assert_eq!(value(&s)["value"], "auto");
+    assert!(value(&s)["allowed"].as_str().unwrap().contains("auto"));
+    assert_eq!(status(&s, &Stats::default())["lift"], 1.2);
+    update(&mut s, A::SetLift(Some(0.75)));
+    assert_eq!(value(&s)["value"], 0.75);
+    assert_eq!(status(&s, &Stats::default())["lift"], 0.75);
+    // The windows' and agents' action has its JSON form.
+    assert!(schema().to_string().contains("set_lift"));
+    assert!(
+        ACTION_FORMS
+            .iter()
+            .any(|(form, _)| form.contains("set_lift"))
+    );
+    let a: A = serde_json::from_str(r#"{"set_lift":null}"#).unwrap();
+    assert_eq!(a, A::SetLift(None));
+}

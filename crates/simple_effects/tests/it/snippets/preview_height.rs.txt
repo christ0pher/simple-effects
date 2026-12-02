@@ -1,0 +1,43 @@
+/// `raised`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "raised".into(),
+        description: String::new(),
+        emitters: vec![
+            EmitterDef {
+                name: "glow".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Const(10.0),
+                bursts: Vec::new(),
+                capacity: 8,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        preview_height: 1.25,
+        lights: Vec::new(),
+        light_budget: 32,
+        ..Default::default()
+    }
+}

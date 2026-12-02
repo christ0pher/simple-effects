@@ -142,7 +142,9 @@ EffectDef(
   `material`; their names (`default`, `thruster_flame`, `muzzle_flash`, `laser_beam`) are the
   looks' aliases and still read.
 - Optional fields: `description`, `provenance`, `duration` (`None`), `prewarm` (`0`: seconds a
-  looping effect has already played when it starts, so it starts full), a key's `interp`
+  looping effect has already played when it starts, so it starts full), `preview_height` (`0`:
+  how high above the floor the editor and the gallery show the origin; the adapter ignores
+  it, an entity's transform places the effect), a key's `interp`
   (`Linear`), `blend` (`Add`), `quick` (neutral), `controls` (none), `light_budget`, the light
   layers' `radius` and `smoothing`, a curve's loop modes and table.
 - Every other field is required; an unknown one is an error at its line.

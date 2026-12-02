@@ -877,6 +877,10 @@ pub const VIEW_KEYS: &[(&str, &str)] = &[
         "variance",
         "on|off (each copy its variant of the controls' spreads; off: the authored centre)",
     ),
+    (
+        "lift",
+        "auto|Y (the effect's origin Y above the scene's floor; auto: its preview_height)",
+    ),
     ("ui", "on|off"),
     ("docs", "on|off"),
 ];
@@ -979,6 +983,7 @@ pub fn view_values(s: &EditorState) -> BTreeMap<&'static str, Value> {
         ("target2", json!(target_text(s.targets[2]))),
         ("target3", json!(target_text(s.targets[3]))),
         ("variance", json!(on(s.variance))),
+        ("lift", s.lift.map_or(json!("auto"), num)),
         ("ui", json!(on(s.ui))),
         ("docs", json!(on(s.show_docs))),
     ])
@@ -1177,6 +1182,18 @@ pub fn plan_view(s: &EditorState, pairs: &[(String, Value)]) -> Result<Vec<Edito
                 });
             }
             "variance" => actions.push(A::SetVariance(toggle(k, v)?)),
+            "lift" => actions.push(A::SetLift(if text(v) == "auto" {
+                None
+            } else {
+                let h = number(k, v)?;
+                let top = bevy_simple_effects::simple_effects::MAX_PREVIEW_HEIGHT;
+                if !(h.is_finite() && (0.0..=top).contains(&h)) {
+                    return Err(format!(
+                        "view lift: auto or a height of 0 to {top}, not {h}"
+                    ));
+                }
+                Some(h)
+            })),
             "ui" => actions.push(A::SetUi(toggle(k, v)?)),
             "docs" => actions.push(A::SetShowDocs(toggle(k, v)?)),
             other => {
@@ -1334,6 +1351,7 @@ pub fn status(s: &EditorState, stats: &Stats) -> Value {
         "seed": s.seed,
         "variant": stats.variant,
         "variance": on(s.variance),
+        "lift": num(crate::model::lift(s)),
         "dirty": s.dirty,
         "file": s.files.get(&s.working.name).map(|p| p.display().to_string()),
         "changed_on_disk": s.pending.is_some(),
@@ -1656,6 +1674,10 @@ pub const ACTION_FORMS: &[(&str, &str)] = &[
     (
         r#"{"set_variance":false}"#,
         "the copies' variants of the controls' spreads on, or off (the authored centre)",
+    ),
+    (
+        r#"{"set_lift":1.5}"#,
+        "the preview node this high above the scene's floor (or null: the effect's own)",
     ),
     (r#"{"set_time_scale":0.5}"#, "time scale"),
     (r#""toggle_pause""#, "pause or resume"),

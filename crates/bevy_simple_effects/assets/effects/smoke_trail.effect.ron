@@ -191,6 +191,7 @@ EffectDef(
         ),
     ],
     duration: None,
+    preview_height: 1.2,
     lights: [],
     light_budget: 8,
     controls: [

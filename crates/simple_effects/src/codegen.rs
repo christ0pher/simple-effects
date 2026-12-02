@@ -49,6 +49,10 @@ pub fn to_rust(def: &EffectDef) -> String {
     if def.prewarm != 0.0 {
         w.field("prewarm", &f(def.prewarm));
     }
+    // SFX-279: only a preview height that is not 0.
+    if def.preview_height != 0.0 {
+        w.field("preview_height", &f(def.preview_height));
+    }
     if def.lights.is_empty() {
         w.field("lights", "Vec::new()");
     } else {
@@ -81,6 +85,7 @@ pub fn to_rust(def: &EffectDef) -> String {
         || def.controls.is_empty()
         || def.provenance.is_empty()
         || def.prewarm == 0.0
+        || def.preview_height == 0.0
         || default_variants
     {
         w.line("..Default::default()");

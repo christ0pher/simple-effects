@@ -97,8 +97,8 @@ pub use curve::{
     TangentSide, Tangents,
 };
 pub use effect::{
-    EffectDef, EffectInstance, EffectSpawnRequest, Inputs, MAX_PREWARM_STEPS, PREWARM_STEP,
-    ParticleEvent, ParticleEventKind, prewarm_steps,
+    EffectDef, EffectInstance, EffectSpawnRequest, Inputs, MAX_PREVIEW_HEIGHT, MAX_PREWARM_STEPS,
+    PREWARM_STEP, ParticleEvent, ParticleEventKind, prewarm_steps,
 };
 pub use emitter::{
     Animate, Appearance, Blend, Burst, CustomChannel, DEFAULT_SPEED_RANGE, DISCARD_BELOW,

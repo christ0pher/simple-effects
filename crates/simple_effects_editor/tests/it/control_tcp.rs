@@ -862,7 +862,7 @@ fn status_counts_its_age_from_the_prewarmed_start() {
     );
 }
 
-// spec: SFX-240, SFX-236
+// spec: SFX-240, SFX-236, SFX-280
 #[test]
 fn a_follow_and_its_preview_target_are_set_over_the_connection() {
     let (mut app, addr) = control_app(EditorConfig {
@@ -889,10 +889,12 @@ fn a_follow_and_its_preview_target_are_set_over_the_connection() {
     assert_eq!(value("target1"), "off");
     assert_ne!(value("scene"), "pbr", "refused whole");
     assert_eq!(got["choices"]["core.offset.follow"], "target0", "{got}");
-    // The running copy has the point; the model holds the follow in the definition.
+    // The running copy has the point (SFX-280: raised with the lifted origin); the model
+    // holds the follow in the definition.
     let model = &app.world().resource::<simple_effects_editor::Model>().0;
     assert_eq!(model.targets[0], Some([1.0, 2.0, 3.0]));
     assert_eq!(model.working.emitters[0].follow.len(), 1);
+    let up = simple_effects_editor::model::node_height(model);
     let mut q = app
         .world_mut()
         .query::<&bevy_simple_effects::EffectTargets>();
@@ -900,7 +902,7 @@ fn a_follow_and_its_preview_target_are_set_over_the_connection() {
     assert_eq!(
         targets,
         [&bevy_simple_effects::EffectTargets::point(
-            bevy::prelude::Vec3::new(1.0, 2.0, 3.0)
+            bevy::prelude::Vec3::new(1.0, 2.0 + up, 3.0)
         )]
     );
 }
@@ -1189,4 +1191,56 @@ fn the_command_line_prints_a_reply_within_its_limit() {
     );
     assert!(ctl(&addr, &["quit"]).1);
     assert!(wait_exit(&mut child));
+}
+
+// spec: SFX-280, SFX-279
+#[test]
+fn the_preview_height_and_the_lift_are_set_over_the_connection() {
+    let (mut app, addr) = control_app(EditorConfig::default());
+    let replies = drive(&mut app, addr, |addr, _| {
+        let mut c = Client::connect(addr);
+        let reqs = [
+            json!({"cmd": "status"}),
+            json!({"cmd": "set", "values": [["effect.preview_height", 2.5]]}),
+            json!({"cmd": "status"}),
+            json!({"cmd": "view", "set": [["lift", "0.5"]]}),
+            json!({"cmd": "status"}),
+            json!({"cmd": "view", "set": [["lift", "-1"]]}),
+            json!({"cmd": "undo"}),
+            json!({"cmd": "view", "set": [["lift", "auto"]]}),
+            json!({"cmd": "status"}),
+            json!({"cmd": "get", "paths": ["effect.preview_height"]}),
+        ];
+        let out: Vec<Value> = reqs.into_iter().map(|r| c.req(r)).collect();
+        c.req(json!({"cmd": "quit"}));
+        out
+    });
+    assert_eq!(replies[0]["lift"], 1.2, "{}", replies[0]);
+    assert_eq!(replies[1]["ok"], true, "{}", replies[1]);
+    assert_eq!(replies[2]["lift"], 2.5);
+    let undo = replies[2]["undo"].clone();
+    assert_eq!(replies[3]["changed"]["view.lift"], 0.5, "{}", replies[3]);
+    assert_eq!(replies[4]["lift"], 0.5);
+    assert_eq!(replies[4]["undo"], undo, "a view setting: no undo step");
+    assert_eq!(replies[4]["dirty"], replies[2]["dirty"]);
+    assert_eq!(replies[5]["ok"], false, "{}", replies[5]);
+    // The undo took the edit of the height back, not the view's lift.
+    assert_eq!(replies[6]["ok"], true);
+    assert_eq!(replies[8]["lift"], 1.2);
+    assert_eq!(
+        replies[9]["values"]["effect.preview_height"], 1.2,
+        "{}",
+        replies[9]
+    );
+    let model = &app.world().resource::<simple_effects_editor::Model>().0;
+    assert_eq!(model.lift, None);
+    let mut q = app.world_mut().query::<(
+        &simple_effects_editor::scene::EffectCopy,
+        &bevy::prelude::GlobalTransform,
+    )>();
+    let ys: Vec<f32> = q
+        .iter(app.world())
+        .map(|(_, t)| t.translation().y)
+        .collect();
+    assert_eq!(ys, [1.2]);
 }

@@ -64,6 +64,11 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   frame) and the per-particle properties as tables (`gpu::tables`, read by `gpu::lookup`).
   `gpu::unsupported` lists what keeps an emitter on the CPU. Without a backend
   (`EffectInstance::set_gpu`, off by default) everything runs as before, bit for bit.
+- **Preview height** (`EffectDef::preview_height`, units; `0` by default, left out of files):
+  how high above the floor the editor and the gallery show the effect's origin (a hit at a
+  body's middle about 1, a nozzle 1.2). A viewing hint only: no instance reads it, so the
+  particles are the same at any height, and a game places the effect with its transform
+  (SFX-279).
 - **Prewarm** (`EffectDef::prewarm`, seconds; `0` by default): a looping effect starts as if it
   had already played that long. The first `update` of a fresh instance (new, `restart`, a
   `set_def` that starts afresh) first plays `prewarm_steps(seconds)` steps of `PREWARM_STEP`

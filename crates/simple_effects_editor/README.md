@@ -131,7 +131,11 @@ lowest and the newest Bevy patch release the manifests allow. The editor also fo
   editor's own limiter; `--fps`, `F`), frame time (Bevy's frame time diagnostics), live particles over the
   capacity, draws and effects, the seed; the scene (`wire`: grid and gizmos; `PBR`: a metallic
   floor, a chrome sphere and a hull at the emitter, a sun and an environment light), the
-  effect's lights and their factor, the **light gizmos** (`G`, `--light-debug`: each light's
+  **lift** (SE31: the effect's origin stands its `preview_height` above the scene's floor:
+  the grid and the point scene's floor at `y = 0`, the PBR scene's metal at `y = -1.2`; the
+  motion paths, copies, gizmos, test body and target preview points with it, and the camera
+  follows; the row's check box off sets a height for the session, `view lift=Y`, not saved),
+  the effect's lights and their factor, the **light gizmos** (`G`, `--light-debug`: each light's
   place as a cross, grey while dark, its radius and range as spheres, a spot's direction, cones
   and range, in the light's colour, to match the lights to the particles; SFX-048), the
   **shape gizmos** (`J`, `--shape-debug`: each emitter's shape outlined at the emitter, yellow,
@@ -304,7 +308,7 @@ error that names the limit and a non-zero exit, nothing of it printed).
 
 | Command | Request | Reply |
 |---|---|---|
-| `status` | `{"cmd":"status"}` | effect, intensity, lod, scene, `fps.target`/`fps.measured`, particles live/capacity, draws (not hidden), copies, age, frame, paused, `seed`, `variance` and copy 0's `variant` (SE30), dirty, undo/redo depth, emitter, message, `camera`, `viewport`, and per emitter (`emitters`) its `name`, `enabled`, `particles`, `draws`, `overdraw` (screens its quads cover, SFX-110) and `cpu_us` (one update of copy 0 with only it on) |
+| `status` | `{"cmd":"status"}` | effect, intensity, lod, scene, `fps.target`/`fps.measured`, particles live/capacity, draws (not hidden), copies, age, frame, paused, `seed`, `variance` and copy 0's `variant` (SE30), `lift` (the node's height above the floor, SE31), dirty, undo/redo depth, emitter, message, `camera`, `viewport`, and per emitter (`emitters`) its `name`, `enabled`, `particles`, `draws`, `overdraw` (screens its quads cover, SFX-110) and `cpu_us` (one update of copy 0 with only it on) |
 | `effects` | `{"cmd":"effects"}` | every effect with its description and its emitters' |
 | `select NAME` | `{"cmd":"select","name":…}` | `changed` |
 | `quick` | `{"cmd":"quick"}` | **start here**: the named `controls` (name, path, title, description, unit, kind, value, default, range, targets), the effect's modifiers (`quick`, its colour as one entry) and each emitter's (`emitters`) |
@@ -357,8 +361,11 @@ View keys: `scene` (wire, pbr), `light`, `light_scale`, `light_debug`, `shape_de
 additive), `tonemap`, `exposure`, `background` (`R,G,B`), `aa`, `fps` (30, 60, 120, uncapped),
 `copies`, `time_scale`, `motion` (still, line, circle), `target0`..`target3` (`X,Y,Z` or `off`:
 a preview point in the world for the vectors of the effect that follow that target, SFX-240;
-set over `ctl` only, the windows have no field for it), `variance` (`on`: each copy its
-variant of the controls' spreads; `off`: the authored centre, SFX-277), `ui`, `docs`.
+set over `ctl` only, the windows have no field for it; given relative to the lifted origin's
+height, SE31), `variance` (`on`: each copy its
+variant of the controls' spreads; `off`: the authored centre, SFX-277), `lift` (`auto`: the
+effect's own `preview_height`; or a height `Y` ≥ 0 above the scene's floor for the session,
+SFX-280), `ui`, `docs`.
 `next_seed` (`{"cmd":"next_seed"}`, the S key) puts every copy at the next seed.
 
 A session (an offscreen editor, its replies as printed):

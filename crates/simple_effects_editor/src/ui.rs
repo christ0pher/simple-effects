@@ -2074,6 +2074,7 @@ fn view_settings(ui: &mut egui::Ui, s: &EditorState, out: &mut Vec<A>) {
             });
             ui.separator();
             floor_settings(ui, s, out);
+            lift_settings(ui, s, out);
             // SFX-208: the scenes' own light, down to a dark surrounding.
             let mut ambient = s.ambient;
             if ui
@@ -2288,6 +2289,47 @@ D          descriptions  G           light gizmos
 O          reload files  Z           revert
 Ctrl+Z     undo          Ctrl+Shift+Z / Ctrl+Y  redo
 drag       orbit         wheel       zoom";
+
+/// SFX-280: how high above the floor the preview node stands: the effect's own height
+/// (`auto`), or one for the session.
+fn lift_settings(ui: &mut egui::Ui, s: &EditorState, out: &mut Vec<A>) {
+    let auto = s.lift.is_none();
+    ui.horizontal(|ui| {
+        let mut on = auto;
+        if ui
+            .checkbox(
+                &mut on,
+                format!("lift: the effect's ({})", s.working.preview_height),
+            )
+            .on_hover_text(
+                "How high above the scene's floor the effect's origin is shown: the effect's \
+                 own preview height (effect.preview_height, saved with it), or off for a \
+                 height of this session only (not saved, no undo step). The camera moves \
+                 with it.",
+            )
+            .changed()
+        {
+            out.push(A::SetLift(if on {
+                None
+            } else {
+                Some(crate::model::lift(s))
+            }));
+        }
+        let mut h = crate::model::lift(s);
+        if ui
+            .add_enabled(
+                !auto,
+                egui::DragValue::new(&mut h)
+                    .speed(0.05)
+                    .range(0.0..=bevy_simple_effects::simple_effects::MAX_PREVIEW_HEIGHT)
+                    .suffix(" up"),
+            )
+            .changed()
+        {
+            out.push(A::SetLift(Some(h)));
+        }
+    });
+}
 
 /// SFX-217: the test body's row: how it moves, its speed and size.
 fn body_settings(ui: &mut egui::Ui, s: &EditorState, out: &mut Vec<A>) {

@@ -924,3 +924,99 @@ fn the_paths_velocity_is_the_change_of_its_place() {
     assert_eq!(velocity(BodyMode::Off, 1.0, 1.0), None);
     assert_eq!(velocity(BodyMode::Drop, 1.0, 1.0), None);
 }
+
+// spec: SFX-280
+#[test]
+fn the_node_stands_at_the_preview_height_above_the_scenes_floor() {
+    use simple_effects_editor::model::{
+        PBR_FLOOR, floor_height, lift, node_height, preview_targets,
+    };
+    assert_eq!(floor_height(SceneView::Wire), 0.0);
+    assert_eq!(floor_height(SceneView::Point), 0.0);
+    assert_eq!(floor_height(SceneView::Pbr), PBR_FLOOR);
+    assert_eq!(PBR_FLOOR, -1.2);
+    let mut s = state();
+    assert_eq!(
+        (s.scene, s.lift, s.working.preview_height),
+        (SceneView::Wire, None, 0.0)
+    );
+    assert_eq!(node_height(&s), 0.0, "a ground effect on the floor");
+    // The effect's own height is a parameter: an edit of the definition, one undo step.
+    update(
+        &mut s,
+        A::SetParam {
+            path: "effect.preview_height".into(),
+            value: 1.5,
+        },
+    );
+    assert!(s.refused.is_none());
+    assert_eq!((s.working.preview_height, lift(&s)), (1.5, 1.5));
+    assert!(s.dirty && s.can_undo());
+    for (scene, at) in [
+        (SceneView::Wire, 1.5),
+        (SceneView::Point, 1.5),
+        (SceneView::Pbr, 1.5 + PBR_FLOOR),
+    ] {
+        update(&mut s, A::SetScene(scene));
+        assert_eq!(node_height(&s), at, "{scene:?}");
+    }
+    // The preview points are given relative to the lifted origin's height.
+    update(
+        &mut s,
+        A::SetTarget {
+            k: 2,
+            point: Some([1.0, 0.5, -3.0]),
+        },
+    );
+    assert_eq!(s.targets[2], Some([1.0, 0.5, -3.0]), "kept as given");
+    assert_eq!(
+        preview_targets(&s),
+        [None, None, Some([1.0, 0.5 + 1.5 + PBR_FLOOR, -3.0]), None]
+    );
+    update(&mut s, A::SetScene(SceneView::Point));
+    // The view setting: a height for the session, not in the definition, no undo step.
+    let (working, undo, dirty) = (s.working.clone(), s.undo_depth(), s.dirty);
+    let fx = update(&mut s, A::SetLift(Some(0.25)));
+    assert!(fx.is_empty() && s.refused.is_none());
+    assert_eq!(
+        (s.lift, lift(&s), node_height(&s)),
+        (Some(0.25), 0.25, 0.25)
+    );
+    assert_eq!(s.working, working);
+    assert_eq!((s.undo_depth(), s.dirty), (undo, dirty));
+    // Refused with nothing changed: below the floor, not finite.
+    for bad in [-0.5, 1000.5, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let before = s.clone();
+        update(&mut s, A::SetLift(Some(bad)));
+        assert!(s.refused.is_some(), "{bad}");
+        // Only the refusal's message is new.
+        s.refused = None;
+        s.message = before.message.clone();
+        assert_eq!(s, before, "{bad}");
+    }
+    // It stays while another effect is shown, over that effect's own height.
+    update(&mut s, A::SelectEffect(1));
+    assert_eq!(s.working.name, thruster_flame::NAME);
+    assert_eq!(s.working.preview_height, 1.2, "the flame's nozzle");
+    assert_eq!(lift(&s), 0.25);
+    // `auto`: the effect's own again.
+    update(&mut s, A::SetLift(None));
+    assert_eq!((s.lift, lift(&s)), (None, 1.2));
+    // Undo and redo move the effect's own height, never the view setting.
+    update(&mut s, A::SelectEffect(0));
+    assert_eq!(lift(&s), 1.5, "the edit kept with the effect");
+    update(
+        &mut s,
+        A::SetParam {
+            path: "effect.preview_height".into(),
+            value: 2.0,
+        },
+    );
+    update(&mut s, A::SetLift(Some(4.0)));
+    update(&mut s, A::Undo);
+    assert_eq!((s.working.preview_height, s.lift), (1.5, Some(4.0)));
+    update(&mut s, A::Redo);
+    assert_eq!((s.working.preview_height, s.lift), (2.0, Some(4.0)));
+    update(&mut s, A::SetLift(None));
+    assert_eq!(node_height(&s), 2.0);
+}

@@ -37,8 +37,17 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   `exact`) instead of a map, and the new public fields `Control::vary`,
   `EffectDef::variants` and `EffectControls::exact` mean a struct literal naming every field
   (a Rust snippet written before SE30) needs them added.
+- **A preview height** (SE31, SFX-279): `EffectDef::preview_height` says how high above the
+  floor a preview shows the effect's origin (0 by default, left out of files; parameter
+  `effect.preview_height`). Only previews read it: the particles are the same at any height.
+  A struct literal naming every field of `EffectDef` needs it added.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
+
+- **The presets' preview heights** (SE31, SFX-281): the 33 presets whose origin is in the air
+  (a hit at a body's middle, a disc or a bolt in flight, a nozzle, a muzzle, a shield, a
+  portal, an effect in space) carry their height, so the editor and the gallery no longer
+  cut them with the floor; the adapter ignores it (an entity's transform places an effect).
 
 - **Per-instance variance** (SE30): each entity of an effect whose controls have a spread
   plays the variant of its `ParticleEffect`'s seed; `EffectControls::exact` (`.exact()`)
@@ -120,6 +129,15 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   `variant`; a control's spread is a parameter (`control.NAME.vary`, `.vary.hue`,
   `.vary.saturation`), set by `ctl control add|set --vary A | --vary-hue D --vary-saturation
   S` and in the controls' editor; the gallery and `bake` show the authored centre.
+- **The effect at its preview height** (SE31, SFX-280): the editor stands the effect's
+  origin, its copies, motion paths, gizmos, test body and target preview points at the
+  effect's `preview_height` above the scene's floor (the grid and the point scene's floor at
+  `y = 0`, the PBR scene's metal at `y = -1.2`, so a ground effect now stands on the metal
+  too), and the camera moves with it; `view lift=auto|Y` (the View tab's `lift` row) sets
+  another height for the session (not saved, no undo step); `status` lists `lift`. Changed
+  with it: a target's preview point (`view target0=X,Y,Z`) is given relative to the lifted
+  origin's height. The gallery takes each preset's height from its file instead of raising
+  emitters by hand; the stills the floor cut are made again.
 
 ## [0.1.0] - 2026-11-29
 

@@ -609,6 +609,7 @@ EffectDef(
         ),
     ],
     duration: None,
+    preview_height: 1.0,
     lights: [
         LightDef(
             offset: Vec3(0.0, 0.0, 0.0),

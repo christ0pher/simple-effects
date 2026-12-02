@@ -152,6 +152,7 @@ sfx set core.rate.bake=128                           # a 128-sample lookup table
 sfx intensity 0.6 ; sfx lod 1
 sfx view scene=pbr probe=on bloom_intensity=0.2 fps=60
 sfx view scene=point                  # matte floor and wall lit from one point (lit and mesh particles)
+sfx view lift=2                       # the effect's origin 2 above the floor for this session (auto: its own)
 sfx view floor=marble_rock_03 floor_tile=2 floor_relief=0.15   # an uneven textured floor (PBR and point scenes)
 sfx view floor=rescan                 # list the textures folder again (`sfx view` lists the sets under `floor`)
 sfx view floor=flat                   # the scenes' own flat floors
@@ -309,7 +310,7 @@ with preview points, which are view settings (not in the file, no undo steps):
 sfx params --filter follow                               # what can follow: offset, strip.to, fields[i].center
 sfx set core.strip.to.follow=target0 glow.strip.to.follow=target0   # the beams' far ends follow target 0
 sfx set flare_b.offset.follow=target0 'motes.fields[1].center.follow=target1'
-sfx view target0=3,1.5,-2                                # the preview point of target 0 (world units)
+sfx view target0=3,1.5,-2                                # the preview point of target 0 (units from the lifted origin's height)
 sfx view target0=off                                     # none again: the vectors as written
 sfx view                                                 # lists target0..target3 with their values
 ```
@@ -603,6 +604,7 @@ cat /tmp/glow.ron | sfx apply - --emitter glow           # from stdin
 ```sh
 sfx camera                                               # {"camera":{"position":…,"look_at":…,"fov":45}}
 sfx camera --pos 0,4,9 --look-at 0,0,0 --fov 60          # what you leave out stays; fov in degrees
+# world points: the effect's origin is `status`'s `lift` above the floor (y = lift; PBR: lift - 1.2)
 sfx screenshot /tmp/shot.png --viewport                  # the frame without the editor's windows
 sfx screenshot /tmp/crop.png --viewport --crop 340,160,600,400   # x,y,w,h in pixels of the frame
 ```
@@ -639,6 +641,28 @@ the Particles window (`N`, or `sfx view particles=on`).
 from its definition and seed at 1/60 s steps (from snapshots every half second, so seeking is
 quick), so the same moment always looks the same; then `sfx particles`, `sfx screenshot` or `sfx
 step` from there. The user has the same as the toolbar's seek slider (SE2o).
+
+### Where the editor shows the effect: its preview height (SE31)
+
+The editor stands the effect's origin (its node, every copy, the motion paths) at the effect's
+`preview_height` above the scene's floor: 0 for an effect on the ground or a surface, about 1
+for a hit at a body's middle, 1.2 for a nozzle or a muzzle, more for something big in the air.
+It is data, saved with the effect, and only previews read it (the game places the effect with
+its entity's transform; no particle changes). The view setting `lift` overrides it for the
+session (not saved, no undo step); the camera moves up and down with the node.
+
+```sh
+sfx get effect.preview_height                # the effect's own (0 when on the ground)
+sfx set effect.preview_height=1.2            # an edit of the effect: saved, undoable
+sfx view lift=0                              # this session: the origin on the floor (e.g. a shot from below)
+sfx view lift=auto                           # back to the effect's own
+sfx status                                   # `lift`: the height above the floor in use
+```
+
+The floors: the wire scene's grid and the point scene's floor are at `y = 0`, the PBR scene's
+metal at `y = -1.2`, so the node is at `y = lift` or `y = lift - 1.2`. Preview points
+(`target0=…`) are relative to the lifted origin's height, so `target0=4,0,0` is 4 units along
+X at the origin's height in every scene.
 
 ### Prewarm (SE21)
 

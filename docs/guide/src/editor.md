@@ -87,6 +87,12 @@ whose weight is 0: an edit there would not show until the input changes.
   need that.
 - `V` changes the scene: a grid, a lit scene with reflecting metal, or a matte floor and wall
   lit from one point, which suits lit and mesh particles.
+- The effect's origin stands its **preview height** above the floor, in every scene: 0 for an
+  effect on the ground, about 1 for a hit at a body's middle, more for something in the air,
+  so the floor never cuts it. The height is the effect's own (`effect.preview_height` in the
+  Effect tab, saved with it; only previews read it, the game places the effect with its
+  entity). The View tab's `lift` row sets another height for the session, and the camera
+  moves with the effect.
 - Space pauses, `.` steps one frame, and the seek slider shows the effect at any moment
   after its start.
 
@@ -117,6 +123,8 @@ A tuned effect is not finished until the next person can use it without opening 
 - **Texts.** In the Effect tab, give the effect a description that says what it shows, how to
   place it and what the intensity does. Give each emitter one too. A copy of a preset carries
   the preset's texts until you change them.
+- **Preview height.** If the effect's origin is meant to be in the air, set
+  `effect.preview_height` to that height, so the editor and the gallery show it there.
 - **Provenance.** The `provenance` text says where the effect comes from: your own work, what
   inspired it, and the notice of anything ported into it. Fill it in while you remember.
 - **Controls.** Add a named control for each thing a user of the effect will want to tune

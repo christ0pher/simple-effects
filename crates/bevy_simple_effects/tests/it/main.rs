@@ -24,6 +24,7 @@ mod overrides;
 mod pack_variance;
 mod preset_files;
 mod presets;
+mod preview_heights;
 mod probe;
 mod registry;
 mod scifi_pack;

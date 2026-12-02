@@ -266,7 +266,8 @@ pub(crate) fn set_number(def: &mut EffectDef, path: &str, value: f32) {
 }
 
 /// Every parameter of `def`, in a fixed order: the effect's (`effect.duration`,
-/// `effect.prewarm`, `effect.lights`, `effect.light_budget`, `effect.variants`, then each layer's `lights[i].…`), then each
+/// `effect.prewarm`, `effect.lights`, `effect.light_budget`, `effect.variants`,
+/// `effect.preview_height`, then each layer's `lights[i].…`), then each
 /// emitter's in definition order (SFX-023, SFX-040).
 pub fn params(def: &EffectDef) -> Vec<Param> {
     let mut copy = def.clone();
@@ -367,7 +368,7 @@ pub fn set_by(
 /// negative, a per-particle `every` of at least 1, a budget in `1..=MAX_LIGHT_BUDGET` the
 /// layers fit in; capacities at least 1 and at most [`MAX_CAPACITY`], at most
 /// [`MAX_CUSTOM`] custom channels with unique non-empty names, burst repeats positive,
-/// a duration and a prewarm not negative. (Curves are checked when they are built or read.)
+/// a duration, a prewarm and a preview height not negative. (Curves are checked when they are built or read.)
 pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
     let mut errors = Vec::new();
     let mut err = |path: String, message: String| errors.push(ValidationError { path, message });
@@ -409,6 +410,22 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                 "the light layers cast {} lights, over the budget of {}",
                 def.lights_requested(),
                 def.light_budget
+            ),
+        );
+    }
+    // SFX-279 (a NaN is reported above, with every number).
+    if def.preview_height < 0.0 {
+        err(
+            "effect.preview_height".into(),
+            format!("negative preview height {}", def.preview_height),
+        );
+    } else if def.preview_height > crate::effect::MAX_PREVIEW_HEIGHT {
+        err(
+            "effect.preview_height".into(),
+            format!(
+                "preview height {} above {}",
+                def.preview_height,
+                crate::effect::MAX_PREVIEW_HEIGHT
             ),
         );
     }
@@ -1393,6 +1410,13 @@ fn walk(def: &mut EffectDef, w: &mut Walker) {
         crate::quick::MAX_VARIANTS,
         true,
         &mut def.variants,
+    );
+    // SFX-279: how high above the floor a preview shows the origin (no particle reads it).
+    w.bounded(
+        "effect.preview_height".into(),
+        (0.0, 10.0),
+        (0.0, crate::effect::MAX_PREVIEW_HEIGHT),
+        &mut def.preview_height,
     );
     // SFX-062: the effect-wide modifiers; SFX-066: the named controls.
     w.group = "quick";

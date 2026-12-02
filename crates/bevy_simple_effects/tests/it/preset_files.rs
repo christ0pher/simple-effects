@@ -7,7 +7,7 @@ use crate::old_presets;
 use bevy_simple_effects::effects::{self, BUILTINS};
 use bevy_simple_effects::simple_effects::{io, look};
 
-// spec: SFX-077, SFX-082
+// spec: SFX-077, SFX-082, SFX-281
 #[test]
 fn every_preset_file_reads_into_its_old_definition() {
     let bless = std::env::var_os("SIMPLE_EFFECTS_BLESS").is_some();

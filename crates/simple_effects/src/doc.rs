@@ -110,6 +110,15 @@ pub fn base(key: &str) -> Doc {
              it after a change. Does nothing in an effect with a duration.",
             "s (0 = starts empty)",
         ),
+        "preview_height" => d(
+            "Preview height",
+            "How high above the floor the editor and the gallery show the effect's origin: \
+             where the origin is meant to be, a hit at a body's middle (about 1), a nozzle, a \
+             portal's centre; 0 for an effect on the ground or on a surface. Only previews read \
+             it: a game places the effect with its entity's transform and the particles are \
+             the same at any height. The editor's view setting lift overrides it for a session.",
+            "units above the floor",
+        ),
         "lights" => d(
             "Light layers",
             "How many light layers the effect casts. Each layer is its own set of lights \

@@ -118,6 +118,7 @@ pub fn def() -> EffectDef {
             },
         ],
         duration: None,
+        preview_height: 3.0,
         lights: vec![
             LightDef {
                 offset: Vec3::new(0.0, 0.0, 0.0),

@@ -50,7 +50,7 @@ sfx text effect.description "…"    # later: its own texts (see step 6)
 
 ```sh
 sfx status                                    # per-emitter cost: particles, draws
-sfx camera --pos 0,1.2,4 --look-at 0,0,-1.5 --fov 40
+sfx camera --pos 0,2.4,4 --look-at 0,1.2,-1.5 --fov 40   # world points: the origin is `lift` up (status)
 sfx screenshot /tmp/x.png --viewport          # without the editor's windows
 sfx screenshot /tmp/x.png --viewport --crop 340,160,600,400
 sfx emitter flames solo                       # judge one emitter alone; `solo` again: all on
