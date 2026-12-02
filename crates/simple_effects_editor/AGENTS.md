@@ -370,7 +370,8 @@ side: keep `size + width/2` below 1. The edge is never sharper than a pixel; `so
 more. To turn a dashed ring steadily, give the emitter the custom channel `shape` whose x is a
 curve over the effect's age (`NodeAge`) with the `Extrapolate` loop after its last key (x in
 turns: keys `0:0` and `1:0.02` turn it once in 50 s); a particle's `spin` would turn each
-particle from its own birth instead.
+particle from its own birth instead. `area_telegraph`'s rim is one (its `dashes` and `spin`
+controls).
 
 ### Each particle a physics body (SE4d-c)
 

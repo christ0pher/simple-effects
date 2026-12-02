@@ -1,11 +1,11 @@
 EffectDef(
     name: "area_telegraph",
-    description: "A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned: a ring of light at the danger's reach, a soft fill that grows from the centre to the ring as the countdown runs, a bright front at the fill's edge and a pulse of the rim that comes faster and brighter near the end. Everything lies flat on the ground (facing Axis, the effect's +Y) and is unlit and additive, so it reads on any floor; brighten it with `brightness` on a light floor; the rings' own glow leaves a small bright point at the centre, where the strike lands. The effect's origin is the centre on the ground, its +Y up; the ring is `radius` units out (4.0 by default, per entity through EffectControls). EffectInputs::intensity is the countdown's progress (0..1): drive it from 0 when the warning appears to 1 at the strike; the fill reaches the ring at 1, and the pulse runs from 0.7 a second at 0 to 6 at 1. At the strike, despawn it and spawn the strike's effect. It starts full (a prewarm of 1 s). Every emitter lives in the effect's space (space: Local) and keeps its rate at any level of detail (lod_scale 1: it is a fairness cue). No light: many may show at once. A dashed ring waits for SE23. About 12 particles, 4 draws and no light. Controls: color, radius, brightness.",
+    description: "A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned: a ring of light at the danger's reach, a soft fill that grows from the centre to the ring as the countdown runs, a bright front at the fill's edge and a pulse of the rim that comes faster and brighter near the end. Everything lies flat on the ground (facing Axis, the effect's +Y) and is unlit and additive, so it reads on any floor; brighten it with `brightness` on a light floor; the rings' own glow leaves a small bright point at the centre, where the strike lands. The effect's origin is the centre on the ground, its +Y up; the ring is `radius` units out (4.0 by default, per entity through EffectControls). EffectInputs::intensity is the countdown's progress (0..1): drive it from 0 when the warning appears to 1 at the strike; the fill reaches the ring at 1, and the pulse runs from 0.7 a second at 0 to 6 at 1. At the strike, despawn it and spawn the strike's effect. It starts full (a prewarm of 1 s). Every emitter lives in the effect's space (space: Local) and keeps its rate at any level of detail (lod_scale 1: it is a fairness cue). No light: many may show at once. The rim can be dashed (`dashes`, 0 solid), its dashes turning slowly (`spin`, turns a second). About 12 particles, 4 draws and no light. Controls: color, radius, brightness, dashes, spin.",
     provenance: "original: made for EP20 (the arena pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
     emitters: [
         EmitterDef(
             name: "ring",
-            description: "The rim: thin rings flat on the ground (facing Axis, the effect's +Y, local) 0.02 units up, 8.0 units across (twice the `radius`: its quick size is the radius over 4.0), 6 a second, each fading in and out within 0.6 seconds, so the ring stands steady where the danger ends; a little brighter toward the end (the intensity). In the effect's space (space: Local).",
+            description: "The rim: a thin ring of the shape look (SE23, kind 0) flat on the ground (facing Axis, the effect's +Y, local) 0.02 units up, 8.0 units across (twice the `radius`: its quick size is the radius over 4.0), its line 0.035 of the quad's half side wide with a soft glow inward, 6 a second, each fading in and out within 0.6 seconds, so the ring stands steady where the danger ends; a little brighter toward the end (the intensity). Solid by default; with the `dashes` control that many dashes (each 0.6 of its period, round-ended), turning `spin` turns a second counter-clockwise seen from above (its `shape` channel). In the effect's space (space: Local).",
             offset: Vec3(0.0, 0.02, 0.0),
             space: Local,
             shape: Point,
@@ -62,15 +62,42 @@ EffectDef(
             rotation: (0.0, 0.0),
             spin: (0.0, 0.0),
             fields: [],
-            custom: [],
+            custom: [
+                CustomChannel(
+                    name: "shape",
+                    value: Curve(
+                        input: NodeAge,
+                        curve: {
+                            "keys": [
+                                Key(
+                                    t: 0.0,
+                                    value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 1.0,
+                                    value: Vec4(0.02, 0.0, 0.0, 0.0),
+                                    interp: Linear,
+                                ),
+                            ],
+                            "before": Clamp,
+                            "after": Extrapolate,
+                            "bake": 0,
+                        },
+                    ),
+                    description: "shape.x is the rim's turn in turns (the shape look reads it): a straight line over the effect's age, 0.02 a second (the `spin` control sets its slope), the same for every particle of the rim at every moment, so the dashes turn steadily. y, z, w unused.",
+                ),
+            ],
             appearance: Appearance(
-                look: "glow",
+                look: "shape",
                 params: {
-                    "profile": 0.0,
-                    "rim": 3.0,
-                    "rim_power": 8.0,
-                    "whiten": 0.1,
-                    "width": 0.02,
+                    "dashes": 0.0,
+                    "duty": 0.6,
+                    "glow": 0.12,
+                    "kind": 0.0,
+                    "size": 0.965,
+                    "soft": 0.012,
+                    "width": 0.035,
                 },
                 facing: Axis(
                     normal: Vec3(0.0, 1.0, 0.0),
@@ -469,6 +496,46 @@ EffectDef(
                 ControlTarget(
                     path: "effect.quick.brightness",
                     mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "dashes",
+            title: "Dashes",
+            description: "The rim's dashes (rounded to a whole number); 0 (the default) a solid rim, as a fairness cue reads best; 8 to 24 a dashed warning ring (ring.look.dashes).",
+            unit: "dashes",
+            kind: Slider(
+                min: 0.0,
+                max: 32.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.look.dashes",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "spin",
+            title: "Spin",
+            description: "How fast a dashed rim turns, in turns a second (counter-clockwise seen from above; negative: the other way; 0 still): the slope of the rim's turn over the effect's age (ring.custom.shape.keys[1].value.r, its value after one second). A solid rim shows no turn.",
+            unit: "turns/s",
+            kind: Slider(
+                min: -0.25,
+                max: 0.25,
+                default: 0.02,
+                value: 0.02,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.custom.shape.keys[1].value.r",
+                    mode: Set,
                     scale: 1.0,
                     offset: 0.0,
                 ),

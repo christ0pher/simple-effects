@@ -6414,10 +6414,13 @@ so that an edit which breaks a claim fails a test.
   lives in the effect's space (`space: Local`) and says so, as does the effect's description.
   With every control at its default the running definition is the file's own; every `Set`
   target of a slider holds, in the file, exactly what the slider sets at its default; every
-  slider changes the running definition at either end, and back at its default it is the
+  slider changes the running definition at either end (amended by SE23: but at an end that is
+  its default, which only `area_telegraph`'s `dashes` has), and back at its default it is the
   file's again. The controls are exactly: a colour `color` first in each (no other colour
-  control), and the sliders `area_telegraph`'s `radius` (`0.5..12` units, default 4) and
-  `brightness` (`0.25..4`), `jump_pad`'s `radius` (`0.3..3`, default 1), `height` (`1..12`,
+  control), and the sliders `area_telegraph`'s `radius` (`0.5..12` units, default 4),
+  `brightness` (`0.25..4`), `dashes` (`0..32`, default 0) and `spin` (`-0.25..0.25` turns a
+  second, default 0.02; both added by SE23),
+  `jump_pad`'s `radius` (`0.3..3`, default 1), `height` (`1..12`,
   default 4) and `light`, `launch_burst`'s `radius` (`0.3..3`, default 1) and `light`,
   `teleporter_pad`'s `radius` (`0.4..4`, default 1.25), `light` and `shimmer`,
   `item_pedestal`'s `height` (`0.5..6`, default 2) and `light`, `kill_zone_wall`'s `radius`
@@ -6458,8 +6461,14 @@ so that an edit which breaks a claim fails a test.
   front's quads are the intensity times twice the radius across, following the intensity at
   once while it runs (0, 0.25, 0.5, 1). The rim pulses (`pulse`, one at a time) 0.7 times a
   second at intensity 0, 1.5 at 0.6, 3 at 0.85 and 6 at 1 (in 6 s within one and a tenth),
-  and its brightest pulse at 1 is more than twice as bright as at 0. A dashed ring waits for
-  SE23.
+  and its brightest pulse at 1 is more than twice as bright as at 0. Amended by SE23: the rim
+  is the `shape` look's ring (SFX-267), solid at `dashes` 0 (the default: lit all round its
+  circle at any turn); at `dashes` n it shows n separate dashes (rounded; 8, 12.4, 16 and 32,
+  the look's numbers the same at a `radius` of 0.5, 4 and 12: the dashes scale with the
+  quad), each with its round ends between 0.6 and 0.8 of its period;
+  its `shape` channel's x is the same for every particle of the rim at every moment and grows
+  by `spin` a second (0.02 by default, −0.1 and 0.25 set; at intensity 0, 0.5 and 1), a
+  positive turn counter-clockwise seen from above (the flat quad's right × up is `+Y`).
   **`jump_pad`** (the origin the pad's centre, `+Y` up; the intensity its charge): at a
   `height` of 2, 4 and 8 the column (a beam) reaches the height, the rings rise straight up
   the axis from 0.05 units at the height a second and reach the height within a frame's rise

@@ -165,7 +165,8 @@ clip() {
 # the front; `void_singularity` happens in the air, so it is lifted 3.4 units (its fields'
 # centres and its light with it); the lit `toxic_cloud` and `steam_screen` take more light.
 # The arena pack (EP20): `area_telegraph` is shown at a countdown's progress of 0.6 (its
-# intensity; every other preset at 1), `kill_zone_wall` at a radius of 6 so the scene holds it.
+# intensity; every other preset at 1) with its rim dashed (SE23: `dashes` 16; solid by default),
+# `kill_zone_wall` at a radius of 6 so the scene holds it.
 stand_in=$work/stand_in.ron
 stick=$work/stick.ron
 cat >"$stick" <<'RON'
@@ -266,7 +267,8 @@ lift() {
             sfx apply "$stick" --emitter stand_in
             sfx view lamp=0 ;;
         fireflies|lava_embers|marker_column|underwater_bubbles) sfx view lamp=0 ;;
-        area_telegraph) sfx intensity 0.6 ;;
+        area_telegraph) sfx intensity 0.6
+            sfx set control.dashes=16 ;;
         kill_zone_wall) sfx set control.radius=6 ;;
         dash_blink) sfx set depart_flash.offset.y=1 depart_puff.offset.y=1 \
             depart_motes.offset.y=1 trail_glow.offset.y=1 trail_glow.strip.to.y=1 \

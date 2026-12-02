@@ -180,7 +180,7 @@ keeps the rules (cards, element reactions, which effect plays when, who owns a d
   its cost.
 - **Gaps already known:** a burst's count cannot read a control (the split's streak count is
   a density; SE29 for whole numbers), orbiting discs need SE24 (done 2026-12-02: EP18's
-  `orbit_discs`), a dashed telegraph ring SE23 (done 2026-12-02).
+  `orbit_discs`), a dashed telegraph ring SE23 (done 2026-12-02: `area_telegraph`'s `dashes`).
 - Each pack is a unit (`effects-unit`, made live with `effect-live-session`) with its spec rule
   (next free after SFX-260, EP12's), screenshots and gallery images; the pack queue stays paused
   behind REL2..REL7 unless the user says otherwise.
@@ -1684,7 +1684,18 @@ detail.
   look's rim; the rings' own glow leaves a small point at the centre. Controls: `color`,
   `radius` (`0.5..12`, 4), `brightness` (`0.25..4`, for a light floor). Cost: about 12
   particles, 4 draws, no light (many may show at once). The most reused preset of the arena (a
-  meteor's or a strike's warning).
+  meteor's or a strike's warning). **Dashed rim (added with SE23, 2026-12-02):** the rim is now
+  the `shape` look's ring (size 0.965, line 0.035 of the half side, a soft inward glow 0.12),
+  solid by default, so the default reads as before with a crisper line
+  (`screenshots/se23/area_telegraph_before.png`, `…_after_solid.png`); the controls `dashes`
+  (`0..32`, 0: solid; each dash 0.6 of its period, round-ended) and `spin` (`−0.25..0.25` turns
+  a second, 0.02: its `shape` channel's slope over the effect's age, so every particle of the
+  rim shows the dashes at the same place) are added; the gallery image shows 16 dashes
+  (`…_after_dashed.png`). Tests (`arena_pack.rs`, now 19): the controls and their defaults
+  (`dashes`' default is its lower end, the one slider allowed so, SFX-263 amended), and a new
+  one: solid all round at the default, n dashes (rounded) at three radii, the turn alike for
+  every particle and growing by `spin` a second at three intensities, counter-clockwise seen
+  from above.
 - `jump_pad` (a loop, prewarm 2 s; the origin the pad's centre, `+Y` up; the intensity its
   charge): `glow` and `rim` flat on the pad, `rings` (flat rings rising up the axis at the
   `height` a second for 1 s, narrowing, 0.6 to 2.5 a second), `motes` (streaks rushing up from
@@ -1727,7 +1738,7 @@ detail.
   and `kill_zone_wall` (3 s); the bending presets (SFX-245) have `teleporter_pad`'s and
   `kill_zone_wall`'s `shimmer`. `scripts/gallery.sh` resets the intensity to 1 for every
   preset (the telegraph's picture is at 0.6).
-- **Gaps found:** a dashed telegraph ring waits for SE23; a flat piece reads less from a low,
+- **Gaps found:** a dashed telegraph ring waited for SE23 (since done); a flat piece reads less from a low,
   grazing view far off (the telegraph has a `brightness` control for light floors); the glow
   look's falloff cannot be zero, so every ring has a small point at its centre (kept: it marks
   where a strike lands); a particle keeps the shape it was born on, so a wall whose radius

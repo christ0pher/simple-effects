@@ -70,7 +70,8 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   `color` control: `area_telegraph` (a loop flat on the ground: a ring at a `radius`, a fill
   growing from the centre to it as the intensity, a countdown's progress, goes 0 to 1, and a
   pulse of the rim faster and brighter near the end; every emitter stays at any level of
-  detail), `jump_pad` (a loop: a glow and an edge on the pad, rings rising up a column of
+  detail; with SE23 its rim can be dashed, `dashes`, its dashes turning slowly, `spin`),
+  `jump_pad` (a loop: a glow and an edge on the pad, rings rising up a column of
   light, motes rushing up it, a light; `radius`, `height`), `launch_burst` (one shot at a
   pad: a flash, three rings rushing up, a rush of streaks, a puff over the pad's edge, a
   light), `teleporter_pad` (a loop: a ring of light, a curtain of motes rising off it and a

@@ -6,7 +6,7 @@ use bevy_simple_effects::effects;
 use bevy_simple_effects::simple_effects::glam::{Affine3A, Vec3, Vec4};
 use bevy_simple_effects::simple_effects::{
     Blend, ControlKind, Ctx, EffectDef, EffectInstance, Facing, Inputs, LightSpread, MAX_PARAMS,
-    MapMode, ParticleRow, Prop, Shape, Simulation, Space, Strip, gpu, io, param, quick,
+    MapMode, ParticleRow, Prop, Shape, Simulation, Space, Strip, gpu, io, look, param, quick,
 };
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -182,9 +182,11 @@ fn the_packs_files_are_saved_files_with_their_texts() {
 }
 
 /// Each slider of the pack: (preset, control, min, max, default).
-const SLIDERS: [(&str, &str, f32, f32, f32); 15] = [
+const SLIDERS: [(&str, &str, f32, f32, f32); 17] = [
     ("area_telegraph", "radius", 0.5, 12.0, 4.0),
     ("area_telegraph", "brightness", 0.25, 4.0, 1.0),
+    ("area_telegraph", "dashes", 0.0, 32.0, 0.0),
+    ("area_telegraph", "spin", -0.25, 0.25, 0.02),
     ("item_pedestal", "height", 0.5, 6.0, 2.0),
     ("item_pedestal", "light", 0.0, 4.0, 1.0),
     ("jump_pad", "radius", 0.3, 3.0, 1.0),
@@ -248,7 +250,12 @@ fn the_files_are_their_controls_defaults() {
                         assert_eq!(holds.to_bits(), sets.to_bits(), "{stem}: {}", t.path);
                     }
                     let plain = quick::bake(&def);
-                    for end in [min, max] {
+                    // A slider whose default is an end (only the telegraph's `dashes`, 0: a
+                    // solid rim) changes nothing there.
+                    if min == default || max == default {
+                        assert_eq!((stem, c.name.as_str()), ("area_telegraph", "dashes"));
+                    }
+                    for end in [min, max].into_iter().filter(|end| *end != default) {
                         let away = quick::bake(&with(&def, &c.name, end));
                         assert_ne!(away, plain, "{stem}: {} at {end} changes nothing", c.name);
                         let back = baked(&with(&def, &c.name, end), &c.name, default);
@@ -716,6 +723,96 @@ fn the_telegraph_fills_toward_its_ring_and_pulses_faster() {
         brightest.push(most);
     }
     assert!(brightest[3] > 2.0 * brightest[0], "{brightest:?}");
+}
+
+/// The telegraph rim's look numbers as the shape look reads them, from a running definition.
+fn rim_numbers(def: &EffectDef) -> [f32; 8] {
+    let ring = &def.emitters[index(def, "ring")];
+    let spec = look::find(&ring.appearance.look).expect("a built-in look");
+    look::values(spec, &ring.appearance.params)
+        .try_into()
+        .unwrap()
+}
+
+/// How many separate lit arcs the rim's mark shows round its circle at `turn`.
+fn arcs(v: [f32; 8], turn: f32) -> (usize, usize) {
+    let n = 720;
+    let lit: Vec<bool> = (0..n)
+        .map(|i| {
+            let a = i as f32 / n as f32 * std::f32::consts::TAU;
+            let q = [v[1] * a.cos(), v[1] * a.sin()];
+            look::shape_coverage(q, turn, 0.001, v) > 0.5
+        })
+        .collect();
+    let starts = (0..n).filter(|&i| lit[i] && !lit[(i + n - 1) % n]).count();
+    (starts, lit.iter().filter(|l| **l).count())
+}
+
+// spec: SFX-263, SFX-267
+#[test]
+fn the_telegraphs_rim_is_solid_or_dashed_and_its_dashes_turn_slowly() {
+    let def = preset("area_telegraph");
+    let ring = &def.emitters[index(&def, "ring")];
+    assert_eq!(ring.appearance.look, "shape");
+    // Solid by default: lit all round its circle at any turn.
+    let v = rim_numbers(&def);
+    assert_eq!(look::shape_kind(v[0]), 0);
+    assert_eq!(v[3], 0.0);
+    for turn in [0.0, 0.3] {
+        assert_eq!(arcs(v, turn), (0, 720), "solid at {turn}");
+    }
+    // `dashes` that many dashes (rounded); the look's numbers are the same at every radius (the
+    // dashes scale with the quad).
+    for (dashes, want) in [(8.0, 8), (16.0, 16), (12.4, 12), (32.0, 32)] {
+        for radius in [0.5, 4.0, 12.0] {
+            let d = quick::bake(&with(&with(&def, "dashes", dashes), "radius", radius)).def;
+            let v = rim_numbers(&d);
+            let (n, lit) = arcs(v, 0.1);
+            assert_eq!(n, want, "{dashes} dashes at radius {radius}");
+            // Each dash 0.6 of its period, plus its round ends.
+            assert!(lit > 720 * 6 / 10 && lit < 720 * 8 / 10, "{dashes}: {lit}");
+        }
+    }
+    // The turn: the same for every particle of the rim at every moment, `spin` turns a second
+    // (0.02 by default, the control's value otherwise), whatever the intensity.
+    for (spin, intensity) in [
+        (None, 0.0),
+        (None, 1.0),
+        (Some(-0.1), 0.5),
+        (Some(0.25), 1.0),
+    ] {
+        let d = match spin {
+            Some(s) => with(&with(&def, "dashes", 16.0), "spin", s),
+            None => with(&def, "dashes", 16.0),
+        };
+        let rate = spin.unwrap_or(0.02);
+        let mut fx = played(&d, 4, &at(intensity), 30);
+        let turn_now = |fx: &EffectInstance| {
+            let r = rows(fx, &d, "ring");
+            assert!(r.len() >= 2);
+            let x = r[0].custom[0][0];
+            for p in &r {
+                assert!(
+                    (p.custom[0][0] - x).abs() <= 1e-6,
+                    "{} vs {x}",
+                    p.custom[0][0]
+                );
+            }
+            x
+        };
+        let before = turn_now(&fx);
+        for _ in 0..120 {
+            fx.update(DT, &at(intensity), Affine3A::IDENTITY);
+        }
+        let after = turn_now(&fx);
+        assert!(
+            (after - before - 2.0 * rate).abs() <= 1e-4,
+            "spin {rate}: {before} -> {after}"
+        );
+    }
+    // A positive turn is counter-clockwise seen from above: the ring's quad's right × up is +Y.
+    let (right, up) = bevy_simple_effects::simple_effects::emitter::axis_basis(Vec3::Y);
+    assert!((right.cross(up) - Vec3::Y).length() < 1e-6);
 }
 
 // --- the jump pad and the launch ---------------------------------------------------------------------
