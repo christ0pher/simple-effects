@@ -137,33 +137,28 @@ clip() {
 # node moves (`still` or `line`, for trails) and the exposure (EV100; 12 keeps the matte scene
 # dark behind glowing effects, lit smoke takes more light). The editor points an effect's -Z
 # along the world's -X. A preset not listed takes the defaults.
-# Changes for the picture only, never saved: an effect whose origin is an item in the air is
-# lifted off the point scene's floor (`water_spray`: its nozzle a unit up, its ground on the
-# floor); the electric effects' ends are points in the air (the coil's three unseen stems run from
-# 1.2 below its origin to 1.2 above). The sci-fi pack (EP15) is made for space: `warp_tunnel` is
-# lifted 10 units and moved 8 from the wall and seen from its origin, down the tunnel;
-# `vacuum_explosion` is lifted 6; `tractor_beam`'s projector is lifted 1.5 and its far end is
-# target 0, up to the right, with the scene's lamp off (its bulb would hang over the beam); `shield_hit` is lifted 1.6, the shield's centre with it;
-# `cloak_shimmer` bends the picture behind it and shows nothing over a plain wall, so its
-# picture is taken in the metal scene, in front of the sphere. The status effects pack (EP10)
-# sits on a character: its six pictures have a stand-in body, one grey ellipsoid 1.8 units
-# tall and 0.7 across (a mesh particle, an emitter added for the picture). The ambience pack
-# (EP11) glows in the dark: its pictures but the lit steam's are taken with the scene's lamp
-# off; `torch_candle`'s origin is a torch's head, so it is lifted 1.4 units onto a stand-in
-# stick (one dark box, a mesh particle, an emitter added for the picture) and moved to 0.4
-# units in front of the scene's wall, which its light then shows (the effect's +X: the editor
-# turns an effect a quarter turn).
-# The movement and hits pack (EP12): `dash_blink`'s and `crit_hit`'s origins are a body's
-# middle, so they are lifted a unit (the dash's arrival, its bands' ends and the centre its
-# motes gather to with it); the dash runs along the effect's +Z, the world's +X.
-# The disc weapons pack (EP18): `disc_projectile` and `disc_split` are in the air, so they are
-# lifted a unit; the disc flies on the line with its trail three times as long (the editor's
-# node is far slower than a thrown disc), followed as `magic_projectile` is; the ricochet's fan
-# and the grinder's spray run along the effect's +Z, the world's +X, seen from the side;
-# `orbit_discs` (SE24) circles the status effects' stand-in body.
+# Each preset is shown at its own preview height (SFX-281: the editor stands the node that
+# high above the floor, `view lift=auto`), so what is in the air is off the floor without a
+# change here. Changes for the picture only, never saved: the sci-fi pack (EP15) is made for
+# space: `warp_tunnel` is moved 8 from the wall and seen from its origin, down the tunnel;
+# `tractor_beam`'s far end is target 0, up to the right (a point relative to the lifted
+# origin), with the scene's lamp off (its bulb would hang over the beam); `cloak_shimmer`
+# bends the picture behind it and shows nothing over a plain wall, so its picture is taken in
+# the metal scene, in front of the sphere, its origin where it stood before SE31 (`lift=1.2`
+# over the metal floor). The status effects pack (EP10) sits on a character: its six pictures
+# have a stand-in body, one grey ellipsoid 1.8 units tall and 0.7 across (a mesh particle, an
+# emitter added for the picture). The ambience pack (EP11) glows in the dark: its pictures but
+# the lit steam's are taken with the scene's lamp off; `torch_candle`'s origin is a torch's
+# head, at its height on a stand-in stick (one dark box, a mesh particle, an emitter added for
+# the picture) and moved to 0.4 units in front of the scene's wall, which its light then shows
+# (the effect's +X: the editor turns an effect a quarter turn).
+# The movement and hits pack (EP12): the dash runs along the effect's +Z, the world's +X.
+# The disc weapons pack (EP18): the disc flies on the line with its trail three times as long
+# (the editor's node is far slower than a thrown disc), followed as `magic_projectile` is; the
+# ricochet's fan and the grinder's spray run along the effect's +Z, the world's +X, seen from
+# the side; `orbit_discs` (SE24) circles the status effects' stand-in body.
 # The elements pack (EP19): `fire_line` burns along the effect's +Z, the world's +X, seen from
-# the front; `void_singularity` happens in the air, so it is lifted 3.4 units (its fields'
-# centres and its light with it); the lit `toxic_cloud` and `steam_screen` take more light.
+# the front; the lit `toxic_cloud` and `steam_screen` take more light.
 # The arena pack (EP20): `area_telegraph` is shown at a countdown's progress of 0.6 (its
 # intensity; every other preset at 1) with its rim dashed (SE23: `dashes` 16; solid by default),
 # `kill_zone_wall` at a radius of 6 so the scene holds it.
@@ -173,7 +168,7 @@ cat >"$stick" <<'RON'
 EmitterDef(
     name: "stand_in",
     description: "A stand-in torch for the gallery's picture: one dark stick.",
-    offset: Vec3(5.6, 0.69, 0.0),
+    offset: Vec3(5.6, -0.71, 0.0),
     space: Local,
     shape: Point,
     rate: Const(0.0),
@@ -261,8 +256,7 @@ lift() {
     case "$1" in
         burning|poisoned|frozen|stunned|buff_aura|debuff_aura|orbit_discs)
             sfx apply "$stand_in" --emitter stand_in ;;
-        torch_candle) sfx set flame.offset.y=1.42 core.offset.y=1.43 glow.offset.y=1.56 \
-            embers.offset.y=1.5 flame.offset.x=5.6 core.offset.x=5.6 glow.offset.x=5.6 \
+        torch_candle) sfx set flame.offset.x=5.6 core.offset.x=5.6 glow.offset.x=5.6 \
             embers.offset.x=5.6
             sfx apply "$stick" --emitter stand_in
             sfx view lamp=0 ;;
@@ -270,68 +264,15 @@ lift() {
         area_telegraph) sfx intensity 0.6
             sfx set control.dashes=16 ;;
         kill_zone_wall) sfx set control.radius=6 ;;
-        dash_blink) sfx set depart_flash.offset.y=1 depart_puff.offset.y=1 \
-            depart_motes.offset.y=1 trail_glow.offset.y=1 trail_glow.strip.to.y=1 \
-            trail_core.offset.y=1 trail_core.strip.to.y=1 arrive_motes.offset.y=1 \
-            'arrive_motes.fields[0].center.y=1' arrive_flash.offset.y=1 arrive_ring.offset.y=1 \
-            arrive_sparks.offset.y=1 ;;
-        crit_hit) sfx set flash.offset.y=1 star.offset.y=1 streaks.offset.y=1 ring.offset.y=1 \
-            glints.offset.y=1 'lights[0].offset.y=1' ;;
-        pickup_sparkle) sfx set pop.offset.y=1 ring.offset.y=1 glints.offset.y=1 \
-            sparks.offset.y=1 shimmer.offset.y=1 ;;
-        disc_projectile) sfx set halo.offset.y=1 core.offset.y=1 rim.offset.y=1 \
-            blades.offset.y=1 sparks.offset.y=1 trail.offset.y=1 trail_glow.offset.y=1 \
-            motes.offset.y=1 control.trail_length=3 ;;
-        disc_split) sfx set flash.offset.y=1 streaks.offset.y=1 ring.offset.y=1 \
-            glints.offset.y=1 'lights[0].offset.y=1' ;;
-        void_singularity) sfx set core.offset.y=3.4 rim.offset.y=3.4 motes.offset.y=3.4 \
-            streaks.offset.y=3.4 rings.offset.y=3.4 flash.offset.y=3.4 burst.offset.y=3.4 \
-            shock.offset.y=3.4 lens.offset.y=3.4 'motes.fields[0].center.y=3.4' \
-            'motes.fields[1].center.y=3.4' 'streaks.fields[0].center.y=3.4' \
-            'streaks.fields[1].center.y=3.4' 'lights[0].offset.y=3.4' ;;
-        magic_projectile) sfx set halo.offset.y=1 core.offset.y=1 glint.offset.y=1 \
-            trail.offset.y=1 trail_glow.offset.y=1 motes.offset.y=1 'lights[0].offset.y=1' ;;
-        magic_impact) sfx set flash.offset.y=1 glint.offset.y=1 ring.offset.y=1 \
-            streaks.offset.y=1 motes.offset.y=1 wisps.offset.y=1 'lights[0].offset.y=1' ;;
-        spell_charge) sfx set motes.offset.y=1.2 streaks.offset.y=1.2 ring.offset.y=1.2 \
-            halo.offset.y=1.2 core.offset.y=1.2 glint.offset.y=1.2 'lights[0].offset.y=1.2' \
-            'motes.fields[0].center.y=1.2' 'motes.fields[1].center.y=1.2' \
-            'motes.fields[2].bounds.center.y=1.2' 'streaks.fields[0].center.y=1.2' \
-            'streaks.fields[1].center.y=1.2' 'streaks.fields[2].bounds.center.y=1.2' ;;
-        shield_bubble) sfx set shell.offset.y=1.3 film.offset.y=1.3 outline.offset.y=1.3 \
-            ripple.offset.y=1.3 'lights[0].offset.y=1.3' shell.wave.center.y=1.3 \
-            'shell.fields[0].center.y=1.3' 'shell.fields[1].center.y=1.3' \
-            'film.fields[0].center.y=1.3' 'film.fields[1].center.y=1.3' \
-            'ripple.fields[0].center.y=1.3' ;;
-        water_spray) sfx set core.offset.y=1 jet.offset.y=1 spray.offset.y=1 drops.offset.y=1 \
-            glints.offset.y=1 mist.offset.y=1 control.ground=0 ;;
-        lightning_arc) sfx set glow.offset.y=1 glow.strip.to.y=1 core.offset.y=1 \
-            core.strip.to.y=1 flare_a.offset.y=1 flare_b.offset.y=1 sparks_a.offset.y=1 \
-            sparks_b.offset.y=1 ;;
-        tesla_coil) sfx set crown.offset.y=0.1 crown.strip.to.y=2.5 arcs.offset.y=0.1 \
-            arcs.strip.to.y=2.5 tendrils.offset.y=0.1 tendrils.strip.to.y=2.5 ball.offset.y=1.3 \
-            sparks.offset.y=1.3 ;;
-        energy_tether) sfx set haze.offset.y=1 haze.strip.to.y=1 strand_a.offset.y=1 \
-            strand_a.strip.to.y=1 strand_b.offset.y=1 strand_b.strip.to.y=1 pulses.offset.y=1 \
-            motes.offset.y=1 anchor_a.offset.y=1 anchor_b.offset.y=1 ;;
-        warp_tunnel) sfx set streaks.offset.y=10 fine.offset.y=10 rings.offset.y=10 \
-            glow.offset.y=10 core.offset.y=10 streaks.offset.x=-8 fine.offset.x=-8 \
-            rings.offset.x=-8 glow.offset.x=-8 core.offset.x=-8 ;;
-        vacuum_explosion) sfx set flash.offset.y=6 glint.offset.y=6 ring.offset.y=6 \
-            ring_sparks.offset.y=6 core.offset.y=6 gas.offset.y=6 debris.offset.y=6 \
-            sparks.offset.y=6 glitter.offset.y=6 'lights[0].offset.y=6' ;;
-        tractor_beam) sfx set haze.offset.y=1.5 core.offset.y=1.5 source.offset.y=1.5 \
-            'rings.fields[0].center.y=1.5' 'stream.fields[0].center.y=1.5' \
-            'lights[0].offset.y=1.5'
-            sfx view target0=5.5,3,0 lamp=0 ;;
-        shield_hit) sfx set flash.offset.y=1.6 glint.offset.y=1.6 film.offset.y=1.6 \
-            ripple.offset.y=1.6 sparks.offset.y=1.6 cap.offset.y=0.4 cap.wave.center.y=1.6 \
-            'lights[0].offset.y=1.75' ;;
+        disc_projectile) sfx set control.trail_length=3 ;;
+        warp_tunnel) sfx set streaks.offset.x=-8 fine.offset.x=-8 rings.offset.x=-8 \
+            glow.offset.x=-8 core.offset.x=-8 ;;
+        tractor_beam) sfx view target0=5.5,1.5,0 lamp=0 ;;
         cloak_shimmer) sfx set sheen.offset.x=-1.25 rings.offset.x=-1.25 glints.offset.x=-1.25 \
             bend.offset.x=-1.25 sheen.offset.z=-0.9 rings.offset.z=-0.9 glints.offset.z=-0.9 \
             bend.offset.z=-0.9 sheen.offset.y=0.2 rings.offset.y=-0.7 glints.offset.y=0.2 \
             bend.offset.y=0.2 sheen.wave.center.y=-29.8
-            sfx view scene=pbr ;;
+            sfx view scene=pbr lift=1.2 ;;
     esac
 }
 
@@ -362,7 +303,7 @@ shot() {
         disc_projectile)   echo "1.5  -1.6,1.5,4.2 -1.6,1,0   line  12" ;;
         disc_ricochet)     echo "0.06 1.2,1.1,3.2 0.8,0.2,0   still 12" ;;
         disc_split)        echo "0.05 0.3,1.6,2.8 0.6,1,0     still 12" ;;
-        dust_motes)        echo "3    0,1.4,3.5   0,1,0       still 12" ;;
+        dust_motes)        echo "3    0,4,3.5     0,3.6,0     still 12" ;;
         dust_puff)         echo "0.3  0,1.1,3     0,0.3,0     still 10.5" ;;
         emp_dome)          echo "0.4  0,3,11      0,1.5,0     still 12" ;;
         energy_tether)     echo "4.2  2.5,1.5,5.4 2.5,1,0     still 12" ;;
@@ -375,7 +316,7 @@ shot() {
         fountain)          echo "5    0,1.4,4.6   0,1.15,0    still 10.5" ;;
         frost_impact)      echo "0.35 0,1.3,3.5   0,0.4,0     still 12" ;;
         frozen)            echo "3    0,1.4,3.6   0,0.95,0    still 11" ;;
-        galaxy_vortex)     echo "4    11,6,8      0,0.8,0     still 12" ;;
+        galaxy_vortex)     echo "4    19,11,15    0,8.5,0     still 12" ;;
         ground_slam)       echo "0.12 0,2.6,7     0,0.4,0     still 11" ;;
         grinding_sparks)   echo "2    1.3,1.2,3.4 1,0.3,0     still 12" ;;
         hail)              echo "3    2.6,0.9,3.8 0,0.45,0    still 10.5" ;;
@@ -400,7 +341,7 @@ shot() {
         orbit_discs)       echo "1.3  0,2.6,4.2   0,0.9,0     still 12" ;;
         pickup_sparkle)    echo "0.22 0,1.6,2.6   0,1.45,0    still 12" ;;
         poisoned)          echo "3.2  0,1.4,3.8   0,0.9,0     still 11" ;;
-        portal)            echo "3    6,1.8,2.5   0,1.2,0     still 12" ;;
+        portal)            echo "3    8,4.2,3.3   0,3.5,0     still 12" ;;
         rain)              echo "3    5.5,1.1,4   0,0.8,0     still 12" ;;
         rock_impact)       echo "0.5  0,1.6,4     0,0.6,0     still 10.5" ;;
         sandstorm_dust_devil) echo "4  0,2.6,9.5   0,2.9,0     still 10.5" ;;
@@ -428,7 +369,7 @@ shot() {
         underwater_bubbles) echo "2   0,1.7,4.2   0,1.6,0     still 12" ;;
         vacuum_explosion)  echo "0.3  0,9.5,17    0,6,0       still 12" ;;
         void_singularity)  echo "1.2  0,3.4,9.5   0,3.4,0     still 12" ;;
-        vortex)            echo "3    5,1.6,2     0,1,0       still 12" ;;
+        vortex)            echo "3    6.2,3.6,2.5 0,3,0       still 12" ;;
         warp_tunnel)       echo "2    0,10,8      -44,10,8    still 12" ;;
         water_spray)       echo "5    2.4,1.5,6.2 2.4,0.7,0   still 10.5" ;;
         wind_gust_debris)  echo "1.4  5.5,1,3     0,0.45,0    still 10.5" ;;
@@ -571,10 +512,11 @@ ask effects >"$work/data/effects.json"
 for name in "${names[@]}"; do
     read -r at pos look motion exposure <<<"$(shot "$name")"
     sfx open "$name"
-    # What a lift may have set for the preset before: the scene, a target's preview point and
-    # the intensity (`open` keeps the intensity); the authored look, not a variant of its
-    # spreads (SFX-277).
-    sfx view scene=point target0=off lamp=1 variance=off
+    # What a lift may have set for the preset before: the scene, a target's preview point,
+    # the lamp, the view's lift (each preset at its own preview height, SFX-281) and the
+    # intensity (`open` keeps the intensity); the authored look, not a variant of its spreads
+    # (SFX-277).
+    sfx view scene=point target0=off lamp=1 variance=off lift=auto
     sfx intensity 1
     # The data, before anything is changed for the picture: the effect as its file has it, at
     # the picture's moment and with the picture's motion, intensity 1 (set above), every
