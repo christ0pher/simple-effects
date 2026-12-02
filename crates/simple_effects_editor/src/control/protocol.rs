@@ -650,8 +650,8 @@ pub fn expanded(s: &EditorState, paths: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// A named control as JSON: name, path, title, description, unit, kind, value, default,
-/// range and targets (SFX-072, SFX-105).
+/// A named control as JSON: name, path, title, description, unit, whether it is whole
+/// (SFX-272), kind, value, default, range and targets (SFX-072, SFX-105).
 pub fn control_json(c: &bevy_simple_effects::simple_effects::Control) -> Value {
     use bevy_simple_effects::simple_effects::ControlKind;
     let mut o = json!({
@@ -661,6 +661,7 @@ pub fn control_json(c: &bevy_simple_effects::simple_effects::Control) -> Value {
         "description": c.description,
         "unit": c.unit,
         "at_default": c.at_default(),
+        "whole": c.whole,
         "targets": c.targets.iter().map(|t| json!({
             "path": t.path,
             "mode": format!("{:?}", t.mode).to_lowercase(),
@@ -1896,7 +1897,7 @@ pub fn schema() -> Value {
             {"cmd": "emitter", "op": "on|off|solo|add|duplicate|rename|remove|move", "name": "NAME", "to": "NEW|INDEX|up|down|null", "template": "EMITTER|EFFECT/EMITTER|null", "at": "I|null"},
             {"cmd": "text", "path": "effect.name|effect.description|effect.provenance|EMITTER.description", "text": "TEXT|null"},
             {"cmd": "new", "name": "NAME"},
-            {"cmd": "control", "op": "add|set|remove", "name": "NAME", "spec": {"rename": null, "title": "T", "description": "D", "unit": "U", "kind": "slider|color", "range": [0.0, 2.0], "default": [1.0], "targets": [{"path": "PATH", "map": "multiply|divide|set", "scale": 1.0, "offset": 0.0}], "remove_targets": ["PATH"]}},
+            {"cmd": "control", "op": "add|set|remove", "name": "NAME", "spec": {"rename": null, "title": "T", "description": "D", "unit": "U", "kind": "slider|color", "range": [0.0, 2.0], "default": [1.0], "whole": false, "targets": [{"path": "PATH", "map": "multiply|divide|set", "scale": 1.0, "offset": 0.0}], "remove_targets": ["PATH"]}},
             {"cmd": "curve", "path": "PATH", "inner": 0, "edit": {"op": "set", "keys": [{"t": 0.0, "value": [1.0], "interp": "linear|null"}]}},
             {"cmd": "curve_copy", "from": "PATH", "to": "PATH"},
             {"cmd": "ron", "emitter": "NAME|null"},

@@ -541,13 +541,15 @@ A slider's target is any float parameter (`params`), moved by `multiply` (target
 offset)), `divide` or `set`; a colour control sets modifier colours (`core.quick.color`,
 `quick.color`). A control must keep at least one target and its default within its range.
 A slider's target may also be a whole-number parameter (a burst's `count`, `trigger.count`,
-`trigger.every`, a beam's `branches.count`; not a `capacity` or a list's length): the mapped
+`trigger.every`, a beam's `branches.count`; not a `capacity`, a list's length, an index or a
+light count): the mapped
 value is rounded half away from zero (2.5 → 3), so `--map set` sets an exact number. `--whole
 true` makes the slider hold whole numbers (it steps by 1 in the window; turned on, its range
 and default are rounded; `set control.count=5.6` keeps 6):
 
 ```sh
-sfx control add count --title "Streaks" --unit streaks --range 0,32 --default 14 --whole true     --target streaks.bursts[0].count --map set
+sfx control add count --title "Streaks" --unit streaks --range 0,32 --default 14 --whole true \
+    --target 'streaks.bursts[0].count' --map set
 ```
 
 ### A whole curve, a copy

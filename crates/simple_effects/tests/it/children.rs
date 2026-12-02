@@ -467,3 +467,75 @@ proptest::proptest! {
         proptest::prop_assert_eq!(multiples(from, from + len, every), walk);
     }
 }
+
+// spec: SFX-270
+#[test]
+fn events_count_with_a_full_pool_or_none_spawned_and_a_restart_counts_afresh() {
+    // A full child still counts: 10 deaths at once into room for 2, every 3, count 2: the 1st
+    // spawns (2, full); then ten more deaths counted from 10 (the 10th, 13th, 16th, 19th).
+    let def = |count: u32, capacity: u32| {
+        EffectDef::new("die")
+            .emitter(ticking("sparks", 0.5, 0.1).burst(Burst {
+                time: 0.0,
+                count: 9,
+                repeat: Some(0.5),
+                ..Default::default()
+            }))
+            .emitter(
+                child("smoke", "sparks", TriggerEvent::Death, count)
+                    .trigger_every(3)
+                    .capacity(capacity)
+                    .lifetime(0.4, 0.0),
+            )
+    };
+    // Each 0.5 s ten deaths (one plus nine), each child living 0.4 s so the pool empties
+    // between. With room for every particle: counts 0..10 spawn at 0, 3, 6, 9 (four events);
+    // the next ten (10..20) at 12, 15, 18 (three).
+    let alive_after = |count: u32, capacity: u32, steps: usize| {
+        let mut fx = EffectInstance::new(Arc::new(def(count, capacity)), 3);
+        step(&mut fx, steps);
+        live(&fx, 1)
+    };
+    assert_eq!(alive_after(1, 64, 8), 4);
+    assert_eq!(alive_after(1, 64, 38), 3);
+    // Room for one: the first ten still count, so the second ten spawn at 12, 15, 18 alike.
+    assert_eq!(alive_after(1, 1, 8), 1);
+    assert_eq!(alive_after(1, 1, 38), 1);
+    assert_eq!(alive_after(2, 64, 38), 6);
+    // Nothing spawned (a density of 0) still counts: the first ten at density 0, the next ten
+    // at 1 (the trigger unchanged) spawn at 12, 15, 18, not afresh at 0, 3, 6, 9.
+    let mut none = def(1, 64);
+    none.emitters[1].quick.density = 0.0;
+    let mut fx = EffectInstance::new(Arc::new(none), 3);
+    step(&mut fx, 8);
+    assert_eq!(live(&fx, 1), 0);
+    assert!(fx.set_def(Arc::new(def(1, 64))));
+    step(&mut fx, 30);
+    assert_eq!(live(&fx, 1), 3);
+    // A restart counts from 0 again: the same as a fresh instance.
+    let mut fx = EffectInstance::new(Arc::new(def(1, 64)), 3);
+    step(&mut fx, 38);
+    fx.restart();
+    step(&mut fx, 8);
+    assert_eq!(live(&fx, 1), 4);
+}
+
+// spec: SFX-270
+#[test]
+fn a_trigger_changed_and_back_between_events_counts_afresh() {
+    let def = |every: u32| {
+        EffectDef::new("tick")
+            .emitter(ticking("p", 0.1, 0.05))
+            .emitter(child("c", "p", TriggerEvent::Death, 1).trigger_every(every))
+    };
+    // Deaths at 0.05, 0.15, …: after the 2nd (count 1, none), every 2 for one frame without
+    // an event and back to 3: the 3rd death is the count 0 again, so it spawns.
+    let mut fx = EffectInstance::new(Arc::new(def(3)), 3);
+    step(&mut fx, 12);
+    assert_eq!(live(&fx, 1), 1);
+    assert!(fx.set_def(Arc::new(def(2))));
+    step(&mut fx, 1);
+    assert!(fx.set_def(Arc::new(def(3))));
+    step(&mut fx, 5);
+    assert_eq!(live(&fx, 1), 2, "afresh: the 3rd death spawns");
+}

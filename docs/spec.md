@@ -6741,7 +6741,9 @@ would make it a float parameter with its own rounding at emission, and an emitte
   `#{j ∈ s..s+times : j mod every = 0} · floor(count · density · lod)` particles. Every event
   is counted, whether its particles fit in the pool or not and with a count of 0 too; a
   disabled child and a trail or beam child (which take no particles, SFX-184) count none. With
-  `every` 1 a child is SFX-141's, bit for bit. Runs are bit for bit (SFX-012), a prewarm's
+  `every` 1 a child is SFX-141's, bit for bit. A trigger's change is seen every update,
+  whether or not events come and whether the child is on (A to B and back to A between two
+  events restarts the count). Runs are bit for bit (SFX-012), a prewarm's
   steps count as any update's, and what a child spawns is decided on the CPU before any
   particle reaches a GPU child, so a GPU child is thinned as a CPU one. Parameter
   `<e>.trigger.every` (an integer, at least 1, typical `1..16`) after `.trigger.count`,
@@ -6756,23 +6758,25 @@ would make it a float parameter with its own rounding at emission, and an emitte
 - **Source:** none (a library addition)
 - **Oracle:** derived, property
 - **Rule:** A slider's target (SFX-066) may be an integer parameter (`ParamKind::Int`) that
-  is not structural, other than an emitter's `capacity` (its pool is sized from the
-  definition, SFX-009, which a control does not change): a burst's `count`, a trigger's
-  `count` and `every` (SFX-270), a spawn rule's `every` and `limit` (SFX-191), a beam's
-  branch count, segments and seed, a trail's segments, a light layer's count. Its new value is
+  is not structural and has no hard maximum, other than an emitter's `capacity` (its pool is
+  sized from the definition, SFX-009, which a control does not change): a burst's `count`, a
+  trigger's `count` and `every` (SFX-270), a spawn rule's `every` and `limit` (SFX-191), a
+  beam's branch count, segments and seed, a trail's segments, a light layer's `every`. Not an
+  integer with a hard maximum: an index (a trigger's parent, a light's emitter), a table's
+  size, a light layer's count or the light budget (the adapter makes an effect's light
+  entities from the definition it is given, not the running one). Its new value is
   SFX-066's `r = map(current, value)` (`current × x`, `current / x` or `x`, with `x = scale ×
   value + offset`) through `param::set`'s integer rule (SFX-023, amended): a non-finite `r` is
   refused (the target is skipped, as a float's), else `r` is rounded half away from zero
   (`f32::round`: 2.5 → 3, 2.49 → 2, 13.999999 → 14, −0.4 → 0), then made at least the
-  parameter's minimum and, where the maximum is hard (an index, a table's size, a light
-  count), at most it. So `Set` with scale 1 sets exactly a whole slider value, and the rounding
+  parameter's minimum. So `Set` with scale 1 sets exactly a whole slider value, and the rounding
   of `scale × value` in `f32` (`0.1 × 30`) never loses one as `floor` would. A burst's count so
   set is the count SFX-008 fires: `floor(count × density × lod)` at emission (SFX-064), exact
   at a level of detail of 1 and a density of 1 and at any level of detail with `lod_scale` 1
   (SFX-163), as any burst's count; runs are bit for bit, and an instance with the control at
   a value runs as the definition whose target holds the rounded number (SFX-067, SFX-232).
-  `param::validate` refuses a capacity, a structural integer (a list's length) and a control's
-  value as a slider's target.
+  `param::validate` refuses a capacity, an integer with a hard maximum, a structural integer
+  (a list's length) and a control's value as a slider's target.
 - **Tests:** crates/simple_effects/tests/it/quick.rs (proptest), crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/bevy_simple_effects/tests/it/disc_pack.rs
 
 ### SFX-272 Whole-number sliders

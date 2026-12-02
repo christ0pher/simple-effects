@@ -913,7 +913,34 @@ fn whole_number_targets_other_than_a_capacity_or_a_length() {
         3,
         "2.5 → 3"
     );
-    for path in ["streaks.capacity", "streaks.bursts", "control.count"] {
+    // Not a capacity, a list's length, a control, nor an integer with a hard maximum (an
+    // index, a light count: the adapter makes its lights from the given definition).
+    let lit = |path: &str| {
+        let mut d = counted().control(count_slider(ControlTarget::set(path)));
+        d.lights.push(LightDef {
+            spread: LightSpread::PerParticle {
+                emitter: 0,
+                every: 2,
+                radius_scale: 1.0,
+            },
+            ..LightDef::default()
+        });
+        d
+    };
+    assert_eq!(param::validate(&lit("lights[0].spread.every")), Ok(()));
+    for path in ["lights[0].count", "effect.light_budget"] {
+        let errors = param::validate(&lit(path)).unwrap_err();
+        assert!(
+            errors.iter().any(|e| e.path == "controls[0].targets[0]"),
+            "{path}: {errors:?}"
+        );
+    }
+    for path in [
+        "streaks.capacity",
+        "streaks.bursts",
+        "control.count",
+        "puffs.trigger.parent",
+    ] {
         let def = counted().control(count_slider(ControlTarget::set(path)));
         let errors = param::validate(&def).unwrap_err();
         assert!(
@@ -934,7 +961,7 @@ fn whole_number_targets_other_than_a_capacity_or_a_length() {
     );
     let run = quick::running(&Arc::new(div0), &ControlValues::new().slider("count", 0.0)).0;
     assert_eq!(run.emitters[0].bursts[0].count, 14, "14 / 0 skipped");
-    // A negative value is the minimum; a hard maximum holds.
+    // A negative value is the minimum.
     let neg = counted().control(
         Control::slider("count", "Count", (-5.0, 5.0), 1.0)
             .target(ControlTarget::set("streaks.bursts[0].count")),

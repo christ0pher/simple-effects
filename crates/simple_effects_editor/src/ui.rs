@@ -1335,7 +1335,11 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                         ui.label(label);
                                         let mut v = [min, max, default][i];
                                         if ui
-                                            .add(egui::DragValue::new(&mut v).speed(0.01))
+                                            .add(egui::DragValue::new(&mut v).speed(if c.whole {
+                                                1.0
+                                            } else {
+                                                0.01
+                                            }))
                                             .changed()
                                         {
                                             let mut x = [min, max, default];
@@ -1356,7 +1360,9 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                 if ui
                                     .checkbox(&mut whole, "whole numbers")
                                     .on_hover_text(
-                                        "The slider holds whole numbers only (a count of                                          particles or discs); turned on, its min, max and                                          default are rounded.",
+                                        "The slider holds whole numbers only (a count of \
+                                         particles or discs); turned on, its min, max and \
+                                         default are rounded.",
                                     )
                                     .changed()
                                 {

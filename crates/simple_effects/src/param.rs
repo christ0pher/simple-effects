@@ -625,11 +625,12 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                         && !p.path.starts_with("control.")
                 })
             };
-            // SFX-271: a whole-number parameter, but not a capacity (the pool's size).
+            // SFX-271: a whole-number parameter without a hard maximum (no index, table size,
+            // light count or budget), and not a capacity (the pool's size).
             let whole = |path: &str| {
                 list.iter().any(|p| {
                     p.path == path
-                        && matches!(p.kind, ParamKind::Int { .. })
+                        && matches!(p.kind, ParamKind::Int { hard: false, .. })
                         && !p.structural
                         && !(p.emitter.is_some() && p.label == "capacity")
                 })
@@ -647,7 +648,8 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                 let why = match c.kind {
                     ControlKind::Slider { .. } => format!(
                         "`{}` is not a float or whole-number parameter (see params; controls, \
-                         lists' lengths and capacities cannot be targets)",
+                         lists' lengths, capacities, indices and light counts cannot be \
+                         targets)",
                         t.path
                     ),
                     ControlKind::Color { .. } => format!(

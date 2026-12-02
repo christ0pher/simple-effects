@@ -1362,6 +1362,15 @@ impl EffectInstance {
             let Some(trigger) = def.trigger.as_ref() else {
                 continue;
             };
+            // SFX-270: a live edit of the trigger counts afresh, seen every update (with or
+            // without events, the child on or off).
+            {
+                let state = &mut self.emitters[c];
+                if state.trigger_rule.as_ref() != Some(trigger) {
+                    state.trigger_rule = Some(trigger.clone());
+                    state.trigger_seen = 0;
+                }
+            }
             // SFX-184: a trail or beam draws its own joints and takes no particles.
             if !def.enabled || spawns.is_empty() || joints_only(def) {
                 continue;
@@ -1372,12 +1381,8 @@ impl EffectInstance {
             let from = parents[c].map_or(Space::World, |p| self.run.emitters[p].space);
             let local = def.space == Space::Local;
             let state = &mut self.emitters[c];
-            // SFX-270: every event counted (a live edit of the trigger counts afresh); each
-            // takes the passes that fall on a multiple of `every`.
-            if state.trigger_rule.as_ref() != Some(trigger) {
-                state.trigger_rule = Some(trigger.clone());
-                state.trigger_seen = 0;
-            }
+            // SFX-270: every event counted; each takes the passes that fall on a multiple of
+            // `every`.
             let every = u64::from(trigger.every.max(1));
             let spawns: Vec<Spawn> = spawns
                 .into_iter()
