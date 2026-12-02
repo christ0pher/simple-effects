@@ -256,12 +256,13 @@ impl EffectDef {
         self
     }
 
-    /// The seconds the effect has already played when it starts (SFX-227).
+    /// How many variants its instances roll from their seeds (SFX-273).
     pub fn variants(mut self, n: u32) -> Self {
         self.variants = n;
         self
     }
 
+    /// The seconds the effect has already played when it starts (SFX-227).
     pub fn prewarm(mut self, seconds: f32) -> Self {
         self.prewarm = seconds;
         self

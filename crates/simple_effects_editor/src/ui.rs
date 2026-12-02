@@ -1379,7 +1379,10 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                                 .range(0.0..=(max - min).max(0.0)),
                                         )
                                         .on_hover_text(
-                                            "How far each instance's value may lie to either                                              side of the value it is given, in the slider's                                              units: each instance rolls one of the effect's                                              variants from its seed. 0: every instance the same.",
+                                            "How far each instance's value may lie to either side \
+                                             of the value it is given, in the slider's units: \
+                                             each instance rolls one of the effect's variants \
+                                             from its seed. 0: every instance the same.",
                                         )
                                         .changed()
                                     {
@@ -1411,13 +1414,16 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                         "vary hue ±",
                                         0,
                                         180.0,
-                                        "Degrees each instance's colour may turn in hue to                                          either side, keeping its brightness (rolled per                                          instance from its seed).",
+                                        "Degrees each instance's colour may turn in hue to either \
+                                         side, keeping its brightness (rolled per instance from \
+                                         its seed).",
                                     ),
                                     (
                                         "vary saturation ±",
                                         1,
                                         1.0,
-                                        "How much more or less saturated each instance's                                          colour may be: its saturation times 1 ± this.",
+                                        "How much more or less saturated each instance's colour \
+                                         may be: its saturation times 1 ± this.",
                                     ),
                                 ] {
                                     ui.horizontal(|ui| {

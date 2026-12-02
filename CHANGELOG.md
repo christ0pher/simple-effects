@@ -33,7 +33,10 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   (`quick::variant`, `quick::level`, `quick::varied`; `EffectInstance::variant`), so two hits
   of one effect differ in size, amount or hue while the same seed still plays the same;
   `ControlValues::exact` turns it off. Instances of one variant share its bake;
-  `MAX_IDLE_BAKES` is 64.
+  `MAX_IDLE_BAKES` is 64. Changed with it: `ControlValues` serializes as a struct (`values`,
+  `exact`) instead of a map, and the new public fields `Control::vary`,
+  `EffectDef::variants` and `EffectControls::exact` mean a struct literal naming every field
+  (a Rust snippet written before SE30) needs them added.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 

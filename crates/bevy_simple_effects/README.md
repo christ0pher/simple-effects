@@ -413,8 +413,7 @@ commands.spawn((
   own definition has; nothing is logged for the others; what the spawner's definition itself
   holds is not handed on): an entity given `EffectControls::new().color("color", red)` plays
   a red firework whose spawned sparks are red when both effects declare a `color` control.
-- **Variance** (SE30): when the effect's controls carry a spread (`vary` in the file, as the
-  arena packs' one-shots do), each entity plays the variant its `ParticleEffect`'s seed rolls:
+- **Variance** (SE30): when the effect's controls carry a spread (`vary` in the file), each entity plays the variant its `ParticleEffect`'s seed rolls:
   its controls a little off the values it is given (or the definition's), one of the effect's
   `variants` (4 by default), so hits spawned one after another do not look the same. Give
   each entity its own seed for that (`ParticleEffect::named("fire_impact").with_seed(n)`,

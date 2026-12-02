@@ -1756,4 +1756,15 @@ fn variance_is_a_view_setting_and_next_seed_a_command() {
         other => panic!("{other:?}"),
     }
     assert!(cli::request(&args("next_seed 3")).is_err());
+    // The schema lists the spreads' keys and the action.
+    let schema = simple_effects_editor::control::protocol::schema().to_string();
+    for key in [
+        "\"vary\"",
+        "\"vary_hue\"",
+        "\"vary_saturation\"",
+        "set_variance",
+        "next_seed",
+    ] {
+        assert!(schema.contains(key), "{key}");
+    }
 }

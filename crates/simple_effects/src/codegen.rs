@@ -73,15 +73,15 @@ pub fn to_rust(def: &EffectDef) -> String {
         w.close("],");
     }
     // SFX-273: only variants other than the default.
-    let variants = def.variants == crate::quick::DEFAULT_VARIANTS;
-    if !variants {
+    let default_variants = def.variants == crate::quick::DEFAULT_VARIANTS;
+    if !default_variants {
         w.field("variants", &def.variants.to_string());
     }
     if neutral
         || def.controls.is_empty()
         || def.provenance.is_empty()
         || def.prewarm == 0.0
-        || variants
+        || default_variants
     {
         w.line("..Default::default()");
     }

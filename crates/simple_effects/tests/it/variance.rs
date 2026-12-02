@@ -363,6 +363,19 @@ fn the_spreads_and_variants_are_parameters() {
     );
     assert_eq!(pos("effect.variants"), pos("effect.light_budget") + 1);
     assert_eq!(variants.title, "Variants");
+    // The explanations read as prose: no run of spaces where a line was continued.
+    for p in list
+        .iter()
+        .filter(|p| p.path.contains(".vary") || p.path == "effect.variants")
+    {
+        assert!(!p.description.is_empty(), "{}", p.path);
+        assert!(
+            !p.description.contains("  "),
+            "{}: {}",
+            p.path,
+            p.description
+        );
+    }
     // Set as any parameter; refused outside the hard bounds.
     let mut d = def.clone();
     param::set(&mut d, "control.size.vary", 0.5).unwrap();

@@ -843,7 +843,7 @@ fn control_add_and_set_give_a_control_its_spread() {
     // A new kind drops the old kind's spread.
     let (got, _) = actions(
         &s,
-        "control set size --kind color --remove-target core.quick.size          --target core.quick.color",
+        "control set size --kind color --remove-target core.quick.size --target core.quick.color",
     );
     let [A::SetControl { control, .. }] = got.as_slice() else {
         panic!("{got:?}")

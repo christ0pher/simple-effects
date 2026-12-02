@@ -1212,7 +1212,7 @@ they do something, and folded into the definition an instance runs.
   `EmitterDef::new("")`). Both read back equal. (Amended by SE29: a control's `whole` is left
   out of RON when false and always written in its Rust literal, SFX-272. Amended by SE30: a
   control's `vary` is left out of RON without a spread and always written in its Rust
-  literal, an effect's `variants` left out of both at 8, SFX-273.)
+  literal, an effect's `variants` left out of both at 4, SFX-273.)
 - **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects/tests/it/lights.rs, crates/simple_effects/tests/it/curve_modes.rs
 
 ### SFX-071 The editor opens on the Simple panel; resets; one drag is one undo step
@@ -6889,7 +6889,9 @@ spread needs nothing new: a `size` control targeting `effect.quick.size` with a 
   the instance's value for it as `with_values` takes it (a slider's clamped into its range and
   held, SFX-272; a colour's components into `bounds::COLOR`), else the definition's value; a
   slider rolls `held(clamp(centre + amount × level, min, max))` (so a whole slider stays whole
-  and the spread never leaves the range); a colour rolls `Quick { hue: hue × level₁,
+  and the spread never leaves the range; the shares differ per variant, the rolled values may
+  not: a whole slider's `amount` below 0.5 rounds every roll back to its centre, and a centre
+  at an end of the range clamps the rolls past it); a colour rolls `Quick { hue: hue × level₁,
   saturation: 1 + saturation × level₂, ..NEUTRAL }.apply_rgb(centre)` (SFX-063: luminance
   kept, never below 0), its components into `bounds::COLOR`. A given value SFX-232 reports
   (unknown, of the other kind, not finite) does nothing as before: a control with a spread

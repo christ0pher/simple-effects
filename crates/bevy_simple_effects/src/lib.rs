@@ -338,7 +338,9 @@ pub enum EffectControlValue {
 #[reflect(Component, Debug, Default, PartialEq)]
 pub struct EffectControls {
     pub values: BTreeMap<String, EffectControlValue>,
-    /// Run the values as they are, without the definition's spreads (SFX-276).
+    /// Run the values as they are, without the definition's spreads (SFX-276). False when a
+    /// scene saved before it leaves it out.
+    #[reflect(default)]
     pub exact: bool,
 }
 
