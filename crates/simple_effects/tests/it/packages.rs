@@ -681,7 +681,7 @@ fn the_pages_show_every_preset_and_the_api_docs() {
     // The folder holds the stills and nothing else (no picture of a preset that is gone, no
     // PNG left), and all of them stay within their budget.
     assert_eq!(folder(&site.join("gallery")), stills);
-    assert!(total <= 16 << 20, "the stills are {total} bytes");
+    assert!(total <= 32 << 20, "the stills are {total} bytes");
     // So does the thumbnails' folder, within its own budget.
     assert_eq!(folder(&site.join("thumbs")), stills);
     assert!(small <= 2 << 20, "the thumbnails are {small} bytes");

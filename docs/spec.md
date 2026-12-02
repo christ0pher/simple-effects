@@ -3817,7 +3817,7 @@ Publishing itself is the user's step.
   editor offscreen (GitHub's runners have no GPU, so the pictures are committed). Its still
   is `site/gallery/<name>.webp`: a WebP of 960 x 540, lossless (a `VP8L` picture), for the
   preset's page and a clip's poster; `site/gallery/` holds nothing else, and all stills
-  together are at most 16 MiB. Its thumbnail is `site/thumbs/<name>.webp`: the still scaled
+  together are at most 32 MiB. Its thumbnail is `site/thumbs/<name>.webp`: the still scaled
   to 480 x 270 as a lossy WebP (a `VP8 ` picture, quality 95), for the front page's card;
   `site/thumbs/` holds nothing else, and all thumbnails together are at most 2 MiB. The
   script writes a thumbnail with its still; `scripts/gallery.sh --thumbs` makes every
@@ -3844,6 +3844,10 @@ Publishing itself is the user's step.
   behind `campfire` shows blocks), carry the tagline and link to the preset's page (a card
   carried the still and the whole description); the workflow copies what it copied
   before.
+  Amended (the arena packs, 2026-12-02, the user's choice over lossy stills): the stills'
+  budget is 32 MiB (it was 16 MiB, set for 59 presets at 14.7 MB). 85 presets' stills are
+  21.2 MB, about 250 kB each; the stills stay lossless, so the budget grows with the presets
+  and leaves room for the queued packs.
 - **Tests:** crates/simple_effects/tests/it/packages.rs
 
 ## The editor's textured floor (SE13)

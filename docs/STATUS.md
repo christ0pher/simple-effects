@@ -204,12 +204,12 @@ keeps the rules (cards, element reactions, which effect plays when, who owns a d
   sliders, spreads and `dash_blink`'s target. On `develop`'s base: `cargo nextest run
   --workspace` 1219/1220, `just test-gpu` 587/587, spec coverage 278/278, fmt, every clippy
   command, the test layout, the API docs and `pages-check` green.
-  **Open:** (1) the stills of 85 presets are 21.2 MB together, over SFX-203's budget of
-  16 MiB (set for 59 presets, 14.7 MB): `the_pages_show_every_preset_and_the_api_docs`
-  fails until the user decides (a larger budget in the rule and its test, smaller stills, or
-  fewer presets on the site); (2) `just lint-workflows` (zizmor, actionlint) and `just guide`
+  **The stills' budget:** 85 presets' stills are 21.2 MB together, over SFX-203's 16 MiB
+  (set for 59 presets, 14.7 MB). Lossy stills band the dark gradients even at quality 100
+  (checked on `campfire`'s wall), so the user chose a larger budget (2026-12-02): 32 MiB, in
+  the rule and its test, the stills lossless as before. **Open:** (1) `just lint-workflows` (zizmor, actionlint) and `just guide`
   (mdBook) were not run: none of the three is installed on this machine, and the branch
-  changes no workflow; (3) `disc_projectile`'s cost, like the other four presets pictured in
+  changes no workflow; (2) `disc_projectile`'s cost, like the other four presets pictured in
   motion, changes from run to run (REL4's open item 3).
 
 **EP1 Combat (done 2026-11-25).** Two files in `assets/effects/`, each with its texts, provenance,
