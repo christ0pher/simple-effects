@@ -146,7 +146,8 @@ fn a_density_control_at_its_largest_fits_its_emitters_capacity() {
 }
 
 /// The presets that start full (SFX-231), with their prewarm in seconds.
-const PREWARMED: [(&str, f32); 25] = [
+const PREWARMED: [(&str, f32); 30] = [
+    ("area_telegraph.effect.ron", 1.0),
     ("aurora.effect.ron", 10.0),
     ("buff_aura.effect.ron", 3.5),
     ("cloak_shimmer.effect.ron", 3.5),
@@ -158,6 +159,9 @@ const PREWARMED: [(&str, f32); 25] = [
     ("fountain.effect.ron", 3.0),
     ("grinding_sparks.effect.ron", 2.0),
     ("hail.effect.ron", 4.0),
+    ("item_pedestal.effect.ron", 3.0),
+    ("jump_pad.effect.ron", 2.0),
+    ("kill_zone_wall.effect.ron", 3.0),
     ("lava_embers.effect.ron", 6.5),
     ("marker_column.effect.ron", 2.75),
     ("proximity_mine.effect.ron", 2.0),
@@ -166,6 +170,7 @@ const PREWARMED: [(&str, f32); 25] = [
     ("snow.effect.ron", 9.0),
     ("steam_vent.effect.ron", 6.2),
     ("stunned.effect.ron", 1.5),
+    ("teleporter_pad.effect.ron", 3.0),
     ("torch_candle.effect.ron", 1.6),
     ("toxic_cloud.effect.ron", 4.5),
     ("underwater_bubbles.effect.ron", 4.0),
@@ -394,7 +399,9 @@ fn the_presets_that_bend_the_air_do_it_lightly_and_a_control_turns_it_off() {
         ("explosion.effect.ron", "shock_lens", "distortion"),
         ("fire_line.effect.ron", "haze", "haze"),
         ("ground_slam.effect.ron", "shock_lens", "distortion"),
+        ("kill_zone_wall.effect.ron", "shimmer", "shimmer"),
         ("lava_embers.effect.ron", "haze", "haze"),
+        ("teleporter_pad.effect.ron", "shimmer", "shimmer"),
         ("thruster_flame.effect.ron", "haze", "haze"),
         ("void_singularity.effect.ron", "lens", "distortion"),
     ]

@@ -339,7 +339,8 @@ motion does. It bends everything drawn before it (other particles too), and pull
 lies at the offset, also something nearer beside the particle. Give the effect a control that
 multiplies `<emitter>.look.strength` so its users can turn it down to 0 (`explosion`'s and
 `ground_slam`'s and `void_singularity`'s `distortion`, `thruster_flame`'s, `campfire`'s,
-`burning`'s, `lava_embers`' and `fire_line`'s `haze`, `cloak_shimmer`'s `bend`):
+`burning`'s, `lava_embers`' and `fire_line`'s `haze`, `cloak_shimmer`'s `bend`,
+`teleporter_pad`'s and `kill_zone_wall`'s `shimmer`):
 
 ```sh
 sfx control add haze --title "Heat haze" --kind slider --range 0,2 --default 1 \

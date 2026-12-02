@@ -54,6 +54,20 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   a dense lit cloud that hides what is behind it) and `emp_dome` (one shot: a dome of
   flickering light thrown out to its `radius`, crackling points on it, arcs into it, a ground
   ring, sparks).
+- **The arena pack** (EP20, SFX-263), an arena's level pieces and fairness cues, each with a
+  `color` control: `area_telegraph` (a loop flat on the ground: a ring at a `radius`, a fill
+  growing from the centre to it as the intensity, a countdown's progress, goes 0 to 1, and a
+  pulse of the rim faster and brighter near the end; every emitter stays at any level of
+  detail), `jump_pad` (a loop: a glow and an edge on the pad, rings rising up a column of
+  light, motes rushing up it, a light; `radius`, `height`), `launch_burst` (one shot at a
+  pad: a flash, three rings rushing up, a rush of streaks, a puff over the pad's edge, a
+  light), `teleporter_pad` (a loop: a ring of light, a curtain of motes rising off it and a
+  column up the middle, a gentle shimmer: the tenth preset with the `distortion` look),
+  `item_pedestal` (a loop: a soft beam, motes spiralling up, a slow ring; the colour the
+  item's rarity) and `kill_zone_wall` (a loop: a cylinder of rising motes, streaks and tall
+  glows at a `radius` and `height`, a glow band flowing round its foot, a shimmer: the
+  eleventh; the radius can change while it runs, and the particles grow with it but fewer to
+  each unit of wall).
 
 ### simple_effects_editor
 

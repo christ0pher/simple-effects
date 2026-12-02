@@ -1,0 +1,553 @@
+EffectDef(
+    name: "launch_burst",
+    description: "A launch from a jump pad, one shot that is over within a second: a white-hot flash over the pad, the pad flaring, three rings rushing up and widening, a rush of streaks shooting up, a puff blown out over the pad's edge and a light that flashes and dies within 0.35 seconds. The effect's origin is the pad's centre on its surface, its +Y up; spawn it at jump_pad's place when a player is launched, with DespawnWhenFinished and the pad's `radius` (1.0 by default, per entity through EffectControls). EffectInputs::intensity is the launch's strength (0..1): the flash's, the spot's and the rings' brightness, the streaks' speed (0.6 times at 0) and the light. Every emitter lives in the effect's space (space: Local). Additive, unlit; one light. About 50 particles, 5 draws and one light. Controls: color, radius, light.",
+    provenance: "original: made for EP20 (the arena pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "flash",
+            description: "The flash: one white-hot glow 0.5 units over the pad (the glow look, facing the camera), from 2.4 to 3.2 units across over 0.25 seconds, brighter with the intensity. One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.5, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.25),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.4,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.2, 1.85, 2.0, 0.8),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.16, 0.68, 0.8, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.4, 3.7, 4.0, 1.0),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.3, 1.275, 1.5, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.3,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "spot",
+            description: "The pad flaring: one bright disc flat on it (facing Axis, the effect's +Y, local) 0.02 units up, 2.6 units across, fading over 0.35 seconds. One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.02, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.35),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(2.6),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.78, 1.365, 1.5, 0.7),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.12, 0.51, 0.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.56, 2.73, 3.0, 1.0),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.2, 0.85, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 1.5,
+                    "rim_power": 4.0,
+                    "whiten": 0.6,
+                    "width": 0.6,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "rings",
+            description: "Rings rushing up: three flat rings (facing Axis, +Y, local) born on the pad 0.05 units up at 0, 0.05 and 0.1 seconds, thrown straight up at 10 units a second and slowed by a drag of 4 a second (so each rises about 2.2 units), widening from 2.0 to 3.4 units across and fading within 0.5 seconds. One particle a burst at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 0.0,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.05,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.1,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 4,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.0,
+            speed: Const(10.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.28, 1.19, 1.4, 0.8),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.16, 0.68, 0.8, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.2, 2.6625, 3.0, 1.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.28, 1.19, 1.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(4.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 6.0,
+                    "whiten": 0.3,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "streaks",
+            description: "The rush: 28 streaks (the streak look, drawn along their motion) born on the pad (a disc of 0.9 units) and thrown straight up within 0.15 radians at 13 units a second (jitter 0.3, 0.6 times at intensity 0), slowed by a drag of 2.5 a second, so they reach about 3.5 to 4 units up within 0.41 to 0.69 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 0.9,
+                aim: Cone(
+                    min_angle: 0.0,
+                    max_angle: 0.15,
+                ),
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 28,
+                    repeat: None,
+                ),
+            ],
+            capacity: 40,
+            lifetime: Const(0.55),
+            lifetime_jitter: 0.25,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 7.8,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 13.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Const(0.07),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.56, 2.73, 3.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.4, 1.7, 2.0, 0.8),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.2, 0.85, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(2.5),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                facing: Velocity(
+                    stretch: 0.09,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "puff",
+            description: "A puff blown out over the pad's edge: 14 soft glows born on its rim (a ring between 0.9 and 1.0 units, 0.15 up) and thrown outward along the ground at 3 units a second (jitter 0.4), stopped by a drag of 4 a second, swelling and fading within 0.42 to 0.78 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.15, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 1.0,
+                inner_radius: 0.9,
+                aim: Outward,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 14,
+                    repeat: None,
+                ),
+            ],
+            capacity: 20,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.3,
+            speed: Const(3.0),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.5,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.1,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.16, 0.68, 0.8, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.16, 0.68, 0.8, 0.4),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.1, 0.425, 0.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(4.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(0.15),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.5, 0.0),
+            color: Const(Vec3(0.2, 0.85, 1.0)),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.02,
+                            value: 8000.0,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.02,
+                            value: 20000.0,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Const(6.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.4),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The burst's colour (the pad's, a cyan by default): every emitter's colour at its own brightness and the light's (effect.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.2, 0.85, 1.0),
+                value: Vec3(0.2, 0.85, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Radius",
+            description: "The pad's radius in units: the flash's, the spot's and the rings' size (flash.quick.size, spot.quick.size, rings.quick.size), the disc the streaks start on (streaks.shape.radius, 0.9 of it) and the ring the puff starts on (puff.shape.radius, puff.shape.inner_radius: 1 and 0.9 of it).",
+            unit: "units",
+            kind: Slider(
+                min: 0.3,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flash.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "spot.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.shape.radius",
+                    mode: Set,
+                    scale: 0.9,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puff.shape.radius",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puff.shape.inner_radius",
+                    mode: Set,
+                    scale: 0.9,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the burst lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

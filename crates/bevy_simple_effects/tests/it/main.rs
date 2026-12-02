@@ -2,6 +2,7 @@
 //! SFX-031, SFX-034).
 
 mod ambience_pack;
+mod arena_pack;
 mod authoring;
 mod bodies;
 mod culling;

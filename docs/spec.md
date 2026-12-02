@@ -4474,6 +4474,9 @@ it runs bit for bit as before.
   pack's `disc_projectile` loops and has none: it flies, and its trail starts at its spawn.
   Amended by SFX-262 (EP19): so do `fire_line` (2 s) and `toxic_cloud` (4.5 s), the pack's
   two loops.
+  Amended by SFX-263 (EP20): so do `area_telegraph` (1 s), `jump_pad` (2 s), `teleporter_pad`,
+  `item_pedestal` and `kill_zone_wall` (3 s each), the pack's five loops; its `launch_burst` is
+  a one-shot.
 - **Tests:** crates/bevy_simple_effects/tests/it/headless.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
 
 ## Per-instance controls and target points (SE22)
@@ -4847,6 +4850,10 @@ drew before, and old files read the same.
   radial push is negative, so it draws the picture inward, strongest just before the pop and
   gone with it: its alpha highest before 2.1 s and the quad gone by 2.25 s) and the control
   `distortion`.
+  Amended by SFX-263 (EP20): `teleporter_pad` is the tenth and `kill_zone_wall` the eleventh,
+  in the same way: each has the last emitter `shimmer` (wobbling particles rising over the pad,
+  or off the wall's circle, their bending stronger with the intensity) and the control
+  `shimmer`.
 - **Tests:** crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/distortion.rs
 
 ## The weather and sky pack (EP14)
@@ -6346,3 +6353,104 @@ breaks a claim fails a test.
   puffs of more than half alpha stand within 1.5 radii of the axis, and the furthest such puff
   reaches beyond 0.6 radii and within 1.5.
 - **Tests:** crates/bevy_simple_effects/tests/it/elements_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+
+## The arena pack (EP20)
+
+EP20 (2026-12-02) adds six presets as files and nothing to the library: an arena's level
+pieces and fairness cues, placed many times in a map (a warning on the ground before a strike,
+jump pads and their launch, teleporter pads, item pedestals, the wall of a shrinking safe
+area), made first for an arena game and generic. Its one rule records what the files claim,
+so that an edit which breaks a claim fails a test.
+
+### SFX-263 The arena pack's presets
+
+- **Oracle:** derived, property, screenshot
+- **Rule:** `area_telegraph`, `jump_pad`, `launch_burst`, `teleporter_pad`, `item_pedestal` and
+  `kill_zone_wall` ship as files in the form `io::to_ron` writes. Each has its description and
+  provenance (original, no data), a description on every emitter and at least three controls,
+  whose descriptions name every target's path; the effect's description lists its controls in
+  their order (`Controls: a, b, ….`) and says what `EffectInputs::intensity` is; the one-shot's
+  says how the game places it (`DespawnWhenFinished`) and the loops' do not. Every emitter
+  lives in the effect's space (`space: Local`) and says so, as does the effect's description.
+  With every control at its default the running definition is the file's own; every `Set`
+  target of a slider holds, in the file, exactly what the slider sets at its default; every
+  slider changes the running definition at either end, and back at its default it is the
+  file's again. The controls are exactly: a colour `color` first in each (no other colour
+  control), and the sliders `area_telegraph`'s `radius` (`0.5..12` units, default 4) and
+  `brightness` (`0.25..4`), `jump_pad`'s `radius` (`0.3..3`, default 1), `height` (`1..12`,
+  default 4) and `light`, `launch_burst`'s `radius` (`0.3..3`, default 1) and `light`,
+  `teleporter_pad`'s `radius` (`0.4..4`, default 1.25), `light` and `shimmer`,
+  `item_pedestal`'s `height` (`0.5..6`, default 2) and `light`, `kill_zone_wall`'s `radius`
+  (`2..60`, default 20), `height` (`1..20`, default 8) and `shimmer`; every `light` is `0..4`,
+  `shimmer` `0..2`, and every other default 1.
+  **One preset for every owner.** `color` (a team's or an owner's colour; `item_pedestal`'s
+  the item's rarity) gives every colour of every emitter, at any intensity, particle age,
+  effect age and place along a band, its hue with the alpha it had. The light takes the hue
+  itself (each is a point light); `light` at 0 leaves it dark all along and at 2 makes it twice
+  as bright at every moment (at intensity 0 and 1). `area_telegraph` and `kill_zone_wall` have no light and no `light`
+  control (many may show at once; a wall round an arena has no one place); the other four have
+  one light layer of one light.
+  **One one-shot and five loops.** `launch_burst` has a duration of 0.15 s and no prewarm,
+  bursts within it, none repeating, no rate, and is finished after more than 0.6 s and within
+  0.8 s at intensity 0 and 1 over three seeds. The other five loop (no duration), never
+  finish and start full (SFX-231, whose list they extend): `area_telegraph` with a prewarm of
+  1 s, `jump_pad` 2 s, `teleporter_pad`, `item_pedestal` and `kill_zone_wall` 3 s; on the
+  first frame each emitter holds what it holds 10 s later (summed over five seeds: within a
+  fifth, or ten particles) at intensity 0, 0.5 and 1.
+  **Pools.** With every slider at its largest, every slider at its smallest and each slider
+  alone at either end, at intensity 0 and 1 and two seeds, no emitter's live particles reach
+  its capacity in 4 s.
+  **On the CPU.** No emitter of the six is simulated on the GPU, has an animation or follows a
+  target.
+  **Levels of detail: the cues stay.** Exactly these have `lod_scale` 1 and hold, frame by
+  frame, as many particles at a level of detail of 0.5 as at 1: every emitter of
+  `area_telegraph` (a fairness cue), `jump_pad`'s `glow`, `rim` and `rings`, `launch_burst`'s
+  `flash`, `spot` and `rings`, `teleporter_pad`'s `ring` and `floor`, `item_pedestal`'s `halo`
+  and `ring`, `kill_zone_wall`'s `band`; any other emitter of particles (the beams have none)
+  emits a burst of many half (rounded down) and a rate about half.
+  **Flat on the ground.** Exactly these lie flat (`Axis`, `+Y`, local), born over the effect's
+  origin at most 0.05 units up: every emitter of `area_telegraph`, `jump_pad`'s `glow`, `rim`
+  and `rings`, `launch_burst`'s `spot` and `rings`, `teleporter_pad`'s `ring` and `floor`,
+  `item_pedestal`'s `ring`.
+  **`area_telegraph`** (the origin the centre on the ground; the intensity the countdown's
+  progress): additive and unlit. At a `radius` of 0.5, 4 and 12 the rim's (`ring`) quads are
+  twice the radius across and the pulse's from that to 1.04 times it; the fill's and the
+  front's quads are the intensity times twice the radius across, following the intensity at
+  once while it runs (0, 0.25, 0.5, 1). The rim pulses (`pulse`, one at a time) 0.7 times a
+  second at intensity 0, 1.5 at 0.6, 3 at 0.85 and 6 at 1 (in 6 s within one and a tenth),
+  and its brightest pulse at 1 is more than twice as bright as at 0. A dashed ring waits for
+  SE23.
+  **`jump_pad`** (the origin the pad's centre, `+Y` up; the intensity its charge): at a
+  `height` of 2, 4 and 8 the column (a beam) reaches the height, the rings rise straight up
+  the axis from 0.05 units at the height a second and reach the height within a frame's rise
+  (none higher than 0.05 units over it and a frame's rise), and
+  the motes are born on the pad (a disc of 0.85 radii at 0.3, 1 and 3) heading up within 0.06
+  radians and climb past 0.8 of the height. `launch_burst` (one shot at the pad): the streaks
+  are born on a disc of 0.9 radii (at 0.3, 1 and 3), thrown within 0.15 radians of `+Y`,
+  reach more than 3 units up at intensity 1 over four seeds and never go under the pad; the
+  three rings are out by 0.1 s, the oldest highest and widest, each at least twice the radius
+  across; the light is brightest within 0.05 s and dark after 0.35 s.
+  **`teleporter_pad`** (the origin the pad's centre): at a `radius` of 0.4, 1.25 and 4 the
+  curtain's motes are born on the circle of the radius (within a thousandth and a frame's
+  flight) and rise, the core's within 0.25 units of the axis. Its last emitter `shimmer` bends
+  the picture (SFX-245, whose list it extends; the control `shimmer`): its particles rise, its
+  alpha at most 0.35 at intensity 0 and 1 at its peak at 1. Its arrival and departure flashes
+  are EP12's `dash_blink` and `spawn_in` (shipped presets its description names).
+  **`item_pedestal`** (the origin the pedestal's top): the beam reaches the `height` (0.5, 2,
+  6); the motes, born on a ring of 0.3 to 0.38 units round the axis, spiral up: from half a
+  second of age they turn counter-clockwise round `+Y` and rise (on average), stay within 0.6
+  units of the axis, and at a height of 1, 2 and 4 the highest reaches past 0.8 of it and none
+  goes more than half a unit beyond it.
+  **`kill_zone_wall`** (the origin the area's centre on the ground; the intensity the danger):
+  at a `radius` of 2, 20 and 60 every particle is born on the circle of the radius (within a
+  hundredth and a frame's flight); at a `height` of 4, 8 and 16 the motes climb past 0.8 of
+  it. Density: every rate is times `0.4 + 0.03·radius` (over 1.5 s the live particles at a
+  radius of 60 are on average 2.2 times those at 20, within a sixth) and the slider's top
+  bounds them: at intensity 1, over two seeds and every frame of 1.5 s, fewer than 400 live
+  particles at the default radius and fewer than 850 at 60. A radius
+  changed while it runs (from 20 to 10 and from 20 to 30, `set_controls`, SFX-233) moves the
+  wall: from 3 s after the change every particle is within half a unit of the new circle
+  (across the axis). Its last emitter `shimmer` bends the picture (SFX-245, whose list it
+  extends; the control `shimmer`): its particles rise, its alpha at most 0.3 at intensity 0
+  and 1 at its peak at 1.
+- **Tests:** crates/bevy_simple_effects/tests/it/arena_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs

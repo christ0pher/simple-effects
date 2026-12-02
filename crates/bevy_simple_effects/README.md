@@ -289,8 +289,9 @@ not apply (it is drawn at full size); with a velocity-stretched or ribbon facing
 along the camera's axes, not the quad's. `explosion` and `ground_slam` (`shock_lens`, control
 `distortion`), `void_singularity` (`lens`, control `distortion`: a negative radial push draws
 the picture inward),
-`thruster_flame`, `campfire`, `burning`, `lava_embers` and `fire_line` (`haze`, control `haze`)
-and `cloak_shimmer` (`bend`, control `bend`) use it; each control at 0 turns it off.
+`thruster_flame`, `campfire`, `burning`, `lava_embers` and `fire_line` (`haze`, control `haze`),
+`cloak_shimmer` (`bend`, control `bend`), `teleporter_pad` and `kill_zone_wall` (`shimmer`,
+control `shimmer`) use it; each control at 0 turns it off.
 
 ## How it works
 
@@ -305,7 +306,8 @@ and `cloak_shimmer` (`bend`, control `bend`) use it; each control at 0 turns it 
   `water_spray`, `dust_motes`, `sandstorm_dust_devil`, `hail`, `aurora`,
   `wind_gust_debris`, `warp_tunnel`, `cloak_shimmer`, `stunned`, `buff_aura`, `debuff_aura`,
   `torch_candle`, `fireflies`, `steam_vent`, `lava_embers`, `underwater_bubbles`,
-  `marker_column`, `grinding_sparks`, `proximity_mine`, `fire_line` and `toxic_cloud` start
+  `marker_column`, `grinding_sparks`, `proximity_mine`, `fire_line`, `toxic_cloud`,
+  `area_telegraph`, `jump_pad`, `teleporter_pad`, `item_pedestal` and `kill_zone_wall` start
   that way (`sfx set effect.prewarm=0`, or `prewarm: 0`
   in a copy of the file, starts them empty).
 - `SimpleEffectsSystems::Update` (in `PostUpdate`, after transform propagation) advances every
@@ -900,6 +902,51 @@ the scene's lights and dark in the dark; `toxic_cloud` has an unlit inner glow, 
 none. Change `emp_dome`'s size with `radius`, not the entity's scale: its arcs' unseen stems
 are left out by a length in world units. The void's black core is alpha-blended under additive
 glows, so a glow that happens to draw after it can lighten it.
+
+And the arena pack (EP20, SFX-263): an arena's level pieces and fairness cues, placed many
+times in a map, so the loops start full and keep a modest budget; each has a `color` control
+(a team's or an owner's colour; on `item_pedestal` the item's rarity). Every emitter is in the
+effect's space; the origin is the piece's centre on the ground (the pedestal's top), `+Y` up.
+The game drives the intensity (a countdown's progress, a pad's charge, a wall's danger) and the
+sizes per entity:
+
+```rust
+// A strike's warning: the fill reaches the ring as the countdown runs out.
+commands.spawn((
+    ParticleEffect::named("area_telegraph").with_seed(seed),
+    EffectControls::new().slider("radius", blast_radius),
+    EffectInputs::intensity(elapsed / countdown),
+    Transform::from_translation(target),
+));
+// The safe area's wall: set its radius a few times a second as it shrinks (each new value is
+// a bake of the definition, shared by equal values: not every frame).
+controls.set("radius", EffectControlValue::Slider(safe_radius));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `area_telegraph` | flat on the ground, unlit and additive: a ring at the radius, a fill growing from the centre to it with a bright front, the rim pulsing 0.7 to 6 times a second, brighter near the end; a fairness cue, whole at any level of detail (intensity = the countdown's progress); a dashed ring waits for SE23 | the centre on the ground, `+Y` up | loops (prewarm 1 s) | about 12 particles, 4 draws, no light | color, radius, brightness |
+| `jump_pad` | a glow and an edge on the pad, rings rising up a column of soft light to its top, motes rushing up it, a light (intensity = the pad's charge) | the pad's centre, `+Y` up | loops (prewarm 2 s) | about 30 particles and a band of 9 joints, 5 draws, one light | color, radius, height, light |
+| `launch_burst` | a flash over the pad, the pad flaring, three rings rushing up and widening, a rush of streaks, a puff blown over the pad's edge, a light (intensity = the launch's strength) | the pad's centre, `+Y` up; spawn it at `jump_pad` with `DespawnWhenFinished` | 0.8 s | about 50 particles, 5 draws, one light | color, radius, light |
+| `teleporter_pad` | a ring of light on the floor with a faint glow in it, a curtain of motes rising off the ring and a column of motes up the middle in a soft column of light, a gentle shimmer (`shimmer`, the `distortion` look), a light (intensity = active or idle); arrivals and departures are `dash_blink` and `spawn_in` | the pad's centre, `+Y` up | loops (prewarm 3 s) | about 100 particles and a band of 11 joints, 6 draws, one light | color, radius, light, shimmer |
+| `item_pedestal` | a soft beam of light, a halo where the item floats, motes spiralling up round it, a slow ring spreading on the pedestal, a light; the colour the item's rarity (intensity = whether the item is there) | the pedestal's top, `+Y` up | loops (prewarm 3 s) | about 30 particles and a band of 11 joints, 4 draws, one light | color, height, light |
+| `kill_zone_wall` | the wall of a shrinking safe area: twinkling motes, streaks and tall faint glows rising round a circle, a glow band flowing round its foot, a shimmer (`shimmer`, the `distortion` look) (intensity = how dangerous) | the area's centre on the ground, `+Y` up | loops (prewarm 3 s) | about 360 particles at a radius of 20 (160 at 2, 770 at 60), 5 draws, no light | color, radius, height, shimmer |
+
+What to know: a flat piece reads less from a low, grazing view (a player's far across a
+room); raise `area_telegraph`'s `brightness` on a light floor. Its rings' own glow leaves a
+small bright point at the centre. `kill_zone_wall`'s rates are times `0.4 + 0.03·radius` and
+its motes', streaks', band's and shimmer's sizes times `0.5 + 0.025·radius`: the particles
+grow with the wall but fewer to each unit of it, and the slider's top (60) bounds them. A
+particle keeps the circle it was born on, so a radius changed at once shows the wall on its new
+circle within three seconds; shrink it in small steps. The sliders clamp: a telegraph wider
+than 12 or a wall wider than 60 shows at that size, so raise the slider's `max` in a copy of
+the file for larger ones (scaling the entity scales the heights too). The wall's `band` keeps
+its rate at any level of detail (the wall must stay readable), so at a low level of detail
+the wall keeps about a third of its cost. A `color` other than the default recolours the
+white-hot keys too (the flashes keep only their looks' whitening). `item_pedestal`'s motes
+need a third of a second to spin up, so below a `height` of 1 they reach only about half of
+it. The telegraph and the wall have no light (many may show at once; a wall round an arena
+has no one place).
 
 ## Adding an effect
 

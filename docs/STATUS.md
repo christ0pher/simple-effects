@@ -127,7 +127,7 @@ and the packs that wait for a feature (EP6, EP7, EP9). Then ("we need SE18 … m
 SE18 (distortion) is built right after SE22 and before those two packs, so EP15 has its
 `cloak_shimmer` and `explosion`, `thruster_flame` and `campfire` can get their shimmer. EP15 and EP10 are
 done (2026-11-26); EP11 is done (2026-11-28); the queue is paused after it at the user's word.
-EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (2026-12-02), the second. EP19 is done (2026-12-02), the third.
+EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (2026-12-02), the second. EP19 is done (2026-12-02), the third. EP20 is done (2026-12-02), the fourth: the arena packs EP12, EP18, EP19 and EP20 are all done.
 
 | Order | Pack | Effects | Needs | State |
 |---|---|---|---|---|
@@ -150,7 +150,7 @@ EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (20
 | 17 | EP9 2D feedback | `jump_dust`, `coin_pop`, `hit_star`, `enemy_poof` for platformers and UI | SE2m | queued |
 | 18 | EP18 Disc weapons | `disc_projectile` (a spinning glowing rim, sparks off its edge, a world-space ribbon trail, shed motes), `disc_ricochet` (one shot at a bounce: a flash, a spark fan along the outgoing direction, a flat ring on the surface), `grinding_sparks` (a disc stuck and spinning in a surface: sparks thrown along its plane, a hot spot, smoke; EP13 reuses it), `disc_split` (one shot: a flash and short streaks fanning out where a disc splits), `proximity_mine` (a blinking core and a pulsing warning ring, blinking faster with the intensity) | — (orbiting discs need SE24, cuts in walls SE19) | done 2026-12-02 on Windows (SFX-261; `just check` 1034/1034, `just test-gpu` 516/516; reviewed) |
 | 19 | EP19 Elements | `fire_impact` and `fire_line` (a burning strip along `+Z`, a `length` control), `frost_impact` and `ice_shatter` (a frozen body bursting into shards), `shock_impact` (a star of short SE20 arcs, sparks; chains use `lightning_arc`), `toxic_cloud` (a lingering, lit, sorted cloud over a radius), `void_singularity` (a dark core, everything drawn inward, a distortion lens, a collapse and a pop), `steam_screen` (a dense cloud that hides what is behind it), `emp_dome` (a crackling hemisphere and a ground ring) | — | done 2026-12-02 on Windows (SFX-262; `just check` 1055/1055, `just test-gpu` 537/537; reviewed) |
-| 20 | EP20 Arena | `area_telegraph` (a ground ring at a radius filling from the centre as the intensity goes 0 → 1, its rim pulsing faster near the end), `jump_pad` (rings and motes rising up a column) and `launch_burst`, `teleporter_pad`, `item_pedestal` (a beam, a spiral of motes, a slow ring; the colour a rarity), `kill_zone_wall` (a cylinder of rising motes and streaks with a shimmer, `radius` and `height` controls) | — (a dashed telegraph ring needs SE23) | proposed |
+| 20 | EP20 Arena | `area_telegraph` (a ground ring at a radius filling from the centre as the intensity goes 0 → 1, its rim pulsing faster near the end), `jump_pad` (rings and motes rising up a column) and `launch_burst`, `teleporter_pad`, `item_pedestal` (a beam, a spiral of motes, a slow ring; the colour a rarity), `kill_zone_wall` (a cylinder of rising motes and streaks with a shimmer, `radius` and `height` controls) | — (a dashed telegraph ring needs SE23) | done 2026-12-02 on Windows (SFX-263; `just check` 1073/1073, `just test-gpu` 555/555; reviewed) |
 
 **Arena packs EP18..EP20 (planned 2026-12-02).** The user's request: the effects a deathmatch
 arena shooter whose guns fire small discs needs, the discs augmented with elements and
@@ -1630,6 +1630,97 @@ animation, no target.
 - `scripts/gallery.sh` has a row for each: `fire_line` seen from the front along the world's
   `+X`, `void_singularity` lifted 3.4 units, the lit clouds with more light;
   `site/index.html` regenerated.
+
+**EP20 Arena (done 2026-12-02).** Six files in `assets/effects/`, each with its texts,
+provenance, named controls and a gallery image; written as files by an agent (generated, then
+saved through the editor, `io::to_ron`'s form), played offscreen in the editor over its control
+server and judged from screenshots (`screenshots/ep20/`: the PBR scene at exposure 11 from a
+player's height and from 22 units, the point-lit scene at exposure 12, the wall from inside and
+outside and while its radius changes), every number invented. The fourth and last of the arena
+packs' order: an arena's level pieces and fairness cues, placed many times in a map, generic
+(no game, no rules). The pack builds nothing in the library; its rule SFX-263 records what the
+files claim and `tests/it/arena_pack.rs` (18 tests, on the core's CPU twin) checks it. Each
+preset has a `color` control first (a team's or an owner's colour; the pedestal's the item's
+rarity; SE22 per instance) and no other colour; every emitter is in the effect's space
+(`Local`); all on the CPU, no animation, no target. The loops start full; the cues (the
+telegraph whole, the pads' rings and glows, the wall's band) keep their rate at any level of
+detail.
+
+- `area_telegraph` (a loop, prewarm 1 s; the origin the centre on the ground, `+Y` up; the
+  intensity the countdown's progress): `ring` (the rim, flat rings twice the `radius` across,
+  6 a second fading in and out so it stands steady), `pulse` (a flash of the rim, one at a
+  time, 0.7 a second at 0, 1.5 at 0.6, 3 at 0.85 and 6 at 1, white-hot at the end), `fill` (a
+  soft flat disc whose size is the intensity times the rim's) and `front` (a thin ring at the
+  fill's edge sweeping out to the rim); all flat (`Axis`, `+Y`), unlit, additive, the glow
+  look's rim; the rings' own glow leaves a small point at the centre. Controls: `color`,
+  `radius` (`0.5..12`, 4), `brightness` (`0.25..4`, for a light floor). Cost: about 12
+  particles, 4 draws, no light (many may show at once). The most reused preset of the arena (a
+  meteor's or a strike's warning).
+- `jump_pad` (a loop, prewarm 2 s; the origin the pad's centre, `+Y` up; the intensity its
+  charge): `glow` and `rim` flat on the pad, `rings` (flat rings rising up the axis at the
+  `height` a second for 1 s, narrowing, 0.6 to 2.5 a second), `motes` (streaks rushing up from
+  a disc of 0.85 radii, 4 to 24 a second), `column` (a beam ribbon to the height, fading up);
+  a point light on the pad. Controls: `color`, `radius` (`0.3..3`, 1), `height` (`1..12`, 4),
+  `light`. Cost: about 30 particles and a band of 9 joints, 5 draws, one light.
+- `launch_burst` (0.15 s, finished by 0.8 s; the origin the pad's centre; the intensity the
+  launch's strength): `flash`, `spot` (flat), `rings` (three flat rings at 0, 0.05 and 0.1 s
+  rushing up about 2.2 units and widening), `streaks` (28 thrown up within 0.15 rad, about 3.5
+  to 4 units), `puff` (14 soft glows blown out over the pad's edge); a light flashing and dark
+  by 0.35 s. Controls: `color`, `radius` (`0.3..3`, 1), `light`. Cost: about 50 particles, 5
+  draws, one light.
+- `teleporter_pad` (a loop, prewarm 3 s; the origin the pad's centre; the intensity active or
+  idle): `ring` and `floor` flat, `curtain` (twinkling motes rising off the circle of the
+  `radius`, 10 to 30 a second at 1.25), `core` (motes up the middle), `column` (a soft beam),
+  `shimmer` (the distortion look, 0.03, last; control `shimmer`); a point light. Arrivals and
+  departures are EP12's `dash_blink` and `spawn_in`. Controls: `color`, `radius` (`0.4..4`,
+  1.25), `light`, `shimmer`. Cost: about 100 particles and a band of 11 joints, 6 draws, one
+  light.
+- `item_pedestal` (a loop, prewarm 3 s; the origin the pedestal's top; the intensity whether
+  the item is there): `beam` (a soft beam ribbon to the `height`), `halo`, `motes` (born on a
+  ring of 0.3 to 0.38, spiralling up counter-clockwise round `+Y`: a vortex with a pull, a
+  drag and a lift), `ring` (a slow ring widening on the pedestal); a point light. Controls:
+  `color` (the rarity), `height` (`0.5..6`, 2), `light`. Cost: about 30 particles and a band
+  of 11 joints, 4 draws, one light.
+- `kill_zone_wall` (a loop, prewarm 3 s; the origin the area's centre on the ground; the
+  intensity the danger): on the circle of the `radius` `motes` (twinkling, rising to the
+  `height`), `streaks` (rising fast), `band` (soft glows at the foot driven along the circle by
+  a vortex and drawn along their motion, so a band flows round the wall; keeps its rate at any
+  level of detail), `curtain` (tall faint glows, velocity-stretched to the wall's height),
+  `shimmer` (the distortion look, 0.04, last; control `shimmer`); no light. Density: every
+  rate times `0.4 + 0.03·radius`, the motes', streaks', band's and shimmer's sizes times
+  `0.5 + 0.025·radius`: about 360 particles at the default 20, 160 at 2, 770 at 60 (the
+  slider's top bounds it), 5 draws. A radius changed while it runs (SFX-233: the particles
+  stay) shows on the new circle within 3 s, as a particle keeps the circle it was born on;
+  tested from 20 to 10 and to 30. Controls: `color`, `radius` (`2..60`, 20), `height` (`1..20`,
+  8), `shimmer`.
+- **The lists** (`preset_files.rs`, the rules' texts amended): the prewarmed presets
+  (SFX-231) have `area_telegraph` (1 s), `jump_pad` (2 s), `teleporter_pad`, `item_pedestal`
+  and `kill_zone_wall` (3 s); the bending presets (SFX-245) have `teleporter_pad`'s and
+  `kill_zone_wall`'s `shimmer`. `scripts/gallery.sh` resets the intensity to 1 for every
+  preset (the telegraph's picture is at 0.6).
+- **Gaps found:** a dashed telegraph ring waits for SE23; a flat piece reads less from a low,
+  grazing view far off (the telegraph has a `brightness` control for light floors); the glow
+  look's falloff cannot be zero, so every ring has a small point at its centre (kept: it marks
+  where a strike lands); a particle keeps the shape it was born on, so a wall whose radius
+  jumps shows two circles for up to 2.9 s (the game shrinks it in small steps; each new value
+  is a bake, shared, so a few times a second rather than every frame); the motes cannot be
+  born at a few fixed points (no shape of points with a control on its radius), so the
+  teleporter has a curtain on its circle and a column in the middle, not separate columns;
+  sliders clamp, so a larger blast or safe area needs a copy with a larger `max`; a picked
+  colour recolours the white-hot keys too (as EP12, EP18); the editor's `seek` to the moment
+  it already shows, after a control changed while paused, shows the old picture (seek to
+  another moment, or step).
+- **Review** (independent, read-only, 2026-12-02) found and fixed: texts (the wall's stale
+  rates and the curtain's length, 8 units not 5; the launch's rise of the streaks and the
+  rings; the shimmer's disc written as a float's artefact; the pedestal's climb; the
+  telegraph's and the pad's counts; the wall's sizes, the curtain unscaled); tests made
+  tighter or added (the pad's rings reach the height within a frame, the wall's budget over
+  every frame and two seeds, the shimmers rise and their alpha follows the intensity, the
+  teleporter names the arrival's presets, the launch's rings looked at after 0.1 s, the
+  lights at intensity 0 too); the README's "What to know" says the sliders' caps, the band's
+  cost at a low level of detail, the white-hot keys and the pedestal's motes below a height
+  of 1.
+- `scripts/gallery.sh` has a row for each; `site/index.html` regenerated.
 
 Later (no pack yet): tyre smoke and boat wakes (emitters on wheels, decals), character auras and
 dissolves (sampling a skinned mesh, a dissolve look), weather following the camera (an emitter

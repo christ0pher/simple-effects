@@ -163,6 +163,8 @@ clip() {
 # The elements pack (EP19): `fire_line` burns along the effect's +Z, the world's +X, seen from
 # the front; `void_singularity` happens in the air, so it is lifted 3.4 units (its fields'
 # centres and its light with it); the lit `toxic_cloud` and `steam_screen` take more light.
+# The arena pack (EP20): `area_telegraph` is shown at a countdown's progress of 0.6 (its
+# intensity; every other preset at 1), `kill_zone_wall` at a radius of 6 so the scene holds it.
 stand_in=$work/stand_in.ron
 stick=$work/stick.ron
 cat >"$stick" <<'RON'
@@ -263,6 +265,8 @@ lift() {
             sfx apply "$stick" --emitter stand_in
             sfx view lamp=0 ;;
         fireflies|lava_embers|marker_column|underwater_bubbles) sfx view lamp=0 ;;
+        area_telegraph) sfx intensity 0.6 ;;
+        kill_zone_wall) sfx set control.radius=6 ;;
         dash_blink) sfx set depart_flash.offset.y=1 depart_puff.offset.y=1 \
             depart_motes.offset.y=1 trail_glow.offset.y=1 trail_glow.strip.to.y=1 \
             trail_core.offset.y=1 trail_core.strip.to.y=1 arrive_motes.offset.y=1 \
@@ -341,6 +345,7 @@ follow() {
 
 shot() {
     case "$1" in
+        area_telegraph)    echo "2    0,5,10      0,0,0       still 12" ;;
         aurora)            echo "6    0,1.6,24    0,8.5,0     still 12" ;;
         buff_aura)         echo "1    0,2.6,4.2   0,0.85,0    still 11" ;;
         bullet_impact)     echo "0.04 0,0.55,1.9  0,0.3,0     still 12" ;;
@@ -374,6 +379,10 @@ shot() {
         heal_levelup)      echo "1.4  0,1.8,6     0,1.3,0     still 11" ;;
         ice_shatter)       echo "0.5  0,1.6,5.5   0,0.8,0     still 12" ;;
         laser_beam)        echo "1.05 -1,1.6,4    -2.5,1,0    still 12" ;;
+        item_pedestal)     echo "3    0,1.6,5     0,1.1,0     still 12" ;;
+        jump_pad)          echo "2    0,2.6,8     0,1.9,0     still 12" ;;
+        kill_zone_wall)    echo "4    0,6,17      0,2,0       still 12" ;;
+        launch_burst)      echo "0.1  0,2.4,8     0,1.6,0     still 12" ;;
         lava_embers)       echo "2    0,2.2,9     0,1.6,0     still 11" ;;
         lightning_arc)     echo "2.3  2,1.5,4.6   2,1,0       still 12" ;;
         lightning_strike)  echo "0.125 0,3,21     0,6.6,0     still 12" ;;
@@ -407,6 +416,7 @@ shot() {
         steam_vent)        echo "0    1.8,1.5,5   0,1.6,0     still 10" ;;
         storm_cloud)       echo "5    0,4,12      0,3,0       still 10.5" ;;
         tesla_coil)        echo "3.1  0,2,4.6     0,2,0       still 12" ;;
+        teleporter_pad)    echo "3    0,2,6.5     0,1.1,0     still 12" ;;
         thruster_flame)    echo "2    0,1.5,4     -1,1,0      still 12" ;;
         torch_candle)      echo "1    1.5,1.7,-2.4 0,1.35,-5.6 still 11" ;;
         toxic_cloud)       echo "3    0,2.5,8     0,0.8,0     still 11" ;;
@@ -557,11 +567,13 @@ ask effects >"$work/data/effects.json"
 for name in "${names[@]}"; do
     read -r at pos look motion exposure <<<"$(shot "$name")"
     sfx open "$name"
-    # What a lift may have set for the preset before: the scene and a target's preview point.
+    # What a lift may have set for the preset before: the scene, a target's preview point and
+    # the intensity (`open` keeps the intensity).
     sfx view scene=point target0=off lamp=1
+    sfx intensity 1
     # The data, before anything is changed for the picture: the effect as its file has it, at
-    # the picture's moment and with the picture's motion, intensity 1, every control at its
-    # default (what `open` gives).
+    # the picture's moment and with the picture's motion, intensity 1 (set above), every
+    # control at its default (what `open` gives).
     sfx view "motion=$motion"
     sfx seek "$at"
     settled >"$work/data/$name.status.json"
