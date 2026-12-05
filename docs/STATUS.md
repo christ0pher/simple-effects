@@ -153,7 +153,7 @@ EP12 is done (2026-12-02), the first of the arena packs' order. EP18 is done (20
 | 18 | EP18 Disc weapons | `disc_projectile` (a spinning glowing rim, sparks off its edge, a world-space ribbon trail, shed motes), `disc_ricochet` (one shot at a bounce: a flash, a spark fan along the outgoing direction, a flat ring on the surface), `grinding_sparks` (a disc stuck and spinning in a surface: sparks thrown along its plane, a hot spot, smoke; EP13 reuses it), `disc_split` (one shot: a flash and short streaks fanning out where a disc splits), `proximity_mine` (a blinking core and a pulsing warning ring, blinking faster with the intensity) | — (orbiting discs: SE24, its `orbit_discs` added 2026-12-02; cuts in walls SE19) | done 2026-12-02 on Windows (SFX-261; `just check` 1034/1034, `just test-gpu` 516/516; reviewed) |
 | 19 | EP19 Elements | `fire_impact` and `fire_line` (a burning strip along `+Z`, a `length` control), `frost_impact` and `ice_shatter` (a frozen body bursting into shards), `shock_impact` (a star of short SE20 arcs, sparks; chains use `lightning_arc`), `toxic_cloud` (a lingering, lit, sorted cloud over a radius), `void_singularity` (a dark core, everything drawn inward, a distortion lens, a collapse and a pop), `steam_screen` (a dense cloud that hides what is behind it), `emp_dome` (a crackling hemisphere and a ground ring) | — | done 2026-12-02 on Windows (SFX-262; `just check` 1055/1055, `just test-gpu` 537/537; reviewed) |
 | 20 | EP20 Arena | `area_telegraph` (a ground ring at a radius filling from the centre as the intensity goes 0 → 1, its rim pulsing faster near the end), `jump_pad` (rings and motes rising up a column) and `launch_burst`, `teleporter_pad`, `item_pedestal` (a beam, a spiral of motes, a slow ring; the colour a rarity), `kill_zone_wall` (a cylinder of rising motes and streaks with a shimmer, `radius` and `height` controls) | — (a dashed telegraph ring needs SE23) | done 2026-12-02 on Windows (SFX-263; `just check` 1073/1073, `just test-gpu` 555/555; reviewed) |
-| 21 | EP21 Space explosions | `ship_explosion` (the second version of `vacuum_explosion`: the flash ring with a body that slows behind its edge, a torn edge, a shimmer, a rolled tilt; a cloud with three lobes), `missile_explosion` (smaller, faster, hotter, a warm ring), `mine_explosion` (a double flash, a shock shell round from every side, shrapnel riding it); one set of controls for all three (counts, the cloud's colour) and 16 variants each | — | built 2026-12-05 on Windows (SFX-282; tests 1232/1239: the seven of the site wait for `just gallery`; `just test-gpu` 602/602; reviewed) |
+| 21 | EP21 Space explosions | `ship_explosion` (the second version of `vacuum_explosion`: the flash ring with a body that slows behind its edge, a torn edge, a shimmer, a rolled tilt; a cloud with three lobes), `missile_explosion` (smaller, faster, hotter, a warm ring), `mine_explosion` (a double flash, a shock shell round from every side, shrapnel riding it); one set of controls for all three (counts, the cloud's colour) and 16 variants each | — | built 2026-12-05 on Windows (SFX-282; tests 1239/1239 with the site made by `just gallery`; `just test-gpu` 602/602; reviewed) |
 
 **Arena packs EP12, EP18..EP20 (planned and built 2026-12-02, with SE23, SE24, SE29 and SE30).** The user's request: the effects a deathmatch
 arena shooter whose guns fire small discs needs, the discs augmented with elements and
@@ -1850,11 +1850,11 @@ that bend the air gains their `shock`.
   six-pointed glare, a camera-facing shell (rim power 16) with a soft body (rim power 2.5) and
   shimmer, 260 shrapnel streaks on a sphere riding it, 34 casing fragments, a cloud of 50 and
   lobes of 12, 12 and 10; no `tilt`.
-- `scripts/gallery.sh` has a row for each; their stills, the site's data and pages are not
-  made yet (`just gallery ship_explosion missile_explosion mine_explosion`, needs the GPU and
-  ffmpeg with WebP, which this Windows machine lacks): until then seven tests of
-  `simple_effects`' `packages.rs` (the site's data, pages, cards and stills, SFX-203, SFX-252)
-  fail, so `just check` and CI are red; every other test passes.
+- `scripts/gallery.sh` has a row for each; their stills, thumbnails, the site's data and
+  pages were made on Windows (Git Bash, ffmpeg 9.1 from winget) with
+  `just gallery ship_explosion missile_explosion mine_explosion`; the seven tests of
+  `simple_effects`' `packages.rs` that waited for them (SFX-203, SFX-252) pass, and
+  `gallery-page.py --check` does.
 - Review (an independent agent, 2026-12-05) found and this unit fixed: the mine's second flash
   described as smaller (it is alike: the text now says so), `missile_explosion`'s `lobe_b`
   heading 150 + `cloud_turn` reaching 200 (outside `orientation`'s −180..180; now 130), the

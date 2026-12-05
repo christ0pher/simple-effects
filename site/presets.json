@@ -3499,6 +3499,400 @@
    }
   },
   {
+   "name": "mine_explosion",
+   "description": "A space mine going off, one shot, over within 3.5 seconds: a blast meant to shred, round from every side. A double white flash (a second pulse alike 0.09 seconds after the first) and a six-pointed glare; a red-hot shock shell instead of a flat ring (a camera-facing rim, so it reads as a sphere from any side) racing out at 17.4 units a second with its body and a shimmer (`shock`, the distortion look, control `shimmer`), 260 streaks of shrapnel riding it; fast casing fragments (mesh particles), sparks and glinting dust flying straight out; and a cloud of glowing gas with three lobes that swells and cools within two seconds. No emitter has a field. Each explosion is a little different: spawn each with its own seed (ParticleEffect::with_seed) and it rolls one of 16 variants (the cloud's lobes, swell and hue, the debris, the light; EffectControls::exact turns it off). The origin is the mine's centre; it looks the same from any side. Spawn it with DespawnWhenFinished. EffectInputs::intensity is the charge's energy (0..1): the glows' and the gas' sizes and every speed from 0.55 times at 0 to 1, the light from 0.35 times. One light flashes at the centre (700,000 lumens for a moment, out after 1.5 seconds). Additive and unlit but the fragments. Controls: size, fire_color, cloud_color, ring_color (the shell's), particles, cloud, sparks, debris, ring (the shell's brightness), shimmer, cloud_turn, cloud_lobes, cloud_swell, light, as on ship_explosion but for the tilt (a shell has none).",
+   "duration": 0.4,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The explosion's scale: every emitter's size and speed (effect.quick.size and effect.quick.length), so the ring, the gas and everything thrown reach that many times as far in the same time; the streaks' stretch a unit of speed is divided by it (ring_sparks.facing.stretch, sparks.facing.stretch), so a streak is that many times as long, not its square. The light keeps its range and brightness (the light control), the small spheres the particles are born in their size. A game sets it per explosion (a larger ship, a larger blast); it has no spread.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "fire_color",
+     "title": "Fire colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of what burns but the cloud: the hot core, the sparks and the debris' glow (core.quick.color, sparks.quick.color, debris.quick.color). At its default the colours are as written (white-hot, then orange); any other colour gives every key that hue at its own brightness. The light keeps its own colours (white-blue, then orange).",
+     "default": [
+      1,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "name": "cloud_color",
+     "title": "Cloud colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the cloud of glowing gas: the ball and its lobes (gas.quick.color, lobe_a.quick.color, lobe_b.quick.color, lobe_c.quick.color). At its default the keys are as written (white-yellow, orange, red, a dim violet at the end); any other colour gives every key that hue at its own brightness. Each explosion turns the hue by up to 12 degrees either way and the saturation by up to a fifth (its spread), so no two clouds burn quite alike.",
+     "default": [
+      1,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "name": "ring_color",
+     "title": "Ring colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the shock shell: its edge, its body and the streaks that ride on it (ring.quick.color, ring_wake.quick.color, ring_sparks.quick.color); the flash, the glare and the glinting dust keep their own. Each explosion turns the hue by up to 5 degrees either way (its spread).",
+     "default": [
+      1,
+      0.3,
+      0.1
+     ]
+    },
+    {
+     "name": "particles",
+     "title": "Particles",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many particles every burst of many throws: the density of gas.quick.density, lobe_a.quick.density, lobe_b.quick.density, lobe_c.quick.density, debris.quick.density, sparks.quick.density, glitter.quick.density, ring_sparks.quick.density; 1 as written, 0.5 half, 2 twice. The single quads (flash, glare, core, the ring's edge and body, the shimmer) stay one each. It multiplies with cloud, sparks and debris; the pools hold both at their largest.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "cloud",
+     "title": "Cloud",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many puffs the cloud of gas has: the density of the ball and its lobes (gas.quick.density, lobe_a.quick.density, lobe_b.quick.density, lobe_c.quick.density); 84 (50 in the ball, 34 in the lobes) at 1, none at 0, twice at 2.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks and glinting points are thrown: sparks.quick.density and glitter.quick.density, 160 and 90 at 1, none at 0, twice at 2.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "debris",
+     "title": "Debris",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many fragments are thrown: debris.quick.density, 34 at 1, none at 0, twice at 2. Each explosion throws up to a quarter more or fewer (its spread).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "ring",
+     "title": "Ring",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The brightness of the shock shell: its edge, its body and its streaks (ring.quick.brightness, ring_wake.quick.brightness, ring_sparks.quick.brightness); 0 is an explosion without it (the shimmer has its own control).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "shimmer",
+     "title": "Shimmer",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the front bends the picture behind it: the distortion's strength (shock.look.strength) times this. 0 turns it off.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "cloud_turn",
+     "title": "Cloud turn",
+     "kind": "slider",
+     "unit": "°",
+     "description": "Where the cloud's lobes lie: turns each lobe's cone about its shape's Y by this many degrees (lobe_a.orientation.y = 0 + this, lobe_b.orientation.y = 130 + this, lobe_c.orientation.y = -120 + this). Each explosion rolls a turn anywhere within 50 degrees either way (its spread).",
+     "range": [
+      -50,
+      50
+     ],
+     "default": 0
+    },
+    {
+     "name": "cloud_lobes",
+     "title": "Cloud lobes",
+     "kind": "slider",
+     "unit": "",
+     "description": "Which of the cloud's lobes is the largest: shares the lobes' puffs between them (lobe_a.quick.density × (2.0·this + 0.0), lobe_b.quick.density × (-2.0·this + 2.0), lobe_c.quick.density × (1.0·this + 0.5)); at 0.5 each throws as written, toward 0 or 1 one swells and another shrinks away. Each explosion rolls a value anywhere from 0 to 1 (its spread), so one cloud bulges one way and the next another.",
+     "range": [
+      0,
+      1
+     ],
+     "default": 0.5
+    },
+    {
+     "name": "cloud_swell",
+     "title": "Cloud swell",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How large and far the cloud grows: the puffs' size and reach (gas.quick.size, lobe_a.quick.size, lobe_b.quick.size, lobe_c.quick.size, gas.quick.length, lobe_a.quick.length, lobe_b.quick.length, lobe_c.quick.length). Each explosion swells by up to a fifth more or less (its spread).",
+     "range": [
+      0.6,
+      1.4
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the explosion lights its surroundings: the intensity of the light at the centre (effect.quick.light); the particles' own glow stays. Each explosion flashes up to 15 % brighter or dimmer (its spread).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.3,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 634,
+    "capacity": 2374,
+    "draws": 14,
+    "lights": 1
+   }
+  },
+  {
+   "name": "missile_explosion",
+   "description": "A missile or torpedo bursting in space, one shot, over within 2.5 seconds: smaller, faster and hotter than ship_explosion. A yellow-white flash and glare; a thin warm ring racing out in one plane at 13.4 units a second and gone in a third of a second, with its body, its torn edge and a shimmer (`shock`, the distortion look, control `shimmer`); a dense spray of fast sparks, a few small hot fragments (mesh particles) and glinting dust flying straight out; and a small cloud of glowing gas with two lobes that swells and cools within a second and a half. No emitter has a field. Each explosion is a little different: spawn each with its own seed (ParticleEffect::with_seed) and it rolls one of 16 variants (the cloud's lobes, swell and hue, the ring's tilt, the debris, the light; EffectControls::exact turns it off). The origin is the burst's centre and the ring lies in the effect's XZ plane: turn the entity to tilt it, e.g. across the missile's flight. Spawn it with DespawnWhenFinished. EffectInputs::intensity is the warhead's energy (0..1): the glows' and the gas' sizes and every speed from 0.55 times at 0 to 1, the light from 0.35 times. One light flashes at the centre (400,000 lumens for a moment, out after 1 second). Additive and unlit but the fragments. Controls: size, fire_color, cloud_color, ring_color, particles, cloud, sparks, debris, ring, shimmer, tilt, cloud_turn, cloud_lobes, cloud_swell, light, as on ship_explosion.",
+   "duration": 0.4,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The explosion's scale: every emitter's size and speed (effect.quick.size and effect.quick.length), so the ring, the gas and everything thrown reach that many times as far in the same time; the streaks' stretch a unit of speed is divided by it (ring_sparks.facing.stretch, ring_tears.facing.stretch, sparks.facing.stretch), so a streak is that many times as long, not its square. The light keeps its range and brightness (the light control), the small spheres the particles are born in their size. A game sets it per explosion (a larger ship, a larger blast); it has no spread.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "fire_color",
+     "title": "Fire colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of what burns but the cloud: the hot core, the sparks and the debris' glow (core.quick.color, sparks.quick.color, debris.quick.color). At its default the colours are as written (white-hot, then orange); any other colour gives every key that hue at its own brightness. The light keeps its own colours (white-blue, then orange).",
+     "default": [
+      1,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "name": "cloud_color",
+     "title": "Cloud colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the cloud of glowing gas: the ball and its lobes (gas.quick.color, lobe_a.quick.color, lobe_b.quick.color). At its default the keys are as written (white-yellow, orange, red, a dim violet at the end); any other colour gives every key that hue at its own brightness. Each explosion turns the hue by up to 12 degrees either way and the saturation by up to a fifth (its spread), so no two clouds burn quite alike.",
+     "default": [
+      1,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "name": "ring_color",
+     "title": "Ring colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the flash ring: its edge, its body and the streaks that ride on it (ring.quick.color, ring_wake.quick.color, ring_sparks.quick.color, ring_tears.quick.color); the flash, the glare and the glinting dust keep their own. Each explosion turns the hue by up to 5 degrees either way (its spread).",
+     "default": [
+      1,
+      0.7,
+      0.4
+     ]
+    },
+    {
+     "name": "particles",
+     "title": "Particles",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many particles every burst of many throws: the density of gas.quick.density, lobe_a.quick.density, lobe_b.quick.density, debris.quick.density, sparks.quick.density, glitter.quick.density, ring_sparks.quick.density, ring_tears.quick.density; 1 as written, 0.5 half, 2 twice. The single quads (flash, glare, core, the ring's edge and body, the shimmer) stay one each. It multiplies with cloud, sparks and debris; the pools hold both at their largest.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "cloud",
+     "title": "Cloud",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many puffs the cloud of gas has: the density of the ball and its lobes (gas.quick.density, lobe_a.quick.density, lobe_b.quick.density); 60 (40 in the ball, 20 in the lobes) at 1, none at 0, twice at 2.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks and glinting points are thrown: sparks.quick.density and glitter.quick.density, 160 and 50 at 1, none at 0, twice at 2.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "debris",
+     "title": "Debris",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many fragments are thrown: debris.quick.density, 14 at 1, none at 0, twice at 2. Each explosion throws up to a quarter more or fewer (its spread).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "ring",
+     "title": "Ring",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The brightness of the flash ring: its edge, its body and its streaks (ring.quick.brightness, ring_wake.quick.brightness, ring_sparks.quick.brightness, ring_tears.quick.brightness); 0 is an explosion without it (the shimmer has its own control).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "shimmer",
+     "title": "Shimmer",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the front bends the picture behind it: the distortion's strength (shock.look.strength) times this. 0 turns it off.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "tilt",
+     "title": "Ring tilt",
+     "kind": "slider",
+     "unit": "°",
+     "description": "Turns the ring's plane about the effect's Z axis, in degrees: the edge, the body and the shimmer lean their normal (ring.facing.normal.x, ring_wake.facing.normal.x, shock.facing.normal.x: -0.018652 a degree, a tangent exact at either end and within a degree between) and the streaks' shapes turn about the same axis (ring_sparks.orientation.y, ring_tears.orientation.y). Each explosion rolls a tilt anywhere within 25 degrees either way (its spread), so successive explosions show their rings at different angles; turn the entity for larger ones.",
+     "range": [
+      -25,
+      25
+     ],
+     "default": 0
+    },
+    {
+     "name": "cloud_turn",
+     "title": "Cloud turn",
+     "kind": "slider",
+     "unit": "°",
+     "description": "Where the cloud's lobes lie: turns each lobe's cone about its shape's Y by this many degrees (lobe_a.orientation.y = 0 + this, lobe_b.orientation.y = 130 + this). Each explosion rolls a turn anywhere within 50 degrees either way (its spread).",
+     "range": [
+      -50,
+      50
+     ],
+     "default": 0
+    },
+    {
+     "name": "cloud_lobes",
+     "title": "Cloud lobes",
+     "kind": "slider",
+     "unit": "",
+     "description": "Which of the cloud's lobes is the largest: shares the lobes' puffs between them (lobe_a.quick.density × (2.0·this + 0.0), lobe_b.quick.density × (-2.0·this + 2.0)); at 0.5 each throws as written, toward 0 or 1 one swells and another shrinks away. Each explosion rolls a value anywhere from 0 to 1 (its spread), so one cloud bulges one way and the next another.",
+     "range": [
+      0,
+      1
+     ],
+     "default": 0.5
+    },
+    {
+     "name": "cloud_swell",
+     "title": "Cloud swell",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How large and far the cloud grows: the puffs' size and reach (gas.quick.size, lobe_a.quick.size, lobe_b.quick.size, gas.quick.length, lobe_a.quick.length, lobe_b.quick.length). Each explosion swells by up to a fifth more or less (its spread).",
+     "range": [
+      0.6,
+      1.4
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the explosion lights its surroundings: the intensity of the light at the centre (effect.quick.light); the particles' own glow stays. Each explosion flashes up to 15 % brighter or dimmer (its spread).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.25,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 376,
+    "capacity": 1584,
+    "draws": 14,
+    "lights": 1
+   }
+  },
+  {
    "name": "missile_trail",
    "description": "A missile's drive: a blue jet at the nozzle (a glowing core, a diffuse flickering flame cone that is white-hot near the nozzle, a soft glow and a halo of tiny bloomy sparks, all drawn together toward the cone's tip) and grey smoke left behind as the emitter moves, as dense however fast it flies (emission by distance), drifting, slowed by the air and rising, stirred by curl-noise turbulence as it ages. Intensity 0..1 is the throttle. Move the emitter (the editor's motion, M) to see the trail. Test preset: an original effect, no external data.",
    "duration": null,
@@ -4382,6 +4776,209 @@
     "particles": 738,
     "capacity": 940,
     "draws": 6,
+    "lights": 1
+   }
+  },
+  {
+   "name": "ship_explosion",
+   "description": "A ship blowing up in space, one shot, over within 4.5 seconds: the second version of vacuum_explosion. A white flash and a four-pointed glare; a flash ring of blue light racing out in one plane at 21 units a second, now with a body (a broad, faint band that slows behind the thin edge and lingers), a torn edge (longer streaks running ahead of it, lagging and lifting off its plane) and a shimmer that bends the stars behind the front (`shock`, the distortion look, control `shimmer`); a sphere of sparks, glinting dust and tumbling metal debris (mesh particles) flying straight out; and a cloud of glowing gas that swells, thins and cools from white through orange to a dim violet within two and a half seconds, a round ball with three lobes. Nothing slows and nothing falls: no emitter has a field. Each explosion is a little different: spawn each with its own seed (ParticleEffect::with_seed) and it rolls one of 16 variants: where the cloud's lobes lie and which is largest, how far it swells, its hue, the ring's tilt (within 25 degrees), the amount of debris and the light (EffectControls::exact turns it off). The effect's origin is the blast's centre and the ring lies in the effect's XZ plane: turn the entity to tilt it further. Spawn it with DespawnWhenFinished. EffectInputs::intensity is the blast's energy (0..1): the glows' and the gas' sizes and every speed from 0.55 times at 0 to the full blast at 1, the light from 0.35 times. One light flashes at the centre (900,000 lumens for a moment, out after 2 seconds). Additive and unlit but the debris, which the scene and the flash light. Controls: size, fire_color, cloud_color, ring_color, particles, cloud, sparks, debris, ring, shimmer, tilt, cloud_turn, cloud_lobes, cloud_swell, light. The single quads keep their one particle at any level of detail; the bursts of many thin out with it.",
+   "duration": 0.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The explosion's scale: every emitter's size and speed (effect.quick.size and effect.quick.length), so the ring, the gas and everything thrown reach that many times as far in the same time; the streaks' stretch a unit of speed is divided by it (ring_sparks.facing.stretch, ring_tears.facing.stretch, sparks.facing.stretch), so a streak is that many times as long, not its square. The light keeps its range and brightness (the light control), the small spheres the particles are born in their size. A game sets it per explosion (a larger ship, a larger blast); it has no spread.",
+     "range": [
+      0.25,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "fire_color",
+     "title": "Fire colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of what burns but the cloud: the hot core, the sparks and the debris' glow (core.quick.color, sparks.quick.color, debris.quick.color). At its default the colours are as written (white-hot, then orange); any other colour gives every key that hue at its own brightness. The light keeps its own colours (white-blue, then orange).",
+     "default": [
+      1,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "name": "cloud_color",
+     "title": "Cloud colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the cloud of glowing gas: the ball and its lobes (gas.quick.color, lobe_a.quick.color, lobe_b.quick.color, lobe_c.quick.color). At its default the keys are as written (white-yellow, orange, red, a dim violet at the end); any other colour gives every key that hue at its own brightness. Each explosion turns the hue by up to 12 degrees either way and the saturation by up to a fifth (its spread), so no two clouds burn quite alike.",
+     "default": [
+      1,
+      0.45,
+      0.12
+     ]
+    },
+    {
+     "name": "ring_color",
+     "title": "Ring colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the flash ring: its edge, its body and the streaks that ride on it (ring.quick.color, ring_wake.quick.color, ring_sparks.quick.color, ring_tears.quick.color); the flash, the glare and the glinting dust keep their own. Each explosion turns the hue by up to 5 degrees either way (its spread).",
+     "default": [
+      0.4,
+      0.65,
+      1
+     ]
+    },
+    {
+     "name": "particles",
+     "title": "Particles",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many particles every burst of many throws: the density of gas.quick.density, lobe_a.quick.density, lobe_b.quick.density, lobe_c.quick.density, debris.quick.density, sparks.quick.density, glitter.quick.density, ring_sparks.quick.density, ring_tears.quick.density; 1 as written, 0.5 half, 2 twice. The single quads (flash, glare, core, the ring's edge and body, the shimmer) stay one each. It multiplies with cloud, sparks and debris; the pools hold both at their largest.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "cloud",
+     "title": "Cloud",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many puffs the cloud of gas has: the density of the ball and its lobes (gas.quick.density, lobe_a.quick.density, lobe_b.quick.density, lobe_c.quick.density); 110 (66 in the ball, 44 in the lobes) at 1, none at 0, twice at 2.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks and glinting points are thrown: sparks.quick.density and glitter.quick.density, 200 and 140 at 1, none at 0, twice at 2.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "debris",
+     "title": "Debris",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many fragments are thrown: debris.quick.density, 44 at 1, none at 0, twice at 2. Each explosion throws up to a quarter more or fewer (its spread).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "ring",
+     "title": "Ring",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The brightness of the flash ring: its edge, its body and its streaks (ring.quick.brightness, ring_wake.quick.brightness, ring_sparks.quick.brightness, ring_tears.quick.brightness); 0 is an explosion without it (the shimmer has its own control).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "shimmer",
+     "title": "Shimmer",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the front bends the picture behind it: the distortion's strength (shock.look.strength) times this. 0 turns it off.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "tilt",
+     "title": "Ring tilt",
+     "kind": "slider",
+     "unit": "°",
+     "description": "Turns the ring's plane about the effect's Z axis, in degrees: the edge, the body and the shimmer lean their normal (ring.facing.normal.x, ring_wake.facing.normal.x, shock.facing.normal.x: -0.018652 a degree, a tangent exact at either end and within a degree between) and the streaks' shapes turn about the same axis (ring_sparks.orientation.y, ring_tears.orientation.y). Each explosion rolls a tilt anywhere within 25 degrees either way (its spread), so successive explosions show their rings at different angles; turn the entity for larger ones.",
+     "range": [
+      -25,
+      25
+     ],
+     "default": 0
+    },
+    {
+     "name": "cloud_turn",
+     "title": "Cloud turn",
+     "kind": "slider",
+     "unit": "°",
+     "description": "Where the cloud's lobes lie: turns each lobe's cone about its shape's Y by this many degrees (lobe_a.orientation.y = 0 + this, lobe_b.orientation.y = 130 + this, lobe_c.orientation.y = -120 + this). Each explosion rolls a turn anywhere within 50 degrees either way (its spread).",
+     "range": [
+      -50,
+      50
+     ],
+     "default": 0
+    },
+    {
+     "name": "cloud_lobes",
+     "title": "Cloud lobes",
+     "kind": "slider",
+     "unit": "",
+     "description": "Which of the cloud's lobes is the largest: shares the lobes' puffs between them (lobe_a.quick.density × (2.0·this + 0.0), lobe_b.quick.density × (-2.0·this + 2.0), lobe_c.quick.density × (1.0·this + 0.5)); at 0.5 each throws as written, toward 0 or 1 one swells and another shrinks away. Each explosion rolls a value anywhere from 0 to 1 (its spread), so one cloud bulges one way and the next another.",
+     "range": [
+      0,
+      1
+     ],
+     "default": 0.5
+    },
+    {
+     "name": "cloud_swell",
+     "title": "Cloud swell",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How large and far the cloud grows: the puffs' size and reach (gas.quick.size, lobe_a.quick.size, lobe_b.quick.size, lobe_c.quick.size, gas.quick.length, lobe_a.quick.length, lobe_b.quick.length, lobe_c.quick.length). Each explosion swells by up to a fifth more or less (its spread).",
+     "range": [
+      0.6,
+      1.4
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the explosion lights its surroundings: the intensity of the light at the centre (effect.quick.light); the particles' own glow stays. Each explosion flashes up to 15 % brighter or dimmer (its spread).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.35,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 690,
+    "capacity": 2784,
+    "draws": 15,
     "lights": 1
    }
   },
