@@ -44,6 +44,9 @@ const RAISED: &[(&str, f32)] = &[
     ("portal", 3.5),
     // In space.
     ("vacuum_explosion", 6.0),
+    ("ship_explosion", 6.0),
+    ("missile_explosion", 6.0),
+    ("mine_explosion", 6.0),
     ("galaxy_vortex", 9.0),
     ("warp_tunnel", 10.0),
 ];
@@ -66,7 +69,7 @@ fn shipped() -> BTreeMap<String, (String, EffectDef)> {
 #[test]
 fn the_presets_in_the_air_have_their_heights_and_the_others_none() {
     let all = shipped();
-    assert_eq!(all.len(), 85);
+    assert_eq!(all.len(), 88);
     let raised: BTreeMap<&str, f32> = RAISED.iter().copied().collect();
     assert_eq!(raised.len(), RAISED.len(), "a preset twice");
     for name in raised.keys() {

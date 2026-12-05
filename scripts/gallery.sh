@@ -335,6 +335,8 @@ shot() {
         marker_column)     echo "3    0,1.5,5.2   0,1.55,0    still 12" ;;
         marker_ping)       echo "3    0,1.7,5     0,0.9,0     still 11" ;;
         meteor)            echo "2.5  3,2,6       0,1,0       line  12" ;;
+        mine_explosion)    echo "0.3  0,9,15      0,6,0       still 12" ;;
+        missile_explosion) echo "0.25 0,7.8,10    0,6,0       still 12" ;;
         missile_trail)     echo "2.5  3,2,6       0,1,0       line  12" ;;
         muzzle_flash)      echo "0.04 0,1.3,3     -0.4,1,0    still 12" ;;
         proximity_mine)    echo "2    0,4,6.5     0,0,0       still 12" ;;
@@ -347,6 +349,7 @@ shot() {
         sandstorm_dust_devil) echo "4  0,2.6,9.5   0,2.9,0     still 10.5" ;;
         shield_bubble)     echo "3.75 0,1.6,5.5   0,1.3,0     still 12" ;;
         shield_hit)        echo "0.16 0,2,3.4     0,1.35,0    still 12" ;;
+        ship_explosion)    echo "0.35 0,9.5,17    0,6,0       still 12" ;;
         shock_impact)      echo "0.15 0,1.3,3.2   0,0.3,0     still 12" ;;
         smoke_plume)       echo "6    0,3,9       0,2.5,0     still 10.5" ;;
         smoke_trail)       echo "3    3,2,6       0,1,0       line  10.5" ;;
