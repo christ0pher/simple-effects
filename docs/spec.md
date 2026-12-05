@@ -7127,7 +7127,7 @@ shows its origin, the editor stands its node there, and the gallery takes it fro
   | 3 | `vortex` | the centre of an upright ring 2.6 in radius |
   | 3.4 | `void_singularity` | a singularity in the air, its spirals clear of the floor |
   | 3.5 | `portal` | the centre of an upright portal whose rim is about 3.2 out |
-  | 6 | `vacuum_explosion` | a blast in space |
+  | 6 | `vacuum_explosion`, `ship_explosion`, `missile_explosion`, `mine_explosion` | a blast in space (the last three amended by EP21, SFX-282) |
   | 9 | `galaxy_vortex` | the core of a whirlpool whose disc reaches 8.5 out |
   | 10 | `warp_tunnel` | a viewer in space |
 
@@ -7155,3 +7155,72 @@ shows its origin, the editor stands its node there, and the gallery takes it fro
   the tall ones (`portal`, `vortex`, `galaxy_vortex`, `dust_motes`) raised and drawn back to
   hold them, the others' cameras, which looked about a unit up already, as they were.
 - **Tests:** crates/bevy_simple_effects/tests/it/preview_heights.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+
+## The space explosions pack (EP21)
+
+EP21 (2026-12-05) adds three one-shot presets as files and nothing to the library, for a
+space-combat game's ships, missiles and mines (the Freelancer port's enhanced mode draws its
+explosions with the library's presets, ENH-031 there): `ship_explosion`, the second version of
+`vacuum_explosion` (which stays as it is), and two variations of it, `missile_explosion` and
+`mine_explosion`. The three share one set of controls, so a game configures every explosion
+alike (its particle counts, the cloud's colour), and each instance rolls a variant (SE30), so
+explosions one after another differ: the cloud's lobes, swell and hue, the ring's tilt, the
+debris and the light. Its one rule records what the files claim.
+
+### SFX-282 The space explosions pack's presets
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property, screenshot
+- **Rule:** `ship_explosion`, `missile_explosion` and `mine_explosion` ship as files in the
+  form `io::to_ron` writes, each with its description, provenance, a description on every
+  emitter and controls whose descriptions name every target's path; with every control at
+  its default the running definition is the file's own, and every `Set` target of a slider
+  holds, in the file, exactly what the slider sets at its default (as SFX-247 says for EP15).
+  **One-shots.** Each is a one-shot without a prewarm (`duration` 0.5, 0.4 and 0.4 s) whose
+  bursts all fire within its duration; at intensity 0 and 1 it is finished within 4.5, 2.5
+  and 3.5 s and not before 3, 1.5 and 2 s. No emitter has a field, an animation or a GPU
+  simulation, every emitter is in the world's space, and every particle keeps the velocity it
+  was born with, bit for bit, on a straight line. The emitters that are one quad a burst
+  (`flash`, `glint`, `ring`, `ring_wake`, `shock`, `core`) have `lod_scale` 1: at a level of
+  detail of 0.5 each still emits its quads while the bursts of many emit half.
+  **One set of controls.** Each has the sliders `size` (0.25..4, no spread), `particles`,
+  `cloud`, `sparks`, `debris`, `ring`, `shimmer` (each 0..2), `cloud_turn` (−50..50°),
+  `cloud_lobes` (0..1, 0.5 by default), `cloud_swell` (0.6..1.4), `light` (0..3) and the colours
+  `fire_color`, `cloud_color` and `ring_color`; the two with a flat ring (`ship_explosion`,
+  `missile_explosion`) also `tilt` (−25..25°). `particles` multiplies the density of every
+  emitter of many particles (the gas and its lobes, the debris, the sparks, the glinting dust,
+  the ring's streaks) and leaves the single quads one each; `cloud` the gas and its lobes,
+  `sparks` the sparks and the dust, `debris` the debris: at 0 none, at 2 twice as many (the
+  same seed). `cloud_color` recolours the gas and its lobes and nothing else; `fire_color` the
+  core, the sparks and the debris; `ring_color` the ring's emitters. `size` at 2 doubles every
+  particle's speed and size and divides the streaks' stretch, so a streak's drawn length is
+  twice its length at 1 (as `vacuum_explosion`'s, SFX-247). `ring` at 0 draws the ring's
+  emitters black, `shimmer` at 0 gives `shock` no strength, `light` at 0 no light and at 3
+  three times its intensity.
+  **The ring.** On the flat two, `ring` (the thin leading edge), `ring_wake` (its body, a
+  broader rim) and `shock` (the shimmer: the `distortion` look, no colour of its own) are
+  quads in the effect's XZ plane (`Axis`, `+Y`, local) born at one time with the streaks that
+  ride the edge (`ring_sparks`, `ring_tears`); on the mine they face the camera (a shell, round
+  from every side) and `ring_sparks` are born on a sphere. `shock` grows exactly as `ring` does
+  (the same size and lifetime). `ring_wake` slows (EaseOut) and is never larger than `ring`
+  while both are alive, so the body falls behind the edge. `ring_sparks` fly at the edge's
+  speed (half its growth over its life) at intensity 0, 0.5 and 1 and stay on it (within a
+  seventh of its radius and 0.15 units), in its plane on the flat two; `ring_tears` (the torn
+  edge, the flat two) fly within 7 degrees of the plane at the edge's speed give or take 16 %,
+  some above the plane and some below. **`tilt`** turns the ring's plane about the effect's Z:
+  at every value the normal of `ring`, `ring_wake` and `shock` and the plane of `ring_sparks`
+  and `ring_tears` stay together (within 1 degree), the tilt is the value within 1 degree,
+  and exactly at 0 and at either end.
+  **The cloud.** Its ball (`gas`) and lobes (`lobe_a`, `lobe_b`, and on the ship and the mine
+  `lobe_c`: cones of the same look and colours, turned off the centre) fly out of the centre;
+  `cloud_turn` turns each lobe's heading and `cloud_lobes` shares the lobes' puffs between them
+  (at 0.5 as written; toward an end one lobe swells and another shrinks to none), so the
+  cloud's mean direction leans another way.
+  **Variance.** Each has 16 variants and these spreads, and no other control has one: `tilt`
+  25 (the flat two), `cloud_turn` 50, `cloud_lobes` 0.5, `cloud_swell` 0.2, `debris` 0.25,
+  `light` 0.15, `cloud_color` hue 12 and saturation 0.2, `ring_color` hue 5. `size` and the
+  counts a game sets have none. The 16 variants of each preset run 16 different definitions,
+  each varied slider within its spread of its default and inside its range, and the cloud's
+  lean differs between variants; with every slider at its largest, at its smallest, each alone
+  at either end, and in every variant, no emitter's pool fills before the explosion is over.
+- **Tests:** crates/bevy_simple_effects/tests/it/space_pack.rs

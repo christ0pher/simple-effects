@@ -299,7 +299,8 @@ along the camera's axes, not the quad's. `explosion` and `ground_slam` (`shock_l
 the picture inward),
 `thruster_flame`, `campfire`, `burning`, `lava_embers` and `fire_line` (`haze`, control `haze`),
 `cloak_shimmer` (`bend`, control `bend`), `teleporter_pad` and `kill_zone_wall` (`shimmer`,
-control `shimmer`) use it; each control at 0 turns it off.
+control `shimmer`), `ship_explosion`, `missile_explosion` and `mine_explosion` (`shock`, control
+`shimmer`) use it; each control at 0 turns it off.
 
 ## How it works
 
@@ -970,6 +971,41 @@ white-hot keys too (the flashes keep only their looks' whitening). `item_pedesta
 need a third of a second to spin up, so below a `height` of 1 they reach only about half of
 it. The telegraph and the wall have no light (many may show at once; a wall round an arena
 has no one place).
+
+And the space explosions pack (EP21, SFX-282): one-shots for a space-combat game's ships,
+missiles and mines, all three without air or gravity (no emitter has a field) and with one set
+of controls, so a game configures every explosion alike. Each rolls one of 16 variants from
+its seed: where the cloud's lobes lie and which is largest, how far it swells and its hue, the
+flat ring's tilt (within 25°), the amount of debris and the light. Give each explosion its own
+seed; `exact()` plays the authored centre:
+
+```rust
+commands.spawn((
+    ParticleEffect::named("ship_explosion").with_seed(explosion_counter),
+    EffectControls::new()
+        .slider("size", ship_radius / 3.0)          // 1 suits a ship of radius 3
+        .slider("particles", 0.6)                    // fewer particles on a slow machine
+        .color("cloud_color", Vec3::new(0.3, 0.6, 1.0)), // a blue cloud (keeps its spread)
+    EffectInputs::intensity(1.0),
+    Transform::from_translation(at).with_rotation(ship_rotation),
+    DespawnWhenFinished,
+));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `ship_explosion` | the second version of `vacuum_explosion` (which stays): a flash and a glare, a flash ring in the effect's XZ plane at 21 units a second with a body that slows behind its edge, a torn edge (streaks running ahead, lagging, lifting off the plane) and a shimmer (`shock`, the `distortion` look); a ball of `wisp` gas with three lobes, tumbling mesh debris, sparks, glinting dust; one light flash (intensity = the blast's energy) | the blast's centre; the ring lies in the effect's XZ plane (turn the entity, or let `tilt` roll) | 4.5 s | about 700 particles, 15 draws, one light | size, fire_color, cloud_color, ring_color, particles, cloud, sparks, debris, ring, shimmer, tilt, cloud_turn, cloud_lobes, cloud_swell, light |
+| `missile_explosion` | smaller, faster and hotter: a yellow-white flash, a warm thin ring at 13 units a second with its body, torn edge and shimmer, a dense spray of fast sparks, a few small hot fragments, a small cloud with two lobes; one light | the burst's centre; the ring in the XZ plane (e.g. across the missile's flight) | 2.5 s | about 390 particles, 14 draws, one light | as `ship_explosion` |
+| `mine_explosion` | round from every side: a double flash, a six-pointed glare, a red-hot shock shell (a camera-facing rim with its body and shimmer) with 260 streaks of shrapnel riding it, fast casing fragments, sparks, dust, a cloud with three lobes; one light | the mine's centre; it looks the same from any side | 3.5 s | about 640 particles, 14 draws, one light | as `ship_explosion` but `tilt` (a shell has none) |
+
+What to know: `particles` multiplies every burst of many (the cloud, the debris, the sparks,
+the dust and the ring's streaks; the single quads stay), `cloud`, `sparks` and `debris` each
+group on top of it, and the pools hold both at 2. `cloud_color` recolours the gas alone,
+`fire_color` the core, sparks and debris; a colour off its default recolours the white-hot keys
+too, and its spread still turns the hue a little per explosion. `size` scales sizes and speeds
+(1 suits a ship of radius 3; raise the slider's `max` in a copy for capital ships). The
+spreads are the variety: a game that wants two explosions alike gives them one seed, or
+`exact()`. The shimmer shows only over something with detail (stars, a planet, ships).
 
 ## Adding an effect
 
