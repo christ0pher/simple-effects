@@ -29,6 +29,7 @@ mod probe;
 mod registry;
 mod scifi_pack;
 mod sorting;
+mod space_pack;
 mod spawns;
 mod status_pack;
 mod weather_pack;
