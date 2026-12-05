@@ -39,7 +39,7 @@ The crates are not on crates.io yet: take them from a release's tag.
 
 ```toml
 [dependencies]
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
 ```
 
 Each release line supports one Bevy version (a Bevy minor version breaks its API); CI tests the
@@ -47,6 +47,7 @@ lowest and the newest Bevy patch release the manifests allow.
 
 | bevy_simple_effects | Bevy |
 |---|---|
+| 0.2.0 | 0.20 (0.20.1 or later) |
 | 0.1.0 | 0.20 (0.20.1 or later) |
 
 ## Effects as files
@@ -440,7 +441,7 @@ velocity is how far it moved over the frame, or with the `avian` feature its Avi
 `EffectInstance::set_obstacles` takes them directly without Bevy. `campfire` reacts.
 
 ```toml
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0", features = ["avian"] }
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0", features = ["avian"] }
 ```
 
 The `avian` feature (off by default; the editor turns it on, so in this workspace's own builds

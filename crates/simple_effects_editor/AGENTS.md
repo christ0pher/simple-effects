@@ -48,7 +48,7 @@ Without the repository, install the editor, start it in your project and define
 The crates are not on crates.io yet: take them from a release's tag.
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 simple_effects_editor --scene pbr --control 127.0.0.1:0 &          # opens ./assets/effects
 simple_effects_editor --effects-dir fx --export-dir target/effects \
     --scene pbr --control 127.0.0.1:0 &                             # or the folders you name

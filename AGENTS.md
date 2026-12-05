@@ -32,7 +32,7 @@ editor prints the same text with `simple_effects_editor ctl guide`, and every co
 The crates are not on crates.io yet: take them from a release's tag.
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 ```
 
 The skills under `.claude/skills/` are plain Markdown and usable by any agent:

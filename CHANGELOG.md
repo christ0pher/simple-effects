@@ -8,6 +8,8 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### simple_effects (the core, no engine)
 
 - **An orbit field** (SE24, SFX-264..SFX-266): it holds particles circling an axis at a

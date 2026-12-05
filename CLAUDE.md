@@ -165,7 +165,8 @@ Run them as units (`effects-unit`), one at a time, in the order the user picks.
   `main` holds releases only (it receives `develop` at a release; the tags `v*` and the Pages
   site come from it; CI refuses any other pull request into it). What a contributor's pull
   request needs is in [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Version 0.1.0, released as a signed tag; not on crates.io** (the user, 2026-11-29; the
+- **Version 0.2.0 (0.1.0 was the first, 2026-11-29), each released as a signed tag; not on
+  crates.io** (the user, 2026-11-29; the
   repository variable `PUBLISH_TO_CRATES_IO` is unset, so `release.yml` publishes nothing). The
   install lines in the READMEs, the guide, the site and AGENTS.md name the tag, and a test
   holds them to the workspace version (SFX-199).

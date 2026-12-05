@@ -55,7 +55,7 @@ game's `Cargo.toml`:
 
 ```toml
 [dependencies]
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
 ```
 
 Add the plugin and spawn an effect by its name:
@@ -87,7 +87,7 @@ More in [Getting started](docs/guide/src/getting-started.md) and
 Install it as a program on your path, and open an effect in a lit scene:
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 simple_effects_editor --effect thruster_flame --scene pbr
 ```
 

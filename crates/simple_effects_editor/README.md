@@ -32,14 +32,14 @@ The crates are not on crates.io yet: take them from a release's tag.
 The editor as a program on your path:
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 ```
 
 And as a library, to run it with your own effects registered:
 
 ```toml
 [dependencies]
-simple_effects_editor = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+simple_effects_editor = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
 ```
 
 Each release line supports one Bevy version (a Bevy minor version breaks its API); CI tests the
@@ -47,6 +47,7 @@ lowest and the newest Bevy patch release the manifests allow. The editor also fo
 
 | simple_effects_editor | Bevy |
 |---|---|
+| 0.2.0 | 0.20 (0.20.1 or later) |
 | 0.1.0 | 0.20 (0.20.1 or later) |
 
 ## What it shows
