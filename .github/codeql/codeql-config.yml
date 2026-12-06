@@ -1,0 +1,22 @@
+# CodeQL's configuration (spec docs/spec.md SFX-257), named by the `init` step of
+# `.github/workflows/codeql.yml`.
+#
+# The crates' tests are not analysed. They are not shipped: no file of a crate's `tests/` is
+# part of a library or of the editor's binary, so a finding there says nothing about what
+# users run. And every test that reads a JSON line of the editor's control connection would
+# raise `rust/unsafe-deserialization` on its pull request; the first runs raised three such
+# alerts in the editor's tests, all false positives.
+#
+# `paths-ignore` applies here because Rust is analysed without a build (`build-mode: none`):
+# GitHub's "Workflow configuration options for code scanning", section "Specifying
+# directories to scan", names Rust among the compiled languages it works for then, and
+# CodeQL's Rust extractor names it as the way to leave integration tests out
+# (github/codeql#18347). Each entry is a directory's path, as in that section's example.
+#
+# Nothing under a crate's `src/` is ignored: the unit tests inside the sources stay analysed.
+# No query is switched off here or in the workflow. The `actions` analysis reads this file
+# too and is unchanged by it: the directories hold no workflow and no action.
+paths-ignore:
+  - crates/bevy_simple_effects/tests
+  - crates/simple_effects/tests
+  - crates/simple_effects_editor/tests

@@ -20,7 +20,7 @@
   <h2>Use it</h2>
 <pre tabindex="0" role="region" aria-label="The dependency lines"><code>[dependencies]
 bevy = "0.20.1"
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }</code></pre>
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }</code></pre>
   <nav>
     <a href="guide/">Guide</a>
     <a href="api/">API docs</a>
@@ -69,9 +69,16 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
   </section>
 
   <h2>The presets</h2>
-  <p class="lead">59 effects ship with the library. Each has a page with its controls, the code
+  <p class="lead">88 effects ship with the library. Each has a page with its controls, the code
   that spawns it and what it costs.</p>
   <section class="grid" aria-label="Every preset">
+      <figure class="card" id="area_telegraph">
+        <img src="thumbs/area_telegraph.webp" alt="A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/area_telegraph.html"><code>area_telegraph</code></a></h3>
+          <p>A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="aurora">
         <img src="thumbs/aurora.webp" alt="An aurora" width="480" height="270" loading="lazy">
         <figcaption>
@@ -114,11 +121,53 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
           <p>A cloaking field around a body, looping until it is despawned</p>
         </figcaption>
       </figure>
+      <figure class="card" id="crit_hit">
+        <img src="thumbs/crit_hit.webp" alt="A critical hit, one shot that is over within half a second" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/crit_hit.html"><code>crit_hit</code></a></h3>
+          <p>A critical hit, one shot that is over within half a second</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="dash_blink">
+        <img src="thumbs/dash_blink.webp" alt="A dash or a blink from one place to another, one shot that is over within 1.1 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/dash_blink.html"><code>dash_blink</code></a></h3>
+          <p>A dash or a blink from one place to another, one shot that is over within 1.1 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="death_poof">
+        <img src="thumbs/death_poof.webp" alt="A character dissolving (a death, a player knocked out of the round), one shot that is over within about two seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/death_poof.html"><code>death_poof</code></a></h3>
+          <p>A character dissolving (a death, a player knocked out of the round), one shot that is over within about two seconds</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="debuff_aura">
         <img src="thumbs/debuff_aura.webp" alt="A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion" width="480" height="270" loading="lazy">
         <figcaption>
           <h3><a href="effects/debuff_aura.html"><code>debuff_aura</code></a></h3>
           <p>A curse on a character, looping until it is despawned, the counterpart of `buff_aura` with its own motion</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="disc_projectile">
+        <img src="thumbs/disc_projectile.webp" alt="A glowing disc in flight, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/disc_projectile.html"><code>disc_projectile</code></a></h3>
+          <p>A glowing disc in flight, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="disc_ricochet">
+        <img src="thumbs/disc_ricochet.webp" alt="A disc glancing off a surface, one shot that is over within half a second" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/disc_ricochet.html"><code>disc_ricochet</code></a></h3>
+          <p>A disc glancing off a surface, one shot that is over within half a second</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="disc_split">
+        <img src="thumbs/disc_split.webp" alt="A disc splitting into several in flight, one shot that is over within about half a second" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/disc_split.html"><code>disc_split</code></a></h3>
+          <p>A disc splitting into several in flight, one shot that is over within about half a second</p>
         </figcaption>
       </figure>
       <figure class="card" id="dust_motes">
@@ -133,6 +182,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
         <figcaption>
           <h3><a href="effects/dust_puff.html"><code>dust_puff</code></a></h3>
           <p>A small puff of dust for footsteps, landings and slides, one shot of under a second</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="emp_dome">
+        <img src="thumbs/emp_dome.webp" alt="An electromagnetic pulse, one shot that is over within a second and a quarter" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/emp_dome.html"><code>emp_dome</code></a></h3>
+          <p>An electromagnetic pulse, one shot that is over within a second and a quarter</p>
         </figcaption>
       </figure>
       <figure class="card" id="energy_tether">
@@ -154,6 +210,20 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
         <figcaption>
           <h3><a href="effects/falling_leaves.html"><code>falling_leaves</code></a></h3>
           <p>Autumn leaves falling from a canopy above the effect</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="fire_impact">
+        <img src="thumbs/fire_impact.webp" alt="A fire impact, one shot that is over within a second and a half" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/fire_impact.html"><code>fire_impact</code></a></h3>
+          <p>A fire impact, one shot that is over within a second and a half</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="fire_line">
+        <img src="thumbs/fire_line.webp" alt="A strip of fire burning along the ground, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/fire_line.html"><code>fire_line</code></a></h3>
+          <p>A strip of fire burning along the ground, looping until it is despawned</p>
         </figcaption>
       </figure>
       <figure class="card" id="fireflies">
@@ -184,6 +254,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
           <p>A fountain's jet in its basin, looping</p>
         </figcaption>
       </figure>
+      <figure class="card" id="frost_impact">
+        <img src="thumbs/frost_impact.webp" alt="A frost impact, one shot that is over within a second and a half" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/frost_impact.html"><code>frost_impact</code></a></h3>
+          <p>A frost impact, one shot that is over within a second and a half</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="frozen">
         <img src="thumbs/frozen.webp" alt="A frozen body, looping until it is despawned" width="480" height="270" loading="lazy">
         <figcaption>
@@ -196,6 +273,20 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
         <figcaption>
           <h3><a href="effects/galaxy_vortex.html"><code>galaxy_vortex</code></a></h3>
           <p>A cosmic whirlpool</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="grinding_sparks">
+        <img src="thumbs/grinding_sparks.webp" alt="Something spinning against a surface and throwing sparks, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/grinding_sparks.html"><code>grinding_sparks</code></a></h3>
+          <p>Something spinning against a surface and throwing sparks, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="ground_slam">
+        <img src="thumbs/ground_slam.webp" alt="A ground slam, one shot that is over within two seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/ground_slam.html"><code>ground_slam</code></a></h3>
+          <p>A ground slam, one shot that is over within two seconds</p>
         </figcaption>
       </figure>
       <figure class="card" id="hail">
@@ -212,11 +303,46 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
           <p>A heal or a level-up on a character, one shot of about three and a half seconds</p>
         </figcaption>
       </figure>
+      <figure class="card" id="ice_shatter">
+        <img src="thumbs/ice_shatter.webp" alt="A frozen body shattering, one shot that is over within three seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/ice_shatter.html"><code>ice_shatter</code></a></h3>
+          <p>A frozen body shattering, one shot that is over within three seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="item_pedestal">
+        <img src="thumbs/item_pedestal.webp" alt="An item on a pedestal, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/item_pedestal.html"><code>item_pedestal</code></a></h3>
+          <p>An item on a pedestal, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="jump_pad">
+        <img src="thumbs/jump_pad.webp" alt="A jump pad, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/jump_pad.html"><code>jump_pad</code></a></h3>
+          <p>A jump pad, looping until it is despawned</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="kill_zone_wall">
+        <img src="thumbs/kill_zone_wall.webp" alt="The wall of a shrinking safe area, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/kill_zone_wall.html"><code>kill_zone_wall</code></a></h3>
+          <p>The wall of a shrinking safe area, looping until it is despawned</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="laser_beam">
         <img src="thumbs/laser_beam.webp" alt="Laser bolts" width="480" height="270" loading="lazy">
         <figcaption>
           <h3><a href="effects/laser_beam.html"><code>laser_beam</code></a></h3>
           <p>Laser bolts</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="launch_burst">
+        <img src="thumbs/launch_burst.webp" alt="A launch from a jump pad, one shot that is over within a second" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/launch_burst.html"><code>launch_burst</code></a></h3>
+          <p>A launch from a jump pad, one shot that is over within a second</p>
         </figcaption>
       </figure>
       <figure class="card" id="lava_embers">
@@ -275,6 +401,20 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
           <p>A comet-like meteor streak to follow a moving asteroid</p>
         </figcaption>
       </figure>
+      <figure class="card" id="mine_explosion">
+        <img src="thumbs/mine_explosion.webp" alt="A space mine going off, one shot, over within 3.5 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/mine_explosion.html"><code>mine_explosion</code></a></h3>
+          <p>A space mine going off, one shot, over within 3.5 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="missile_explosion">
+        <img src="thumbs/missile_explosion.webp" alt="A missile or torpedo bursting in space, one shot, over within 2.5 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/missile_explosion.html"><code>missile_explosion</code></a></h3>
+          <p>A missile or torpedo bursting in space, one shot, over within 2.5 seconds</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="missile_trail">
         <img src="thumbs/missile_trail.webp" alt="A missile&#x27;s drive" width="480" height="270" loading="lazy">
         <figcaption>
@@ -287,6 +427,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
         <figcaption>
           <h3><a href="effects/muzzle_flash.html"><code>muzzle_flash</code></a></h3>
           <p>A gun's muzzle flash every 0.5 s</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="orbit_discs">
+        <img src="thumbs/orbit_discs.webp" alt="Discs circling a body as a shield, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/orbit_discs.html"><code>orbit_discs</code></a></h3>
+          <p>Discs circling a body as a shield, looping until it is despawned</p>
         </figcaption>
       </figure>
       <figure class="card" id="pickup_sparkle">
@@ -308,6 +455,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
         <figcaption>
           <h3><a href="effects/portal.html"><code>portal</code></a></h3>
           <p>An entry portal</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="proximity_mine">
+        <img src="thumbs/proximity_mine.webp" alt="A proximity mine, armed and waiting, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/proximity_mine.html"><code>proximity_mine</code></a></h3>
+          <p>A proximity mine, armed and waiting, looping until it is despawned</p>
         </figcaption>
       </figure>
       <figure class="card" id="rain">
@@ -345,6 +499,20 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
           <p>A hit on an energy shield, one shot, over within 1.1 seconds</p>
         </figcaption>
       </figure>
+      <figure class="card" id="ship_explosion">
+        <img src="thumbs/ship_explosion.webp" alt="A ship blowing up in space, one shot, over within 4.5 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/ship_explosion.html"><code>ship_explosion</code></a></h3>
+          <p>A ship blowing up in space, one shot, over within 4.5 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="shock_impact">
+        <img src="thumbs/shock_impact.webp" alt="An electric impact, one shot that is over within two thirds of a second" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/shock_impact.html"><code>shock_impact</code></a></h3>
+          <p>An electric impact, one shot that is over within two thirds of a second</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="smoke_plume">
         <img src="thumbs/smoke_plume.webp" alt="A dense column of smoke rising from a ball and stirred by curl-noise turbulence as it ages, with thousands of particles alive at once" width="480" height="270" loading="lazy">
         <figcaption>
@@ -373,6 +541,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
           <p>Hot metal sparks</p>
         </figcaption>
       </figure>
+      <figure class="card" id="spawn_in">
+        <img src="thumbs/spawn_in.webp" alt="A character appearing (a respawn, a teleport&#x27;s arrival), one shot that is over within 1.6 seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/spawn_in.html"><code>spawn_in</code></a></h3>
+          <p>A character appearing (a respawn, a teleport's arrival), one shot that is over within 1.6 seconds</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="spell_charge">
         <img src="thumbs/spell_charge.webp" alt="Magic gathering into a point, e.g. a caster&#x27;s hand or a staff&#x27;s tip, looping while the spell charges" width="480" height="270" loading="lazy">
         <figcaption>
@@ -392,6 +567,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
         <figcaption>
           <h3><a href="effects/splash.html"><code>splash</code></a></h3>
           <p>A splash for something hitting water or a puddle, one shot of under a second and a half (at size 1)</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="steam_screen">
+        <img src="thumbs/steam_screen.webp" alt="A screen of steam, one shot that lingers about six seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/steam_screen.html"><code>steam_screen</code></a></h3>
+          <p>A screen of steam, one shot that lingers about six seconds</p>
         </figcaption>
       </figure>
       <figure class="card" id="steam_vent">
@@ -415,6 +597,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
           <p>A stunned body, looping until it is despawned</p>
         </figcaption>
       </figure>
+      <figure class="card" id="teleporter_pad">
+        <img src="thumbs/teleporter_pad.webp" alt="A teleporter pad, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/teleporter_pad.html"><code>teleporter_pad</code></a></h3>
+          <p>A teleporter pad, looping until it is despawned</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="tesla_coil">
         <img src="thumbs/tesla_coil.webp" alt="A Tesla coil&#x27;s discharge, looping until it is despawned" width="480" height="270" loading="lazy">
         <figcaption>
@@ -436,6 +625,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
           <p>A small steady flame for a torch, a candle or a brazier, looping until it is despawned</p>
         </figcaption>
       </figure>
+      <figure class="card" id="toxic_cloud">
+        <img src="thumbs/toxic_cloud.webp" alt="A lingering cloud of poison gas, looping until it is despawned" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/toxic_cloud.html"><code>toxic_cloud</code></a></h3>
+          <p>A lingering cloud of poison gas, looping until it is despawned</p>
+        </figcaption>
+      </figure>
       <figure class="card" id="tractor_beam">
         <img src="thumbs/tractor_beam.webp" alt="A tractor beam, looping until it is despawned" width="480" height="270" loading="lazy">
         <figcaption>
@@ -455,6 +651,13 @@ bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", t
         <figcaption>
           <h3><a href="effects/vacuum_explosion.html"><code>vacuum_explosion</code></a></h3>
           <p>An explosion in space, one shot, over within 4.5 seconds</p>
+        </figcaption>
+      </figure>
+      <figure class="card" id="void_singularity">
+        <img src="thumbs/void_singularity.webp" alt="A singularity, one shot that collapses and pops within three seconds" width="480" height="270" loading="lazy">
+        <figcaption>
+          <h3><a href="effects/void_singularity.html"><code>void_singularity</code></a></h3>
+          <p>A singularity, one shot that collapses and pops within three seconds</p>
         </figcaption>
       </figure>
       <figure class="card" id="vortex">

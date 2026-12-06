@@ -39,11 +39,12 @@ cargo run -p bevy_simple_effects --example same_seed
   editor's seek and its `--frames` runs use fixed steps of 1/60 s for that reason, which is
   why the same moment of an effect always looks the same there.
 - **The seed.** An entity's seed is 0 unless you set it with `with_seed`. The seed moves
-  what is random: where a particle is born, how long it lives. It does not move the clock
-  of a rate: two instances started in the same frame emit on the same frames whatever their
-  seeds.
+  what is random: where a particle is born, how long it lives, and which variant an entity
+  plays of an effect whose controls carry a spread. It does not move the clock of a rate: two
+  instances started in the same frame emit on the same frames whatever their seeds.
 - **Controls and prewarm.** An instance with its own control values runs bit for bit as an
-  instance of a definition that holds those values. A prewarmed instance is bit for bit an
+  instance of a definition that holds those values (with a spread, the values of its
+  variant). A prewarmed instance is bit for bit an
   instance without the prewarm that was played for that long in steps of 1/60 s, standing
   where it starts and with its first update's inputs. A prewarm is at most 600 such steps,
   10 seconds.

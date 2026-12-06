@@ -781,8 +781,256 @@ pub const DISTORTION: LookSpec = LookSpec {
     aliases: &[],
 };
 
+/// The marks of the [`SHAPE`] look by their `kind` number (SFX-267).
+pub const SHAPE_KINDS: [&str; 8] = [
+    "ring",
+    "heart",
+    "plus",
+    "cross",
+    "arrow",
+    "chevron",
+    "exclamation",
+    "warning",
+];
+
+/// `shape`: a mark drawn from a signed distance, no texture (SE23, SFX-267).
+pub const SHAPE: LookSpec = LookSpec {
+    name: "shape",
+    title: "Shape",
+    description: "A mark drawn from a signed distance on the quad, with no texture, in the \
+                  particle's colour: a ring (solid, dashed or dotted), a heart, a plus, a \
+                  cross, an arrow, a chevron, an exclamation mark or a warning triangle, its \
+                  edge antialiased at any distance, with an optional glow and outline. It \
+                  reads the `shape` channel's x: a turn of the mark in turns (a curve over the \
+                  effect's age turns a dashed ring steadily). Status icons, UI and ground \
+                  rings, telegraphs, cozy effects.",
+    params: &[
+        p(
+            "kind",
+            "Mark",
+            "Which mark: 0 ring, 1 heart, 2 plus, 3 cross, 4 arrow (pointing up the quad), 5 \
+             chevron (pointing up), 6 exclamation mark, 7 warning triangle (an exclamation \
+             mark cut out of a triangle). Rounded to a whole number.",
+            "0..7",
+            0.0,
+            (0.0, 7.0),
+        ),
+        p(
+            "size",
+            "Size",
+            "How far the mark reaches from the quad's centre, as a share of its half side (a \
+             ring's radius at the middle of its line). Keep it with half the width below 1 so \
+             the quad does not cut the mark.",
+            "share",
+            0.8,
+            (0.05, 1.0),
+        ),
+        p(
+            "width",
+            "Line width",
+            "The width of the mark's lines as a share of the quad's half side: the ring's, the \
+             plus' and the cross' arms, the arrow's shaft, the chevron, the exclamation mark \
+             (its dot a little wider). The heart and the warning triangle's outside do not use \
+             it.",
+            "share",
+            0.15,
+            (0.01, 0.6),
+        ),
+        p(
+            "dashes",
+            "Dashes",
+            "A ring's dashes around it (rounded to a whole number); below 1 the ring is solid. \
+             Other marks do not use it.",
+            "dashes",
+            0.0,
+            (0.0, 48.0),
+        ),
+        p(
+            "duty",
+            "Dash share",
+            "How much of each dash's period the dash fills: 0.5 dashes as long as the gaps, 0 \
+             round dots as wide as the line, 1 solid.",
+            "0..1",
+            0.5,
+            (0.0, 1.0),
+        ),
+        p(
+            "soft",
+            "Softness",
+            "How soft the mark's edge is, as a share of the quad's half side: the edge blurs \
+             over twice this. It is never sharper than a screen pixel (antialiased).",
+            "share",
+            0.02,
+            (0.0, 0.3),
+        ),
+        p(
+            "glow",
+            "Glow",
+            "The strength of a halo around the mark (0 none, 1 full), fading over about a \
+             tenth of the quad's half side and gone at its inscribed circle.",
+            "0..1",
+            0.0,
+            (0.0, 1.0),
+        ),
+        p(
+            "outline",
+            "Outline",
+            "0: the mark filled; above 0 only a line of this width (a share of the quad's half \
+             side) along its edge: a hollow heart, two thin rings for a ring.",
+            "share",
+            0.0,
+            (0.0, 0.3),
+        ),
+    ],
+    channel: Some((
+        "shape",
+        "x: a turn of the mark in its quad, in turns (1 a full turn, counter-clockwise), added \
+         to the particle's rotation; a curve over the effect's age (NodeAge, Extrapolate after \
+         its last key) turns it steadily. y, z, w unused.",
+    )),
+    aliases: &[],
+};
+
+/// The distance from `p` to the segment from `a` to `b`.
+fn seg(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+    let (pa, ba) = ([p[0] - a[0], p[1] - a[1]], [b[0] - a[0], b[1] - a[1]]);
+    let t = ((pa[0] * ba[0] + pa[1] * ba[1]) / (ba[0] * ba[0] + ba[1] * ba[1]).max(1e-12))
+        .clamp(0.0, 1.0);
+    (pa[0] - ba[0] * t).hypot(pa[1] - ba[1] * t)
+}
+
+/// The signed distance from `p` to the axis-aligned box of half extents `b` round the origin.
+fn sd_box(p: [f32; 2], b: [f32; 2]) -> f32 {
+    let (dx, dy) = (p[0].abs() - b[0], p[1].abs() - b[1]);
+    dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0)
+}
+
+/// The signed distance from `p` to the triangle `a`, `b`, `c`: the nearest edge's distance,
+/// negative inside (on the same side of all three edges; no inside without an area).
+fn sd_tri(p: [f32; 2], a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> f32 {
+    let d = seg(p, a, b).min(seg(p, b, c)).min(seg(p, c, a));
+    let side =
+        |u: [f32; 2], v: [f32; 2]| (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0]);
+    let (s1, s2, s3) = (side(a, b), side(b, c), side(c, a));
+    // A triangle of no area has no inside (a mark of size 0).
+    let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let inside = area != 0.0
+        && ((s1 >= 0.0 && s2 >= 0.0 && s3 >= 0.0) || (s1 <= 0.0 && s2 <= 0.0 && s3 <= 0.0));
+    if inside { -d } else { d }
+}
+
+/// `p` turned by −45°: `((x + y)/√2, (y − x)/√2)`.
+fn r45(p: [f32; 2]) -> [f32; 2] {
+    let k = std::f32::consts::FRAC_1_SQRT_2;
+    [(p[0] + p[1]) * k, (p[1] - p[0]) * k]
+}
+
+/// The plus of arms `s` long and `h` half wide.
+fn sd_plus(p: [f32; 2], s: f32, h: f32) -> f32 {
+    sd_box(p, [s, h]).min(sd_box(p, [h, s]))
+}
+
+/// [`SHAPE`]'s `kind` as an index into [`SHAPE_KINDS`]: rounded (ties to even), clamped to
+/// 0..7, NaN 0 (SFX-267).
+pub fn shape_kind(kind: f32) -> usize {
+    if kind.is_nan() {
+        0
+    } else {
+        kind.round_ties_even().clamp(0.0, 7.0) as usize
+    }
+}
+
+/// The signed distance (negative inside) from `p` (the quad's point in its half sides, already
+/// turned) to [`SHAPE`]'s mark of the numbers `v` (kind, size, width, dashes, duty, soft, glow,
+/// outline), SFX-268. `looks/shape.wesl` repeats it.
+pub fn shape_distance(p: [f32; 2], v: [f32; 8]) -> f32 {
+    let [kind, size, width, dashes, duty, _, _, outline] = v;
+    let s = size.max(0.0);
+    let w = width.max(0.0);
+    let h = w * 0.5;
+    let len = |q: [f32; 2]| q[0].hypot(q[1]);
+    let d = match shape_kind(kind) {
+        0 => {
+            let rho = len(p);
+            let ring = (rho - s).abs() - h;
+            let n = dashes.round_ties_even();
+            if n >= 1.0 && duty < 1.0 {
+                let period = std::f32::consts::TAU / n;
+                let theta = p[1].atan2(p[0]);
+                let phi = theta - period * (theta / period).round_ties_even();
+                let alpha = duty.max(0.0) * period * 0.5;
+                if phi.abs() <= alpha {
+                    ring
+                } else {
+                    let (sa, ca) = alpha.sin_cos();
+                    let (sp, cp) = phi.abs().sin_cos();
+                    (rho * cp - s * ca).hypot(rho * sp - s * sa) - h
+                }
+            } else {
+                ring
+            }
+        }
+        1 => {
+            let k = std::f32::consts::FRAC_1_SQRT_2;
+            let a = s / (0.5 + 0.5 * k);
+            let y0 = -a * (0.5 + 0.5 * k - k) * 0.5;
+            let square = sd_box(r45([p[0], p[1] - y0]), [a * 0.5, a * 0.5]);
+            let (cx, cy) = (a * 0.5 * k, y0 + a * 0.5 * k);
+            let left = len([p[0] + cx, p[1] - cy]) - a * 0.5;
+            let right = len([p[0] - cx, p[1] - cy]) - a * 0.5;
+            square.min(left).min(right)
+        }
+        2 => sd_plus(p, s, h),
+        3 => sd_plus(r45(p), s, h),
+        4 => {
+            let shaft = sd_box([p[0], p[1] + 0.4 * s], [h, 0.6 * s]);
+            let head = sd_tri(p, [0.0, s], [-0.6 * s, 0.1 * s], [0.6 * s, 0.1 * s]);
+            shaft.min(head)
+        }
+        5 => {
+            let tip = [0.0, 0.5 * s];
+            seg(p, [-s, -0.5 * s], tip).min(seg(p, tip, [s, -0.5 * s])) - h
+        }
+        6 => {
+            let bar = seg(p, [0.0, -0.3 * s], [0.0, s - h]) - h;
+            let dot = len([p[0], p[1] + s - 0.6 * w]) - 0.6 * w;
+            bar.min(dot)
+        }
+        _ => {
+            let tri = sd_tri(p, [0.0, s], [-s, -0.75 * s], [s, -0.75 * s]);
+            let bar = seg(p, [0.0, -0.1 * s], [0.0, 0.4 * s]) - 0.4 * w;
+            let dot = len([p[0], p[1] + 0.4 * s]) - 0.5 * w;
+            tri.max(-bar.min(dot))
+        }
+    };
+    if outline > 0.0 {
+        d.abs() - outline * 0.5
+    } else {
+        d
+    }
+}
+
+/// [`SHAPE`]'s coverage in `0..=1` at `q` (the quad's point in `[−1, 1]²`) for the channel's
+/// `turn` (in turns), one screen pixel `px` (in the quad's half sides) and its numbers `v`,
+/// SFX-269: the mark's fill with an edge never narrower than a pixel, and its halo.
+/// `looks/shape.wesl` repeats it.
+pub fn shape_coverage(q: [f32; 2], turn: f32, px: f32, v: [f32; 8]) -> f32 {
+    let (soft, glow) = (v[5], v[6]);
+    let (s, c) = (std::f32::consts::TAU * turn).sin_cos();
+    // Turned by −2π·turn, so the mark turns by +turn.
+    let p = [c * q[0] + s * q[1], c * q[1] - s * q[0]];
+    let d = shape_distance(p, v);
+    let nan0 = |x: f32| if x.is_nan() { 0.0 } else { x };
+    let e = nan0(soft).max(nan0(px)).max(1e-4);
+    let fill = 1.0 - smoothstep(-e, e, d);
+    let r = q[0].hypot(q[1]);
+    let halo =
+        nan0(glow).clamp(0.0, 1.0) * (-d.max(0.0) / 0.1).exp() * ((1.0 - r) / 0.3).clamp(0.0, 1.0);
+    fill + (1.0 - fill) * halo
+}
+
 /// The built-in looks, in this order (the adapter's shader ids follow it).
-pub const LOOKS: [&LookSpec; 12] = [
+pub const LOOKS: [&LookSpec; 13] = [
     &SOFT_GLOW,
     &STREAK,
     &STAR,
@@ -795,6 +1043,7 @@ pub const LOOKS: [&LookSpec; 12] = [
     &SPRITE,
     &SIX_WAY,
     &DISTORTION,
+    &SHAPE,
 ];
 
 /// The built-in looks' names, in [`LOOKS`]' order (an emitter's `look` choice).
@@ -811,6 +1060,7 @@ pub const NAMES: &[&str] = &[
     "sprite",
     "six_way",
     "distortion",
+    "shape",
 ];
 
 /// A flipbook's frames at a moment (SFX-125): frame `a` blended toward frame `b` by `t`.

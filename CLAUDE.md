@@ -21,7 +21,7 @@ library, its shape, route (b) drawing).
 
 | Crate | Role |
 |---|---|
-| `crates/simple_effects` | the core, plain Rust (`glam`, `serde`/`ron` behind features), no engine: curves (eases, Hermite/Bézier, loops, baked tables), properties (constant, curve over an input, curve of curves), emitters (shapes, rate/per-distance/bursts, capacity), fields, the stable-order SoA pool with PCG32, packed render batches and their WESL layout, what a GPU-simulated emitter keeps and hands the GPU (`gpu`: slots, spawns, tables, the step; SFX-146..SFX-150), the parameter tree (`param`, `doc`), RON io and Rust code generation, light definitions, looks, controls |
+| `crates/simple_effects` | the core, plain Rust (`glam`, `serde`/`ron` behind features), no engine: curves (eases, Hermite/Bézier, loops, baked tables), properties (constant, curve over an input, curve of curves), emitters (shapes, rate/per-distance/bursts, capacity), fields, the stable-order SoA pool with PCG32, packed render batches and their WESL layout, what a GPU-simulated emitter keeps and hands the GPU (`gpu`: slots, spawns, tables, the step; SFX-146..SFX-150), the parameter tree (`param`, `doc`), RON io and Rust code generation, light definitions, looks (incl. the `shape` marks, SE23), controls with per-instance values and spreads (`quick`: SE22, SE29 whole-number sliders, SE30 variance) |
 | `crates/bevy_simple_effects` | the Bevy adapter: `SimpleEffectsPlugin` (`headless()` without rendering), `ParticleEffect` by name/file, `EffectInputs`, the `EffectRegistry` and built-in presets, effect files as assets with hot reload (`EffectFilesPlugin`), one draw entity per emitter from a storage buffer, `ParticleBase` + `LookMaterial` (`src/looks/*.wesl`) and custom extension shaders, the compute pass that simulates `simulation: Gpu` emitters (`src/gpu.rs`, `src/compat/simulate.rs`, `src/simulate.wesl`; SFX-151), effect lights, the reflection probe; the presets in `assets/effects/*.effect.ron` |
 | `crates/simple_effects_editor` | the editor (the only crate with egui, `bevy_egui` 0.43.1): functional core `model` (`EditorState`, `EditorAction` → `update` → `Effect`s) and shell (egui windows, keys, `apply_actions`); the control server for agents (`--control ADDR`, `simple_effects_editor ctl …`, JSON lines over TCP); [AGENTS.md](crates/simple_effects_editor/AGENTS.md) is its command reference |
 
@@ -123,33 +123,34 @@ In `.claude/skills/` (committed):
   from before the release: this repository's private predecessor and christ0pher/flx before
   it, each newest first) and this repository's git log (`scripts/history.py`).
 
-## Next work: ready for the Freelancer port's effects
+## Next work
 
-The port (christ0pher/flx, a checkout at `~/Development/freelancer`) will draw all of the
-game's effects with this library: its units FX1 (read the game's effect files), FX2 (each game
-effect converted to an `EffectDef` at load, from the user's local data, never committed) and
-FX3 (the ships' engine flames and trails from the throttle). The port converts; this library
-must be able to express what the game's effect engine (ALE, `src/alchemy` of the decomp) does.
-What is still missing, in `docs/STATUS.md`:
+What is open lives in `docs/STATUS.md`; as of 2026-12-02 (0.1.0 is released as a signed tag,
+REL1..REL7 are done):
 
-- **The 14 gaps of "FX2 retail mapping"** (frequency's time fraction, burst keys, max
-  particles as a curve over the live count, inherited velocity and motion compensation, the
-  LOD as a curve, emitter and field transforms, field frames, the generator, the collide
-  plane's band, the dust field's age rewrite, the beam marker, field lifetimes and order,
-  shape and field numbers as curves over age, the spawn-time kill). Each becomes an opt-in
-  option of the definition (the defaults keep today's behaviour) with a rule and a test against
-  the transcription in `crates/simple_effects/tests/it/alchemy.rs`.
-- **SE3** ribbons and trails (the beam appearance's ribbons), **SE4** mesh particles and child
-  effects (particles that spawn effects per particle and at death), **SE5** sorting and soft
-  particles; flipbooks (texture frames over age) and the other appearances (velocity-stretched,
-  across the velocity, in the node's frame, view-space dust streaks) where the looks do not
-  cover them yet.
-- The port's research on the game's effects is `~/Development/freelancer/docs/port/research/effects.md`
-  (and `docs/re/alchemy.md` there). Read it for semantics; copy **no** data from the game's
-  files into this repository (rule 6).
+- **After the release** (REL7's open items): six CodeQL alerts judged false positives, not
+  dismissed (the user decides); `fl_beam` on the site (an empty still, a description that
+  cites the port's documents); the site's pages not yet looked at in a browser; crates.io
+  later (`docs/RELEASING.md`; the manifests' docs.rs links are dead until then); the
+  Dependabot pull requests against `develop`; the port's pin on the tag `v0.1.0`; later, a
+  viewer in the browser (WebGPU) on the site. The repository is public: commit and push only
+  when the user asks; work reaches `develop` by pull request (CONTRIBUTING.md).
+- **Effect packs still queued:** EP13 destruction, EP16 strategy and interface, EP17
+  celebration, EP6 textured (needs SE17), EP7 combat II (needs SE19), EP9 2D (needs SE2m).
+  The arena packs (EP12, EP18, EP19, EP20) are done.
+- **Features proposed:** SE17 textures, SE19 decals, SE25 emission from a skinned mesh, SE26
+  view-space emitters, SE27 settle and rest, SE28 thin-film look, SE2m 2D. Presets that could
+  move to newer features (the orbit field, the shape marks, every-Nth triggers) are named in
+  those units' write-ups; they are not rewritten unasked.
+- **The Freelancer port's effects** (christ0pher/flx, a checkout at `~/Development/freelancer`;
+  FX1 read the game's effect files, FX2 convert each to an `EffectDef` at load from the user's
+  local data, FX3 engine flames and trails). Of the 14 gaps of "FX2 retail mapping" FX2a..FX2e
+  closed all but 8 (alchemy's generator: same distributions, other numbers), 9 (the collide
+  plane's trigger band) and 11 (the beam marker as a ribbon's end anchor). The port's research
+  is `~/Development/freelancer/docs/port/research/effects.md` (and `docs/re/alchemy.md`); read
+  it for semantics; copy **no** data from the game's files into this repository (rule 6).
 
-Run them as units (`effects-unit`), one at a time, in the order the user picks; propose an
-order first (the gaps FX2 needs most: the curve inputs and transforms, then appearances).
+Run them as units (`effects-unit`), one at a time, in the order the user picks.
 
 ## Working conventions
 
@@ -164,7 +165,8 @@ order first (the gaps FX2 needs most: the curve inputs and transforms, then appe
   `main` holds releases only (it receives `develop` at a release; the tags `v*` and the Pages
   site come from it; CI refuses any other pull request into it). What a contributor's pull
   request needs is in [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Version 0.1.0, released as a signed tag; not on crates.io** (the user, 2026-11-29; the
+- **Version 0.2.0 (0.1.0 was the first, 2026-11-29), each released as a signed tag; not on
+  crates.io** (the user, 2026-11-29; the
   repository variable `PUBLISH_TO_CRATES_IO` is unset, so `release.yml` publishes nothing). The
   install lines in the READMEs, the guide, the site and AGENTS.md name the tag, and a test
   holds them to the workspace version (SFX-199).

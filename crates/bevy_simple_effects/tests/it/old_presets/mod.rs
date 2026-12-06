@@ -105,7 +105,17 @@ const TEXTS: [(&str, &str); 6] = [
     ("(LaserParams)", "(the beam look's numbers, bolt.look.*)"),
 ];
 
-/// SFX-082: an old definition as its file holds it.
+/// Each preset's preview height (SFX-281): the old effects' origins are a nozzle, a gun's
+/// muzzle and a ball of dust in the air.
+fn preview_height(name: &str) -> f32 {
+    match name {
+        "thruster_flame" | "sparks" | "muzzle_flash" | "laser_beam" => 1.2,
+        "dust_motes" => 2.6,
+        _ => 0.0,
+    }
+}
+
+/// SFX-082: an old definition as its file holds it (with its preview height, SFX-281).
 pub fn migrate(mut def: EffectDef) -> EffectDef {
     let fix = |t: &mut String| {
         for (old, new) in TEXTS {
@@ -114,6 +124,7 @@ pub fn migrate(mut def: EffectDef) -> EffectDef {
     };
     fix(&mut def.description);
     def.provenance = provenance(&def.name).into();
+    def.preview_height = preview_height(&def.name);
     for e in &mut def.emitters {
         fix(&mut e.description);
         for c in &mut e.custom {

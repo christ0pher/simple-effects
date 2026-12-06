@@ -742,3 +742,355 @@ fn density_scales_a_trails_particles_per_unit_travelled() {
     assert!((38..=42).contains(&two), "{two}");
     assert_eq!(trail(0.0), 0);
 }
+
+/// A burst of `count` once at the start on a still emitter, with a child at each of its
+/// particles' deaths and a beam with branches: whole-number parameters for controls.
+fn counted() -> EffectDef {
+    EffectDef::new("counted")
+        .emitter(
+            EmitterDef::new("streaks")
+                .rate(0.0)
+                .burst(Burst {
+                    time: 0.0,
+                    count: 14,
+                    ..Default::default()
+                })
+                .capacity(64)
+                .lifetime(0.5, 0.0)
+                .speed(1.0, 0.0),
+        )
+        .emitter(
+            EmitterDef::new("puffs")
+                .rate(0.0)
+                .capacity(256)
+                .lifetime(10.0, 0.0)
+                .trigger("streaks", TriggerEvent::Death, 1),
+        )
+}
+
+fn count_slider(target: ControlTarget) -> Control {
+    Control::slider("count", "Count", (0.0, 32.0), 14.0).target(target)
+}
+
+fn live_after(def: EffectDef, values: ControlValues, n: usize) -> Vec<usize> {
+    let mut fx = EffectInstance::with_controls(Arc::new(def), 7, values);
+    for _ in 0..n {
+        fx.update(1.0 / 60.0, &Inputs::default(), Affine3A::IDENTITY);
+    }
+    (0..fx.batches().len())
+        .map(|e| fx.batches()[e].count as usize)
+        .collect()
+}
+
+// spec: SFX-271
+#[test]
+fn a_slider_sets_a_bursts_count_exactly() {
+    let def = counted().control(count_slider(
+        ControlTarget::set("streaks.bursts[0].count").scaled(1.0, 0.0),
+    ));
+    param::validate(&def).unwrap();
+    for (value, want) in [
+        (0.0, 0),
+        (1.0, 1),
+        (5.0, 5),
+        (14.0, 14),
+        (2.5, 3),
+        (2.49, 2),
+        (32.0, 32),
+    ] {
+        let values = ControlValues::new().slider("count", value);
+        let run = quick::running(&Arc::new(def.clone()), &values).0;
+        assert_eq!(run.emitters[0].bursts[0].count, want, "at {value}");
+        assert_eq!(
+            live_after(def.clone(), values, 2)[0],
+            want as usize,
+            "at {value}"
+        );
+    }
+    // A scaled value that `f32` holds a hair below the whole number still sets it.
+    let tenth = counted().control(
+        Control::slider("count", "Count", (0.0, 100.0), 140.0)
+            .target(ControlTarget::set("streaks.bursts[0].count").scaled(0.1, 0.0)),
+    );
+    for v in 0..=100u32 {
+        let run = quick::running(
+            &Arc::new(tenth.clone()),
+            &ControlValues::new().slider("count", v as f32),
+        )
+        .0;
+        let want = (v as f32 * 0.1).round() as u32;
+        assert_eq!(run.emitters[0].bursts[0].count, want, "at {v}");
+    }
+    let run = quick::running(
+        &Arc::new(tenth),
+        &ControlValues::new().slider("count", 30.0),
+    )
+    .0;
+    assert_eq!(run.emitters[0].bursts[0].count, 3, "0.1 × 30 is 3, not 2");
+    // Multiply and divide on a whole number: 14 × 0.5 = 7, 14 / 4 = 3.5 → 4.
+    let path = "streaks.bursts[0].count";
+    for (target, value, want) in [
+        (ControlTarget::multiply(path), 0.5, 7),
+        (ControlTarget::multiply(path), 3.0, 42),
+        (ControlTarget::divide(path), 4.0, 4),
+    ] {
+        let d =
+            counted().control(Control::slider("count", "Count", (0.0, 8.0), 1.0).target(target));
+        let run = quick::running(&Arc::new(d), &ControlValues::new().slider("count", value)).0;
+        assert_eq!(run.emitters[0].bursts[0].count, want, "{value}");
+    }
+}
+
+// spec: SFX-271
+#[test]
+fn a_counted_burst_thins_with_the_level_of_detail_unless_its_scale_holds() {
+    let def = counted().control(count_slider(
+        ControlTarget::set("streaks.bursts[0].count").scaled(1.0, 0.0),
+    ));
+    let values = ControlValues::new().slider("count", 9.0);
+    let at = |def: &EffectDef, lod: f32| {
+        let mut fx = EffectInstance::with_controls(Arc::new(def.clone()), 7, values.clone());
+        let inputs = Inputs {
+            lod,
+            ..Inputs::default()
+        };
+        fx.update(1.0 / 60.0, &inputs, Affine3A::IDENTITY);
+        fx.batches()[0].count
+    };
+    assert_eq!((at(&def, 1.0), at(&def, 0.5)), (9, 4), "floor(9 × 0.5)");
+    let mut held = def.clone();
+    held.emitters[0].lod_scale = Some(Prop::Const(1.0));
+    assert_eq!((at(&held, 1.0), at(&held, 0.5)), (9, 9));
+    // The density still multiplies at emission.
+    let mut dense = def.clone();
+    dense.emitters[0].quick.density = 0.5;
+    assert_eq!(at(&dense, 1.0), 4);
+}
+
+// spec: SFX-271
+#[test]
+fn an_instance_with_a_count_runs_as_the_definition_holding_it() {
+    let def = counted().control(count_slider(
+        ControlTarget::set("streaks.bursts[0].count").scaled(1.0, 0.0),
+    ));
+    let mut direct = counted();
+    param::set(&mut direct, "streaks.bursts[0].count", 6.0).unwrap();
+    let values = ControlValues::new().slider("count", 5.6);
+    let mut a = EffectInstance::with_controls(Arc::new(def), 3, values);
+    let mut b = EffectInstance::new(Arc::new(direct), 3);
+    for _ in 0..60 {
+        a.update(1.0 / 60.0, &Inputs::default(), Affine3A::IDENTITY);
+        b.update(1.0 / 60.0, &Inputs::default(), Affine3A::IDENTITY);
+        let bits = |fx: &EffectInstance| -> Vec<Vec<u32>> {
+            fx.batches()
+                .iter()
+                .map(|b| b.data.iter().map(|x| x.to_bits()).collect())
+                .collect()
+        };
+        assert_eq!(bits(&a), bits(&b));
+    }
+}
+
+// spec: SFX-271
+#[test]
+fn whole_number_targets_other_than_a_capacity_or_a_length() {
+    let ok = [
+        "streaks.bursts[0].count",
+        "puffs.trigger.count",
+        "puffs.trigger.every",
+    ];
+    for path in ok {
+        let def = counted().control(count_slider(ControlTarget::set(path)));
+        assert_eq!(param::validate(&def), Ok(()), "{path}");
+    }
+    // A trigger's every.
+    let def = counted().control(count_slider(
+        ControlTarget::set("puffs.trigger.every").scaled(0.25, 0.0),
+    ));
+    let run = quick::running(&Arc::new(def), &ControlValues::new().slider("count", 10.0)).0;
+    assert_eq!(
+        run.emitters[1].trigger.as_ref().unwrap().every,
+        3,
+        "2.5 → 3"
+    );
+    // Not a capacity, a list's length, a control, nor an integer with a hard maximum (an
+    // index, a light count: the adapter makes its lights from the given definition).
+    let lit = |path: &str| {
+        let mut d = counted().control(count_slider(ControlTarget::set(path)));
+        d.lights.push(LightDef {
+            spread: LightSpread::PerParticle {
+                emitter: 0,
+                every: 2,
+                radius_scale: 1.0,
+            },
+            ..LightDef::default()
+        });
+        d
+    };
+    assert_eq!(param::validate(&lit("lights[0].spread.every")), Ok(()));
+    for path in ["lights[0].count", "effect.light_budget"] {
+        let errors = param::validate(&lit(path)).unwrap_err();
+        assert!(
+            errors.iter().any(|e| e.path == "controls[0].targets[0]"),
+            "{path}: {errors:?}"
+        );
+    }
+    for path in [
+        "streaks.capacity",
+        "streaks.bursts",
+        "control.count",
+        "puffs.trigger.parent",
+    ] {
+        let def = counted().control(count_slider(ControlTarget::set(path)));
+        let errors = param::validate(&def).unwrap_err();
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.path == "controls[0].targets[0]" && e.message.contains("whole-number")),
+            "{path}: {errors:?}"
+        );
+    }
+    // A non-finite value is refused for an integer as for a float: the target is skipped.
+    let mut d = counted();
+    assert!(param::set(&mut d, "streaks.bursts[0].count", f32::NAN).is_err());
+    assert!(param::set(&mut d, "streaks.bursts[0].count", f32::INFINITY).is_err());
+    assert_eq!(d, counted());
+    let div0 = counted().control(
+        Control::slider("count", "Count", (0.0, 2.0), 1.0)
+            .target(ControlTarget::divide("streaks.bursts[0].count")),
+    );
+    let run = quick::running(&Arc::new(div0), &ControlValues::new().slider("count", 0.0)).0;
+    assert_eq!(run.emitters[0].bursts[0].count, 14, "14 / 0 skipped");
+    // A negative value is the minimum.
+    let neg = counted().control(
+        Control::slider("count", "Count", (-5.0, 5.0), 1.0)
+            .target(ControlTarget::set("streaks.bursts[0].count")),
+    );
+    let run = quick::running(&Arc::new(neg), &ControlValues::new().slider("count", -0.4)).0;
+    assert_eq!(run.emitters[0].bursts[0].count, 0);
+}
+
+proptest! {
+    // spec: SFX-271
+    #[test]
+    fn a_set_count_is_the_value_rounded_half_away_from_zero(v in 0.0f32..32.0, scale in proptest::sample::select(vec![1.0f32, 0.5, 0.1, 3.0])) {
+        let def = counted().control(
+            Control::slider("count", "Count", (0.0, 32.0), 14.0)
+                .target(ControlTarget::set("streaks.bursts[0].count").scaled(scale, 0.0)),
+        );
+        let run = quick::running(&Arc::new(def), &ControlValues::new().slider("count", v)).0;
+        prop_assert_eq!(run.emitters[0].bursts[0].count, (scale * v).round() as u32);
+    }
+}
+
+// spec: SFX-272
+#[test]
+fn a_whole_slider_holds_whole_numbers_wherever_it_is_set() {
+    let control =
+        count_slider(ControlTarget::set("streaks.bursts[0].count").scaled(1.0, 0.0)).whole();
+    let mut def = counted().control(control);
+    param::validate(&def).unwrap();
+    // param::set: refused outside the range, rounded inside it.
+    param::set(&mut def, "control.count", 2.6).unwrap();
+    assert_eq!(param::get(&def, "control.count"), Some(3.0));
+    param::set(&mut def, "control.count", 2.5).unwrap();
+    assert_eq!(param::get(&def, "control.count"), Some(3.0));
+    param::set(&mut def, "control.count", 31.7).unwrap();
+    assert_eq!(param::get(&def, "control.count"), Some(32.0));
+    assert!(param::set(&mut def, "control.count", 32.4).is_err());
+    assert!(param::set(&mut def, "control.count", -0.2).is_err());
+    // An instance's value: clamped, then rounded.
+    let def = counted().control(
+        count_slider(ControlTarget::set("streaks.bursts[0].count").scaled(0.5, 0.0)).whole(),
+    );
+    for (v, held, count) in [
+        (4.4, 4.0, 2),
+        (4.5, 5.0, 3),
+        (99.0, 32.0, 16),
+        (-3.0, 0.0, 0),
+    ] {
+        let with = quick::with_values(&def, &ControlValues::new().slider("count", v)).unwrap();
+        let ControlKind::Slider { value, .. } = with.controls[0].kind else {
+            unreachable!()
+        };
+        assert_eq!(value, held, "{v}");
+        let run = quick::running(
+            &Arc::new(def.clone()),
+            &ControlValues::new().slider("count", v),
+        )
+        .0;
+        assert_eq!(run.emitters[0].bursts[0].count, count, "{v}");
+    }
+    // A slider that is not whole is as before.
+    let plain = count_slider(ControlTarget::set("streaks.bursts[0].count").scaled(1.0, 0.0));
+    assert_eq!(plain.held(2.6), 2.6);
+    let mut d = counted().control(plain);
+    param::set(&mut d, "control.count", 2.6).unwrap();
+    assert_eq!(param::get(&d, "control.count"), Some(2.6));
+}
+
+// spec: SFX-272
+#[test]
+fn a_whole_slider_has_whole_numbers_and_is_data() {
+    let bad = |c: Control| {
+        let errors = param::validate(&counted().control(c)).unwrap_err();
+        assert!(errors.iter().any(|e| e.path == "controls[0]"), "{errors:?}");
+    };
+    let t = || ControlTarget::set("streaks.bursts[0].count");
+    bad(Control::slider("c", "C", (0.5, 4.0), 1.0)
+        .target(t())
+        .whole());
+    bad(Control::slider("c", "C", (0.0, 4.5), 1.0)
+        .target(t())
+        .whole());
+    bad(Control::slider("c", "C", (0.0, 4.0), 1.5)
+        .target(t())
+        .whole());
+    bad(Control::color("c", "C", Vec3::ONE)
+        .target(ControlTarget::set("effect.quick.color"))
+        .whole());
+    let mut off_value = Control::slider("c", "C", (0.0, 4.0), 1.0)
+        .target(t())
+        .whole();
+    off_value.kind = ControlKind::Slider {
+        min: 0.0,
+        max: 4.0,
+        default: 1.0,
+        value: 2.25,
+    };
+    bad(off_value);
+    // RON: left out when false, read back; Rust: always written.
+    let plain = counted().control(count_slider(
+        ControlTarget::set("streaks.bursts[0].count").scaled(1.0, 0.0),
+    ));
+    assert!(!to_ron(&plain).unwrap().contains("whole"));
+    let whole = counted().control(
+        count_slider(ControlTarget::set("streaks.bursts[0].count").scaled(1.0, 0.0)).whole(),
+    );
+    let ron = to_ron(&whole).unwrap();
+    assert!(ron.contains("whole: true"), "{ron}");
+    assert_eq!(from_ron(&ron).unwrap(), whole);
+    assert!(simple_effects::codegen::to_rust(&whole).contains("whole: true,"));
+    assert!(simple_effects::codegen::to_rust(&plain).contains("whole: false,"));
+}
+
+// spec: SFX-272
+#[test]
+fn turning_whole_on_rounds_a_sliders_numbers() {
+    let c = Control::slider("c", "C", (0.4, 7.6), 2.5).with_whole(true);
+    assert!(c.whole);
+    assert_eq!(
+        c.kind,
+        ControlKind::Slider {
+            min: 0.0,
+            max: 8.0,
+            default: 3.0,
+            value: 3.0
+        }
+    );
+    let off = c.with_whole(false);
+    assert!(!off.whole);
+    assert_eq!(off.kind, c.kind, "turned off, the numbers stay");
+    let colour = Control::color("k", "K", Vec3::new(0.25, 0.5, 1.0));
+    assert_eq!(colour.with_whole(true).kind, colour.kind);
+}

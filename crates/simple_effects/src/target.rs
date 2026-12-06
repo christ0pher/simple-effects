@@ -24,7 +24,7 @@ pub enum FollowPoint {
     Offset,
     /// A beam's far end (`Strip::Beam`'s `to`).
     BeamEnd,
-    /// The `center` of field `i` (a radial, vortex or dust field).
+    /// The `center` of field `i` (a radial, vortex, dust or orbit field).
     FieldCenter(u32),
 }
 
@@ -51,7 +51,8 @@ pub fn vector_mut(def: &mut EmitterDef, point: FollowPoint) -> Option<&mut Vec3>
         FollowPoint::FieldCenter(i) => match def.fields.get_mut(i as usize)? {
             Field::Radial { center, .. }
             | Field::Vortex { center, .. }
-            | Field::Dust { center, .. } => Some(center),
+            | Field::Dust { center, .. }
+            | Field::Orbit { center, .. } => Some(center),
             _ => None,
         },
     }
@@ -64,7 +65,12 @@ pub fn has(def: &EmitterDef, point: FollowPoint) -> bool {
         FollowPoint::BeamEnd => matches!(def.strip, Strip::Beam { .. }),
         FollowPoint::FieldCenter(i) => matches!(
             def.fields.get(i as usize),
-            Some(Field::Radial { .. } | Field::Vortex { .. } | Field::Dust { .. })
+            Some(
+                Field::Radial { .. }
+                    | Field::Vortex { .. }
+                    | Field::Dust { .. }
+                    | Field::Orbit { .. }
+            )
         ),
     }
 }
@@ -121,7 +127,9 @@ pub fn problems(def: &EmitterDef) -> Vec<(usize, String)> {
         let missing = match f.point {
             FollowPoint::BeamEnd => "the emitter's strip is not a beam".to_string(),
             FollowPoint::FieldCenter(i) => {
-                format!("the emitter has no field {i} with a centre (radial, vortex or dust)")
+                format!(
+                    "the emitter has no field {i} with a centre (radial, vortex, dust or orbit)"
+                )
             }
             FollowPoint::Offset => String::new(),
         };

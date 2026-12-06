@@ -50,6 +50,8 @@ pub const FIELD_NOISE: u32 = 6;
 pub const FIELD_JITTER: u32 = 7;
 pub const FIELD_PLANE: u32 = 8;
 pub const FIELD_KILL: u32 = 9;
+/// SFX-266.
+pub const FIELD_ORBIT: u32 = 10;
 
 /// What keeps an emitter on the CPU (SFX-146).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -109,6 +111,8 @@ fn field_props(field: &Field) -> Vec<&Prop<f32>> {
         Field::Vortex { strength, pull, .. } => vec![strength, pull],
         Field::Noise { strength, .. } => vec![strength],
         Field::Jitter { strength, rate } => vec![strength, rate],
+        // SFX-266.
+        Field::Orbit { radius, speed, .. } => vec![radius, speed],
         _ => Vec::new(),
     }
 }
@@ -846,6 +850,25 @@ pub(crate) fn field_steps(def: &EmitterDef, frame: &Frame, first_row: u32) -> Ve
                     f.flag = u32::from(*inside);
                     // A kill region tests its bounds itself: `everywhere` holds every point.
                     bounds_step(&mut f, bounds);
+                }
+                // SFX-266.
+                Field::Orbit {
+                    center,
+                    axis,
+                    pull,
+                    band,
+                    bounds,
+                    ..
+                } => {
+                    f.kind = FIELD_ORBIT;
+                    f.a = frame.transform.transform_point3(*center).extend(*pull);
+                    f.b = frame.transform.transform_vector3(*axis).extend(0.0);
+                    if let Some((low, high)) = band {
+                        f.c = Vec4::new(*low, *high, 0.0, 0.0);
+                        f.flag = 1;
+                    }
+                    bounds_step(&mut f, bounds);
+                    row += 2;
                 }
                 // Not on the GPU (`unsupported`): no kind, so the step leaves it out.
                 Field::Custom(_) | Field::Dust { .. } => {}

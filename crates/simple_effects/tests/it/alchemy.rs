@@ -528,6 +528,7 @@ fn child_events_take_the_lod_factor_and_stop_at_the_live_cap() {
             parent: "p".into(),
             event: TriggerEvent::Birth,
             count,
+            every: 1,
         });
         c
     };

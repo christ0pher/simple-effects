@@ -290,6 +290,14 @@ fn inert(def: &EffectDef, new: &EffectDef, p: &Param) -> Option<&'static str> {
         .and_then(|i| i.parse::<usize>().ok());
     let is_const_zero =
         |path: &str| get(def, &format!("{path}.kind")) == Some(0.0) && get(def, path) == Some(0.0);
+    // SFX-273: the variants pick among the controls' spreads.
+    if path == "effect.variants" && !bevy_simple_effects::simple_effects::quick::varies(new) {
+        return Some("the variants pick among the controls' spreads; no control has one (SFX-273)");
+    }
+    // SFX-279: a viewing hint; the editor's node moves (SFX-280), no particle does.
+    if path == "effect.preview_height" {
+        return Some("a preview's height above the floor; no particle reads it (SFX-279)");
+    }
     if path.ends_with(".obstacles") || path.contains(".obstacles.") {
         return Some(
             "particles react to obstacles only while one is near; these runs have none (SFX-215)",
@@ -725,7 +733,9 @@ fn check_param(
             .iter()
             .any(|q| q.path == path && q.group == "appearance")
     };
-    let control_of_looks = p.path.strip_prefix("control.").is_some_and(|n| {
+    // SFX-273: a control's spread moves what the control moves.
+    let control_of_looks = p.path.strip_prefix("control.").is_some_and(|rest| {
+        let n = rest.split('.').next().unwrap_or(rest);
         def.controls
             .iter()
             .find(|c| c.name == n)

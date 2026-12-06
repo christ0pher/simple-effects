@@ -65,6 +65,12 @@ pub struct EditorState {
     pub params: [f32; MAX_PARAMS],
     /// The preview point of each target (SFX-240), in the world; none: not given.
     pub targets: [Option<[f32; 3]>; MAX_TARGETS],
+    /// Whether the copies run their variants of the effect's spreads (SFX-277); off: `exact`.
+    pub variance: bool,
+    /// The view setting `lift` (SFX-280): how high above the scene's floor the preview node
+    /// stands for the session; none (`auto`, the default): the effect's own
+    /// `preview_height`. Read the height in use through [`lift`] and [`node_height`].
+    pub lift: Option<f32>,
     pub time_scale: f32,
     pub paused: bool,
     /// Frames left for a step, plus one (the shell counts it down).
@@ -309,6 +315,13 @@ pub enum EditorAction {
         k: usize,
         point: Option<[f32; 3]>,
     },
+    /// The copies' variance on (their variants) or off (`exact`, the authored centre) (SFX-277):
+    /// a view setting.
+    SetVariance(bool),
+    /// The view setting `lift` (SFX-280): the preview node this high above the scene's floor,
+    /// or none (`auto`: the effect's own `preview_height`); refused for a height that is
+    /// negative or not finite. A view setting: not in the file, not on the undo stack.
+    SetLift(Option<f32>),
     SetTimeScale(f32),
     TogglePause,
     Step,
@@ -549,6 +562,8 @@ impl EditorState {
             lod: finite_or(config.lod, 1.0).clamp(0.0, 1.0),
             params: config.params.map(|p| finite_or(p, 0.0)),
             targets: [None; MAX_TARGETS],
+            variance: true,
+            lift: None,
             time_scale: 1.0,
             paused: false,
             step: 0,
@@ -1033,6 +1048,47 @@ impl DockTab {
     }
 }
 
+use bevy_simple_effects::simple_effects::MAX_PREVIEW_HEIGHT;
+
+/// The height of the PBR scene's metal floor (SFX-280): 1.2 below the point scene's floor and
+/// the wire scene's grid.
+pub const PBR_FLOOR: f32 = -1.2;
+
+/// The height of `scene`'s floor in the world (SFX-280): the wire scene's grid and the point
+/// scene's floor at 0, the PBR scene's metal floor at [`PBR_FLOOR`]; a textured floor lies
+/// where its scene's flat one does (SFX-207).
+pub fn floor_height(scene: SceneView) -> f32 {
+    match scene {
+        SceneView::Pbr => PBR_FLOOR,
+        SceneView::Wire | SceneView::Point => 0.0,
+    }
+}
+
+/// How high above the scene's floor the preview node stands (SFX-280): the view setting
+/// `lift` when given, else the edited effect's `preview_height` (0 when that is not a finite
+/// height of 0 or more, as a definition being edited may briefly hold).
+pub fn lift(s: &EditorState) -> f32 {
+    let h = s.lift.unwrap_or(s.working.preview_height);
+    if h.is_finite() && (0.0..=MAX_PREVIEW_HEIGHT).contains(&h) {
+        h
+    } else {
+        0.0
+    }
+}
+
+/// The preview node's height in the world (SFX-280): the scene's floor plus the [`lift`].
+/// Every copy, its motion path and what is placed relative to it stand this high.
+pub fn node_height(s: &EditorState) -> f32 {
+    floor_height(s.scene) + lift(s)
+}
+
+/// The targets' preview points in the world (SFX-240, SFX-280): each given point raised by the
+/// node's height, so a point is given relative to the lifted origin's height.
+pub fn preview_targets(s: &EditorState) -> [Option<[f32; 3]>; MAX_TARGETS] {
+    let h = node_height(s);
+    s.targets.map(|t| t.map(|[x, y, z]| [x, y + h, z]))
+}
+
 /// The hovered emitter (SFX-162): [`EditorState::hovered`] when the shown effect has it.
 pub fn hovered_emitter(s: &EditorState) -> Option<usize> {
     s.hovered.filter(|i| *i < s.working.emitters.len())
@@ -1215,6 +1271,21 @@ fn apply(s: &mut EditorState, action: EditorAction) -> Vec<Effect> {
                 return s.refuse(format!("target {k}: not a finite point"));
             }
             s.targets[k] = point;
+            Vec::new()
+        }
+        A::SetVariance(on) => {
+            s.variance = on;
+            Vec::new()
+        }
+        A::SetLift(lift) => {
+            if let Some(h) = lift
+                && !(h.is_finite() && (0.0..=MAX_PREVIEW_HEIGHT).contains(&h))
+            {
+                return s.refuse(format!(
+                    "lift {h}: a height of 0 to {MAX_PREVIEW_HEIGHT}, or auto"
+                ));
+            }
+            s.lift = lift;
             Vec::new()
         }
         A::SetTimeScale(x) => {

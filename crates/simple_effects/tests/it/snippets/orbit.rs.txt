@@ -1,0 +1,95 @@
+/// `orbits`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "orbits".into(),
+        description: String::new(),
+        emitters: vec![
+            EmitterDef {
+                name: "ring".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Const(10.0),
+                bursts: Vec::new(),
+                capacity: 32,
+                lifetime: Prop::Const(2.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::Orbit {
+                        center: Vec3::new(0.0, 1.0, 0.0),
+                        axis: Vec3::new(0.0, 1.0, 0.25),
+                        radius: Prop::Const(1.5),
+                        speed: Prop::Curve {
+                            input: Input::ParticleAgeNorm,
+                            curve: Curve::new(vec![
+                                Key::with(0.0, 4.0, Interp::Linear),
+                                Key::with(1.0, 1.0, Interp::Linear),
+                            ]),
+                        },
+                        pull: 6.0,
+                        band: Some((-0.25, 0.5)),
+                        bounds: Bounds::Sphere { center: Vec3::new(0.0, 0.0, 0.0), radius: 6.0 },
+                    },
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            EmitterDef {
+                name: "helix".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Const(10.0),
+                bursts: Vec::new(),
+                capacity: 32,
+                lifetime: Prop::Const(2.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: vec![
+                    Field::Orbit {
+                        center: Vec3::new(0.0, 0.0, 0.0),
+                        axis: Vec3::new(0.0, 1.0, 0.0),
+                        radius: Prop::Const(0.5),
+                        speed: Prop::Const(-3.0),
+                        pull: 2.0,
+                        band: None,
+                        bounds: Bounds::Everywhere,
+                    },
+                ],
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: Vec::new(),
+        light_budget: 32,
+        ..Default::default()
+    }
+}

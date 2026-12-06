@@ -1164,3 +1164,133 @@ fn a_particle_fades_out_near_the_camera_in_its_own_sizes() {
         assert_eq!(far, off, "{tag}: fully drawn beyond the fade");
     }
 }
+
+/// One still `shape` particle 2 units across (its half side 1) facing a camera 3 units off,
+/// with the look's numbers `v` and the channel's turn: the pixels it lights, and how many pixels
+/// the core's coverage says are surely in (1 at every point within a pixel of the centre) or
+/// surely out (0 alike) but are drawn otherwise.
+/// Without a `turn` the emitter has no `shape` channel (turned by nothing); `flat` lays the quad
+/// on the ground (`Axis`, `+Y`) and looks down on it from 3 units with the screen's up `-Z`, so
+/// the quad's right and up (`+X`, `-Z`) are the screen's as for a camera-facing quad.
+fn shape_drawn(
+    v: [f32; 8],
+    turn: Option<f32>,
+    flat: bool,
+    shot: &str,
+) -> (usize, usize, usize, usize) {
+    let facing = if flat {
+        Facing::Axis {
+            normal: Vec3::Y,
+            local: true,
+        }
+    } else {
+        Facing::Camera
+    };
+    let mut e = one_still("mark", 2.0, Vec4::new(1.0, 1.0, 1.0, 1.0)).appearance("shape", facing);
+    if let Some(t) = turn {
+        e = e.custom("shape", Vec4::new(t, 0.0, 0.0, 0.0));
+    }
+    let turn = turn.unwrap_or(0.0);
+    for (p, x) in look::SHAPE.params.iter().zip(v) {
+        e = e.look_param(p.name, x);
+    }
+    let camera = if flat {
+        Transform::from_xyz(0.0, 3.0, 0.0).looking_at(Vec3::ZERO, Vec3::NEG_Z)
+    } else {
+        Transform::from_xyz(0.0, 0.0, 3.0).looking_at(Vec3::ZERO, Vec3::Y)
+    };
+    let pixels = render_custom(
+        EffectDef::new(shot.to_string()).emitter(e),
+        camera,
+        |_, _| {},
+        shot,
+    );
+    // The quad's point at a pixel: Bevy's default perspective (45° vertically) over 320 × 240.
+    let half_h = 3.0 * (std::f32::consts::PI / 8.0).tan();
+    let half_w = half_h * 320.0 / 240.0;
+    let q = |x: f32, y: f32| {
+        [
+            (x / 320.0 * 2.0 - 1.0) * half_w,
+            (1.0 - y / 240.0 * 2.0) * half_h,
+        ]
+    };
+    let px = 2.0 * half_h / 240.0;
+    let (mut lit, mut sure_in, mut wrong_in, mut wrong_out) = (0, 0, 0, 0);
+    for y in 0..240 {
+        for x in 0..320 {
+            let p = &pixels[(y * 320 + x) * 4..][..3];
+            let level = p[0].max(p[1]).max(p[2]);
+            if level > 40 {
+                lit += 1;
+            }
+            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let covers: Vec<f32> = [-1.0, 0.0, 1.0]
+                .iter()
+                .flat_map(|dy| [-1.0, 0.0, 1.0].map(|dx| (dx, *dy)))
+                .map(|(dx, dy)| look::shape_coverage(q(cx + dx, cy + dy), turn, px, v))
+                .collect();
+            if covers.iter().all(|c| *c >= 0.999) {
+                sure_in += 1;
+                if level < 100 {
+                    wrong_in += 1;
+                }
+            } else if covers.iter().all(|c| *c <= 0.001) && level > 8 {
+                wrong_out += 1;
+            }
+        }
+    }
+    (lit, sure_in, wrong_in, wrong_out)
+}
+
+// spec: SFX-267, SFX-269
+#[test]
+fn a_shape_draws_its_mark_where_the_core_says() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    let defaults: [f32; 8] = look::values(&look::SHAPE, &Default::default())
+        .try_into()
+        .unwrap();
+    let mut cases: Vec<(String, [f32; 8], Option<f32>, bool)> = look::SHAPE_KINDS
+        .iter()
+        .enumerate()
+        .map(|(k, name)| {
+            let mut v = defaults;
+            v[0] = k as f32;
+            (format!("shape_{name}"), v, Some(0.0), false)
+        })
+        .collect();
+    let mut arrow = defaults;
+    arrow[0] = 4.0;
+    // A dashed ring turned by its channel, a hollow heart with a glow, an arrow without the
+    // channel, and an arrow flat on the ground turned an eighth: seen from above it points up
+    // and to the left (counter-clockwise; a mirrored frame would point it down and left).
+    cases.extend([
+        (
+            "shape_dashed_turned".to_string(),
+            [0.0, 0.75, 0.12, 10.0, 0.5, 0.02, 0.0, 0.0],
+            Some(0.03),
+            false,
+        ),
+        (
+            "shape_heart_outline".to_string(),
+            [1.0, 0.7, 0.15, 0.0, 0.5, 0.02, 0.5, 0.1],
+            Some(0.0),
+            false,
+        ),
+        ("shape_arrow_no_channel".to_string(), arrow, None, false),
+        (
+            "shape_arrow_flat_turned".to_string(),
+            arrow,
+            Some(0.125),
+            true,
+        ),
+    ]);
+    for (name, v, turn, flat) in cases {
+        let (lit, sure_in, wrong_in, wrong_out) = shape_drawn(v, turn, flat, &name);
+        eprintln!("{name}: {lit} lit, {sure_in} surely in, wrong {wrong_in} in, {wrong_out} out");
+        assert!(sure_in > 300, "{name}: {sure_in}");
+        assert_eq!((wrong_in, wrong_out), (0, 0), "{name}");
+    }
+}

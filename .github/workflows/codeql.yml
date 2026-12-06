@@ -1,10 +1,12 @@
 # CodeQL (spec docs/spec.md SFX-257): GitHub's code scanning over the workflows (`actions`)
 # and the Rust sources (`rust`), on every push and pull request to develop and main and once a
 # week, so a query that is new finds what is old. Rust is analysed without a build
-# (`build-mode: none`). Code scanning is free for public repositories only, so while the
-# repository is private the two analysing steps are skipped and the job passes. The
-# condition stands on the steps, not on the job: a job's `if` is evaluated before its matrix,
-# and a job skipped that way reports one name, not the two the rulesets require.
+# (`build-mode: none`). The crates' tests are not analysed: `.github/codeql/codeql-config.yml`
+# ignores their directories and says why; it switches no query off. Code scanning is free for
+# public repositories only, so while the repository is private the two analysing steps are
+# skipped and the job passes. The condition stands on the steps, not on the job: a job's `if`
+# is evaluated before its matrix, and a job skipped that way reports one name, not the two
+# the rulesets require.
 name: CodeQL
 
 on:
@@ -46,6 +48,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
       - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         if: ${{ !github.event.repository.private }}
         with:

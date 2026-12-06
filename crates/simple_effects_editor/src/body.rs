@@ -22,7 +22,8 @@ pub struct TestBody {
 }
 
 /// The floor's height a dropped body lands on, per scene (the point scene's at 0, the others'
-/// at −1.2, as `scene` places them).
+/// at −1.2, as `scene` places them; SFX-221). Not `model::floor_height`: the wire scene's
+/// grid, which a preview height counts from (SFX-280), is no floor a ball lands on.
 pub fn floor_height(scene: SceneView) -> f32 {
     match scene {
         SceneView::Point => 0.0,

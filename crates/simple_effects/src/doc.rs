@@ -110,12 +110,30 @@ pub fn base(key: &str) -> Doc {
              it after a change. Does nothing in an effect with a duration.",
             "s (0 = starts empty)",
         ),
+        "preview_height" => d(
+            "Preview height",
+            "How high above the floor the editor and the gallery show the effect's origin: \
+             where the origin is meant to be, a hit at a body's middle (about 1), a nozzle, a \
+             portal's centre; 0 for an effect on the ground or on a surface. Only previews read \
+             it: a game places the effect with its entity's transform and the particles are \
+             the same at any height. The editor's view setting lift overrides it for a session.",
+            "units above the floor",
+        ),
         "lights" => d(
             "Light layers",
             "How many light layers the effect casts. Each layer is its own set of lights \
              (a spot at the nozzle, lights following the particles, …) with its own colour, \
              intensity and spread; adding one adds a warm point light.",
             "layers",
+        ),
+        "variants" => d(
+            "Variants",
+            "How many different looks the instances of the effect take when its controls have a \
+             spread (vary): each instance picks one from its seed, and each varied control takes \
+             an evenly spaced share of its spread per variant. More variants, more variety; each \
+             variant in use is one more baked copy of the effect (instances of one variant share \
+             it). 1: every instance the same. Does nothing without a spread.",
+            "variants",
         ),
         "light_budget" => d(
             "Light budget",
@@ -636,6 +654,13 @@ pub fn base(key: &str) -> Doc {
              inherited velocity of the parent particle's speed.",
             "particles",
         ),
+        "trigger.every" => d(
+            "Every",
+            "Spawns at each n-th event only (1: each), counted since the effect started: 3 puts \
+             particles at one parent death in three (the 1st, 4th, 7th, …), exactly, at any \
+             density. Each interval a parent particle passes counts as one event.",
+            "events",
+        ),
         "events.birth" => d(
             "Report births",
             "The effect reports each particle this emitter emits as an event (a Bevy message \
@@ -786,8 +811,9 @@ pub fn base(key: &str) -> Doc {
              (velocity approaches a wind), radial (pushes out or pulls in), vortex (swirls \
              around an axis), noise (curl-noise turbulence), jitter (random target velocities), \
              plane (bounces or removes particles), kill (removes particles outside or inside a \
-             region), custom (a function set in code) or dust (Freelancer's: removes particles \
-             outside a sphere and sets the age of those inside by their height through it).",
+             region), custom (a function set in code), dust (Freelancer's: removes particles \
+             outside a sphere and sets the age of those inside by their height through it) or \
+             orbit (holds particles circling an axis at a radius).",
             "",
         ),
         "fields.air.wind" => d(
@@ -854,6 +880,54 @@ pub fn base(key: &str) -> Doc {
             "Falloff",
             "Swirl and pull's factor over the distance from the axis as a share of the radius.",
             "×",
+        ),
+        // SFX-265: the orbit field.
+        "fields.orbit.center" => d(
+            "Centre",
+            "A point on the orbit's axis, local; with a band its heights are measured from it.",
+            "units",
+        ),
+        "fields.orbit.axis" => d(
+            "Axis",
+            "The axis the particles circle, local; a positive speed turns them \
+             counter-clockwise seen from its tip.",
+            "direction",
+        ),
+        "fields.orbit.radius" => d(
+            "Orbit radius",
+            "The circle's distance from the axis the particles are held at.",
+            "units",
+        ),
+        "fields.orbit.speed" => d(
+            "Orbit speed",
+            "How fast the particles circle the axis (negative: clockwise seen from its tip); \
+             a turn takes 2π/speed seconds.",
+            "rad/s",
+        ),
+        "fields.orbit.pull" => d(
+            "Orbit pull",
+            "How fast a particle off the circle (or out of the band) comes to it: its \
+             distance from it shrinks by exp(−pull·t), the same at any frame rate; 0 keeps \
+             its distance from the axis. Acts as strongly at any distance: limit it with \
+             bounds.",
+            "1/s",
+        ),
+        "fields.orbit.band" => d(
+            "Height band",
+            "Off: the particles move along the axis as they would (gravity, their speed: a \
+             helix). On: they are drawn into the heights between low and high along the axis \
+             from the centre (both the same: a flat ring).",
+            "",
+        ),
+        "fields.orbit.band.low" => d(
+            "Band low",
+            "The band's lowest height along the axis from the centre.",
+            "units",
+        ),
+        "fields.orbit.band.high" => d(
+            "Band high",
+            "The band's highest height along the axis from the centre.",
+            "units",
         ),
         "fields.noise.strength" => d(
             "Turbulence",
@@ -1628,6 +1702,7 @@ fn field_key(key: &str, def: &EffectDef, p: &Param) -> String {
             crate::field::Field::Kill { .. } => "kill",
             crate::field::Field::Dust { .. } => "dust",
             crate::field::Field::Custom(_) => "custom",
+            crate::field::Field::Orbit { .. } => "orbit",
         });
     match kind {
         Some(k) if base(&format!("fields.{k}.{rest}")).title != "Value" => {
@@ -1930,13 +2005,45 @@ pub fn describe(def: &EffectDef, params: &mut [Param]) {
         if let Some(rest) = p.path.strip_prefix("control.") {
             let name = rest.split('.').next().unwrap_or(rest);
             if let Some(c) = def.controls.iter().find(|c| c.name == name) {
-                p.title = format!("{}{comp_text}", c.title);
-                p.description = c.description.clone();
-                p.unit = if c.unit.is_empty() && rest.contains('.') {
-                    "linear RGB".into()
-                } else {
-                    c.unit.clone()
-                };
+                // SFX-273: the control's spread.
+                match rest.split_once(".vary").map(|(_, which)| which) {
+                    Some("") => {
+                        p.title = format!("{} · vary ±", c.title);
+                        p.description = format!(
+                            "How far each instance's {} may lie to either side of the value it is \
+                             given, in the slider's units: each instance rolls one of the \
+                             effect's variants from its seed (0: every instance the same).",
+                            c.title.to_lowercase()
+                        );
+                        p.unit = c.unit.clone();
+                    }
+                    Some(".hue") => {
+                        p.title = format!("{} · vary hue ±", c.title);
+                        p.description = "How far each instance's colour may turn in hue to either \
+                                         side, keeping its brightness: each instance rolls one of \
+                                         the effect's variants from its seed (0: every instance \
+                                         the same hue)."
+                            .into();
+                        p.unit = "degrees".into();
+                    }
+                    Some(_) => {
+                        p.title = format!("{} · vary saturation ±", c.title);
+                        p.description = "How far each instance's colour may be more or less \
+                                         saturated: its saturation times 1 ± this, rolled per \
+                                         instance as the hue (0: every instance the same)."
+                            .into();
+                        p.unit = "share".into();
+                    }
+                    None => {
+                        p.title = format!("{}{comp_text}", c.title);
+                        p.description = c.description.clone();
+                        p.unit = if c.unit.is_empty() && rest.contains('.') {
+                            "linear RGB".into()
+                        } else {
+                            c.unit.clone()
+                        };
+                    }
+                }
             }
         }
         // SFX-075: the look and its numbers explain themselves from the catalogue.

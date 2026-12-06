@@ -22,7 +22,7 @@ Outside this repository, install the editor.
 The crates are not on crates.io yet: take them from a release's tag.
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 ```
 
 Then call `simple_effects_editor` wherever this text says
@@ -50,7 +50,7 @@ sfx text effect.description "…"    # later: its own texts (see step 6)
 
 ```sh
 sfx status                                    # per-emitter cost: particles, draws
-sfx camera --pos 0,1.2,4 --look-at 0,0,-1.5 --fov 40
+sfx camera --pos 0,2.4,4 --look-at 0,1.2,-1.5 --fov 40   # world points: the origin is `lift` up (status)
 sfx screenshot /tmp/x.png --viewport          # without the editor's windows
 sfx screenshot /tmp/x.png --viewport --crop 340,160,600,400
 sfx emitter flames solo                       # judge one emitter alone; `solo` again: all on

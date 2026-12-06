@@ -49,6 +49,10 @@ pub fn to_rust(def: &EffectDef) -> String {
     if def.prewarm != 0.0 {
         w.field("prewarm", &f(def.prewarm));
     }
+    // SFX-279: only a preview height that is not 0.
+    if def.preview_height != 0.0 {
+        w.field("preview_height", &f(def.preview_height));
+    }
     if def.lights.is_empty() {
         w.field("lights", "Vec::new()");
     } else {
@@ -72,7 +76,18 @@ pub fn to_rust(def: &EffectDef) -> String {
         }
         w.close("],");
     }
-    if neutral || def.controls.is_empty() || def.provenance.is_empty() || def.prewarm == 0.0 {
+    // SFX-273: only variants other than the default.
+    let default_variants = def.variants == crate::quick::DEFAULT_VARIANTS;
+    if !default_variants {
+        w.field("variants", &def.variants.to_string());
+    }
+    if neutral
+        || def.controls.is_empty()
+        || def.provenance.is_empty()
+        || def.prewarm == 0.0
+        || def.preview_height == 0.0
+        || default_variants
+    {
         w.line("..Default::default()");
     }
     w.close("}");
@@ -143,6 +158,20 @@ fn control(w: &mut W, c: &Control) {
         }
         w.close("],");
     }
+    // SFX-272: always written (the literal names every field).
+    w.field("whole", &c.whole.to_string());
+    // SFX-273: always written too.
+    let vary = if c.vary.is_none() {
+        "Vary::NONE".to_string()
+    } else {
+        format!(
+            "Vary {{ amount: {}, hue: {}, saturation: {} }}",
+            f(c.vary.amount),
+            f(c.vary.hue),
+            f(c.vary.saturation)
+        )
+    };
+    w.field("vary", &vary);
     w.close("},");
 }
 
@@ -601,6 +630,30 @@ fn field(w: &mut W, field: &Field) {
             v3(*center),
             f(*radius)
         )),
+        Field::Orbit {
+            center,
+            axis,
+            radius,
+            speed,
+            pull,
+            band,
+            bounds: b,
+        } => {
+            // SFX-265.
+            w.open("Field::Orbit {");
+            w.field("center", &v3(*center));
+            w.field("axis", &v3(*axis));
+            prop(w, "radius", radius);
+            prop(w, "speed", speed);
+            w.field("pull", &f(*pull));
+            let band = match band {
+                Some((low, high)) => format!("Some(({}, {}))", f(*low), f(*high)),
+                None => "None".into(),
+            };
+            w.field("band", &band);
+            w.field("bounds", &bounds(b));
+            w.close("},");
+        }
         Field::Custom(c) => w.line(&format!(
             "// custom field {:?} (params {}) not written: add it in code",
             c.name,
@@ -851,8 +904,8 @@ fn emitter(w: &mut W, e: &EmitterDef) {
         w.field(
             "trigger",
             &format!(
-                "Some(Trigger {{ parent: {:?}.into(), event: {event}, count: {} }})",
-                t.parent, t.count
+                "Some(Trigger {{ parent: {:?}.into(), event: {event}, count: {}, every: {} }})",
+                t.parent, t.count, t.every
             ),
         );
     }

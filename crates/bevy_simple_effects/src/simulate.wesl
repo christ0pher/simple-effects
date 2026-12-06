@@ -13,7 +13,8 @@
 // tables: rows of 1 + 128 floats (the row's kind, then its samples), simple_effects::gpu.
 
 struct Field {
-    // 1 gravity, 2 linear drag, 3 air, 4 radial, 5 vortex, 6 noise, 7 jitter, 8 plane, 9 kill.
+    // 1 gravity, 2 linear drag, 3 air, 4 radial, 5 vortex, 6 noise, 7 jitter, 8 plane, 9 kill,
+    // 10 orbit (SFX-266).
     kind: u32,
     // 0 everywhere, 1 a sphere, 2 a box.
     bounds: u32,
@@ -206,6 +207,61 @@ fn vortex_accel(p: vec3<f32>, center: vec3<f32>, axis: vec3<f32>, strength: f32,
     return (cross(a, r_hat) * strength - r_hat * pull) * f;
 }
 
+// simple_effects::field::orbit_basis: two unit vectors across the unit vector `a`.
+fn orbit_basis_u(a: vec3<f32>) -> vec3<f32> {
+    if abs(a.x) < 0.995 {
+        return normalize_or_zero(cross(a, vec3(1.0, 0.0, 0.0)));
+    }
+    return normalize_or_zero(cross(a, vec3(0.0, 0.0, 1.0)));
+}
+
+// simple_effects::field::orbit_velocity (SFX-264): the field's centre `f.a.xyz`, pull `f.a.w`,
+// axis `f.b.xyz`, band `f.c.xy` when `f.flag` is 1; its rows radius and speed.
+fn orbit_velocity(f: Field, p: vec3<f32>, v: vec3<f32>, dt: f32, radius: f32, speed: f32, seed: u32) -> vec3<f32> {
+    if !(dt > 0.0) {
+        return v;
+    }
+    let a = normalize_or_zero(f.b.xyz);
+    if all(a == vec3(0.0)) {
+        return v;
+    }
+    let rel = p - f.a.xyz;
+    let h = dot(rel, a);
+    let perp = rel - a * h;
+    let rho = length(perp);
+    var r_hat: vec3<f32>;
+    if rho > 0.0 && rho < 3.0e38 && 1.0 / rho < 3.0e38 {
+        r_hat = perp / rho;
+    } else {
+        let u = orbit_basis_u(a);
+        let w = cross(a, u);
+        let phi = 6.2831855 * unit(hash_u32(seed ^ 0x2f6b1a37u));
+        r_hat = u * cos(phi) + w * sin(phi);
+    }
+    var r = 0.0;
+    if radius > 0.0 {
+        r = radius;
+    }
+    var k = 0.0;
+    if f.a.w > 0.0 {
+        k = f.a.w;
+    }
+    let e = exp(-k * dt);
+    let rho2 = r + (rho - r) * e;
+    let turn = speed * dt;
+    let turned = r_hat * cos(turn) + cross(a, r_hat) * sin(turn);
+    let across0 = (turned * rho2 - perp) / dt;
+    let across = across0 - a * dot(across0, a);
+    var along = dot(v, a);
+    if f.flag == 1u {
+        let lo = min(f.c.x, f.c.y);
+        let hi = max(f.c.x, f.c.y);
+        let hb = min(max(h, lo), hi);
+        along = ((hb + (h - hb) * e) - h) / dt;
+    }
+    return across + a * along;
+}
+
 // simple_effects::noise's gradient of a lattice point.
 fn lattice_gradient(ix: i32, iy: i32, iz: i32, seed: u32) -> vec3<f32> {
     let h = hash_u32((bitcast<u32>(ix) * 0x8da6b343u) ^ (bitcast<u32>(iy) * 0xd8163841u) ^ (bitcast<u32>(iz) * 0xcb1ab31fu) ^ seed);
@@ -367,6 +423,14 @@ fn act(f: Field, p: vec3<f32>, v: vec3<f32>, dt: f32, time: f32, age_norm: f32, 
         case 7u {
             let target_v = jitter_target(seed, age, row_value(f.row, age_norm, speed));
             return v + (target_v - v) * approach_blend(row_value(f.row + 1u, age_norm, speed), dt);
+        }
+        case 10u {
+            if inside(f, p) {
+                let radius = row_value(f.row, age_norm, speed);
+                let turn_speed = row_value(f.row + 1u, age_norm, speed);
+                return orbit_velocity(f, p, v, dt, radius, turn_speed, seed);
+            }
+            return v;
         }
         default {
             return v;

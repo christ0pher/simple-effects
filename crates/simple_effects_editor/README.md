@@ -32,14 +32,14 @@ The crates are not on crates.io yet: take them from a release's tag.
 The editor as a program on your path:
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 ```
 
 And as a library, to run it with your own effects registered:
 
 ```toml
 [dependencies]
-simple_effects_editor = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+simple_effects_editor = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
 ```
 
 Each release line supports one Bevy version (a Bevy minor version breaks its API); CI tests the
@@ -47,6 +47,7 @@ lowest and the newest Bevy patch release the manifests allow. The editor also fo
 
 | simple_effects_editor | Bevy |
 |---|---|
+| 0.2.0 | 0.20 (0.20.1 or later) |
 | 0.1.0 | 0.20 (0.20.1 or later) |
 
 ## What it shows
@@ -131,15 +132,21 @@ lowest and the newest Bevy patch release the manifests allow. The editor also fo
   editor's own limiter; `--fps`, `F`), frame time (Bevy's frame time diagnostics), live particles over the
   capacity, draws and effects, the seed; the scene (`wire`: grid and gizmos; `PBR`: a metallic
   floor, a chrome sphere and a hull at the emitter, a sun and an environment light), the
-  effect's lights and their factor, the **light gizmos** (`G`, `--light-debug`: each light's
+  **lift** (SE31: the effect's origin stands its `preview_height` above the scene's floor:
+  the grid and the point scene's floor at `y = 0`, the PBR scene's metal at `y = -1.2`; the
+  motion paths, copies, gizmos, test body and target preview points with it, and the camera
+  follows; the row's check box off sets a height for the session, `view lift=Y`, not saved),
+  the effect's lights and their factor, the **light gizmos** (`G`, `--light-debug`: each light's
   place as a cross, grey while dark, its radius and range as spheres, a spot's direction, cones
   and range, in the light's colour, to match the lights to the particles; SFX-048), the
   **shape gizmos** (`J`, `--shape-debug`: each emitter's shape outlined at the emitter, yellow,
   its `-Z` axis, and every field's influence, cyan: arrows along gravity and the wind, a radial
-  field's sphere with arrows out or in, a vortex's axis and swirl, a plane's square and normal,
-  the bounds and kill regions; SFX-097), the lights
+  field's sphere with arrows out or in, a vortex's axis and swirl, an orbit's axis, circle
+  (arrows along the turn) and band, a plane's square and normal, the bounds and kill regions;
+  SFX-097, SFX-265), the lights
   over the budget, the stress copies (`1..=1024`, in a grid; only the first one
-  lights); the **reflection probe** of the PBR scene (on by default; `P`): a live cube of the
+  lights; copy `i` plays seed `seed + i`, so with a control's spread each copy shows its own
+  variant, SE30: `view variance=off` shows them all at the authored centre); the **reflection probe** of the PBR scene (on by default; `P`): a live cube of the
   scene on the chrome sphere, particles included, so it reflects the flame (resolution
   64..512, every n frames (default 3: the whole cube once in n frames, its six faces taking
   turns, about 6/n a frame, so each frame costs about the same; 1 renders all six every
@@ -295,11 +302,14 @@ Requests run between frames through the same `EditorAction` → `update` → eff
 windows, so the windows show what an agent changed and an agent's edits are undo steps. Every
 applied action is tagged `user` (windows, keys, command line) or `agent` (the control server).
 Every reply is JSON; an error is `{"ok":false,"error":"…"}` and `ctl` exits non-zero. A refused
-request changes nothing.
+request changes nothing. Lines have limits: the editor reads a request line of at most 1 MiB
+(`control::server::MAX_LINE`; a longer one is an error reply and the connection stays), and
+`ctl` reads a reply line of at most 64 MiB (`control::cli::MAX_REPLY_LINE`; a longer one is an
+error that names the limit and a non-zero exit, nothing of it printed).
 
 | Command | Request | Reply |
 |---|---|---|
-| `status` | `{"cmd":"status"}` | effect, intensity, lod, scene, `fps.target`/`fps.measured`, particles live/capacity, draws (not hidden), copies, age, frame, paused, dirty, undo/redo depth, emitter, message, `camera`, `viewport`, and per emitter (`emitters`) its `name`, `enabled`, `particles`, `draws`, `overdraw` (screens its quads cover, SFX-110) and `cpu_us` (one update of copy 0 with only it on) |
+| `status` | `{"cmd":"status"}` | effect, intensity, lod, scene, `fps.target`/`fps.measured`, particles live/capacity, draws (not hidden), copies, age, frame, paused, `seed`, `variance` and copy 0's `variant` (SE30), `lift` (the node's height above the floor, SE31), dirty, undo/redo depth, emitter, message, `camera`, `viewport`, and per emitter (`emitters`) its `name`, `enabled`, `particles`, `draws`, `overdraw` (screens its quads cover, SFX-110) and `cpu_us` (one update of copy 0 with only it on) |
 | `effects` | `{"cmd":"effects"}` | every effect with its description and its emitters' |
 | `select NAME` | `{"cmd":"select","name":…}` | `changed` |
 | `quick` | `{"cmd":"quick"}` | **start here**: the named `controls` (name, path, title, description, unit, kind, value, default, range, targets), the effect's modifiers (`quick`, its colour as one entry) and each emitter's (`emitters`) |
@@ -332,7 +342,7 @@ request changes nothing.
 | `emitter add NAME [--template T] [--at I]`, `duplicate NAME [NEW]`, `rename NAME NEW`, `remove NAME`, `move NAME INDEX\|up\|down` | `{"cmd":"emitter","op":…,"name":…,"to":…,"template":…,"at":…}` | `changed`, `message`; the light layers, control targets, selection and curve editor follow (SFX-103) |
 | `text PATH [TEXT…]` | `{"cmd":"text","path":…,"text":…\|null}` | `effect.name` (renames the effect), `effect.description`, `effect.provenance`, `EMITTER.description`: read (`text`) or set (`changed`, as `text.<path>`) (SFX-104) |
 | `new NAME` | `{"cmd":"new","name":…}` | a new effect with one emitter `core`, shown (its file with an effects directory); `message` |
-| `control add\|set\|remove NAME …` | `{"cmd":"control","op":…,"name":…,"spec":{…}}` | a named control made, changed or removed; `--title`, `--description`, `--unit`, `--kind slider\|color`, `--range MIN,MAX`, `--default V\|R,G,B`, `--rename`, `--remove-target PATH`, `--target PATH [--map multiply\|divide\|set] [--scale S] [--offset O]`…; `changed` (as `controls.<name>`) (SFX-105) |
+| `control add\|set\|remove NAME …` | `{"cmd":"control","op":…,"name":…,"spec":{…}}` | a named control made, changed or removed; `--title`, `--description`, `--unit`, `--kind slider\|color`, `--range MIN,MAX`, `--default V\|R,G,B`, `--whole true\|false` (a slider of whole numbers, SFX-272), `--vary A` (a slider's spread per instance) or `--vary-hue D --vary-saturation S` (a colour's, SFX-277), `--rename`, `--remove-target PATH`, `--target PATH [--map multiply\|divide\|set] [--scale S] [--offset O]`…; `changed` (as `controls.<name>`) (SFX-105) |
 | `curve PATH [--inner J] set T:V[:INTERP]…` | `"edit":{"op":"set","keys":[{"t":…,"value":[…],"interp":…}]}` | every key at once (a constant made a curve first); `changed`, `curve` (SFX-106) |
 | `curve copy FROM TO` | `{"cmd":"curve_copy","from":…,"to":…}` | a property onto another of its value type; `changed`, `curve` |
 | `get --ron [effect\|EMITTER]` | `{"cmd":"ron","emitter":…\|null}` | `ron`: the effect or one emitter as RON (SFX-107) |
@@ -352,7 +362,12 @@ View keys: `scene` (wire, pbr), `light`, `light_scale`, `light_debug`, `shape_de
 additive), `tonemap`, `exposure`, `background` (`R,G,B`), `aa`, `fps` (30, 60, 120, uncapped),
 `copies`, `time_scale`, `motion` (still, line, circle), `target0`..`target3` (`X,Y,Z` or `off`:
 a preview point in the world for the vectors of the effect that follow that target, SFX-240;
-set over `ctl` only, the windows have no field for it), `ui`, `docs`.
+set over `ctl` only, the windows have no field for it; given relative to the lifted origin's
+height, SE31), `variance` (`on`: each copy its
+variant of the controls' spreads; `off`: the authored centre, SFX-277), `lift` (`auto`: the
+effect's own `preview_height`; or a height `Y` ≥ 0 above the scene's floor for the session,
+SFX-280), `ui`, `docs`.
+`next_seed` (`{"cmd":"next_seed"}`, the S key) puts every copy at the next seed.
 
 A session (an offscreen editor, its replies as printed):
 

@@ -63,7 +63,8 @@ Two things to know about loops:
   [`rain`](../index.html#rain) is already falling. The file's `prewarm` says for how long.
 - **Seeds.** The seed decides everything random in an instance, and it is 0 unless you set
   it with `with_seed`. Two instances of one effect with the same seed that start in the same
-  frame flicker in step. Give neighbours different seeds.
+  frame flicker in step. Give neighbours different seeds. The seed also picks the variant
+  an entity plays of an effect whose controls carry a spread (below).
 
 A one-shot has a duration and finishes by itself. Give it `DespawnWhenFinished` and its
 entity is removed once the last particle is gone:
@@ -96,6 +97,12 @@ name. A slider takes a number, a colour control a linear RGB colour.
 - An entity runs the definition with its values **baked** in. Entities with equal values
   share one baked definition, so give an effect a handful of variants rather than a new
   value every frame. What changes every frame belongs in `EffectInputs`.
+- A control of the file may carry a spread. Then each entity plays one of the effect's
+  `variants`, picked by its seed, at that variant's share of the spread around the value
+  you give it: the arena presets' one-shots, such as
+  [`crit_hit`](../index.html#crit_hit), differ a little from hit to hit that way. Entities
+  of one variant share a baked definition. `.exact()` on `EffectControls` plays your values
+  as they are.
 
 A preset's page in the gallery lists its controls with their ranges and defaults. The
 editor's `Simple` view shows an effect's controls as sliders and colour pickers.
@@ -109,8 +116,9 @@ entity to follow.
 
 A definition says which of its vectors follow a target. Of the presets,
 [`lightning_arc`](../index.html#lightning_arc) and
-[`tractor_beam`](../index.html#tractor_beam) follow target 0 with their far ends. Without a
-target they use the end point written in the file, so one file serves both uses.
+[`tractor_beam`](../index.html#tractor_beam) follow target 0 with their far ends, and
+[`dash_blink`](../index.html#dash_blink) with its arrival. Without a target they use the
+point written in the file, so one file serves both uses.
 
 ## What a preset costs
 

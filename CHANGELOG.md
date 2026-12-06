@@ -8,6 +8,149 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+### simple_effects (the core, no engine)
+
+- **An orbit field** (SE24, SFX-264..SFX-266): it holds particles circling an axis at a
+  radius and speed, drawn onto the circle with a time constant and optionally into a height
+  band, exact at any step rate, on the CPU and the GPU.
+- **Shape looks** (SE23, SFX-267..SFX-269): the look `shape` draws marks from signed
+  distances with no texture: a ring (solid, dashed or dotted, turned by its `shape` channel),
+  a heart, a plus, a cross, an arrow, a chevron, an exclamation mark and a warning triangle,
+  with a size, a line width, a soft edge never sharper than a pixel, a glow and an outline;
+  `look::shape_distance` and `look::shape_coverage`, the same in the adapter's shader.
+- **Every Nth event** (SE29, SFX-270): a child emitter's trigger can fire at every Nth birth,
+  death or interval of its parent (`Trigger::every`).
+- **Whole numbers from a control** (SE29, SFX-271, SFX-272): a slider's target may be a
+  whole-number parameter (a burst's count, a trigger's count or step, a beam's branch count;
+  not a capacity, an index or a light count), its value rounded half away from zero, so a
+  `count` slider sets an exact number of particles; a slider can hold whole numbers only
+  (`Control::whole`).
+- **Per-instance variance** (SE30, SFX-273..SFX-277): a control may carry a spread
+  (`Control::vary`, a `Vary`: a slider's `amount` in its units, a colour's `hue` in degrees
+  and `saturation` share); each instance rolls one of the effect's `variants` (4 by default,
+  `EffectDef::variants`) from its seed, a hash drawn from no generator, and runs its controls
+  at that variant's evenly spaced share of the spread around the values it is given
+  (`quick::variant`, `quick::level`, `quick::varied`; `EffectInstance::variant`), so two hits
+  of one effect differ in size, amount or hue while the same seed still plays the same;
+  `ControlValues::exact` turns it off. Instances of one variant share its bake;
+  `MAX_IDLE_BAKES` is 64. Changed with it: `ControlValues` serializes as a struct (`values`,
+  `exact`) instead of a map, and the new public fields `Control::vary`,
+  `EffectDef::variants` and `EffectControls::exact` mean a struct literal naming every field
+  (a Rust snippet written before SE30) needs them added.
+- **A preview height** (SE31, SFX-279): `EffectDef::preview_height` says how high above the
+  floor a preview shows the effect's origin (0 by default, left out of files; parameter
+  `effect.preview_height`). Only previews read it: the particles are the same at any height.
+  A struct literal naming every field of `EffectDef` needs it added.
+
+### bevy_simple_effects (the Bevy 0.20 adapter)
+
+- **The presets' preview heights** (SE31, SFX-281): the 33 presets whose origin is in the air
+  (a hit at a body's middle, a disc or a bolt in flight, a nozzle, a muzzle, a shield, a
+  portal, an effect in space) carry their height, so the editor and the gallery no longer
+  cut them with the floor; the adapter ignores it (an entity's transform places an effect).
+- **The space explosions pack** (EP21, SFX-282), one-shots without air or gravity for a
+  space-combat game, sharing one set of controls (`size`, `particles`, `cloud`, `sparks`,
+  `debris`, `ring`, `shimmer`, `fire_color`, `cloud_color`, `ring_color`, `light`, and the
+  variety `cloud_turn`, `cloud_lobes`, `cloud_swell`, `tilt`): `ship_explosion` (the second
+  version of `vacuum_explosion`, which stays: the flash ring gains a body that slows behind its
+  edge, a torn edge of streaks off its plane, a shimmer that bends what is behind it and a tilt;
+  the cloud gains three lobes), `missile_explosion` (smaller, faster and hotter, a warm ring)
+  and `mine_explosion` (a double flash, a red-hot shock shell round from every side with
+  shrapnel riding it). Each rolls one of 16 variants per seed (the cloud's lobes, swell and hue,
+  the ring's tilt, the debris, the light).
+
+- **Per-instance variance** (SE30): each entity of an effect whose controls have a spread
+  plays the variant of its `ParticleEffect`'s seed; `EffectControls::exact` (`.exact()`)
+  plays the authored values exactly; spawned effects roll their own and take their spawner's
+  `exact`.
+- **The movement and hits pack** (EP12, SFX-260): one-shots for a body that moves, hits,
+  appears and goes, each with a `color` control for the player's colour and every emitter in
+  the effect's space: `dash_blink` (a flash and a poof where the body leaves, a streak along
+  the way fading toward the arrival, motes gathering and a burst with a light at the arrival;
+  the arrival is target 0, or a `distance` along `+Z`), `ground_slam` (a flash, a hot spot,
+  two shockwave rings flat on the ground, lit dust, bouncing chips as mesh particles, a
+  light, and the front bending the ground: the seventh preset with the `distortion` look; a
+  `radius` control), `crit_hit` (small and readable: a flash, a four-pointed star, bold
+  radial streaks, a ring, glints, a short light; a `size` control), `spawn_in` (a ring
+  closing on the feet, a column, motes gathering into the body and a flash as it resolves at
+  0.8 s) and `death_poof` (the body's outline bursting, motes drifting out and up, a puff,
+  streaks, a ring); the last two with `height` and `radius` controls for the body.
+- **The disc weapons pack** (EP18, SFX-261), for guns that fire small glowing discs, one
+  preset for every player through a `color` control: `disc_projectile` (a loop: a core and a
+  halo that read at 40 units, a glowing rim and a spinning star in the disc's plane, sparks
+  flung off the rim in an `accent` colour, a world-space ribbon trail that stays round curves
+  and bounces, motes shed by distance, a light; `size`, `trail_length` and `spin` controls),
+  `disc_ricochet` (one shot: a flash, a spark fan along the outgoing direction that bounces,
+  a flat ring and a hot spot on the surface, a light), `grinding_sparks` (a loop for a disc,
+  a grinder or a saw spinning against a surface: sparks thrown along its plane that bounce,
+  hot bits, a flickering glare and light, a little smoke; `spin`), `disc_split` (one shot:
+  a flash and streaks fanning forward; `count`, the exact number of streaks since SE29) and
+  `proximity_mine` (a loop: a blinking core and a warning ring at a `radius` with a pulse,
+  blinking faster and brighter as the intensity rises); with SE24's orbit field, `orbit_discs` (a loop: discs with short tails
+  circling a body as a shield; `radius`, `height`, `count`, `spin`).
+- **The elements pack** (EP19, SFX-262), the hits and lingering areas of an element, each
+  element in its own shape (fire rises, frost is sharp, shock is jagged, toxic is round, void
+  flows inward) and each with a `color` control for its tint: `fire_impact` (one shot: a
+  flash, flame tongues that leap and rise, embers, a scorch cooling on the surface, a
+  flickering light), `fire_line` (a loop: flames along a strip of `length` units along `+Z`
+  with tips, embers, a glowing bed, three lights along it and a heat haze: the eighth preset
+  with the `distortion` look), `frost_impact` (one shot: shard mesh particles pointing along
+  their flight that skitter on the surface, a frost puff, a ring and a six-pointed frost
+  crystal on the surface, glints, a cold light), `ice_shatter` (one shot: a frozen body of
+  `height` and `radius` bursting into tumbling shards and chunks that come to rest, a lit
+  mist, glints, a ring), `shock_impact` (one shot: a star of short jagged arcs, SE20 beams'
+  branches, sparks, zigzag crackles, a light that flickers out; chains use `lightning_arc`),
+  `toxic_cloud` (a loop: a lit, sorted, soft cloud of round puffs over a `radius`, an inner
+  glow, bubbles popping into droplets, a low mist; the intensity its thickness),
+  `void_singularity` (one shot: a dark core with a glowing rim, motes and streaks drawn in
+  along spirals, rings collapsing, a lens bending the picture inward, then a pop at 2.2 s: the
+  ninth preset with the `distortion` look), `steam_screen` (one shot that lingers six seconds:
+  a dense lit cloud that hides what is behind it) and `emp_dome` (one shot: a dome of
+  flickering light thrown out to its `radius`, crackling points on it, arcs into it, a ground
+  ring, sparks).
+- **The arena pack** (EP20, SFX-263), an arena's level pieces and fairness cues, each with a
+  `color` control: `area_telegraph` (a loop flat on the ground: a ring at a `radius`, a fill
+  growing from the centre to it as the intensity, a countdown's progress, goes 0 to 1, and a
+  pulse of the rim faster and brighter near the end; every emitter stays at any level of
+  detail; with SE23 its rim can be dashed, `dashes`, its dashes turning slowly, `spin`),
+  `jump_pad` (a loop: a glow and an edge on the pad, rings rising up a column of
+  light, motes rushing up it, a light; `radius`, `height`), `launch_burst` (one shot at a
+  pad: a flash, three rings rushing up, a rush of streaks, a puff over the pad's edge, a
+  light), `teleporter_pad` (a loop: a ring of light, a curtain of motes rising off it and a
+  column up the middle, a gentle shimmer: the tenth preset with the `distortion` look),
+  `item_pedestal` (a loop: a soft beam, motes spiralling up, a slow ring; the colour the
+  item's rarity) and `kill_zone_wall` (a loop: a cylinder of rising motes, streaks and tall
+  glows at a `radius` and `height`, a glow band flowing round its foot, a shimmer: the
+  eleventh; the radius can change while it runs, and the particles grow with it but fewer to
+  each unit of wall).
+
+### simple_effects_editor
+
+- **`ctl` reads the editor's reply with a limit** (SFX-038 amended): a reply line is at most
+  64 MiB (`control::cli::MAX_REPLY_LINE`); a longer one ends `ctl` with an error that names
+  the limit and a failure status, and nothing of it is printed. Before, an endless line from
+  whatever `ctl` had connected to grew its memory without end. The editor's longest replies
+  are far below the limit (`params` of the largest preset is 1.25 MB), and a test keeps them
+  there.
+- **Whole-number sliders** (SE29) step by 1; `ctl control add|set --whole true|false` and a
+  `whole numbers` toggle in the controls' editor.
+- **Variance** (SE30): the copies (`view copies=N`) each play their seed's variant; `view
+  variance=off` shows the authored centre; `ctl next_seed`; `status` lists copy 0's
+  `variant`; a control's spread is a parameter (`control.NAME.vary`, `.vary.hue`,
+  `.vary.saturation`), set by `ctl control add|set --vary A | --vary-hue D --vary-saturation
+  S` and in the controls' editor; the gallery and `bake` show the authored centre.
+- **The effect at its preview height** (SE31, SFX-280): the editor stands the effect's
+  origin, its copies, motion paths, gizmos, test body and target preview points at the
+  effect's `preview_height` above the scene's floor (the grid and the point scene's floor at
+  `y = 0`, the PBR scene's metal at `y = -1.2`, so a ground effect now stands on the metal
+  too), and the camera moves with it; `view lift=auto|Y` (the View tab's `lift` row) sets
+  another height for the session (not saved, no undo step); `status` lists `lift`. Changed
+  with it: a target's preview point (`view target0=X,Y,Z`) is given relative to the lifted
+  origin's height. The gallery takes each preset's height from its file instead of raising
+  emitters by hand; the stills the floor cut are made again.
+
 ## [0.1.0] - 2026-11-29
 
 The first release: everything below is new. It is a signed tag in the repository; the crates

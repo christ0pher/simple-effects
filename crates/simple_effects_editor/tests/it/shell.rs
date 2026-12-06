@@ -10,6 +10,7 @@ use bevy_simple_effects::{
     EffectLightSettings, EffectRegistry, EffectState, ParticleEffect, SimpleEffectsPlugin,
 };
 use simple_effects_editor::config::{EditorConfig, TONEMAPS};
+use simple_effects_editor::model::node_height;
 use simple_effects_editor::scene::{EffectCopy, MainCamera};
 use simple_effects_editor::{Actions, EditorAction as A, EditorPlugin, Model};
 
@@ -553,7 +554,7 @@ fn the_camera_is_placed_and_read() {
 fn a_seek_shows_the_effect_as_played_from_its_start_and_pauses() {
     use bevy_simple_effects::EffectInputs;
     use bevy_simple_effects::simple_effects::{EffectInstance, glam::Affine3A};
-    use simple_effects_editor::scene::{SEEK_STEP, copy_pose};
+    use simple_effects_editor::scene::{SEEK_STEP, node_pose};
     let mut app = editor_app(EditorConfig {
         effect: Some(thruster_flame::NAME.into()),
         ..EditorConfig::default()
@@ -564,8 +565,10 @@ fn a_seek_shows_the_effect_as_played_from_its_start_and_pauses() {
         let inputs = app.world().get::<EffectInputs>(first).unwrap().to_core();
         let mut fx = EffectInstance::new(st.0.def().clone(), st.0.seed());
         let motion = app.world().resource::<Model>().0.motion;
+        // SFX-280: played where the node stands.
+        let height = node_height(&app.world().resource::<Model>().0);
         for k in 1..=steps {
-            let a = copy_pose(motion, k as f32 * SEEK_STEP, 0, 1).compute_affine();
+            let a = node_pose(motion, k as f32 * SEEK_STEP, 0, 1, height).compute_affine();
             fx.update(
                 SEEK_STEP,
                 &inputs,
@@ -599,7 +602,7 @@ fn a_seek_shows_the_effect_as_played_from_its_start_and_pauses() {
 fn a_prewarm_shows_at_the_next_start_and_the_editors_time_leaves_it_out() {
     use bevy_simple_effects::EffectInputs;
     use bevy_simple_effects::simple_effects::{EffectInstance, glam::Affine3A};
-    use simple_effects_editor::scene::{SEEK_STEP, copy_pose};
+    use simple_effects_editor::scene::{SEEK_STEP, node_pose};
     let mut app = editor_app(EditorConfig {
         effect: Some(thruster_flame::NAME.into()),
         ..EditorConfig::default()
@@ -642,9 +645,11 @@ fn a_prewarm_shows_at_the_next_start_and_the_editors_time_leaves_it_out() {
         let first = copy0(&mut app);
         let inputs = app.world().get::<EffectInputs>(first).unwrap().to_core();
         let motion = app.world().resource::<Model>().0.motion;
+        // SFX-280: played where the node stands.
+        let height = node_height(&app.world().resource::<Model>().0);
         let mut want = EffectInstance::new(shown.def().clone(), shown.seed());
         for k in 1..=steps {
-            let a = copy_pose(motion, k as f32 * SEEK_STEP, 0, 1).compute_affine();
+            let a = node_pose(motion, k as f32 * SEEK_STEP, 0, 1, height).compute_affine();
             want.update(
                 SEEK_STEP,
                 &inputs,
@@ -714,12 +719,12 @@ fn a_prewarm_shows_at_the_next_start_and_the_editors_time_leaves_it_out() {
     assert_eq!(plain.age().to_bits(), plain.elapsed().to_bits());
 }
 
-// spec: SFX-240, SFX-236
+// spec: SFX-240, SFX-236, SFX-280
 #[test]
 fn preview_targets_reach_every_copy_and_a_seek_plays_with_them() {
     use bevy_simple_effects::simple_effects::{EffectInstance, FollowPoint, glam::Affine3A};
     use bevy_simple_effects::{EffectInputs, EffectTarget, EffectTargets};
-    use simple_effects_editor::scene::{SEEK_STEP, copy_pose};
+    use simple_effects_editor::scene::{SEEK_STEP, node_pose};
     let mut app = editor_app(EditorConfig {
         effect: Some(thruster_flame::NAME.into()),
         ..EditorConfig::default()
@@ -764,7 +769,11 @@ fn preview_targets_reach_every_copy_and_a_seek_plays_with_them() {
     );
     send(&mut app, A::SetCopies(3));
     app.update();
-    let want = EffectTargets::default().with(1, EffectTarget::Point(point));
+    // SFX-280: the point is given relative to the lifted origin's height.
+    let height = node_height(&app.world().resource::<Model>().0);
+    let up = Vec3::Y * height;
+    assert!(height > 0.0, "the flame's nozzle is in the air");
+    let want = EffectTargets::default().with(1, EffectTarget::Point(point + up));
     let mut q = app
         .world_mut()
         .query_filtered::<(&EffectTargets, &EffectState), With<EffectCopy>>();
@@ -772,7 +781,7 @@ fn preview_targets_reach_every_copy_and_a_seek_plays_with_them() {
     assert_eq!(all.len(), 3);
     for (targets, state) in all {
         assert_eq!(*targets, want);
-        assert_eq!(state.0.targets()[1], Some(point));
+        assert_eq!(state.0.targets()[1], Some(point + up));
     }
     send(&mut app, A::SetCopies(1));
     // The registered definition holds the follow, never the point.
@@ -793,10 +802,10 @@ fn preview_targets_reach_every_copy_and_a_seek_plays_with_them() {
     let replay = |targets: bool| {
         let mut fx = EffectInstance::new(shown.def().clone(), shown.seed());
         if targets {
-            fx.set_targets([None, Some(point), None, None]);
+            fx.set_targets([None, Some(point + up), None, None]);
         }
         for k in 1..=30 {
-            let a = copy_pose(motion, k as f32 * SEEK_STEP, 0, 1).compute_affine();
+            let a = node_pose(motion, k as f32 * SEEK_STEP, 0, 1, height).compute_affine();
             fx.update(
                 SEEK_STEP,
                 &inputs,
@@ -826,7 +835,7 @@ fn preview_targets_reach_every_copy_and_a_seek_plays_with_them() {
     send(&mut app, A::Seek(0.5));
     let first = copy0(&mut app);
     let shown = app.world().get::<EffectState>(first).unwrap().0.clone();
-    assert_eq!(shown.targets()[1], Some(moved));
+    assert_eq!(shown.targets()[1], Some(moved + up));
     assert_ne!(bits(&shown), bits(&replay(true)));
     // A refused target changes nothing.
     send(
@@ -840,7 +849,7 @@ fn preview_targets_reach_every_copy_and_a_seek_plays_with_them() {
     let first = copy0(&mut app);
     assert_eq!(
         *app.world().get::<EffectTargets>(first).unwrap(),
-        EffectTargets::default().with(1, EffectTarget::Point(moved))
+        EffectTargets::default().with(1, EffectTarget::Point(moved + up))
     );
     // Off again.
     send(&mut app, A::SetTarget { k: 1, point: None });
@@ -849,4 +858,155 @@ fn preview_targets_reach_every_copy_and_a_seek_plays_with_them() {
         *app.world().get::<EffectTargets>(first).unwrap(),
         EffectTargets::default()
     );
+}
+
+// spec: SFX-277
+#[test]
+fn copies_run_their_variants_and_variance_off_runs_the_centre() {
+    use bevy_simple_effects::EffectControls;
+    use bevy_simple_effects::simple_effects::{ControlValues, EffectInstance, quick};
+    let mut app = editor_app(EditorConfig {
+        effect: Some(thruster_flame::NAME.into()),
+        ..EditorConfig::default()
+    });
+    // A spread on the plume's length and the flame's hue, set as parameters.
+    for (path, value) in [
+        ("control.length.vary", 0.5),
+        ("control.color.vary.hue", 40.0),
+    ] {
+        send(
+            &mut app,
+            A::SetParam {
+                path: path.into(),
+                value,
+            },
+        );
+    }
+    send(&mut app, A::SetCopies(6));
+    app.update();
+    let seed = app.world().resource::<Model>().0.seed;
+    let runs = |app: &mut App| {
+        let mut q = app
+            .world_mut()
+            .query::<(&EffectCopy, &ParticleEffect, &EffectState, &EffectControls)>();
+        let mut v: Vec<_> = q
+            .iter(app.world())
+            .map(|(c, p, s, k)| {
+                (
+                    c.0,
+                    p.seed,
+                    s.0.variant(),
+                    s.0.running().clone(),
+                    s.0.def().clone(),
+                    k.exact,
+                )
+            })
+            .collect();
+        v.sort_by_key(|r| r.0);
+        v
+    };
+    // Each copy its seed's variant, as the core runs it.
+    let all = runs(&mut app);
+    assert_eq!(all.len(), 6);
+    let mut variants = std::collections::BTreeSet::new();
+    for (i, s, v, run, def, exact) in &all {
+        assert_eq!(*s, seed + u64::from(*i));
+        assert!(!exact);
+        let alone = EffectInstance::new(def.clone(), *s);
+        assert_eq!(*v, alone.variant());
+        assert_eq!(**run, **alone.running(), "copy {i}");
+        assert_eq!(*v, quick::variant(def, *s, &ControlValues::new()));
+        variants.insert(v.unwrap());
+    }
+    assert!(variants.len() > 1, "six copies, one look: {variants:?}");
+    // Variance off: every copy the authored centre, exactly, off the undo stack.
+    let undo = app.world().resource::<Model>().0.undo_depth();
+    send(&mut app, A::SetVariance(false));
+    for (i, _, v, run, def, exact) in runs(&mut app) {
+        assert!(exact, "copy {i}");
+        assert_eq!(v, None);
+        assert_eq!(*run, *quick::running(&def, &ControlValues::new()).0);
+    }
+    assert_eq!(app.world().resource::<Model>().0.undo_depth(), undo);
+    // New copies are made exact too; on again, their variants back.
+    send(&mut app, A::SetCopies(8));
+    assert!(runs(&mut app).iter().all(|r| r.5 && r.2.is_none()));
+    send(&mut app, A::SetVariance(true));
+    assert!(runs(&mut app).iter().all(|r| !r.5 && r.2.is_some()));
+    // The next seed: every copy one seed on.
+    send(&mut app, A::NextSeed);
+    for (i, s, v, _, def, _) in runs(&mut app) {
+        assert_eq!(s, seed + 1 + u64::from(i));
+        assert_eq!(v, quick::variant(&def, s, &ControlValues::new()));
+    }
+}
+
+// spec: SFX-280
+#[test]
+fn the_copies_stand_at_the_node_height_and_the_camera_moves_with_them() {
+    use simple_effects_editor::Orbit;
+    use simple_effects_editor::config::{Motion, SceneView};
+    use simple_effects_editor::model::{CameraPlace, PBR_FLOOR};
+    let mut app = editor_app(EditorConfig {
+        effect: Some(thruster_flame::NAME.into()),
+        ..EditorConfig::default()
+    });
+    let heights = |app: &mut App| -> Vec<f32> {
+        let mut q = app.world_mut().query::<(&EffectCopy, &GlobalTransform)>();
+        let mut v: Vec<_> = q
+            .iter(app.world())
+            .map(|(c, t)| (c.0, t.translation().y))
+            .collect();
+        v.sort_by_key(|r| r.0);
+        v.into_iter().map(|r| r.1).collect()
+    };
+    let target = |app: &App| app.world().resource::<Orbit>().target;
+    // The flame's nozzle 1.2 over the wire scene's grid; the camera framing it there from
+    // the start.
+    assert_eq!(app.world().resource::<Model>().0.scene, SceneView::Wire);
+    assert_eq!(heights(&mut app), [1.2]);
+    assert_eq!(target(&app), Vec3::new(-3.2, 1.2, 0.0));
+    let distance = app.world().resource::<Orbit>().distance;
+    // The PBR scene's floor is 1.2 lower: the nozzle stands where it stood before SE31.
+    send(&mut app, A::SetScene(SceneView::Pbr));
+    assert_eq!(heights(&mut app), [1.2 + PBR_FLOOR]);
+    assert!((target(&app).y - (1.2 + PBR_FLOOR)).abs() < 1e-6);
+    assert_eq!(
+        app.world().resource::<Orbit>().distance,
+        distance,
+        "only moved"
+    );
+    // The view's lift: every copy, on the grid and on its path, at the new height.
+    send(&mut app, A::SetLift(Some(2.0)));
+    send(&mut app, A::SetCopies(4));
+    send(&mut app, A::SetMotion(Motion::Circle));
+    let want = 2.0 + PBR_FLOOR;
+    let all = heights(&mut app);
+    assert_eq!(all.len(), 4);
+    assert!(all.iter().all(|y| (y - want).abs() < 1e-5), "{all:?}");
+    assert!((target(&app).y - want).abs() < 1e-5);
+    // A camera placed stays where it was placed; the next change of height moves it with it.
+    send(
+        &mut app,
+        A::SetCamera(CameraPlace {
+            position: Some([4.0, 3.0, 5.0]),
+            look_at: Some([0.0, 1.0, 0.0]),
+            fov: None,
+        }),
+    );
+    assert_eq!(target(&app), Vec3::new(0.0, 1.0, 0.0));
+    send(&mut app, A::SetLift(Some(3.0)));
+    assert!((target(&app) - Vec3::new(0.0, 2.0, 0.0)).length() < 1e-5);
+    let position = app.world().resource::<Orbit>().position();
+    assert!(
+        (position - Vec3::new(4.0, 4.0, 5.0)).length() < 1e-4,
+        "{position}"
+    );
+    // The effect's own height again: back down with it.
+    send(&mut app, A::SetLift(None));
+    send(&mut app, A::SetMotion(Motion::Still));
+    send(&mut app, A::SetCopies(1));
+    assert!((heights(&mut app)[0] - (1.2 + PBR_FLOOR)).abs() < 1e-5);
+    // From 3 − 1.2 down to 1.2 − 1.2: the placed camera's target 1.8 lower again.
+    assert!((target(&app).y - 0.2).abs() < 1e-5, "{}", target(&app));
 }

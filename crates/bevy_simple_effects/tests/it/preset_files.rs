@@ -7,7 +7,7 @@ use crate::old_presets;
 use bevy_simple_effects::effects::{self, BUILTINS};
 use bevy_simple_effects::simple_effects::{io, look};
 
-// spec: SFX-077, SFX-082
+// spec: SFX-077, SFX-082, SFX-281
 #[test]
 fn every_preset_file_reads_into_its_old_definition() {
     let bless = std::env::var_os("SIMPLE_EFFECTS_BLESS").is_some();
@@ -146,24 +146,34 @@ fn a_density_control_at_its_largest_fits_its_emitters_capacity() {
 }
 
 /// The presets that start full (SFX-231), with their prewarm in seconds.
-const PREWARMED: [(&str, f32); 21] = [
+const PREWARMED: [(&str, f32); 31] = [
+    ("area_telegraph.effect.ron", 1.0),
     ("aurora.effect.ron", 10.0),
     ("buff_aura.effect.ron", 3.5),
     ("cloak_shimmer.effect.ron", 3.5),
     ("debuff_aura.effect.ron", 3.5),
     ("dust_motes.effect.ron", 10.0),
     ("falling_leaves.effect.ron", 10.0),
+    ("fire_line.effect.ron", 2.0),
     ("fireflies.effect.ron", 7.5),
     ("fountain.effect.ron", 3.0),
+    ("grinding_sparks.effect.ron", 2.0),
     ("hail.effect.ron", 4.0),
+    ("item_pedestal.effect.ron", 3.0),
+    ("jump_pad.effect.ron", 2.0),
+    ("kill_zone_wall.effect.ron", 3.0),
     ("lava_embers.effect.ron", 6.5),
     ("marker_column.effect.ron", 2.75),
+    ("orbit_discs.effect.ron", 1.8),
+    ("proximity_mine.effect.ron", 2.0),
     ("rain.effect.ron", 2.0),
     ("sandstorm_dust_devil.effect.ron", 5.0),
     ("snow.effect.ron", 9.0),
     ("steam_vent.effect.ron", 6.2),
     ("stunned.effect.ron", 1.5),
+    ("teleporter_pad.effect.ron", 3.0),
     ("torch_candle.effect.ron", 1.6),
+    ("toxic_cloud.effect.ron", 4.5),
     ("underwater_bubbles.effect.ron", 4.0),
     ("warp_tunnel.effect.ron", 5.0),
     ("water_spray.effect.ron", 3.5),
@@ -239,6 +249,18 @@ fn the_presets_that_follow_a_target_say_so() {
     assert_eq!(
         following,
         vec![
+            (
+                "dash_blink.effect.ron".to_string(),
+                vec![
+                    arc("trail_glow", FollowPoint::BeamEnd),
+                    arc("trail_core", FollowPoint::BeamEnd),
+                    arc("arrive_motes", FollowPoint::Offset),
+                    arc("arrive_motes", FollowPoint::FieldCenter(0)),
+                    arc("arrive_flash", FollowPoint::Offset),
+                    arc("arrive_ring", FollowPoint::Offset),
+                    arc("arrive_sparks", FollowPoint::Offset),
+                ]
+            ),
             (
                 "lightning_arc.effect.ron".to_string(),
                 vec![
@@ -376,8 +398,16 @@ fn the_presets_that_bend_the_air_do_it_lightly_and_a_control_turns_it_off() {
         ("campfire.effect.ron", "haze", "haze"),
         ("cloak_shimmer.effect.ron", "bend", "bend"),
         ("explosion.effect.ron", "shock_lens", "distortion"),
+        ("fire_line.effect.ron", "haze", "haze"),
+        ("ground_slam.effect.ron", "shock_lens", "distortion"),
+        ("kill_zone_wall.effect.ron", "shimmer", "shimmer"),
         ("lava_embers.effect.ron", "haze", "haze"),
+        ("mine_explosion.effect.ron", "shock", "shimmer"),
+        ("missile_explosion.effect.ron", "shock", "shimmer"),
+        ("ship_explosion.effect.ron", "shock", "shimmer"),
+        ("teleporter_pad.effect.ron", "shimmer", "shimmer"),
         ("thruster_flame.effect.ron", "haze", "haze"),
+        ("void_singularity.effect.ron", "lens", "distortion"),
     ]
     .map(|(f, e, c)| (f.to_string(), e.to_string(), c.to_string()));
     assert_eq!(found, want);

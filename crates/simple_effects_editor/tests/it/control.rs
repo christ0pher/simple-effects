@@ -536,6 +536,198 @@ fn a_request_line_is_bounded() {
     );
 }
 
+// spec: SFX-038
+#[test]
+fn a_reply_line_is_bounded_and_a_longer_one_is_not_read_to_its_end() {
+    use simple_effects_editor::control::server::Line;
+    use std::io::{BufReader, Read};
+    // Lines within the limit, with either line end and without one at the stream's end.
+    let text = format!("{}\r\n{}\nlast", "y".repeat(16), "z".repeat(15));
+    let mut r = BufReader::with_capacity(7, text.as_bytes());
+    for line in ["y".repeat(16), "z".repeat(15), "last".to_string()] {
+        assert_eq!(cli::reply_line(&mut r, 16).unwrap(), Some(Line::Text(line)));
+    }
+    assert_eq!(cli::reply_line(&mut r, 16).unwrap(), None);
+    // A line that does not end: refused once the limit's bytes and a line end's two have
+    // come, without a read for more (which may never come).
+    struct NotRead;
+    impl Read for NotRead {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            panic!("a read past the limit's bytes and a line end's two");
+        }
+    }
+    let unending = std::io::repeat(b'x').take(18).chain(NotRead);
+    let mut r = BufReader::with_capacity(7, unending);
+    assert_eq!(cli::reply_line(&mut r, 16).unwrap(), Some(Line::TooLong));
+    // One byte over with its line end, and much more: refused, and of the stream only the
+    // limit's bytes and a line end's two were taken.
+    for over in [
+        format!("{}\nnext\n", "x".repeat(17)),
+        format!("{}\nnext\n", "x".repeat(40)),
+    ] {
+        let mut r = BufReader::with_capacity(7, over.as_bytes());
+        assert_eq!(cli::reply_line(&mut r, 16).unwrap(), Some(Line::TooLong));
+        let mut rest = String::new();
+        r.read_to_string(&mut rest).unwrap();
+        assert_eq!(rest, over[18..]);
+    }
+    // The limit is a constant of its own, not the server's for requests, and the message
+    // names it in bytes.
+    assert_eq!(cli::MAX_REPLY_LINE, 64 << 20);
+    let said = cli::too_long(cli::MAX_REPLY_LINE);
+    assert!(said.contains("longer than 67108864 bytes"), "{said}");
+    assert!(said.contains("MAX_REPLY_LINE"), "{said}");
+}
+
+/// Every shipped preset, by name.
+fn presets() -> BTreeMap<String, bevy_simple_effects::simple_effects::EffectDef> {
+    let mut found = BTreeMap::new();
+    for entry in std::fs::read_dir(bevy_simple_effects::effects::DIR).unwrap() {
+        let path = entry.unwrap().path();
+        if !path.to_string_lossy().ends_with(".effect.ron") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let def = bevy_simple_effects::simple_effects::io::from_ron(&text)
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        found.insert(def.name.clone(), def);
+    }
+    found
+}
+
+/// The longest line of those noted, with what it was.
+#[derive(Default)]
+struct Longest(usize, String);
+
+impl Longest {
+    fn note(&mut self, what: impl FnOnce() -> String, line: &Value) {
+        let bytes = line.to_string().len();
+        if bytes > self.0 {
+            *self = Longest(bytes, what());
+        }
+    }
+}
+
+// spec: SFX-038
+#[test]
+fn the_editors_longest_replies_are_far_below_the_command_lines_limit() {
+    use bevy_simple_effects::simple_effects::{EffectInstance, Inputs, glam::Affine3A};
+    let library = presets();
+    assert!(library.len() > 7, "the shipped presets: {}", library.len());
+    let mut s = EditorState::new(&EditorConfig::default(), library);
+    let none = Stats::default();
+    // The replies whose length no count of the caller's sets.
+    let mut reply_line = Longest::default();
+    // Every particle of a preset, four seconds after its start.
+    let mut particle_list = Longest::default();
+    for (what, request) in [
+        ("schema", Request::Schema),
+        ("effects", Request::Effects),
+        ("list", Request::List),
+    ] {
+        reply_line.note(|| what.to_string(), &reply(plan(&s, &none, request)));
+    }
+    for i in 0..s.names.len() {
+        let name = s.names[i].clone();
+        // Showing it: the reply and the watch line, each with every parameter that changed.
+        let before = snapshot(&s);
+        update(&mut s, A::SelectEffect(i));
+        assert_eq!(s.working.name, name);
+        let changed = diff(&before, &snapshot(&s));
+        reply_line.note(
+            || format!("select {name}"),
+            &reply_after(&before, &s, &After::Changed, None),
+        );
+        reply_line.note(
+            || format!("the watch line of select {name}"),
+            &event(
+                u64::MAX,
+                Source::Agent,
+                &A::SelectEffect(i),
+                changed.clone(),
+            ),
+        );
+        let ron = reply(plan(&s, &none, Request::Ron { emitter: None }));
+        // Applying it as text: the watch line holds the text and the changes.
+        let apply = A::ApplyRon {
+            emitter: None,
+            text: ron["ron"].as_str().unwrap().to_string(),
+        };
+        reply_line.note(
+            || format!("the watch line of apply ({name})"),
+            &event(u64::MAX, Source::Agent, &apply, changed),
+        );
+        reply_line.note(|| format!("get --ron ({name})"), &ron);
+
+        let mut fx = EffectInstance::new(std::sync::Arc::new(s.working.clone()), 0);
+        for _ in 0..240 {
+            fx.update(1.0 / 60.0, &Inputs::default(), Affine3A::IDENTITY);
+        }
+        let stats = Stats {
+            batches: fx.batches().to_vec(),
+            lights: fx.lights().to_vec(),
+            frame: u64::MAX,
+            age: fx.age(),
+            ..Stats::default()
+        };
+        for (what, request) in [
+            (
+                "params",
+                Request::Params {
+                    emitter: None,
+                    filter: None,
+                },
+            ),
+            ("quick", Request::Quick),
+            ("status", Request::Status),
+            ("lights", Request::Lights),
+            (
+                "text effect.description",
+                Request::Text {
+                    path: "effect.description".into(),
+                    text: None,
+                },
+            ),
+            (
+                "particles",
+                parse_request(r#"{"cmd":"particles"}"#).unwrap(),
+            ),
+        ] {
+            reply_line.note(
+                || format!("{what} ({name})"),
+                &reply(plan(&s, &stats, request)),
+            );
+        }
+        particle_list.note(
+            || format!("particles --limit 1000000000 ({name})"),
+            &reply(plan(
+                &s,
+                &stats,
+                parse_request(r#"{"cmd":"particles","limit":1000000000}"#).unwrap(),
+            )),
+        );
+    }
+    let Longest(reply_bytes, reply_of) = reply_line;
+    let Longest(list_bytes, list_of) = particle_list;
+    println!("the longest reply line: {reply_bytes} bytes, {reply_of}");
+    println!("the longest whole particle list: {list_bytes} bytes, {list_of}");
+    // They are real replies: a preset's parameters, a list of thousands of particles.
+    assert!(reply_bytes > 100_000, "{reply_of}: {reply_bytes}");
+    assert!(list_bytes > 100_000, "{list_of}: {list_bytes}");
+    assert!(
+        reply_bytes * 16 <= cli::MAX_REPLY_LINE,
+        "{reply_of} is {reply_bytes} bytes: more than a sixteenth of ctl's limit of {} bytes \
+         (cli::MAX_REPLY_LINE); a reply that grows needs a higher limit before it reaches it",
+        cli::MAX_REPLY_LINE
+    );
+    assert!(
+        list_bytes * 8 <= cli::MAX_REPLY_LINE,
+        "{list_of} is {list_bytes} bytes: more than an eighth of ctl's limit of {} bytes \
+         (cli::MAX_REPLY_LINE)",
+        cli::MAX_REPLY_LINE
+    );
+}
+
 /// The probe's turns and its burst refresh through `view`: set, listed with their allowed
 /// values, set back; the toggle action's form reads (SFX-101).
 // spec: SFX-101
@@ -1455,4 +1647,176 @@ fn the_guide_and_the_repository_serve_an_installed_editor_and_other_agents() {
     assert!(text.contains("CLAUDE.md"));
     assert!(text.contains("crates/simple_effects_editor/AGENTS.md"));
     assert!(text.contains("ctl guide"));
+}
+
+// spec: SFX-267
+#[test]
+fn the_shape_look_and_its_dashes_are_set_over_ctl_all_or_none_and_undone() {
+    let mut s = state();
+    let def = s.working.clone();
+    let glow = def.emitters.iter().position(|e| e.name == "glow").unwrap();
+    // `ctl set glow.look=shape glow.look.dashes=12 glow.look.duty=0.6`.
+    assert_eq!(
+        cli::request(&args(
+            "set glow.look=shape glow.look.dashes=12 glow.look.duty=0.6"
+        ))
+        .unwrap(),
+        json!({"cmd": "set", "values": [
+            ["glow.look", "shape"], ["glow.look.dashes", 12.0], ["glow.look.duty", 0.6]
+        ]})
+    );
+    let before = snapshot(&s);
+    let Plan::Apply { actions, after } = plan(
+        &s,
+        &Stats::default(),
+        Request::Set {
+            values: vec![
+                ("glow.look".into(), json!("shape")),
+                ("glow.look.dashes".into(), json!(12)),
+                ("glow.look.duty".into(), json!(0.6)),
+            ],
+        },
+    ) else {
+        panic!()
+    };
+    assert_eq!(
+        actions[0],
+        A::SetParam {
+            path: "glow.look".into(),
+            value: 12.0
+        }
+    );
+    for a in actions {
+        update(&mut s, a);
+    }
+    let a = &s.working.emitters[glow].appearance;
+    assert_eq!(a.look, "shape");
+    assert_eq!(a.params.get("dashes"), Some(&12.0));
+    assert_eq!(a.params.get("duty"), Some(&0.6));
+    assert_eq!(reply_after(&before, &s, &after, None)["ok"], true);
+    // Listed with the defaults of the numbers left unset.
+    let listed = snapshot(&s);
+    assert_eq!(listed["glow.look.kind"], 0.0);
+    assert_eq!(listed["glow.look.dashes"], 12.0);
+    assert_eq!(listed["glow.look.outline"], 0.0);
+    // All or none: a number the shape does not have takes the valid one before it along.
+    let held = s.working.clone();
+    let bad = vec![
+        ("glow.look.kind".into(), json!(2)),
+        ("glow.look.radius".into(), json!(1)),
+    ];
+    assert!(plan_set(&s, &bad).is_err());
+    assert_eq!(s.working, held);
+    // Each set an undo step, back to the flame.
+    for _ in 0..3 {
+        update(&mut s, A::Undo);
+    }
+    assert_eq!(s.working, def);
+}
+
+// spec: SFX-277
+#[test]
+fn variance_is_a_view_setting_and_next_seed_a_command() {
+    let mut s = state();
+    assert!(s.variance, "on by default");
+    assert_eq!(
+        plan_view(&s, &[("variance".into(), json!("off"))]).unwrap(),
+        [A::SetVariance(false)]
+    );
+    assert!(plan_view(&s, &[("variance".into(), json!("maybe"))]).is_err());
+    let working = s.working.clone();
+    let undo = s.undo_depth();
+    let fx = update(&mut s, A::SetVariance(false));
+    assert!(fx.is_empty() && s.refused.is_none());
+    assert!(!s.variance);
+    assert_eq!(s.working, working);
+    assert_eq!(s.undo_depth(), undo, "off the undo stack");
+    assert!(!s.dirty);
+    let list = simple_effects_editor::control::protocol::view_list(&s);
+    let view = list["view"].as_array().unwrap();
+    let value = |key: &str| view.iter().find(|v| v["key"] == key).unwrap()["value"].clone();
+    assert_eq!(value("variance"), "off");
+    // `status` says the seed, the view's variance and copy 0's variant.
+    let stats = Stats {
+        variant: Some(2),
+        ..Stats::default()
+    };
+    let st = simple_effects_editor::control::protocol::status(&s, &stats);
+    assert_eq!(st["variant"], 2);
+    assert_eq!(st["variance"], "off");
+    assert_eq!(st["seed"], s.seed);
+    let st = simple_effects_editor::control::protocol::status(&s, &Stats::default());
+    assert!(st["variant"].is_null());
+    // `next_seed`: the command line's request, the windows' action.
+    let v = cli::request(&args("next_seed")).unwrap();
+    assert_eq!(v, json!({"cmd": "next_seed"}));
+    assert_eq!(parse_request(&v.to_string()), Ok(Request::NextSeed));
+    match plan(&s, &Stats::default(), Request::NextSeed) {
+        Plan::Apply { actions, .. } => assert_eq!(actions, [A::NextSeed]),
+        other => panic!("{other:?}"),
+    }
+    assert!(cli::request(&args("next_seed 3")).is_err());
+    // The schema lists the spreads' keys and the action.
+    let schema = simple_effects_editor::control::protocol::schema().to_string();
+    for key in [
+        "\"vary\"",
+        "\"vary_hue\"",
+        "\"vary_saturation\"",
+        "set_variance",
+        "next_seed",
+    ] {
+        assert!(schema.contains(key), "{key}");
+    }
+}
+
+// spec: SFX-280
+#[test]
+fn lift_is_a_view_setting_listed_with_the_status() {
+    use simple_effects_editor::control::protocol::{schema, status, view_list};
+    let mut s = state();
+    assert_eq!(s.working.preview_height, 1.2, "the flame's nozzle");
+    assert_eq!(
+        plan_view(&s, &[("lift".into(), json!("1.5"))]).unwrap(),
+        [A::SetLift(Some(1.5))]
+    );
+    assert_eq!(
+        plan_view(&s, &[("lift".into(), json!(0))]).unwrap(),
+        [A::SetLift(Some(0.0))]
+    );
+    assert_eq!(
+        plan_view(&s, &[("lift".into(), json!("auto"))]).unwrap(),
+        [A::SetLift(None)]
+    );
+    // Not a height: the whole view is refused.
+    for bad in [
+        json!(-1),
+        json!(1001),
+        json!("-0.5"),
+        json!("nan"),
+        json!("high"),
+        json!("on"),
+    ] {
+        let pairs = [("ambient".into(), json!(0.5)), ("lift".into(), bad.clone())];
+        assert!(plan_view(&s, &pairs).is_err(), "{bad}");
+    }
+    let value = |s: &EditorState| {
+        let list = view_list(s);
+        let view = list["view"].as_array().unwrap().clone();
+        view.iter().find(|v| v["key"] == "lift").unwrap().clone()
+    };
+    assert_eq!(value(&s)["value"], "auto");
+    assert!(value(&s)["allowed"].as_str().unwrap().contains("auto"));
+    assert_eq!(status(&s, &Stats::default())["lift"], 1.2);
+    update(&mut s, A::SetLift(Some(0.75)));
+    assert_eq!(value(&s)["value"], 0.75);
+    assert_eq!(status(&s, &Stats::default())["lift"], 0.75);
+    // The windows' and agents' action has its JSON form.
+    assert!(schema().to_string().contains("set_lift"));
+    assert!(
+        ACTION_FORMS
+            .iter()
+            .any(|(form, _)| form.contains("set_lift"))
+    );
+    let a: A = serde_json::from_str(r#"{"set_lift":null}"#).unwrap();
+    assert_eq!(a, A::SetLift(None));
 }

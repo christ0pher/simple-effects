@@ -508,6 +508,7 @@ EffectDef(
         ),
     ],
     duration: None,
+    preview_height: 3.5,
     lights: [],
     light_budget: 8,
 )

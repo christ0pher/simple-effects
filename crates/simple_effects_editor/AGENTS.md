@@ -15,7 +15,10 @@ user sees the change live. `sfx save` writes the user's (and your) edits back to
 
 Every reply is one JSON line. Success has `"ok": true`; an error is
 `{"ok":false,"error":"…"}` and the command exits non-zero. A request that is refused changes
-nothing (`set` and `view` are all or none).
+nothing (`set` and `view` are all or none). The command line reads a reply line of at most
+64 MiB and fails on a longer one with an error that names the limit; the editor's replies are
+far shorter, and only a list of very many particles can come near it (page it: `--limit`,
+`--offset`).
 
 ## 1. Start the editor in the background
 
@@ -45,7 +48,7 @@ Without the repository, install the editor, start it in your project and define
 The crates are not on crates.io yet: take them from a release's tag.
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 simple_effects_editor --scene pbr --control 127.0.0.1:0 &          # opens ./assets/effects
 simple_effects_editor --effects-dir fx --export-dir target/effects \
     --scene pbr --control 127.0.0.1:0 &                             # or the folders you name
@@ -149,6 +152,7 @@ sfx set core.rate.bake=128                           # a 128-sample lookup table
 sfx intensity 0.6 ; sfx lod 1
 sfx view scene=pbr probe=on bloom_intensity=0.2 fps=60
 sfx view scene=point                  # matte floor and wall lit from one point (lit and mesh particles)
+sfx view lift=2                       # the effect's origin 2 above the floor for this session (auto: its own)
 sfx view floor=marble_rock_03 floor_tile=2 floor_relief=0.15   # an uneven textured floor (PBR and point scenes)
 sfx view floor=rescan                 # list the textures folder again (`sfx view` lists the sets under `floor`)
 sfx view floor=flat                   # the scenes' own flat floors
@@ -193,18 +197,21 @@ sfx set core.shape=cone ; sfx set core.shape.inner_angle=0.2 core.shape.max_dist
 sfx set core.shape=disc ; sfx set core.shape.inner_radius=0.9   # a ring (inner = radius: a circle)
 sfx set core.per_distance=6                           # particles per unit the emitter travels (trails)
 sfx set core.size.kind=curve ; sfx set core.size.input=speed core.speed_range.max=20   # size by speed
-sfx set core.fields=3 'core.fields[2].kind=noise'     # gravity|drag|air|radial|vortex|noise|jitter|plane|kill|dust
+sfx set core.fields=3 'core.fields[2].kind=noise'     # gravity|drag|air|radial|vortex|noise|jitter|plane|kill|dust|orbit
 sfx set 'core.fields[2].strength=3' 'core.fields[2].frequency=0.5'
 sfx set 'core.fields[2].kind=vortex' 'core.fields[2].pull=2'    # swirl around .axis, pull toward it
+sfx set 'core.fields[2].kind=orbit' 'core.fields[2].radius=0.8' 'core.fields[2].speed=4' 'core.fields[2].pull=6'
+                                                      # circle .axis at .radius, .speed rad/s (exact at any frame rate)
+sfx set 'core.fields[2].band=on' 'core.fields[2].band.high=0.2'   # and stay between .band.low and .band.high
 sfx set 'core.fields[2].kind=plane' 'core.fields[2].point.y=-1' 'core.fields[2].restitution=0.5'
 sfx set 'core.fields[2].kill=on'                      # remove what crosses the plane instead
 sfx set 'core.fields[2].kind=radial' 'core.fields[2].bounds=sphere' 'core.fields[2].bounds.radius=3'
-                                                      # bounds: where a radial, vortex or noise field acts
+                                                      # bounds: where a radial, vortex, orbit or noise field acts
 sfx view shape_debug=on motion=line                   # see them; a moving emitter for trails
 ```
 
-A field's `strength`, `rate` and `pull` are properties (`.kind=curve` makes them curves, e.g.
-turbulence growing with `particle_age`); a radial or vortex field's `falloff` is a curve over the
+A field's `strength`, `rate` and `pull` (an orbit's `radius` and `speed`) are properties
+(`.kind=curve` makes them curves, e.g. turbulence growing with `particle_age`); a radial or vortex field's `falloff` is a curve over the
 distance as a share of its radius (`'core.fields[2].falloff.keys[1].value'`). A mesh shape
 emits from its file's triangles or from the mesh asset its `mesh` names (edit the RON for those);
 a new one is an octahedron. The presets `smoke_trail` (emission by distance, noise, air) and
@@ -303,7 +310,7 @@ with preview points, which are view settings (not in the file, no undo steps):
 sfx params --filter follow                               # what can follow: offset, strip.to, fields[i].center
 sfx set core.strip.to.follow=target0 glow.strip.to.follow=target0   # the beams' far ends follow target 0
 sfx set flare_b.offset.follow=target0 'motes.fields[1].center.follow=target1'
-sfx view target0=3,1.5,-2                                # the preview point of target 0 (world units)
+sfx view target0=3,1.5,-2                                # the preview point of target 0 (units from the lifted origin's height)
 sfx view target0=off                                     # none again: the vectors as written
 sfx view                                                 # lists target0..target3 with their values
 ```
@@ -334,15 +341,38 @@ see, above 0.3 a funhouse mirror. Look at it over something with detail (`--scen
 textured floor): over a plain background nothing shows, and a still shows far less than the
 motion does. It bends everything drawn before it (other particles too), and pulls in whatever
 lies at the offset, also something nearer beside the particle. Give the effect a control that
-multiplies `<emitter>.look.strength` so its users can turn it down to 0 (`explosion`'s
-`distortion`, `thruster_flame`'s, `campfire`'s, `burning`'s and `lava_embers`' `haze`,
-`cloak_shimmer`'s `bend`):
+multiplies `<emitter>.look.strength` so its users can turn it down to 0 (`explosion`'s and
+`ground_slam`'s and `void_singularity`'s `distortion`, `thruster_flame`'s, `campfire`'s,
+`burning`'s, `lava_embers`' and `fire_line`'s `haze`, `cloak_shimmer`'s `bend`,
+`teleporter_pad`'s, `kill_zone_wall`'s and the space explosions' `shimmer`):
 
 ```sh
 sfx control add haze --title "Heat haze" --kind slider --range 0,2 --default 1 \
     --target haze.look.strength
 sfx set control.haze=0                                   # off: the effect as without the emitter
 ```
+
+### Marks: rings, dashed rings, hearts, arrows, warnings (SE23)
+
+The look `shape` draws a mark from a signed distance, no texture: `kind` 0 ring, 1 heart, 2
+plus, 3 cross, 4 arrow (up the quad), 5 chevron, 6 exclamation mark, 7 warning triangle. On the
+ground give it `facing: Axis` (`+Y`); as an icon over a head, `Camera`.
+
+```sh
+sfx set icon.look=shape icon.look.kind=1                 # a heart
+sfx set icon.look.outline=0.06 icon.look.glow=0.4        # hollow, with a halo
+sfx set rim.look=shape rim.look.size=0.95 rim.look.width=0.03 rim.look.dashes=16 rim.look.duty=0.6
+sfx set rim.look.duty=0                                  # dots instead of dashes
+sfx params --filter look.                                # each number with its explanation
+```
+
+`size` is the mark's reach (a ring's radius) and `width` its line, both shares of the quad's half
+side: keep `size + width/2` below 1. The edge is never sharper than a pixel; `soft` blurs it
+more. To turn a dashed ring steadily, give the emitter the custom channel `shape` whose x is a
+curve over the effect's age (`NodeAge`) with the `Extrapolate` loop after its last key (x in
+turns: keys `0:0` and `1:0.02` turn it once in 50 s); a particle's `spin` would turn each
+particle from its own birth instead. `area_telegraph`'s rim is one (its `dashes` and `spin`
+controls).
 
 ### Each particle a physics body (SE4d-c)
 
@@ -511,6 +541,41 @@ sfx quick                                                   # what the effect's 
 A slider's target is any float parameter (`params`), moved by `multiply` (target × (scale·v +
 offset)), `divide` or `set`; a colour control sets modifier colours (`core.quick.color`,
 `quick.color`). A control must keep at least one target and its default within its range.
+A slider's target may also be a whole-number parameter (a burst's `count`, `trigger.count`,
+`trigger.every`, a beam's `branches.count`; not a `capacity`, a list's length, an index or a
+light count): the mapped
+value is rounded half away from zero (2.5 → 3), so `--map set` sets an exact number. `--whole
+true` makes the slider hold whole numbers (it steps by 1 in the window; turned on, its range
+and default are rounded; `set control.count=5.6` keeps 6):
+
+```sh
+sfx control add count --title "Streaks" --unit streaks --range 0,32 --default 14 --whole true \
+    --target 'streaks.bursts[0].count' --map set
+```
+
+### Variance: each instance a little different (SE30)
+
+A control may carry a spread: each instance (a game's entity, an editor copy) rolls one of the
+effect's `variants` (4 by default, `effect.variants`) from its seed and plays the control that
+far off its value, so two hits of one effect differ. A slider varies by `amount` in its own
+units to either side, a colour by `hue` (degrees) and `saturation` (a share), turning every
+colour the control governs: at its default the effect's own colours (a white core stays
+white), off it the picked colour. Keep cues the player must read exactly (a telegraph's radius, a team
+colour that encodes a rule) without a spread.
+
+```sh
+sfx control set amount --vary 0.25                       # density 1 ± 0.25 per instance
+sfx control set color --vary-hue 8 --vary-saturation 0.15
+sfx set control.size.vary=0.15 effect.variants=6         # the same as parameters
+sfx view copies=6                                         # six copies side by side, seeds seed..seed+5
+sfx next_seed                                             # every copy at the next seed: other variants
+sfx view variance=off                                     # all copies at the authored centre; on again
+sfx status                                                # `seed`, `variance`, copy 0's `variant`
+```
+
+`quick` and the control replies list each control's `vary`. The gallery's pictures and `bake`
+show the authored centre. A game passes `EffectControls::new().exact()` to turn it off for an
+entity, and gives each entity its own seed (`ParticleEffect::with_seed`) to get variety.
 
 ### A whole curve, a copy
 
@@ -539,6 +604,7 @@ cat /tmp/glow.ron | sfx apply - --emitter glow           # from stdin
 ```sh
 sfx camera                                               # {"camera":{"position":…,"look_at":…,"fov":45}}
 sfx camera --pos 0,4,9 --look-at 0,0,0 --fov 60          # what you leave out stays; fov in degrees
+# world points: the effect's origin is `status`'s `lift` above the floor (y = lift; PBR: lift - 1.2)
 sfx screenshot /tmp/shot.png --viewport                  # the frame without the editor's windows
 sfx screenshot /tmp/crop.png --viewport --crop 340,160,600,400   # x,y,w,h in pixels of the frame
 ```
@@ -576,6 +642,28 @@ from its definition and seed at 1/60 s steps (from snapshots every half second, 
 quick), so the same moment always looks the same; then `sfx particles`, `sfx screenshot` or `sfx
 step` from there. The user has the same as the toolbar's seek slider (SE2o).
 
+### Where the editor shows the effect: its preview height (SE31)
+
+The editor stands the effect's origin (its node, every copy, the motion paths) at the effect's
+`preview_height` above the scene's floor: 0 for an effect on the ground or a surface, about 1
+for a hit at a body's middle, 1.2 for a nozzle or a muzzle, more for something big in the air.
+It is data, saved with the effect, and only previews read it (the game places the effect with
+its entity's transform; no particle changes). The view setting `lift` overrides it for the
+session (not saved, no undo step); the camera moves up and down with the node.
+
+```sh
+sfx get effect.preview_height                # the effect's own (0 when on the ground)
+sfx set effect.preview_height=1.2            # an edit of the effect: saved, undoable
+sfx view lift=0                              # this session: the origin on the floor (e.g. a shot from below)
+sfx view lift=auto                           # back to the effect's own
+sfx status                                   # `lift`: the height above the floor in use
+```
+
+The floors: the wire scene's grid and the point scene's floor are at `y = 0`, the PBR scene's
+metal at `y = -1.2`, so the node is at `y = lift` or `y = lift - 1.2`. Preview points
+(`target0=…`) are relative to the lifted origin's height, so `target0=4,0,0` is 4 units along
+X at the origin's height in every scene.
+
 ### Prewarm (SE21)
 
 ```sh
@@ -599,7 +687,9 @@ An emitter can spawn at another emitter's particles: `sfx set smoke.trigger=deat
 `smoke.trigger.interval=0.1` (for `every`). The child keeps its own shape (around the parent
 particle), speed, life and look; `smoke.inherit_velocity` takes a share of the parent particle's
 velocity. Put children after their parents in the list (a child of a child sees its parent's
-spawns only then). `trigger=none` makes it ordinary again.
+spawns only then). `trigger=none` makes it ordinary again. `smoke.trigger.every=3` spawns at every third event
+only (the 1st, 4th, 7th, … since the effect started; each interval passed is an event), exactly
+at any density: one splash in three drops.
 
 ### What costs what
 

@@ -169,6 +169,8 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "effect.quick.color".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
+                vary: Vary::NONE,
             },
             Control {
                 name: "length".into(),
@@ -180,6 +182,8 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "core.quick.length".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                     ControlTarget { path: "glow.quick.length".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
+                vary: Vary::NONE,
             },
             Control {
                 name: "rate".into(),
@@ -190,6 +194,8 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "glow.quick.density".into(), mode: MapMode::Multiply, scale: 0.16666667, offset: 0.0 },
                 ],
+                whole: false,
+                vary: Vary::NONE,
             },
             Control {
                 name: "cool".into(),
@@ -200,6 +206,8 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "glow.lifetime".into(), mode: MapMode::Divide, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
+                vary: Vary::NONE,
             },
             Control {
                 name: "speed".into(),
@@ -210,6 +218,8 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "glow.speed".into(), mode: MapMode::Set, scale: 2.0, offset: 1.0 },
                 ],
+                whole: false,
+                vary: Vary::NONE,
             },
         ],
         ..Default::default()

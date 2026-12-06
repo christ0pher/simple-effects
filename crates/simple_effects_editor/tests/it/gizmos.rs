@@ -382,3 +382,85 @@ fn the_dust_field_draws_its_sphere() {
         }
     }
 }
+
+// spec: SFX-265
+#[test]
+fn the_orbit_field_draws_its_axis_circle_and_band() {
+    let at =
+        Affine3A::from_rotation_translation(Quat::from_rotation_x(0.6), Vec3::new(1.0, 0.0, 2.0));
+    let field = |speed: f32, band: Option<(f32, f32)>| Field::Orbit {
+        center: Vec3::new(0.0, 1.0, 0.0),
+        axis: Vec3::new(0.0, 2.0, 0.0),
+        radius: bevy_simple_effects::simple_effects::Prop::Const(1.5),
+        speed: bevy_simple_effects::simple_effects::Prop::Const(speed),
+        pull: 4.0,
+        band,
+        bounds: Bounds::Everywhere,
+    };
+    let lines = |f: Field| -> Vec<_> {
+        gizmo_plan(
+            &EffectDef::new("t").emitter(EmitterDef::new("o").field(f)),
+            at,
+        )
+        .into_iter()
+        .filter(|l| l.kind == GizmoKind::Field)
+        .collect()
+    };
+    let c = at.transform_point3(Vec3::new(0.0, 1.0, 0.0));
+    let a = at.transform_vector3(Vec3::Y).normalize();
+    let polar = |p: Vec3| {
+        let rel = p - c;
+        let h = rel.dot(a);
+        ((rel - a * h).length(), h)
+    };
+    // Without a band: the axis (an arrow through the centre), then 24 segments of the circle
+    // at the centre, every fourth an arrow turning counter-clockwise round the axis.
+    let plain = lines(field(3.0, None));
+    assert_eq!(plain.len(), 25);
+    assert!(plain[0].arrow && (plain[0].to - plain[0].from).normalize().dot(a) > 0.9999);
+    assert!(((plain[0].from + plain[0].to) / 2.0 - c).length() < 1e-5);
+    for (k, l) in plain[1..].iter().enumerate() {
+        assert_eq!(l.arrow, k % 4 == 0);
+        for p in [l.from, l.to] {
+            let (rho, h) = polar(p);
+            assert!((rho - 1.5).abs() < 1e-4 && h.abs() < 1e-4, "{rho} {h}");
+        }
+        assert!(
+            a.dot((l.from - c).cross(l.to - c)) > 0.0,
+            "counter-clockwise"
+        );
+    }
+    // A negative speed turns them round.
+    let back = lines(field(-3.0, None));
+    assert!(
+        back[1..]
+            .iter()
+            .all(|l| a.dot((l.from - c).cross(l.to - c)) < 0.0)
+    );
+    // A band: the circle at its middle, its low and high circles.
+    let banded = lines(field(3.0, Some((0.5, -0.25))));
+    assert_eq!(banded.len(), 1 + 24 * 3);
+    let heights = |ls: &[_]| -> Vec<f32> {
+        let ls: &[simple_effects_editor::gizmos::GizmoLine] = ls;
+        ls.iter().map(|l| polar(l.from).1).collect()
+    };
+    assert!(
+        heights(&banded[1..25])
+            .iter()
+            .all(|h| (h - 0.125).abs() < 1e-4)
+    );
+    assert!(
+        heights(&banded[25..49])
+            .iter()
+            .all(|h| (h - 0.5).abs() < 1e-4)
+    );
+    assert!(
+        heights(&banded[49..])
+            .iter()
+            .all(|h| (h + 0.25).abs() < 1e-4)
+    );
+    // A flat band: one circle, at its height.
+    let flat = lines(field(3.0, Some((0.3, 0.3))));
+    assert_eq!(flat.len(), 25);
+    assert!(heights(&flat[1..]).iter().all(|h| (h - 0.3).abs() < 1e-4));
+}

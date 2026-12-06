@@ -337,7 +337,7 @@ fn body_run(
     seen.lock().unwrap().clone()
 }
 
-// spec: SFX-216, SFX-217
+// spec: SFX-216, SFX-217, SFX-280
 #[test]
 fn the_test_body_moves_through_the_effect_as_its_obstacle() {
     use simple_effects_editor::config::{BodyConfig, BodyMode, PHYSICS};
@@ -360,7 +360,15 @@ fn the_test_body_moves_through_the_effect_as_its_obstacle() {
         .iter()
         .fold((f32::MAX, f32::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
     assert!(lo < -2.0 && hi > 0.4, "it travels: {lo}..{hi}");
-    assert!(seen.iter().all(|(p, _)| (p.y - 0.5).abs() < 1e-4));
+    // SFX-280: half a unit over the effect's origin, which stands its preview height above
+    // the point scene's floor.
+    let origin = bevy_simple_effects::effects::smoke_trail::def().preview_height;
+    assert_eq!(origin, 1.2);
+    let over = origin + simple_effects_editor::model::body::HEIGHT;
+    assert!(
+        seen.iter().all(|(p, _)| (p.y - over).abs() < 1e-4),
+        "{seen:?}"
+    );
     assert!(
         seen.iter().any(|(_, n)| *n == 1),
         "the effect is given the body"

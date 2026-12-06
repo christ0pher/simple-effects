@@ -819,6 +819,10 @@ fn effect_simple(ui: &mut egui::Ui, s: &EditorState, out: &mut Vec<A>) {
                     } => {
                         let mut v = value;
                         let mut slider = egui::Slider::new(&mut v, min..=max).text(&c.title);
+                        // SFX-272: a whole slider steps by 1.
+                        if c.whole {
+                            slider = slider.integer();
+                        }
                         if !c.unit.is_empty() && c.unit != "×" {
                             slider = slider.suffix(format!(" {}", c.unit));
                         }
@@ -1331,7 +1335,11 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                         ui.label(label);
                                         let mut v = [min, max, default][i];
                                         if ui
-                                            .add(egui::DragValue::new(&mut v).speed(0.01))
+                                            .add(egui::DragValue::new(&mut v).speed(if c.whole {
+                                                1.0
+                                            } else {
+                                                0.01
+                                            }))
                                             .changed()
                                         {
                                             let mut x = [min, max, default];
@@ -1347,6 +1355,42 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                         }
                                     });
                                 }
+                                // SFX-272: a slider of whole numbers.
+                                let mut whole = c.whole;
+                                if ui
+                                    .checkbox(&mut whole, "whole numbers")
+                                    .on_hover_text(
+                                        "The slider holds whole numbers only (a count of \
+                                         particles or discs); turned on, its min, max and \
+                                         default are rounded.",
+                                    )
+                                    .changed()
+                                {
+                                    set(out, c.with_whole(whole));
+                                }
+                                // SFX-277: the slider's spread per instance.
+                                ui.horizontal(|ui| {
+                                    ui.label("vary ±");
+                                    let mut a = c.vary.amount;
+                                    if ui
+                                        .add(
+                                            egui::DragValue::new(&mut a)
+                                                .speed(0.01)
+                                                .range(0.0..=(max - min).max(0.0)),
+                                        )
+                                        .on_hover_text(
+                                            "How far each instance's value may lie to either side \
+                                             of the value it is given, in the slider's units: \
+                                             each instance rolls one of the effect's variants \
+                                             from its seed. 0: every instance the same.",
+                                        )
+                                        .changed()
+                                    {
+                                        let mut n = c.clone();
+                                        n.vary.amount = a;
+                                        set(out, n);
+                                    }
+                                });
                             }
                             ControlKind::Color { default, .. } => {
                                 ui.horizontal(|ui| {
@@ -1364,6 +1408,42 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                         set(out, n);
                                     }
                                 });
+                                // SFX-277: the colour's spread per instance.
+                                for (label, i, top, tip) in [
+                                    (
+                                        "vary hue ±",
+                                        0,
+                                        180.0,
+                                        "Degrees each instance's colour may turn in hue to either \
+                                         side, keeping its brightness (rolled per instance from \
+                                         its seed).",
+                                    ),
+                                    (
+                                        "vary saturation ±",
+                                        1,
+                                        1.0,
+                                        "How much more or less saturated each instance's colour \
+                                         may be: its saturation times 1 ± this.",
+                                    ),
+                                ] {
+                                    ui.horizontal(|ui| {
+                                        ui.label(label);
+                                        let mut x = [c.vary.hue, c.vary.saturation][i];
+                                        if ui
+                                            .add(
+                                                egui::DragValue::new(&mut x)
+                                                    .speed(if i == 0 { 0.5 } else { 0.01 })
+                                                    .range(0.0..=top),
+                                            )
+                                            .on_hover_text(tip)
+                                            .changed()
+                                        {
+                                            let mut n = c.clone();
+                                            *[&mut n.vary.hue, &mut n.vary.saturation][i] = x;
+                                            set(out, n);
+                                        }
+                                    });
+                                }
                             }
                         }
                         for (k, t) in c.targets.iter().enumerate() {
@@ -1443,8 +1523,9 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                             if ui
                                 .add_enabled(!path.is_empty(), egui::Button::new("add target"))
                                 .on_hover_text(
-                                    "A float parameter's path (see Advanced and ctl params), or a \
-                                     modifier colour for a colour control.",
+                                    "A float or whole-number parameter's path (see Advanced \
+                                     and ctl params), or a modifier colour for a colour \
+                                     control.",
                                 )
                                 .clicked()
                             {
@@ -1993,6 +2074,7 @@ fn view_settings(ui: &mut egui::Ui, s: &EditorState, out: &mut Vec<A>) {
             });
             ui.separator();
             floor_settings(ui, s, out);
+            lift_settings(ui, s, out);
             // SFX-208: the scenes' own light, down to a dark surrounding.
             let mut ambient = s.ambient;
             if ui
@@ -2207,6 +2289,47 @@ D          descriptions  G           light gizmos
 O          reload files  Z           revert
 Ctrl+Z     undo          Ctrl+Shift+Z / Ctrl+Y  redo
 drag       orbit         wheel       zoom";
+
+/// SFX-280: how high above the floor the preview node stands: the effect's own height
+/// (`auto`), or one for the session.
+fn lift_settings(ui: &mut egui::Ui, s: &EditorState, out: &mut Vec<A>) {
+    let auto = s.lift.is_none();
+    ui.horizontal(|ui| {
+        let mut on = auto;
+        if ui
+            .checkbox(
+                &mut on,
+                format!("lift: the effect's ({})", s.working.preview_height),
+            )
+            .on_hover_text(
+                "How high above the scene's floor the effect's origin is shown: the effect's \
+                 own preview height (effect.preview_height, saved with it), or off for a \
+                 height of this session only (not saved, no undo step). The camera moves \
+                 with it.",
+            )
+            .changed()
+        {
+            out.push(A::SetLift(if on {
+                None
+            } else {
+                Some(crate::model::lift(s))
+            }));
+        }
+        let mut h = crate::model::lift(s);
+        if ui
+            .add_enabled(
+                !auto,
+                egui::DragValue::new(&mut h)
+                    .speed(0.05)
+                    .range(0.0..=bevy_simple_effects::simple_effects::MAX_PREVIEW_HEIGHT)
+                    .suffix(" up"),
+            )
+            .changed()
+        {
+            out.push(A::SetLift(Some(h)));
+        }
+    });
+}
 
 /// SFX-217: the test body's row: how it moves, its speed and size.
 fn body_settings(ui: &mut egui::Ui, s: &EditorState, out: &mut Vec<A>) {

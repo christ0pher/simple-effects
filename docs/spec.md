@@ -368,7 +368,9 @@ analytic).
   `p.outer`, `p.inner`, `p.curves`, `p.curves[j].at` and its keys. `param::set(def, path, v)`
   changes that value and nothing else: a float as given (a non-finite one refused), a key's time
   or an outer key clamped between its neighbours' (the order and indices stay), an integer
-  rounded and at least its minimum (a list's length at most its maximum), a toggle on for
+  rounded half away from zero and at least its minimum (a list's length, and any integer
+  whose maximum is hard, at most its maximum; amended by SE29, SFX-271: a non-finite one
+  refused, it was read as the minimum or the largest), a toggle on for
   non-zero, a choice by its rounded index (out of range refused; a custom field cannot be
   chosen). Structural parameters (kinds, list lengths, shape, facing, the light toggle) reshape
   the definition: a constant becomes a curve of two equal keys over its default input (the
@@ -666,6 +668,25 @@ analytic).
   power of two in `32..=2048`, copies `1..=1024`, …), then one action per setting group.
   `curve PATH …` edits a property's curve by path (`EditorAction::EditCurve`) without touching
   the curve editor's selection.
+  **A reply line has a limit** (amended 2026-11-30: `ctl` read its reply lines without one,
+  so an endless line from whatever it had connected to grew its memory without end). `ctl`
+  reads each reply line, the first and every line of a `watch`, with `cli::reply_line`: at
+  most `cli::MAX_REPLY_LINE` bytes (64 MiB) without the line end. A longer line ends `ctl`
+  with the one line `{"ok":false,"error":…}` whose error names the limit in bytes
+  (`cli::too_long`) and the exit code `1`; nothing of that line is printed or read as a
+  reply, lines before it (a `watch`'s) stay printed. `reply_line` is the server's
+  `read_line` (SFX-037) over at most the limit and a line end's two bytes, so `ctl` never
+  holds more than that and does not wait for the end of a line that may have none.
+  The limit is not the server's `MAX_LINE`: `params` of a large effect is longer than a
+  request line may be. It stands far above what the editor sends, and tests hold that:
+  sixteen times the largest reply whose length no count of the caller's sets (`schema`,
+  `effects`, `list`, and for every shipped preset `params`, `get --ron`, `quick`, `status`,
+  `lights`, `text`, the default page of `particles`, the reply to showing it and the
+  `watch` lines of showing and of applying it) is within the limit, and so is eight times
+  every shipped preset's whole particle list four seconds after its start (`particles` with
+  a `--limit` above the count; such a list is as long as the caller asks, and a longer one
+  comes in pages, `--limit` and `--offset`). Measured on 2026-11-30: `params` of the
+  largest preset 1.25 MB, the largest whole particle list 4.3 MB.
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ### SFX-039 Every applied action has a source and can be watched
@@ -1127,7 +1148,12 @@ they do something, and folded into the definition an instance runs.
   (group `controls`, titled, described and with the unit from the control). `validate` refuses
   a name that is not ASCII letters, digits and `_`, a repeated name, a range not finite and
   rising, a default or value outside it, a control without targets, and a target that is not a
-  non-structural float parameter (a colour control's: a modifier colour).
+  non-structural float parameter (a colour control's: a modifier colour). Amended by SE29: a
+  slider's target may also be a non-structural integer parameter other than a capacity,
+  rounded half away from zero (SFX-271), and a slider may hold whole numbers only
+  (`Control::whole`, SFX-272). Amended by SE30: a control may carry a spread (`vary`) that
+  each instance rolls a share of from its seed (SFX-273, SFX-274); the definition's value is
+  the centre.
 - **Tests:** crates/simple_effects/tests/it/quick.rs
 
 ### SFX-067 An instance runs the definition with its controls and modifiers baked in
@@ -1183,7 +1209,10 @@ they do something, and folded into the definition an instance runs.
   { … }` literal (every field) when it is not neutral and the controls as `Control { … }`
   literals, and closes each `EffectDef` and `EmitterDef` literal that leaves one of them out with
   `..Default::default()` (`EffectDef::default()` is `EffectDef::new("")`, `EmitterDef::default()`
-  `EmitterDef::new("")`). Both read back equal.
+  `EmitterDef::new("")`). Both read back equal. (Amended by SE29: a control's `whole` is left
+  out of RON when false and always written in its Rust literal, SFX-272. Amended by SE30: a
+  control's `vary` is left out of RON without a spread and always written in its Rust
+  literal, an effect's `variants` left out of both at 4, SFX-273.)
 - **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects/tests/it/lights.rs, crates/simple_effects/tests/it/curve_modes.rs
 
 ### SFX-071 The editor opens on the Simple panel; resets; one drag is one undo step
@@ -1387,7 +1416,8 @@ interface gets `save`, `save_as`, `open`, `list`, `reload` and `keep` (SFX-085).
   (`tests/it/old_presets`, frozen) migrated once: its materials to their looks, the SE1c
   shaders' uniform defaults (`FlameParams`, `FlashParams`, `LaserParams`, which are the looks'
   defaults) as the looks' numbers, a provenance, and its descriptions naming the looks instead of
-  the shader files; the embedded text is the shipped file. Drawn offscreen from its file through
+  the shader files (amended by SE31: and its preview height, SFX-281); the embedded text is the
+  shipped file. Drawn offscreen from its file through
   the asset server, each is the image drawn by name (and, checked once when the files were made,
   the image of the SE1c `.rs` presets with their own shaders, byte for byte). The `.rs` route
   stays: `examples/code_effect.rs` registers a code-defined effect beside a file.
@@ -1614,7 +1644,7 @@ fields' maths by transcriptions of the C++.
   new shapes and fields; values at their defaults are left out; old files read as before. The
   Rust snippet writes a sphere or cone without SE2 fields through its constructor, the rest as
   literals, and builds an equal definition.
-- **Tests:** crates/simple_effects/tests/it/fields.rs, crates/simple_effects/tests/it/shapes.rs
+- **Tests:** crates/simple_effects/tests/it/fields.rs, crates/simple_effects/tests/it/shapes.rs, crates/bevy_simple_effects/tests/it/presets.rs
 
 ### SFX-097 The editor's shape and field gizmos
 
@@ -1626,7 +1656,8 @@ fields' maths by transcriptions of the C++.
   axis (cones, and boxes and discs aiming in a cone), and for each field: an arrow along
   gravity or the wind from the emitter, a radial field's sphere with six arrows out or in, a
   vortex's axis and a circle of swirl arrows, a plane's square and normal, the bounds' and kill
-  regions' outlines. The shell draws copy 0's (shapes yellow, fields cyan) while `shape_debug`
+  regions' outlines (amended by SE24: an orbit field's axis, circle and band, SFX-265). The
+  shell draws copy 0's (shapes yellow, fields cyan) while `shape_debug`
   is on: `J`, `--shape-debug`, the View window, `ctl view shape_debug=on|off`,
   `set_shape_debug`/`toggle_shape_debug`. The new parameters are in the Advanced tree and in
   `ctl params`/`set` as every parameter; the Simple panel is unchanged.
@@ -1810,7 +1841,8 @@ session missed.
   colour's default picker, per target its path field, mapping, scale and offset and its removal
   (not the last), a new target by path, the control's removal; a new slider (on
   `effect.quick.size`) or colour control (setting `effect.quick.color`) by name. A short list
-  (three or fewer) shows each control open.
+  (three or fewer) shows each control open. Amended by SE29: a target may be a whole-number
+  parameter (SFX-271); `--whole true|false` and a `whole numbers` toggle per slider (SFX-272).
 - **Tests:** crates/simple_effects_editor/tests/it/authoring.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/ui_authoring.rs, crates/simple_effects_editor/tests/it/wiring.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ### SFX-106 A whole curve at once, and a curve copied
@@ -2436,7 +2468,7 @@ emitter's particles' births, deaths or intervals.
   first other emitter as the parent and count 1, `every` with interval 0.1), `.trigger.parent`
   (the parent's index), `.trigger.count` and `.trigger.interval`, explained in `doc`. Renaming the
   parent renames it in its children's triggers; removing it removes their triggers (named in
-  `Removed::children`).
+  `Removed::children`). Amended by SE29: `every` spawns at every Nth event only (SFX-270).
 - **Tests:** crates/simple_effects/tests/it/children.rs
 
 ## Axis facing and screen-space size (SE2l)
@@ -2637,6 +2669,7 @@ instance of the same effect.
   everywhere, `1` sphere, `2` box; tested on the particle through `inverse`), the noise's seed
   already hashed with the instance's, and the first of its table rows (air: rate; radial:
   strength, falloff; vortex: strength, pull, falloff; noise: strength; jitter: strength, rate).
+  Amended by SE24: kind `10` an orbit field, its rows radius and speed (SFX-266).
 - **Tests:** crates/simple_effects/tests/it/gpu.rs
 
 ### SFX-151 The adapter simulates GPU emitters in a compute pass
@@ -3644,8 +3677,10 @@ scene lights the effect from one point only.
 
 - **Oracle:** derived, screenshot
 - **Rule:** `SceneView::Point` (`--scene point`, `view scene=point`, the toolbar's `point`; `V`
-  cycles wire → PBR → point → wire): a matte grey floor at the effect's origin (`y = 0`:
-  ground effects such as impacts have their origin on the ground) and a matte wall behind the
+  cycles wire → PBR → point → wire): a matte grey floor at `y = 0`, where the effect's origin
+  stands unless the effect has a preview height (ground effects such as impacts have their
+  origin on the ground; amended by SE31: an effect in the air stands its `preview_height`
+  above it, SFX-280) and a matte wall behind the
   effect (`z = −6`), lit only by one shadow-casting `PointLight` at
   `POINT_LIGHT_AT` (`(3, 3.5, 2)`, `POINT_LIGHT_LUMENS` 1.2 million lumens, range 40) shown as a
   small glowing bulb there; no environment light, and the global ambient light at
@@ -3785,7 +3820,7 @@ Publishing itself is the user's step.
   editor offscreen (GitHub's runners have no GPU, so the pictures are committed). Its still
   is `site/gallery/<name>.webp`: a WebP of 960 x 540, lossless (a `VP8L` picture), for the
   preset's page and a clip's poster; `site/gallery/` holds nothing else, and all stills
-  together are at most 16 MiB. Its thumbnail is `site/thumbs/<name>.webp`: the still scaled
+  together are at most 32 MiB. Its thumbnail is `site/thumbs/<name>.webp`: the still scaled
   to 480 x 270 as a lossy WebP (a `VP8 ` picture, quality 95), for the front page's card;
   `site/thumbs/` holds nothing else, and all thumbnails together are at most 2 MiB. The
   script writes a thumbnail with its still; `scripts/gallery.sh --thumbs` makes every
@@ -3812,6 +3847,10 @@ Publishing itself is the user's step.
   behind `campfire` shows blocks), carry the tagline and link to the preset's page (a card
   carried the still and the whole description); the workflow copies what it copied
   before.
+  Amended (the arena packs, 2026-12-02, the user's choice over lossy stills): the stills'
+  budget is 32 MiB (it was 16 MiB, set for 59 presets at 14.7 MB). 85 presets' stills are
+  21.2 MB, about 250 kB each; the stills stay lossless, so the budget grows with the presets
+  and leaves room for the queued packs.
 - **Tests:** crates/simple_effects/tests/it/packages.rs
 
 ## The editor's textured floor (SE13)
@@ -4451,6 +4490,14 @@ it runs bit for bit as before.
   Amended by SFX-249 (EP11): so do `torch_candle` (1.6 s), `fireflies` (7.5 s), `steam_vent`
   (6.2 s: one interval and 1.2 s, so it starts in mid-burst), `lava_embers` (6.5 s),
   `underwater_bubbles` (4 s, following its `depth`) and `marker_column` (2.75 s).
+  Amended by SFX-261 (EP18): so do `grinding_sparks` (2 s) and `proximity_mine` (2 s); the
+  pack's `disc_projectile` loops and has none: it flies, and its trail starts at its spawn.
+  Amended by SFX-262 (EP19): so do `fire_line` (2 s) and `toxic_cloud` (4.5 s), the pack's
+  two loops.
+  Amended by SFX-263 (EP20): so do `area_telegraph` (1 s), `jump_pad` (2 s), `teleporter_pad`,
+  `item_pedestal` and `kill_zone_wall` (3 s each), the pack's five loops; its `launch_burst` is
+  a one-shot.
+  Amended by SE24 (SFX-261): so does `orbit_discs` (1.8 s, a turn and an eighth of its discs).
 - **Tests:** crates/bevy_simple_effects/tests/it/headless.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
 
 ## Per-instance controls and target points (SE22)
@@ -4484,7 +4531,9 @@ without follows run bit for bit as before, and old files read the same.
   of the same seed of a definition whose controls hold those (clamped) values (`param::set` of
   `control.<name>`, SFX-066): particles, generators, batches, lights, events and effect
   spawns; and without values the instance of before SE22. Two instances of one definition
-  with different values run at once, each as its own definition would.
+  with different values run at once, each as its own definition would. Amended by SE30: the
+  values it runs are `quick::varied(def, seed, values)` (SFX-274, SFX-275), the given ones
+  when no control has a spread or the values are `exact`.
 - **Tests:** crates/simple_effects/tests/it/overrides.rs
 
 ### SFX-233 An instance's values change while it runs
@@ -4501,7 +4550,8 @@ without follows run bit for bit as before, and old files read the same.
   played again (SFX-227), and it returns `true`. Only when the values move an emitter between
   the CPU and the GPU (`gpu::effective` of the running definitions differ, SFX-146) does the
   instance start afresh with its seed (the next epoch, SFX-219) and return `false`; no control
-  can change the layout otherwise (its targets are float parameters, SFX-066). The values stay
+  can change the layout otherwise (its targets are float parameters and, amended by SE29,
+  integer ones other than a capacity, SFX-066, SFX-271). The values stay
   with the instance: `restart` and a `set_def` (kept or afresh) run the definition with them,
   a value whose control a new definition does not have does nothing while it lacks it and
   applies again with a definition that has it.
@@ -4523,7 +4573,10 @@ without follows run bit for bit as before, and old files read the same.
   `Arc` without an entry when nothing bakes (no value changes a control and `quick::is_plain`).
   At a miss the cache drops the entries no instance runs any more beyond the
   `MAX_IDLE_BAKES` = 32 used last, so it holds what runs and a few that just ran (a one-shot
-  spawned again finds its bake), and a definition that was replaced is let go.
+  spawned again finds its bake), and a definition that was replaced is let go. Amended by
+  SE30: an instance asks for the values it rolls (SFX-275), so the instances of a varied
+  definition share one bake per variant, and `MAX_IDLE_BAKES` is 64 (one-shots of a dozen
+  varied effects keep their variants' bakes between hits).
 - **Tests:** crates/simple_effects/tests/it/overrides.rs
 
 ### SFX-235 Target points and the vectors that follow them
@@ -4564,7 +4617,8 @@ without follows run bit for bit as before, and old files read the same.
 - **Rule:** Each vector that can follow has a parameter beside it, right after its
   components and in its group, a choice of `off`, `target0` … `target3`: `<e>.offset.follow`,
   `<e>.strip.to.follow` (only while the emitter's strip is a beam) and
-  `<e>.fields[i].center.follow` (for each field `i` with a centre), explained in `doc`; not
+  `<e>.fields[i].center.follow` (for each field `i` with a centre: radial, vortex, dust and,
+  amended by SE24, orbit), explained in `doc`; not
   structural, no control's or animation's target. Setting one to a target adds the emitter's
   `Follow` of that point or changes its target; `off` removes it. `param::set` drops the
   follows whose vector an edit took away (the strip no longer a beam, the field removed or of
@@ -4604,6 +4658,7 @@ without follows run bit for bit as before, and old files read the same.
   on, keeping its particles (the required component comes back empty; amended 2026-11-26: it
   kept its last values before). Works alike for registered
   effects and effect files (`asset`), and a despawned entity's bake is let go by the cache.
+  Amended by SE30: `EffectControls::exact` turns the entity's variance off (SFX-276).
 - **Tests:** crates/bevy_simple_effects/tests/it/overrides.rs
 
 ### SFX-238 Values and targets with the GPU and in the picture
@@ -4630,7 +4685,11 @@ without follows run bit for bit as before, and old files read the same.
   matters. Its description says so. No other preset follows a target. Amended by SFX-247
   (EP15): `tractor_beam` follows target 0 too (the ends of its `haze` and `core` beams, the
   offsets of `rings`, `stream`, `motes` and `grip`, the centres of `motes`' two fields) and
-  its description says so; these two are the presets that follow a target.
+  its description says so; these two are the presets that follow a target. Amended by
+  SFX-260 (EP12): `dash_blink` follows target 0 too (the ends of its `trail_glow` and
+  `trail_core` beams, the offsets of `arrive_motes`, `arrive_flash`, `arrive_ring` and
+  `arrive_sparks`, the centre of `arrive_motes`' field 0: the arrival) and its description
+  says so; these three are the presets that follow a target.
 - **Tests:** crates/bevy_simple_effects/tests/it/overrides.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
 
 ### SFX-240 The editor previews targets
@@ -4646,7 +4705,11 @@ without follows run bit for bit as before, and old files read the same.
   changed for `k` not below `MAX_TARGETS` or a point that is not finite). Every copy of the
   previewed effect has these targets (`EffectTargets`), a seek (SFX-140) plays with them, and
   the follow parameters themselves are edited as any parameter (`set core.strip.to.follow=target0`,
-  the Emitters tab's row beside the vector; SFX-236).
+  the Emitters tab's row beside the vector; SFX-236). Amended by SE30: the copies hold no
+  values but run their variants, `exact` with the view setting `variance=off` (SFX-277).
+  Amended by SE31: a preview point is given relative to the lifted origin's height, its world
+  point raised by the node's height (SFX-280); at a height of 0 (every effect before SE31 in
+  the point and wire scenes) the world point is the one given.
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ## Distortion (SE18)
@@ -4810,6 +4873,20 @@ drew before, and old files read the same.
   Amended by SFX-249 (EP11): `lava_embers` is the sixth, in the same way: its last emitter
   `haze` (wobbling particles rising slowly off the patch of hot ground, more of them with the
   intensity and the area; in the world) and the control `haze`.
+  Amended by SFX-260 (EP12): `ground_slam` is the seventh, in the same way: its last emitter
+  `shock_lens` (one quad lying flat on the ground with the shockwave `ring`, born, growing and
+  gone as the ring is, its bending fading out) and the control `distortion`.
+  Amended by SFX-262 (EP19): `fire_line` is the eighth and `void_singularity` the ninth, in
+  the same way: `fire_line`'s last emitter `haze` (wobbling particles rising off the strip,
+  more of them along a longer strip, their bending stronger with the intensity) and the
+  control `haze`; `void_singularity`'s last emitter `lens` (one quad at the centre whose
+  radial push is negative, so it draws the picture inward, strongest just before the pop and
+  gone with it: its alpha highest before 2.1 s and the quad gone by 2.25 s) and the control
+  `distortion`.
+  Amended by SFX-263 (EP20): `teleporter_pad` is the tenth and `kill_zone_wall` the eleventh,
+  in the same way: each has the last emitter `shimmer` (wobbling particles rising over the pad,
+  or off the wall's circle, their bending stronger with the intensity) and the control
+  `shimmer`.
 - **Tests:** crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/distortion.rs
 
 ## The weather and sky pack (EP14)
@@ -5433,9 +5510,12 @@ right is a reviewer's work, not these tests'.
   live `particles`, the `capacity` (the sum of the emitters' capacities), the `draws` and the
   `lights` cast at that moment, with what they were measured under (`at`, the table's seconds
   since the effect's start; `motion`, the table's `still` or `line`; `intensity` 1 and `lod`
-  1; `copies` 1; the `viewport`, 960 x 540; every control at its default). That moment is the
-  still's, but for a preset whose still is searched from there (the script's `follow`:
-  `magic_projectile`, shown at the first later moment its node flies the right way).
+  1; `copies` 1; the `viewport`, 960 x 540; every control at its default, without a variant's
+  share of a spread: the view's `variance` off, SFX-277). That moment is the still's, but for
+  a preset whose still is searched from there (the script's `follow`: `magic_projectile` and
+  `disc_projectile`, each shown at the first later moment its node flies the right way).
+  Amended with the arena packs (2026-12-02): `disc_projectile` follows too (SFX-261), and the
+  intensity a picture's lift set for the preset before is set back to 1 before the data.
   **What the tests hold.** Against the effect file as the library reads it: an entry's `name`,
   `description`, `duration` and `prewarm`; its controls' number, order and each one's `name`,
   `title`, `kind`, `unit`, `description`, `range` and `default`; `capacity` as the emitters'
@@ -5841,6 +5921,21 @@ payload is seen only once it is applied.
   evaluated before its matrix, and a job skipped by it reports the name as written, not
   `analyze (actions)` and `analyze (rust)`, which the rulesets require (SFX-254). Its
   permissions are those of SFX-201.
+  **The tests are not analysed** (amended 2026-11-30: the first runs raised alerts in the
+  tests, all false positives). The `init` step names a configuration file, `config-file:
+  ./.github/codeql/codeql-config.yml`, and has no other input than `languages`, `build-mode`
+  and that one. The file's only setting is `paths-ignore`, and its entries are exactly the
+  crates' test directories: `crates/NAME/tests` for every crate that has one, by name, each
+  the directory's path without a wildcard. The tests are not shipped (no file of a crate's
+  `tests/` is part of a library or of the editor's binary), and every test that reads a JSON
+  line of the editor's control connection would raise `rust/unsafe-deserialization` on its
+  pull request. Nothing under a crate's `src/` is ignored, so the unit tests inside the
+  sources stay analysed. No query is switched off: the file has no `query-filters`, no
+  `disable-default-queries`, no `queries` and no `packs`, and the step has no `queries`,
+  `packs` or `config` input. The file's comment gives the reason and where GitHub documents
+  that `paths-ignore` applies to Rust analysed without a build. The file reaches both
+  languages; the `actions` analysis reads the same files as before, because the ignored
+  directories hold none of the files it reads (`action.yml`, `action.yaml`, `actions.lock`).
 - **Tests:** crates/simple_effects/tests/it/packages.rs
 
 ### SFX-258 The release workflow publishes without a stored token
@@ -5936,3 +6031,1196 @@ payload is seen only once it is applied.
   cargo-deny action's container, the advisory database, CodeQL's tools, Bevy's `main`); and
   a private repository.
 - **Tests:** crates/simple_effects/tests/it/packages.rs
+
+## The movement and hits pack (EP12)
+
+EP12 (2026-12-02) adds five presets as files and nothing to the library: one-shots for a
+body that moves, hits, appears and goes (a dash, a slam, a critical hit, a respawn, a death),
+made first for an arena game's feedback and generic. Its one rule records what the files
+claim, so that an edit which breaks a claim fails a test.
+
+### SFX-260 The movement and hits pack's presets
+
+- **Oracle:** derived, property, screenshot
+- **Rule:** `dash_blink`, `ground_slam`, `crit_hit`, `spawn_in` and `death_poof` ship as files
+  in the form `io::to_ron` writes. Each has its description and provenance (original, no
+  data), a description on every emitter and at least four controls, whose descriptions name
+  every target's path; the effect's description lists its controls in their order
+  (`Controls: a, b, ….`), says how the game
+  places it (`DespawnWhenFinished`), what `EffectInputs::intensity` is and that every emitter
+  is in the effect's space (`space: Local`), which each is. With every control at its default
+  the running definition is the file's own; every `Set` target of a slider holds, in the
+  file, exactly what the slider sets at its default (`scale × default + offset`, bit for
+  bit); every slider changes the running definition at either end, and back at its default
+  it is the file's again. The sliders' ranges and defaults are those this rule names (the
+  numbers' and `light` `0..3` and `0..4` at 1, `distortion` `0..2` at 1).
+  **One preset for every player.** Each has a colour control `color` (SE22's per-instance
+  values give each player's instance the player's colour): at another colour every colour of
+  every emitter it reaches, at any intensity, particle age, effect age and place along a
+  band, has that hue with the alpha it had, and so has the light layer's colour (a light on
+  particles, `dash_blink`'s and `ground_slam`'s, is lit in its colour times the particle's
+  hue: the hue's square; the others in the hue itself); `ground_slam`'s reaches
+  the flash, the hot spot and both rings (and so the light on the flash) and leaves the
+  `dust`, the `chips` and the `shock_lens` bit for bit as they were. A control of numbers
+  (`dash_blink`'s and `spawn_in`'s and `death_poof`'s `amount`, `crit_hit`'s `streaks`,
+  `ground_slam`'s `dust` and `chips`; each `0..3`) at 0 leaves its emitters without a
+  particle all along and at 3 gives three times as many (each burst's count rounded down) at
+  intensity 0, 0.5 and 1; `light` (`0..4`) at 0 leaves the light dark all along and at 2
+  makes it twice as bright at every moment.
+  **One-shots.** Each has a `duration` (`dash_blink` 0.5 s, `crit_hit` 0.2 s, `ground_slam`
+  0.6 s, `spawn_in` 1 s, `death_poof` 0.5 s) and no prewarm; no emitter has a rate; every
+  emitter but a beam (a band of joints, drawn while the effect plays) emits in bursts, each
+  within the duration and none repeating. At intensity 0 and 1, over three seeds, each is
+  finished after more than and within: `dash_blink` 0.9 and 1.1 s, `crit_hit` 0.4 and 0.5 s,
+  `ground_slam` 1.6 and 2 s, `spawn_in` 1.35 and 1.6 s, `death_poof` 1.8 and 2.1 s.
+  **Pools.** With every slider at its largest, every slider at its smallest and each slider
+  alone at either end, at intensity 0 and 1 and two seeds, no emitter's live particles reach
+  its capacity in 3 s.
+  **On the CPU.** No emitter of the five is simulated on the GPU and none has an animation;
+  each has one light layer; only `dash_blink` follows a target (SFX-239, whose list it
+  extends).
+  **One quad at any level of detail.** The emitters of one quad a burst (`dash_blink`'s
+  `depart_flash`, `arrive_flash` and `arrive_ring`; `crit_hit`'s `flash`, `star` and `ring`;
+  `ground_slam`'s `flash`, `ground_glow`, `ring`, `ring_slow` and `shock_lens`; `spawn_in`'s
+  and `death_poof`'s `flash` and `ring`) and no other have `lod_scale` 1 (SFX-163): at a level
+  of detail of 0.5 each still emits its one particle, while a single burst of many without a
+  jitter on its count emits half (rounded down) and the others at most 0.6 of what they
+  emit at full.
+  **`dash_blink`:** the effect's origin is the middle of the body at the departure. The
+  arrival follows target 0: the far ends of `trail_glow` and `trail_core` (`BeamEnd`), the
+  offsets of `arrive_motes`, `arrive_flash`, `arrive_ring` and `arrive_sparks` (`Offset`) and
+  the centre of `arrive_motes`' field 0 (`FieldCenter`), and the description names
+  `EffectTargets`; without a target the arrival is the `distance` control's units along
+  `+Z` (`1..20`, default 4). Wherever the entity stands and however it is turned, with a
+  target and without (at a distance of 1.5, 4, 12 and 20): both bands run from the
+  departure to the arrival (17 joints, within 0.001 units) while they show (to 0.3 s); the arrival's
+  flash and ring stand at the arrival, the flash born 0.1 s after the start (none before) with
+  the light on it, lit; a spark is born within 0.12 units of it (and a frame's flight); the
+  departure's flash, puffs and motes stay within 1.6 units of the departure all their lives
+  (1.1 s); the 18 motes
+  are born a unit (0.8 to 1 unit) from the arrival and are drawn in to it, less than 0.2
+  units away on average 0.2 s later. The bands are whole on the first frame (their ends
+  faded in) and fade from the departure toward the arrival: at 0.06 and 0.1 s their alpha a
+  fifth of the way along is less than 0.6 of that at nine tenths; from 0.3 s on it is 0
+  everywhere.
+  **`crit_hit`:** every emitter faces the camera (`Camera` or `Velocity`) and has no field but
+  a drag: nothing falls. At intensity 0 and 1 every particle stays within a unit of the hit
+  and no particle is larger than 1.6 units (four seeds); the streaks fly out in every
+  direction (over those eight runs the mean of their directions is shorter than 0.25). The `size` control (`0.25..4`) scales the whole
+  hit: at 0.25, 0.5, 2 and 4, at intensity 0 and 1, every particle is where the particle of
+  the same seed is at size 1, times the size (within a thousandth of it and 0.0005 units),
+  with its size times the size, and a streak's drawn length (its size times 1 + its stretch
+  times its speed) is times the size, not its square.
+  **`ground_slam`:** the effect's origin is the point of impact on the ground, `+Y` up. The
+  hot spot, both rings and the lens lie flat on the ground (`Axis`, `+Y`, local) at most 0.05
+  units up. The `radius` control (`1..8`, default 3) is the shockwave's reach: at 1, 3 and 8
+  the `ring`'s quad ends twice the radius across at intensity 1 and 1.2 times it at 0,
+  growing all its life; `ring_slow` is born later and ends smaller. `shock_lens` is the
+  ring's twin (the same bursts, size and lifetime; the look `distortion`, its alpha falling
+  to 0), the last emitter, with a strength of 0.04 and the control `distortion` (`0..2`)
+  multiplying it (SFX-245, whose list it extends). The light stands on the flash, 0.3 units
+  over the ground. The chips are mesh particles, never under the plane 0.03 units over the
+  ground, and every chip older than 1.3 s lies within 0.25 units of the ground; the dust is
+  alpha blended, lit, soft and sorted, born 0.39 to 0.75 units from the impact, never a unit
+  up, and a second in its mean distance from the impact is between 0.45 times the radius and
+  0.8 times it and half a unit (at a radius of 1, 3 and 8).
+  **The body (`spawn_in`, `death_poof`).** The effect's origin is the character's feet, `+Y`
+  up. Each has, as its first two controls, `height` (`0.5..6` units, default 1.8) and
+  `radius` (`0.1..2` units, default 0.35), for per-entity values through `EffectControls`;
+  they are tried on bodies of 1.8 by 0.35, 3 by 0.2, 0.5 by 2 and 6 by 0.1. On each, a beam
+  of 9 joints (`spawn_in`'s `column`, `death_poof`'s `shell`) runs from the feet to the head
+  and the light stands at the middle of the body.
+  **`spawn_in`:** its 60 motes are born on the faces of a box 2.5 radii to each side and the
+  body's height tall and drawn in to the body's axis, each at its own height (never under the
+  feet or over the head): 0.78 s in, their mean distance from the axis is less than a
+  quarter of what it was at their birth and less than 1.2 radii (at least 0.12 units). The
+  body resolves at 0.8 s (within a frame and a half): the flash is born then at the middle of
+  the body, the light is brightest at 0.82 s (within 0.05 s), and the ring on the ground
+  closes in over its life.
+  **`death_poof`:** its 90 motes are born inside the body's box (a radius to each side, the
+  body's height, within a frame's flight); between 0.8 and 0.9 s of their age their mean
+  height is more than 0.3 units over their mean height at birth and their mean distance from
+  the axis more than 0.1 units further out. The flash is born at the middle of the body and
+  the streaks within 0.2 units of it (and a frame's flight).
+  Amended by SE30: what this rule says of a preset is its authored centre (its controls at their
+  values, `quick::bake`), which its tests play `exact` (SFX-275); its one-shots' spreads are
+  SFX-278's.
+- **Tests:** crates/bevy_simple_effects/tests/it/movement_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/pack_variance.rs
+
+## The disc weapons pack (EP18)
+
+EP18 (2026-12-02) adds five presets as files and nothing to the library: the effects of guns
+that fire small glowing discs (a disc in flight with its trail, its bounce, a disc spinning in
+a surface, a split, a mine), made first for an arena game and generic. SE24 (2026-12-02) adds
+a sixth, `orbit_discs` (discs circling a player as a shield), with its orbit field. Its one rule records
+what the files claim, so that an edit which breaks a claim fails a test.
+
+### SFX-261 The disc weapons pack's presets
+
+- **Oracle:** derived, property, screenshot
+- **Rule:** `disc_projectile`, `disc_ricochet`, `disc_split`, `grinding_sparks`,
+  `proximity_mine` and (amended by SE24) `orbit_discs` ship as files in the form `io::to_ron`
+  writes. Each has its description and
+  provenance (original, no data), a description on every emitter and at least three
+  controls, whose descriptions name every target's path; the effect's description lists its
+  controls in their order (`Controls: a, b, ….`) and says what `EffectInputs::intensity` is;
+  the one-shots' say how the game places them (`DespawnWhenFinished`) and the loops' do not.
+  Every emitter's description says where its particles live (`space: Local`, riding on the
+  entity, or `space: World`), and the effect's description names each space it uses. With
+  every control at its default the running definition is the file's own; every `Set` target
+  of a slider holds, in the file, exactly what the slider sets at its default; every slider
+  changes the running definition at either end, and back at its default it is the file's
+  again. The controls are exactly: a colour `color` first in each, `disc_projectile`'s colour
+  `accent`, and the sliders `disc_projectile`'s `size` (`0.25..4`), `trail_length`
+  (`0.2..3`), `spin` (`0..3`) and `light`, `disc_ricochet`'s `sparks` (`0..3`) and `light`,
+  `disc_split`'s `count` (`0..32` streaks, default 14, a whole slider; amended by SE29) and
+  `light`, `grinding_sparks`' `spin` (`0..3`), `smoke`
+  (`0..3`) and `light`, `proximity_mine`'s `radius` (`0.5..8` units, default 2.5) and
+  `light`, `orbit_discs`' `radius` (`0.4..3` units, default 0.9), `height` (`0..4` units),
+  `count` (`1..8` discs, default 3, a whole slider since SE29), `spin` (`0.25..3`) and
+  `light`; every `light` is `0..4`, and every default is 1 but the mine's radius, the
+  orbit's radius and count and the split's count.
+  **One preset for every player.** A colour control gives every colour of every emitter it
+  reaches, at any intensity, particle age, effect age and place along a band, its hue with
+  the alpha it had, and leaves the other emitters' colours bit for bit: `disc_projectile`'s
+  `color` reaches `halo`, `core`, `blades`, `trail`, `trail_glow` and `motes`, its `accent`
+  (the element's tint) `rim` and `sparks`; `grinding_sparks`' `color` reaches everything but
+  the `smoke`; the other four's reach every emitter. The light takes `color`'s hue: the hue
+  itself where it stands on a point or on an emitter's place (`disc_projectile`'s on the
+  halo, `grinding_sparks`' on the glare, `orbit_discs`' at the ring's centre) and the hue's square on `proximity_mine`'s blink (a
+  light on particles, lit in its colour times the particle's hue; the file gives it the
+  colour control's default, so the default colour shows its square too); `accent` leaves it
+  as it was. `light` at 0 leaves the light dark all
+  along and at 2 makes it twice as bright at every moment.
+  **One-shots and loops.** `disc_ricochet` (duration 0.15 s) and `disc_split` (0.1 s) emit in
+  bursts within their duration, none repeating, without a rate or a prewarm, and are finished
+  after more than 0.4 s and within 0.5 s (the ricochet) and 0.56 s (the split), at intensity
+  0 and 1 over three seeds. A control of numbers (`disc_ricochet`'s `sparks` on `fan`) at 0
+  leaves its emitters without a particle and at 0.5 and 3 gives half (rounded down) and
+  three times as many at intensity 0, 0.5 and 1. Amended by SE29: `disc_split`'s `count` is
+  the number of streaks, a whole slider setting `streaks.bursts[0].count` and, at half of
+  it, `glints.bursts[0].count` (SFX-271, SFX-272): at 0, 1, 5, 14, 31 and 32 exactly that
+  many streaks and 0, 1, 3, 7, 16 and 16 glints at intensity 0, 0.5 and 1; 5.6 set, or an
+  instance's 8.4, holds 6 (8) streaks and 3 (4) glints; at half the level of detail the fan
+  thins as any burst of many (9 streaks: 4 and 2). Not a number of discs (before SE29 it was
+  a density on both, rounded down). The other four
+  loop (no duration) and never finish; `disc_projectile` has no prewarm, `grinding_sparks` and
+  `proximity_mine` start full (a prewarm of 2 s each, SFX-231, whose list they extend) and
+  `orbit_discs` too (1.8 s, a turn and an eighth): on
+  the first frame each emitter holds what it holds 10 s later (summed over five seeds: within
+  a fifth, or ten particles) at intensity 0, 0.5 and 1.
+  **Pools.** With every slider at its largest, every slider at its smallest and each slider
+  alone at either end, at intensity 0 and 1 and two seeds, no emitter's live particles reach
+  its capacity in 4 s (`disc_projectile` flying on a circle at 40 units a second, the others
+  standing), and a trail's records are never dropped for want of room: each band reaches
+  back its whole length (within a frame).
+  **On the CPU.** No emitter of the six is simulated on the GPU, has an animation or follows
+  a target; each preset has one light layer.
+  **Levels of detail.** Only these have `lod_scale` 1: the emitters of one quad a burst
+  (`disc_projectile`'s `blades`; `disc_ricochet`'s `flash`, `ring` and `spot`; `disc_split`'s
+  `flash` and `ring`), which at a level of detail of 0.5 still hold their one particle, and
+  the signals, rates that stay whole (`disc_projectile`'s `halo` and `core`, what reads at a
+  distance; every emitter of `proximity_mine`, whose blinks are its countdown; `orbit_discs`'
+  `halo`, `core`, `rim`, `blades` and `pace`, a repeating burst of one, whose number is the
+  number of discs), which hold as
+  many at 0.5 as at 1; any other burst of many emits half (rounded down) and a rate about
+  half.
+  **`disc_projectile`:** the effect's origin is the disc's centre, `+Z` its flight, the disc
+  in the effect's XZ plane. `halo`, `core`, `rim` and `blades` ride on the entity (`space:
+  Local`): on a disc flying at 30 units a second on a circle of 5 units and on a straight
+  way that bounces off a wall at 1 s, every particle of theirs is at the disc (within 0.001
+  units) and the light, on the halo, with it. `rim` and `blades` lie in the disc's plane
+  (`Axis`, `+Y`, local). `sparks`, `trail`, `trail_glow` and `motes` are left in the world
+  (`space: World`); the two bands are trails (`Strip::Trail`) drawn as ribbons. On both ways,
+  with `trail_length` at 0.5, 1 and 2, every joint of either band lies on the way the disc
+  went (within 0.001 units), none older than the band's length times `trail_length`, the
+  oldest within a frame of it and at the place the disc was then; on the bounce the bands
+  hold joints on both legs. The sparks are born on the rim, a ring of 0.17 units times
+  `size` (at 0.5, 1 and 2) round the disc's axis in its plane (within a frame's flight),
+  on a disc that stands flying straight out from the axis (in flight 0.3 of the disc's
+  velocity is added), 40 a second at full intensity (36 to 44 in a second);
+  their speed is 2.5 units a second times `spin`. At intensity 0 no spark is born, the riding
+  emitters draw nothing (alpha 0) and the light is dark. The star (`blades`, one particle)
+  turns at 15 radians a second times `spin` (at 0, 1 and 2.5: still at 0). The motes are
+  shed by the distance flown: none while the disc stands, three for every unit at 10 and 40
+  units a second (within a tenth and one).
+  **`disc_ricochet`:** the effect's origin is the bounce on the surface, `+Y` the surface's
+  normal, `+Z` the outgoing direction. `ring` and `spot` lie flat on the surface (`Axis`,
+  `+Y`, local) at most 0.05 units up. Over four seeds at intensity 0 and 1 the fan's sparks
+  are thrown within 0.35 radians (and a frame's fall) of `+Z` raised 22 degrees, never go
+  under the surface nor back past the bounce (0.008 units, the cone's own reach back); their
+  gravity is the effect's `-Y` (a `Local` emitter's fields are in its frame), so on a wall
+  they fall back to the wall; the light stands 0.15 units over the bounce and
+  is dark after 0.2 s.
+  **`disc_split`:** the effect's origin is the split, `+Z` the flight. The ring lies across
+  the flight (`Axis`, `+Z`, local). Over four seeds at intensity 0 and 1 every streak is
+  thrown within 0.85 radians of `+Z` and stays within 1.6 units; their mean direction is
+  forward (its `z` over 0.75, across it under 0.15).
+  **`grinding_sparks`:** the effect's origin is the contact on the surface, `+Y` the
+  surface's normal; the disc stands in the effect's YZ plane and its rim moves along `+Z` at
+  the contact. `sparks`, `bits` and `smoke` are in the world, `hot_spot` and `glow` ride. At
+  intensity 0 and 1 the sparks are thrown within 0.28 radians (and a frame's fall) of `+Z`
+  raised 22 degrees, sparks and bits never go under the surface, and sparks reach more than
+  half a unit along `+Z`. `spin` multiplies the rate of `sparks` and `bits` and `smoke`
+  multiplies the smoke's (at 0 none, at 3 three times, at intensity 0, 0.5 and 1). The light
+  stands on the glare (`hot_spot`), 0.18 units over the contact, and flickers without going
+  out: within 3 s it swings by more than 0.3 of its largest, between half its largest and its
+  largest (reached, within a hundredth), 16000 lumens at full intensity and 5000 at 0; the
+  sparks' angles are checked over four seeds.
+  **`proximity_mine`:** the effect's origin is the mine on the ground, `+Y` up. Its core
+  blinks once a second at intensity 0, three times at 0.5 and eight at 1 (4, 12 and 32
+  blinks in 4 s, within one), one at a time, each blink larger than at a lower intensity;
+  the light stands
+  on the blink and is lit in a share of the frames between 0.15 and 0.35 at 0, 0.2 and 0.75
+  at 0.5, 0.5 and 0.8 at 1. `ring` and `pulse` lie flat on the ground (`Axis`, `+Y`, local) at
+  most 0.05 units up; at a `radius` of 0.5, 2.5 and 8 the ring's quad is twice the radius
+  across and the pulse runs out to it (more than 0.95 of it, never beyond).
+  **`orbit_discs`** (added by SE24): discs circling a body as a shield; the effect's origin is
+  the body's feet, `+Y` up, and every emitter rides on it (`space: Local`). Its discs are
+  four emitters born alike (`halo`, `core`, `rim`, `blades`: a repeating burst of one at one
+  point of the ring, the same times, speed and orbit, SFX-264), each held by one orbit field
+  round `+Y` through the height with a flat band (low and high 0), so their particles are at
+  the same places bit for bit; `rim` and `blades` lie flat (`Axis`, `+Y`, local). At a
+  radius, height and spin of (0.9, 1, 1), (0.4, 0, 0.25), (3, 2.5, 3) and (1.5, 1.8, 2),
+  standing and walking a circle, every disc particle 0.15 s old is on the ring (within 0.001
+  units; a disc is born moving straight along the ring for the part of a frame it is old, and
+  its pull of 40 a second takes it onto the ring), every trail glow within `0.001 +
+  R·(ω/60)²/2` units of it (`ω` the turn rate: a glow is left on the chord between two
+  frames' places) and the light at the ring's centre (within 0.0001). A disc turns
+  counter-clockwise seen from above at `2π/1.6·spin` radians a second (within 0.001 radians
+  over 20 frames at a spin of 0.25, 1 and 3). One disc is born every `1.6/(count·spin)`
+  seconds and lives a turn and an eighth, fading in over its first ninth and out over its
+  last while the next one born at that point fades in on it: for a count of 1, 3, 5 and 8 at
+  a spin of 1 and 2.5 and intensity 0 and 1, the cores' particles always form `count` discs
+  (particles within 0.15 radians of each other one disc) evenly spaced (within 0.05 radians;
+  a count between whole numbers is held whole, 4.6 running as 5, amended by SE29),
+  each disc's summed alpha one disc's (within 2%: 0.35 at intensity 0, 1 at 1); a count
+  changed while it runs (3 to 5) shows fully within a turn and an eighth (five discs so
+  spaced and summed). The stars are born unturned and turn ten thirds of a turn in each turn
+  of the ring, so at a hand-over (two stars within 0.05 units) they stand alike, three rays
+  on three (within 0.01 radians, at a spin of 0.25, 1 and 3). The trail is a child of a fifth
+  emitter born as the discs, `pace`, drawn clear (alpha 0) and living exactly one turn, so a
+  hand-over does not double a tail (every disc's tail holds as many glows, within four); two
+  glows every `0.024/spin` s of its life, gone within `0.4/spin` s (as many at a spin of
+  0.25 and 3 as at 1, within 15%), drawn along their motion and held on the ring by their own
+  orbit field turning at half the discs' rate: every glow lies behind a disc, against the
+  turn, by at most what it falls behind in its life (`0.79` radians at any spin), a frame's
+  turn and 0.02 radians. The cuts a disc leaves in a wall (SE19) are not in the pack.
+  Amended by SE30: what this rule says of a preset is its authored centre (its controls at their
+  values, `quick::bake`), which its tests play `exact` (SFX-275); its one-shots' spreads are
+  SFX-278's.
+- **Tests:** crates/bevy_simple_effects/tests/it/disc_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/pack_variance.rs
+
+## The elements pack (EP19)
+
+EP19 (2026-12-02) adds nine presets as files and nothing to the library: the hits and the
+lingering areas of a disc tagged with an element (fire, frost, shock, poison, void, the steam
+where fire meets frost, an electromagnetic pulse), made first for an arena game and generic.
+Each element has its own shape: fire rises and flickers, frost is sharp, shock is jagged, toxic
+is round, void flows inward. Its one rule records what the files claim, so that an edit which
+breaks a claim fails a test.
+
+### SFX-262 The elements pack's presets
+
+- **Oracle:** derived, property, screenshot
+- **Rule:** `fire_impact`, `fire_line`, `frost_impact`, `ice_shatter`, `shock_impact`,
+  `toxic_cloud`, `void_singularity`, `steam_screen` and `emp_dome` ship as files in the form
+  `io::to_ron` writes. Each has its description and provenance (original, no data), a
+  description on every emitter and at least three controls, whose descriptions name every
+  target's path; the effect's description lists its controls in their order (`Controls: a,
+  b, ….`) and says what `EffectInputs::intensity` is; the one-shots' say how the game places
+  them (`DespawnWhenFinished`) and the loops' do not. Every emitter's description says where
+  its particles live (`space: Local` or `space: World`), and the effect's description names
+  each space it uses. With every control at its default the running definition is the file's
+  own; every `Set` target of a slider holds, in the file, exactly what the slider sets at its
+  default; every slider changes the running definition at either end, and back at its default
+  it is the file's again. The controls are exactly: a colour `color` first in each (the
+  element's tint, its natural colour by default; no other colour control), and the sliders
+  `fire_impact`'s, `frost_impact`'s and `shock_impact`'s `amount` (`0..3`) and `light`,
+  `fire_line`'s `length` (`1..12` units, default 4), `light` and `haze`, `ice_shatter`'s
+  `height` (`0.5..6`, default 1.8), `radius` (`0.1..2`, default 0.35), `amount` and `light`,
+  `toxic_cloud`'s `radius` (`0.5..8`, default 2.5) and `light`, `void_singularity`'s
+  `radius` (`1..8`, default 3), `light` and `distortion`, `steam_screen`'s `radius`
+  (`0.5..8`, default 2.5) and `amount`, `emp_dome`'s `radius` (`1..10`, default 4) and
+  `light`; every `light` is `0..4`, `haze` and `distortion` `0..2`, and every other default 1.
+  **One preset for every element's owner.** `color` gives every colour of every emitter it
+  reaches, at any intensity, particle age, effect age and place along a band, its hue with the
+  alpha it had; it reaches every emitter but `void_singularity`'s black `core` and its `lens`,
+  which it leaves bit for bit. The light takes the hue itself (no light stands on particles):
+  on a point, on the three lights along `fire_line`'s strip, on the void's `rim`.
+  `light` at 0 leaves the light dark all along and at 2 makes it twice as bright at every
+  moment; `steam_screen` has no light and no `light` control.
+  **Seven one-shots and two loops.** Each one-shot has a duration (`fire_impact` 0.46 s,
+  `frost_impact` and `ice_shatter` 0.1 s, `shock_impact` 0.36 s, `void_singularity` 2.25 s,
+  `steam_screen` 3.05 s, `emp_dome` 0.72 s) and no prewarm; every burst is within it and none
+  repeats, and every rate (one over the effect's age) is 0 from the duration on, at any
+  intensity. At intensity 0 and 1, over three seeds, each is finished after more than and
+  within: `fire_impact` and `frost_impact` 1.2 and 1.5 s, `ice_shatter` 2.2 and 2.75 s,
+  `shock_impact` 0.45 and 0.65 s, `void_singularity` 2.6 and 2.95 s, `steam_screen` 5.5 and
+  6.7 s, `emp_dome` 0.9 and 1.25 s. `fire_line` and `toxic_cloud` loop (no duration) and
+  never finish; they start full (a prewarm of 2 s and 4.5 s, SFX-231, whose list they
+  extend): on the first frame each emitter holds what it holds 10 s later (summed over five
+  seeds: within a fifth, or ten particles; a child, the toxic bubbles' droplets, is left out) at intensity
+  0.5 and 1. An `amount` control (`0..3`) reaches only its emitters' densities: at 0 the
+  emitters that burst at the start (`fire_impact`'s `tongues` and `embers`; `frost_impact`'s
+  `shards`, `puff` and `glints`; `ice_shatter`'s `shards`, `chunks`, `mist` and `glints`;
+  `shock_impact`'s `sparks` and `crackle`; `steam_screen`'s `billow`) have no particle, at
+  0.5 and 3 half (rounded down) and three times as many, at intensity 0, 0.5 and 1.
+  **Pools.** With every slider at its largest, every slider at its smallest and each slider
+  alone at either end, at intensity 0 and 1 and two seeds, no emitter's live particles reach
+  its capacity in 3.5 s (4.5 s for `steam_screen`).
+  **On the CPU.** No emitter of the nine is simulated on the GPU, has an animation or follows
+  a target; each preset but `steam_screen` has one light layer, of three lights on
+  `fire_line` and one on the others.
+  **Levels of detail.** Exactly the emitters of single quads (bursts of one particle, no rate,
+  not a child) have `lod_scale` 1 and hold, frame by frame, as many particles at a level of
+  detail of 0.5 as at 1; a burst of many emits half (rounded down) and a rate about half.
+  **Marks on the surface.** `fire_impact`'s and `shock_impact`'s `scorch`, `fire_line`'s
+  `bed`, `frost_impact`'s `ring` and `frost`, `ice_shatter`'s and `emp_dome`'s `ring`, and no
+  other emitter, lie flat (`Axis`, `+Y`, local) at most 0.05 units over the effect's origin.
+  **Fire rises** (`fire_impact`, `fire_line`: the origin the hit on the surface or the strip's
+  start on the ground, `+Y` up). The flames and embers are held by air rising along `+Y`: over
+  four seeds at intensity 0 and 1, 0.4 s into `fire_impact` its flames (`tongues`, `fire`)
+  are on average more than half a unit up and rising faster than half a unit a second, its
+  embers rising; `fire_line`'s flames, tips and embers are held by such air too, and
+  (over the same seeds and intensities) 1 s in its flames rise faster than a unit a second
+  and its embers rise. `fire_line` burns
+  along `+Z` for its `length`: at 1, 4 and 12 every particle is born on the line from the
+  origin to the length (each emitter at its own height, within a frame's flight), 25 flames a
+  second for every unit at full strength (within 15 % and three), and its three lights stand
+  0.6 units up from 0.5 units along to the length less 0.5. Its last emitter `haze` bends the
+  air over it (SFX-245, whose list it extends; the control `haze`): at a length of 12 it is
+  born three times as often as at 4 (within 0.6 of three), its alpha at most 0.3 at
+  intensity 0 and 1 at 1.
+  **Frost is sharp** (`frost_impact`, `ice_shatter`). The shards are mesh particles
+  (`frost_impact`'s the shard shape turned along its flight, `ice_shatter`'s shards and
+  tetrahedron chunks) and, over four seeds at intensity 0 and 1, never go under the surface
+  in 2.5 s; the frost left on the surface is a star of six rays. `ice_shatter`'s origin is the
+  character's feet: on bodies of 1.8 by 0.35, 3 by 0.2, 0.5 by 2 and 6 by 0.1 its shards,
+  chunks, mist and glints are born inside the body's box (the radius to each side, from the
+  feet to the head, within a frame's flight) and the flash and the light stand at the middle
+  of the body; on the default body every shard and chunk left 1.8 s in lies within a quarter
+  unit of the ground.
+  **Shock is jagged** (`shock_impact`, `emp_dome`). The arcs are SE20 beams' branches: each
+  of the arc emitters (`arcs`, `arcs_high`; `arcs`, `arcs_low`) is an unseen stem of two
+  segments whose halves are longer than the ribbon's `max_link` (and twice the crackle), with
+  at least three branches chosen anew at least 20 times a second (`shock_impact`). At
+  intensity 0 and 1 every branch joint of `shock_impact` stays within 1.3 units of the hit,
+  and from 0.36 s every joint's alpha is 0; its light turns from brightening to dimming and
+  back at least six times in 0.36 s and is out after. A chain between targets is
+  `lightning_arc`, one per link. `emp_dome`'s origin is the centre on the ground: at a
+  `radius` of 1, 4 and 10 its points are born on the hemisphere of the radius (within a
+  thousandth of it, never under the ground), its shell (facing `Perp`) stands 0.6 s in between
+  0.9 radii and 1.05 radii and 0.06 units from the centre, over the ground, and every branch
+  joint stays within 1.15 radii and 0.1 units of it.
+  **Toxic is round** (`toxic_cloud`, the origin the area's middle on the ground). Every
+  emitter is in the world; the cloud's puffs are the round `soft_glow`, alpha-blended, lit,
+  sorted and soft, and the bubbles pop into four droplets each (a child at their death). At intensity 0
+  no bubble is born, the puffs, the glow and the mist draw nothing (alpha 0) and the light is
+  dark, so the game fades the cloud by the intensity. At a `radius` of 0.5, 2.5 and 8 every
+  puff is born 0.6 units up within 0.85 radii of the axis, at 2.5 and 8 more than half of them
+  beyond half the radius.
+  **Void flows inward** (`void_singularity`, the origin its centre). At a `radius` of 1.5, 3
+  and 8 the motes are born on the sphere of the radius and, with the streaks, move on average
+  inward and counter-clockwise round `+Y` (after a tenth of a second of age; checked on
+  each kind at least ten frames), every mote is born on the sphere (within a thousandth of
+  the radius and a frame's flight); the motes born
+  in the first 0.3 s that live 1.1 s into the effect are within 0.3 of their first distance.
+  `radius` scales the core, its rim and the pop's flash with the reach (at 1 the motes start
+  outside the rim at its largest).
+  The pop: the flash and the 40 streaks of `burst` are born together within a frame after
+  2.2 s (none before), the light (on the rim) is brightest within 0.05 s after 2.2 s and under
+  7000 lumens before 2.18 s. Its last emitter `lens` bends the picture inward (the
+  distortion look, its `radial` negative; SFX-245, whose list it extends; the control
+  `distortion`).
+  **`steam_screen`** (the origin its middle on the ground): `billow`, `fill` and `hiss` are
+  alpha-blended, lit, sorted and soft; the intensity is not used (the batches at intensity 0
+  and 1 are the same, bit for bit). At a `radius` of 2.5 and 5, from 0.5 s to 4 s at least 25
+  puffs of more than half alpha stand within 1.5 radii of the axis, and the furthest such puff
+  reaches beyond 0.6 radii and within 1.5.
+  Amended by SE30: what this rule says of a preset is its authored centre (its controls at their
+  values, `quick::bake`), which its tests play `exact` (SFX-275); its one-shots' spreads are
+  SFX-278's.
+- **Tests:** crates/bevy_simple_effects/tests/it/elements_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/pack_variance.rs
+
+## The arena pack (EP20)
+
+EP20 (2026-12-02) adds six presets as files and nothing to the library: an arena's level
+pieces and fairness cues, placed many times in a map (a warning on the ground before a strike,
+jump pads and their launch, teleporter pads, item pedestals, the wall of a shrinking safe
+area), made first for an arena game and generic. Its one rule records what the files claim,
+so that an edit which breaks a claim fails a test.
+
+### SFX-263 The arena pack's presets
+
+- **Oracle:** derived, property, screenshot
+- **Rule:** `area_telegraph`, `jump_pad`, `launch_burst`, `teleporter_pad`, `item_pedestal` and
+  `kill_zone_wall` ship as files in the form `io::to_ron` writes. Each has its description and
+  provenance (original, no data), a description on every emitter and at least three controls,
+  whose descriptions name every target's path; the effect's description lists its controls in
+  their order (`Controls: a, b, ….`) and says what `EffectInputs::intensity` is; the one-shot's
+  says how the game places it (`DespawnWhenFinished`) and the loops' do not. Every emitter
+  lives in the effect's space (`space: Local`) and says so, as does the effect's description.
+  With every control at its default the running definition is the file's own; every `Set`
+  target of a slider holds, in the file, exactly what the slider sets at its default; every
+  slider changes the running definition at either end (amended by SE23: but at an end that is
+  its default, which only `area_telegraph`'s `dashes` has), and back at its default it is the
+  file's again. The controls are exactly: a colour `color` first in each (no other colour
+  control), and the sliders `area_telegraph`'s `radius` (`0.5..12` units, default 4),
+  `brightness` (`0.25..4`), `dashes` (`0..32`, default 0) and `spin` (`-0.25..0.25` turns a
+  second, default 0.02; both added by SE23),
+  `jump_pad`'s `radius` (`0.3..3`, default 1), `height` (`1..12`,
+  default 4) and `light`, `launch_burst`'s `radius` (`0.3..3`, default 1) and `light`,
+  `teleporter_pad`'s `radius` (`0.4..4`, default 1.25), `light` and `shimmer`,
+  `item_pedestal`'s `height` (`0.5..6`, default 2) and `light`, `kill_zone_wall`'s `radius`
+  (`2..60`, default 20), `height` (`1..20`, default 8) and `shimmer`; every `light` is `0..4`,
+  `shimmer` `0..2`, and every other default 1.
+  **One preset for every owner.** `color` (a team's or an owner's colour; `item_pedestal`'s
+  the item's rarity) gives every colour of every emitter, at any intensity, particle age,
+  effect age and place along a band, its hue with the alpha it had. The light takes the hue
+  itself (each is a point light); `light` at 0 leaves it dark all along and at 2 makes it twice
+  as bright at every moment (at intensity 0 and 1). `area_telegraph` and `kill_zone_wall` have no light and no `light`
+  control (many may show at once; a wall round an arena has no one place); the other four have
+  one light layer of one light.
+  **One one-shot and five loops.** `launch_burst` has a duration of 0.15 s and no prewarm,
+  bursts within it, none repeating, no rate, and is finished after more than 0.6 s and within
+  0.8 s at intensity 0 and 1 over three seeds. The other five loop (no duration), never
+  finish and start full (SFX-231, whose list they extend): `area_telegraph` with a prewarm of
+  1 s, `jump_pad` 2 s, `teleporter_pad`, `item_pedestal` and `kill_zone_wall` 3 s; on the
+  first frame each emitter holds what it holds 10 s later (summed over five seeds: within a
+  fifth, or ten particles) at intensity 0, 0.5 and 1.
+  **Pools.** With every slider at its largest, every slider at its smallest and each slider
+  alone at either end, at intensity 0 and 1 and two seeds, no emitter's live particles reach
+  its capacity in 4 s.
+  **On the CPU.** No emitter of the six is simulated on the GPU, has an animation or follows a
+  target.
+  **Levels of detail: the cues stay.** Exactly these have `lod_scale` 1 and hold, frame by
+  frame, as many particles at a level of detail of 0.5 as at 1: every emitter of
+  `area_telegraph` (a fairness cue), `jump_pad`'s `glow`, `rim` and `rings`, `launch_burst`'s
+  `flash`, `spot` and `rings`, `teleporter_pad`'s `ring` and `floor`, `item_pedestal`'s `halo`
+  and `ring`, `kill_zone_wall`'s `band`; any other emitter of particles (the beams have none)
+  emits a burst of many half (rounded down) and a rate about half.
+  **Flat on the ground.** Exactly these lie flat (`Axis`, `+Y`, local), born over the effect's
+  origin at most 0.05 units up: every emitter of `area_telegraph`, `jump_pad`'s `glow`, `rim`
+  and `rings`, `launch_burst`'s `spot` and `rings`, `teleporter_pad`'s `ring` and `floor`,
+  `item_pedestal`'s `ring`.
+  **`area_telegraph`** (the origin the centre on the ground; the intensity the countdown's
+  progress): additive and unlit. At a `radius` of 0.5, 4 and 12 the rim's (`ring`) quads are
+  twice the radius across and the pulse's from that to 1.04 times it; the fill's and the
+  front's quads are the intensity times twice the radius across, following the intensity at
+  once while it runs (0, 0.25, 0.5, 1). The rim pulses (`pulse`, one at a time) 0.7 times a
+  second at intensity 0, 1.5 at 0.6, 3 at 0.85 and 6 at 1 (in 6 s within one and a tenth),
+  and its brightest pulse at 1 is more than twice as bright as at 0. Amended by SE23: the rim
+  is the `shape` look's ring (SFX-267), solid at `dashes` 0 (the default: lit all round its
+  circle at any turn); at `dashes` n it shows n separate dashes (rounded; 8, 12.4, 16 and 32,
+  the look's numbers the same at a `radius` of 0.5, 4 and 12: the dashes scale with the
+  quad), each with its round ends between 0.6 and 0.8 of its period;
+  its `shape` channel's x is the same for every particle of the rim at every moment and grows
+  by `spin` a second (0.02 by default, −0.1 and 0.25 set; at intensity 0, 0.5 and 1), a
+  positive turn counter-clockwise seen from above (the flat quad's right × up is `+Y`).
+  **`jump_pad`** (the origin the pad's centre, `+Y` up; the intensity its charge): at a
+  `height` of 2, 4 and 8 the column (a beam) reaches the height, the rings rise straight up
+  the axis from 0.05 units at the height a second and reach the height within a frame's rise
+  (none higher than 0.05 units over it and a frame's rise), and
+  the motes are born on the pad (a disc of 0.85 radii at 0.3, 1 and 3) heading up within 0.06
+  radians and climb past 0.8 of the height. `launch_burst` (one shot at the pad): the streaks
+  are born on a disc of 0.9 radii (at 0.3, 1 and 3), thrown within 0.15 radians of `+Y`,
+  reach more than 3 units up at intensity 1 over four seeds and never go under the pad; the
+  three rings are out by 0.1 s, the oldest highest and widest, each at least twice the radius
+  across; the light is brightest within 0.05 s and dark after 0.35 s.
+  **`teleporter_pad`** (the origin the pad's centre): at a `radius` of 0.4, 1.25 and 4 the
+  curtain's motes are born on the circle of the radius (within a thousandth and a frame's
+  flight) and rise, the core's within 0.25 units of the axis. Its last emitter `shimmer` bends
+  the picture (SFX-245, whose list it extends; the control `shimmer`): its particles rise, its
+  alpha at most 0.35 at intensity 0 and 1 at its peak at 1. Its arrival and departure flashes
+  are EP12's `dash_blink` and `spawn_in` (shipped presets its description names).
+  **`item_pedestal`** (the origin the pedestal's top): the beam reaches the `height` (0.5, 2,
+  6); the motes, born on a ring of 0.3 to 0.38 units round the axis, spiral up: from half a
+  second of age they turn counter-clockwise round `+Y` and rise (on average), stay within 0.6
+  units of the axis, and at a height of 1, 2 and 4 the highest reaches past 0.8 of it and none
+  goes more than half a unit beyond it.
+  **`kill_zone_wall`** (the origin the area's centre on the ground; the intensity the danger):
+  at a `radius` of 2, 20 and 60 every particle is born on the circle of the radius (within a
+  hundredth and a frame's flight); at a `height` of 4, 8 and 16 the motes climb past 0.8 of
+  it. Density: every rate is times `0.4 + 0.03·radius` (over 1.5 s the live particles at a
+  radius of 60 are on average 2.2 times those at 20, within a sixth) and the slider's top
+  bounds them: at intensity 1, over two seeds and every frame of 1.5 s, fewer than 400 live
+  particles at the default radius and fewer than 850 at 60. A radius
+  changed while it runs (from 20 to 10 and from 20 to 30, `set_controls`, SFX-233) moves the
+  wall: from 3 s after the change every particle is within half a unit of the new circle
+  (across the axis). Its last emitter `shimmer` bends the picture (SFX-245, whose list it
+  extends; the control `shimmer`): its particles rise, its alpha at most 0.3 at intensity 0
+  and 1 at its peak at 1.
+  Amended by SE30: what this rule says of a preset is its authored centre (its controls at their
+  values, `quick::bake`), which its tests play `exact` (SFX-275); its one-shots' spreads are
+  SFX-278's.
+- **Tests:** crates/bevy_simple_effects/tests/it/arena_pack.rs, crates/bevy_simple_effects/tests/it/preset_files.rs, crates/bevy_simple_effects/tests/it/pack_variance.rs
+
+## An orbit field (SE24)
+
+SE24 (2026-12-02, research round 2; the arena packs' gap "orbiting discs need SE24") adds a
+field that holds particles circling an axis at a radius: stun stars, auras, selection rings, a
+helix of rising motes, discs circling a player as a shield. A vortex (SFX-092) can only push
+toward such a circle, and holding a particle on it took a pull balanced by hand against the
+speed squared over the radius (EP10's `stunned`): right at one step rate only. The orbit field
+instead says where the particle is to be after the step and sets the velocity that takes it
+there, so it is exact at any step rate.
+
+### SFX-264 The orbit field
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `Field::Orbit { center, axis, radius, speed, pull, band, bounds }` is a velocity
+  field (SFX-010) whose centre and axis are in the effect's local space as a vortex's
+  (SFX-092, SFX-094: they move and turn with the effect; a `Local` emitter's are in its frame,
+  SFX-144; `field_space` changes nothing, SFX-168); radius and heights are world units (not
+  scaled by the effect's transform; a `Local` emitter's, simulated in its own frame, are
+  drawn through that transform and so scale with it). For a
+  particle at `p` with velocity `v`, its seed and a step `dt > 0` (`dt` not above 0: the
+  velocity as it is), `field::orbit_velocity` (pure) gives the new velocity: with `a =
+  normalize(axis)` (a zero axis: `v` as it is), `c` the centre, `rel = p − c`, its height `h =
+  rel·a`, `r⊥ = rel − a·h` and `ρ = |r⊥|`, the direction `r̂ = r⊥/ρ` (on the axis, where it
+  has none, the particle's own: `cos φ·u + sin φ·w` with `(u, w) = field::orbit_basis(a)` and
+  `φ = 2π·unit(hash_u32(seed ^ 0x2f6b_1a37))`, from its seed alone, no generator drawn);
+  `R = max(radius, 0)`, `ω = speed` (radians a second, positive counter-clockwise seen from the
+  axis's tip) and `e = exp(−max(pull, 0)·dt)` (a NaN radius or pull: 0). The place the
+  particle is to reach is `c + a·h' + r̂'·ρ'` with `ρ' = R + (ρ − R)·e`, `r̂' = r̂·cos(ω·dt) +
+  (a × r̂)·sin(ω·dt)`, and, with `band: Some((low, high))` (heights from the centre along `a`;
+  `low > high` read as swapped), `h' = h_b + (h − h_b)·e` with `h_b = clamp(h, low, high)`;
+  the new velocity is `(r̂'·ρ' − r⊥)/dt + a·(h' − h)/dt` (its first part taken exactly across
+  the axis, so no rounding builds up along it). Without a band (`None`, the
+  default) the part along the axis is the particle's own, `a·(v·a)`: the field sets only the
+  motion across the axis, so gravity, a start speed or an earlier field still raise or drop
+  it (a helix). A field before it loses its part across the axis (and along it, with a band);
+  a field after it adds to it. It is not a push: a particle's response (SFX-116) does not
+  scale it. With `bounds` it acts only on particles inside them. `radius` and `speed` are
+  properties (over the particle's age, its speed, the intensity …); `pull` (1/s) is a number.
+  Hence, as the last velocity field of an emitter stepped at any rate: a particle on the
+  circle (and in the band) stays on it, within `1e-4·R` of it after 10 s at 60 steps a
+  second; it turns by `ω·t` (within `1e-3` radians after 10 s); its speed is the chord over
+  the step, `2·ρ'·sin(|ω|·dt/2)/dt`, near `|ω|·R`; a particle off the circle comes to it with
+  the time constant `1/pull`: its distance from the axis after `t` is `R + (ρ₀ − R)·e^{−pull·t}`
+  and its height's distance from the band shrinks alike, the same at 30, 60 and 144 steps a
+  second (within `1e-4` units at 0.5, 1 and 2 s); with `pull` 0 it keeps its distance from the
+  axis and only turns. Far away it is pulled at the same rate: its speed toward the circle
+  grows with its distance (no falloff); `bounds` limit its reach. Emitters with the same birth
+  place and times, the same orbit and nothing random in their motion hold their particles at
+  the same places (a disc drawn by several emitters). Runs are bit for bit (SFX-012). Closed
+  motion (SFX-180) refuses an orbit field, and a GPU emitter with one has no box (SFX-175).
+- **Tests:** crates/simple_effects/tests/it/orbit.rs (proptest)
+
+### SFX-265 The orbit field's parameters, explanations, files, code and gizmo
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** The field kind `orbit` is the twelfth of `param::FIELDS` (after `dust`, so the
+  earlier kinds keep their numbers); chosen, it starts as `Field::orbit(Vec3::ZERO, Vec3::Y,
+  1.0, 3.0, 4.0)` (centre, axis, radius, speed, pull; no band, everywhere). Its parameters:
+  `<e>.fields[i].center` (with `.center.follow`, SFX-236, whose list of fields with a centre it
+  joins), `.axis`, the properties `.radius` (`0..10`) and `.speed` (`-20..20`), `.pull`
+  (`0..20`; a negative value set is kept as 0, as a radial field's `approach`), the structural
+  toggle `.band` and, while it is on, `.band.low` and `.band.high`
+  (`-5..5`; a band switched on starts at `(0, 0)`), and the bounds as a vortex's; each
+  explained in `doc` (`fields.orbit.*`). RON writes `Orbit(center: …, axis: …, radius: …,
+  speed: …, pull: …)`, `band: Some((low, high))` only with a band and `bounds` only when not
+  everywhere; files without them read as before. `codegen` writes `Field::Orbit { center,
+  axis, radius, speed, pull, band, bounds }`, which builds the same definition. The editor's
+  gizmo (SFX-097) draws the axis as an arrow through the centre, the circle of the radius
+  (the property at age 0) round it at the band's middle (at the centre without a band) with
+  every fourth segment an arrow along the turn (reversed for a negative speed), and, with a
+  band of some height, its low and high circles; then its bounds.
+- **Tests:** crates/simple_effects/tests/it/orbit.rs, crates/simple_effects_editor/tests/it/gizmos.rs
+
+### SFX-266 The orbit field on the GPU
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** An orbit field does not keep an emitter on the CPU (SFX-146). In the step's
+  numbers (SFX-150, amended: its kinds gain `10` orbit) it is kind `10`: `a` the centre in the
+  field frame's world and `pull` in `w`, `b` the axis (`transform_vector3`), `c` the band's
+  `(low, high)` with `flag` 1 (0 without a band), its bounds; its rows `radius` then `speed`.
+  The compute step (`simulate.wesl`, SFX-151) repeats `field::orbit_velocity` and
+  `orbit_basis`; what the GPU holds after `n` frames equals a CPU instance of the same
+  definition within the tables' and `f32` rounding's tolerance (with a band within bounds, a
+  helix after gravity, and particles born still on the axis, which take their seed's
+  direction). A NaN band end is the CPU's case only (the shader's `min`/`max` of a NaN is the
+  device's; `param::validate` refuses one).
+- **Tests:** crates/simple_effects/tests/it/orbit.rs, crates/bevy_simple_effects/tests/it/gpu_sim.rs
+
+## Shape looks (SE23)
+
+SE23 (2026-12-02, research round 2; the arena packs' gap "a dashed telegraph ring needs SE23")
+adds marks drawn from signed distances on the particle's quad, with no texture: a ring (solid,
+dashed or dotted, turning), a heart, a plus, a cross, an arrow, a chevron, an exclamation mark
+and a warning triangle; status icons, UI rings, ground telegraphs, cozy effects. They are one
+look, `shape`, with a `kind` number, not eight looks: the marks share every other number (size,
+line width, softness, glow, outline) and the same arithmetic after the distance, the
+catalogue's eight numbers hold them all, a choice of mark is a number a control can set, and
+one shader branch (one material pipeline, as every built-in look) draws them. A look per mark
+would repeat eight near-identical entries in the parameter list, the explanations and the
+shaders. What the shader draws is a core function a test pins (CLAUDE.md rule 4):
+`look::shape_distance` and `look::shape_coverage`; the GPU's pixels are compared with them.
+
+### SFX-267 The `shape` look, its numbers and its channel
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** `look::LOOKS` continues after `distortion` with `shape` (id 12, no alias; `NAMES`
+  alike, so the earlier looks keep their ids), whose eight numbers are, in this order: `kind`
+  0 (which mark, rounded, ties to even as WGSL's `round`, and clamped to 0..7, NaN 0: 0 ring,
+  1 heart, 2 plus, 3 cross, 4 arrow, 5 chevron, 6 exclamation, 7 warning; `look::SHAPE_KINDS`
+  names them in this order), `size` 0.8 (how far the mark reaches from the quad's centre, a
+  share of its half side; a ring's radius at the middle of its line), `width` 0.15 (the line's
+  width, a share of the half side), `dashes` 0 (a ring's dashes; below 1 a solid ring), `duty`
+  0.5 (a dash's share of its period: 0 dots, 1 solid), `soft` 0.02 (the edge's softness, a
+  share of the half side), `glow` 0 (a halo's strength outside the mark, 0..1) and `outline` 0
+  (0 filled; above 0 only a line of that width along the mark's edge). Each has a title, a
+  description, a unit and a typical range that holds its default. It reads the custom channel
+  `shape`: its `x` is a turn of the mark in its quad, in turns (1 a full turn,
+  counter-clockwise in the quad's frame: x to its right, y up), added to the particle's
+  rotation; an emitter without the channel turns it by nothing. A curve over the effect's age
+  (`NodeAge`) with the `Extrapolate` loop after its last key turns a mark steadily across all
+  of an emitter's particles (a particle's `spin` would turn each from its own birth). Through
+  the catalogue it is in the parameter list (`<emitter>.look` = `shape`,
+  `<emitter>.look.kind` …) with its explanations, RON, the Rust snippet, the editor's windows
+  and `ctl set` with no code of its own; a file with an unknown number for it is refused
+  (SFX-076). The adapter registers it as every built-in look (one `LookMaterial`, shader id
+  12). It is drawing only: a particle's simulation (on the CPU or the GPU) is as with any other
+  look. NaN numbers are the CPU's case only (here and in SFX-268, SFX-269): the shader's
+  `round`, `max`, `clamp` and comparisons of a NaN are the device's, and `param::validate`
+  refuses a number that is not finite.
+- **Tests:** crates/simple_effects/tests/it/shape_look.rs, crates/simple_effects/tests/it/distortion.rs, crates/simple_effects_editor/tests/it/control.rs, crates/bevy_simple_effects/tests/it/gpu_presets.rs, crates/bevy_simple_effects/tests/it/arena_pack.rs
+
+### SFX-268 The marks' signed distances
+
+- **Source:** none (textbook distances: circle, segment, box, triangle; no code copied)
+- **Oracle:** derived, property
+- **Rule:** `look::shape_distance(p, v)` is the signed distance (negative inside) from the
+  point `p` of the quad (in its half sides, `[−1, 1]²`, already turned by the channel's turn)
+  to the mark of the numbers `v` (SFX-267's order), in the same units. With `S = max(size, 0)`,
+  `W = max(width, 0)`, `h = W/2`, `seg(p, a, b)` the distance to the segment from `a` to `b`,
+  `box(p, b)` the signed distance to the axis-aligned box of half extents `b` round the
+  origin, `tri(p, a, b, c)` the distance to the nearest of a triangle's three edges, negative
+  inside it (on the same side of all three; a triangle of no area has no inside, so a `size`
+  of 0 leaves no arrow head or warning triangle), and `r45(p) = ((x + y)/√2, (y − x)/√2)`:
+  **ring** (0): `|‖p‖ − S| − h`; dashed when `n = round(dashes)` (ties to even) is at least 1
+  and `duty < 1` (a NaN `dashes` or `duty`: solid): the period `P = 2π/n`, the dashes centred
+  at angles `k·P` from the quad's x axis, `φ = θ − P·round(θ/P)` with `θ = atan2(y, x)`, the
+  dash's half angle `α = max(duty, 0)·P/2`, and with `ρ = ‖p‖`: where `|φ| ≤ α` the ring's
+  distance, else `‖(ρ cos φ, ρ |sin φ|) − S·(cos α, sin α)‖ − h` (round ends; `duty` 0 leaves
+  dots of diameter `W`). **heart** (1): with `a = S / (½ + 1/(2√2))` and `y₀ = −a·(½ +
+  1/(2√2) − 1/√2)/2`, the union (`min`) of the square of side `a` turned by 45° round `(0,
+  y₀)` (`box(r45(p − (0, y₀)), (a/2, a/2))`) and the circles of radius `a/2` round `(±a/(2√2),
+  y₀ + a/(2√2))`: its point down, `S` to either side, as high above the centre as below.
+  **plus** (2): `min(box(p, (S, h)), box(p, (h, S)))`. **cross** (3): the plus at `r45(p)`.
+  **arrow** (4, pointing up the quad): `min(box(p − (0, −0.4S), (h, 0.6S)), tri(p, (0, S),
+  (−0.6S, 0.1S), (0.6S, 0.1S)))`. **chevron** (5, pointing up): `min(seg(p, (−S, −S/2), (0,
+  S/2)), seg(p, (0, S/2), (S, −S/2))) − h`. **exclamation** (6): `min(seg(p, (0, −0.3S), (0,
+  S − h)) − h, ‖p − (0, −S + 0.6W)‖ − 0.6W)`. **warning** (7): the triangle `(0, S), (−S,
+  −0.75S), (S, −0.75S)` with an exclamation cut out of it: `max(tri, −min(seg(p, (0, −0.1S),
+  (0, 0.4S)) − 0.4W, ‖p − (0, −0.4S)‖ − 0.5W))`. With `outline > 0` the distance is then
+  `|d| − outline/2` (a line along the edge). Each grows by at most the distance between two
+  points (1-Lipschitz, a distance bound), is exact outside a mark built as a union of exact
+  distances, and its sign tells inside from outside as the mark's description does (e.g. the
+  plus's inside is `|x| ≤ S, |y| ≤ h` or the transpose); `size` scales the marks whose line
+  is not `width`. A dashed ring repeats every dash: turning `p` by `P` changes nothing, by
+  `P/2` swaps dashes and gaps for `duty` ½.
+- **Tests:** crates/simple_effects/tests/it/shape_look.rs (proptest)
+
+### SFX-269 A mark's coverage, its edge and how it is drawn
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property, screenshot
+- **Rule:** `look::shape_coverage(q, turn, px, v)` (pure; `q` the quad's point in `[−1, 1]²`,
+  `turn` the channel's `x`, `px` the size of one screen pixel in the quad's half sides, `v`
+  the numbers) is in `0..=1`: with `p = q` turned by `−2π·turn` (so the mark turns by `turn`
+  counter-clockwise) and `d = shape_distance(p, v)`, the edge's half width `e = max(soft, px,
+  1e-4)` (a NaN `soft`, `px` or `glow` counts as 0), `fill = 1 − smoothstep(−e, e, d)`, the halo
+  `halo = clamp(glow, 0, 1)·exp(−max(d, 0)/0.1)·clamp((1 − ‖q‖)/0.3, 0, 1)` (gone at the
+  quad's inscribed circle, so the quad's edge never shows), and coverage `fill + (1 −
+  fill)·halo`. So it is 1 at least `e` inside the mark and 0 at least `e` outside it without a
+  glow; the edge is never narrower than a pixel (antialiased at any distance and slant, by the
+  screen-space derivative), and `soft` blurs it further. The shader (`looks/shape.wesl`, id 12
+  of `look.wesl`) computes the same with `px = ‖fwidth(q)‖/√2` (one pixel for a quad facing
+  the camera) and draws the particle's colour with its alpha times the coverage
+  (`particle_output`: additive, premultiplied and alpha blending alike). A still particle drawn
+  so shows its colour where the coverage is 1 and nothing where it is 0, at the places the core
+  function says, for every kind, for a dashed ring turned by its channel, for an arrow without
+  the channel (no turn) and for an arrow lying flat (`Axis`, `+Y`) turned a quarter, seen from
+  above pointing to the left: counter-clockwise.
+- **Tests:** crates/simple_effects/tests/it/shape_look.rs, crates/bevy_simple_effects/tests/it/gpu_presets.rs
+
+## Every Nth triggers and whole-number controls (SE29)
+
+SE29 (2026-12-02, research round 2; the gaps EP2, EP5 and EP8 and the arena packs named: "a
+burst's count cannot read a control (the split's streak count is a density; SE29 for whole
+numbers)") lets a child emitter spawn at every Nth event of its parent (a spawned effect could
+already, SFX-191's `every`), lets a slider set whole-number parameters (a burst's count, a
+beam's branch count, a trigger's count) so a `count` slider sets an exact number instead of a
+density rounded down, and lets a slider hold whole numbers only. A burst's count as a property
+over the intensity is not added: a burst's count is a whole number of its firing, a property
+would make it a float parameter with its own rounding at emission, and an emitter's
+`lod_scale` as a curve over the intensity (SFX-163) already scales its counts by the intensity.
+
+### SFX-270 A child emitter at every Nth event
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `Trigger` (SFX-141) has `every: u32`: default 1, left out of a file when 1 (a
+  file without it reads 1), 0 counted as 1. A child counts its parent's events in the order
+  SFX-141 gathers them, each `Birth` and each `Death` one and each interval an `Every`
+  particle passes one (an event of `times` passes counts `times`), across updates from 0 when
+  the instance starts (made, restarted, rebuilt, or a `set_def` started afresh) and again from
+  0 when its trigger changes (any of its parent, event, interval, count or `every`), as
+  SFX-191's spawn rules count. The pass counted `n` spawns only when `n mod every = 0` (the
+  1st, the `1 + every`th, …): an event of `times` passes from count `s` spawns
+  `#{j ∈ s..s+times : j mod every = 0} · floor(count · density · lod)` particles. Every event
+  is counted, whether its particles fit in the pool or not and with a count of 0 too; a
+  disabled child and a trail or beam child (which take no particles, SFX-184) count none. With
+  `every` 1 a child is SFX-141's, bit for bit. A trigger's change is seen every update,
+  whether or not events come and whether the child is on (A to B and back to A between two
+  events restarts the count). Runs are bit for bit (SFX-012), a prewarm's
+  steps count as any update's, and what a child spawns is decided on the CPU before any
+  particle reaches a GPU child, so a GPU child is thinned as a CPU one. Parameter
+  `<e>.trigger.every` (an integer, at least 1, typical `1..16`) after `.trigger.count`,
+  explained in `doc`; RON `Trigger(parent: "drops", event: Death, every: 3)`; Rust
+  `Trigger { parent, event, count, every }` (always written) and the builder
+  `EmitterDef::trigger_every(n)` (on an emitter with a trigger). The editor shows it in the
+  Advanced tree and `ctl set E.trigger.every=N` sets it, as every parameter.
+- **Tests:** crates/simple_effects/tests/it/children.rs (proptest)
+
+### SFX-271 Whole-number parameters as a slider's targets
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** A slider's target (SFX-066) may be an integer parameter (`ParamKind::Int`) that
+  is not structural and has no hard maximum, other than an emitter's `capacity` (its pool is
+  sized from the definition, SFX-009, which a control does not change): a burst's `count`, a
+  trigger's `count` and `every` (SFX-270), a spawn rule's `every` and `limit` (SFX-191), a
+  beam's branch count, segments and seed, a trail's segments, a light layer's `every`. Not an
+  integer with a hard maximum: an index (a trigger's parent, a light's emitter), a table's
+  size, a light layer's count or the light budget (the adapter makes an effect's light
+  entities from the definition it is given, not the running one). Its new value is
+  SFX-066's `r = map(current, value)` (`current × x`, `current / x` or `x`, with `x = scale ×
+  value + offset`) through `param::set`'s integer rule (SFX-023, amended): a non-finite `r` is
+  refused (the target is skipped, as a float's), else `r` is rounded half away from zero
+  (`f32::round`: 2.5 → 3, 2.49 → 2, 13.999999 → 14, −0.4 → 0), then made at least the
+  parameter's minimum. So `Set` with scale 1 sets exactly a whole slider value, and the rounding
+  of `scale × value` in `f32` (`0.1 × 30`) never loses one as `floor` would. A burst's count so
+  set is the count SFX-008 fires: `floor(count × density × lod)` at emission (SFX-064), exact
+  at a level of detail of 1 and a density of 1 and at any level of detail with `lod_scale` 1
+  (SFX-163), as any burst's count; runs are bit for bit, and an instance with the control at
+  a value runs as the definition whose target holds the rounded number (SFX-067, SFX-232).
+  `param::validate` refuses a capacity, an integer with a hard maximum, a structural integer
+  (a list's length) and a control's value as a slider's target.
+- **Tests:** crates/simple_effects/tests/it/quick.rs (proptest), crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/bevy_simple_effects/tests/it/disc_pack.rs
+
+### SFX-272 Whole-number sliders
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** `Control::whole: bool` (false by default, left out of a file when false; the Rust
+  snippet's `Control { … }` writes it) makes a slider hold whole numbers: `param::set` of
+  `control.<name>` refuses a value outside the range as before, else keeps it rounded half
+  away from zero; an instance's value (SFX-232) is clamped into the range, then rounded; so
+  the value the targets read is whole wherever it is set. `param::validate` refuses `whole`
+  on a colour control and on a slider whose min, max, default or value is not a whole number.
+  A slider that is not whole behaves as before, bit for bit. `Control::with_whole(on)` sets
+  it; turned on, a slider's min, max, default and value are rounded half away from zero. The
+  editor's slider for a whole control steps by 1 and shows no decimals; the Advanced tree's
+  `edit controls` has a `whole numbers` toggle per slider and `ctl control add|set NAME --whole
+  true|false` sets it, both through `with_whole` (a change that leaves the control invalid
+  changes nothing, SFX-105).
+- **Tests:** crates/simple_effects/tests/it/quick.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/bevy_simple_effects/tests/it/disc_pack.rs
+
+## Per-instance variance (SE30)
+
+SE30 (2026-12-02, the user's request: "a way to add a bit of variance to effects so they don't
+look uniform all the time"). Particles already vary inside one instance (the seed, per-particle
+ranges, the `*_jitter` numbers), but two instances of one effect spawned a second apart looked
+the same apart from that noise: the same size, amount and hue. SE30 lets a named control
+(SFX-066) carry a spread, and lets each instance run its controls moved by a share of that
+spread that it rolls once from its own seed. It builds on SE22's per-instance values: a rolled
+value is an instance value (SFX-232), so the instance is, bit for bit, the instance of the
+definition holding the rolled values, and instances that roll alike share their bake
+(SFX-234). The rolls are quantized into the effect's `variants` (4 by default), so an effect
+bakes at most that many definitions per set of given values. A spread is opt-in (a control without one, and
+so every file before SE30, runs as before, bit for bit), and `exact` values turn it off for an
+instance (tests, replays, a game that wants exact repeats, a fairness cue).
+
+A playback-rate or time-offset spread is not added: the core has no playback rate (the caller's
+`dt` is the time), and a game that wants one scales its own `dt` per entity. A uniform scale
+spread needs nothing new: a `size` control targeting `effect.quick.size` with a spread is one.
+
+### SFX-273 A control's spread, its parameters, files and code
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** `Control::vary: Vary { amount, hue, saturation }` (all `f32`, default 0: `Vary::
+  NONE`; `Vary::is_none` when each is 0). A slider varies by `amount`, in the slider's own
+  units, to either side of its centre (chosen over a share of its range: an author reads the
+  slider's unit, and a range widened for the editor does not change the spread); a colour
+  control by `hue`, degrees to either side (a turn about the grey axis keeping luminance, as
+  SFX-063's hue), and `saturation`, a share to either side (the saturation multiplied by `1 ±
+  saturation` around the colour's own grey), both as a turn of the modifiers the control
+  targets (SFX-274), not of the control's value: a colour control off its default recolours
+  every key to its hue (SFX-063), white cores included, while at its default it changes
+  nothing, so a colour value rolled a degree off the default would recolour the whole effect
+  at once; a turn of the targeted modifiers turns the authored keys at the default (a white
+  core stays white) and the picked colour off it, as far either way. A colour does not vary
+  in brightness: a brightness spread is a slider's (`brightness` or `light`) `amount`. Builders `Control::vary(Vary)`, `Vary::amount(a)`, `Vary::color(hue,
+  saturation)`. `param::validate` refuses, at `controls[i].vary`, a spread that is not finite
+  or is negative, a slider's `amount` above its `max − min`, a slider with a `hue` or
+  `saturation`, a colour control with an `amount`, a `hue` above 180 and a `saturation` above
+  1. Parameters (group `controls`, after the control's value): a slider's
+  `control.<name>.vary` (float, typical `0..(max − min)/2`, refused outside `0..=max − min`), a
+  colour's `control.<name>.vary.hue` (`0..=180`, typical `0..30`, degrees) and
+  `control.<name>.vary.saturation` (`0..=1`, typical `0..0.5`), titled after the control and
+  explained in `doc`; not structural and, as every `control.` path, no control's target.
+  `EffectDef::variants: u32` (default `quick::DEFAULT_VARIANTS` = 4, `1..=quick::MAX_VARIANTS`
+  = 64; `validate` refuses others): how many different rolls the effect's instances take
+  (SFX-274), so at most that many bakes per set of given values (SFX-275); parameter
+  `effect.variants` (an integer `1..=64`, after `effect.light_budget`), explained in `doc`.
+  Four by default: a bake of a varied arena preset measured 1 to 10 ms (test profile, this
+  machine; its colour control's targets take four walks each, SFX-234), paid once per variant
+  the first time an instance rolls it, so a default of 8 doubled the hitches for little more
+  variety beside the particles' own noise. RON writes `vary: Vary(amount: 0.25)` with only
+  the non-zero fields and only for a control with a spread, and `variants` only when it is not
+  4; a file without them reads no spread and 4, so every file before SE30 reads and writes back
+  as before. The Rust snippet writes `vary` in every `Control { … }` literal (`Vary::NONE` or
+  `Vary { amount, hue, saturation }`) and `variants` only when it is not 4 (`EffectDef::
+  default()` has 4). `quick::bake` reads neither: the bake of a definition is its centre
+  (SFX-067), and a spread never changes what the definition with its controls at their
+  defaults runs (its controls' "defaults" are their centres).
+- **Tests:** crates/simple_effects/tests/it/variance.rs
+
+### SFX-274 An instance's variant and the values it rolls
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `quick::varies(def)` is whether some control has a spread of its kind (a slider a
+  non-zero `amount`, a colour a non-zero `hue` or `saturation`). `quick::variant(def, seed,
+  values)` is `None` when `values.is_exact()` or nothing varies, else `Some(v)` with `v =
+  hash_u32(hash_u32(lo ^ 0x7661_7279) ^ hi) mod variants` (`lo`, `hi` the seed's low and high
+  32 bits; `hash_u32` SFX-115's): drawn from no generator, so the particles' draws (SFX-012)
+  are those of an instance without a spread. `quick::level(name, part, v, n)` is the share of
+  the spread variant `v` of `n` takes for part `part` of control `name` (0 a slider's amount, 1
+  a colour's hue, 2 its saturation): 0 for `n ≤ 1`; else `−1 + 2k/(n − 1)` with `k = p[v]` and
+  `p` the order of `0..n` that a Fisher–Yates shuffle makes with `j = hash_u32(key ^
+  hash_u32(i)) mod (i + 1)` for `i` from `n − 1` down to 1 and `key = fnv1a32(name) ^
+  hash_u32(part)`. So over the `n` variants each part of each control takes each of the `n`
+  evenly spaced shares from −1 to 1 exactly once (for `n ≥ 2` no two variants roll a varied
+  part alike), its order its own (two controls do not rise together), and a renamed or
+  reordered other control changes nothing. `quick::varied(def, seed, values)` is the values the
+  instance runs: without a variant, `values` without its `exact` flag; with one, `values` (flag
+  cleared) with each slider that has a spread at its rolled value and each colour control
+  that has one with its rolled turn. A slider's centre is the instance's value for it as
+  `with_values` takes it (clamped into its range and held, SFX-272), else the definition's
+  value; it rolls `held(clamp(centre + amount × level, min, max))` (so a whole slider stays whole
+  and the spread never leaves the range; the shares differ per variant, the rolled values may
+  not: a whole slider's `amount` below 0.5 rounds every roll back to its centre, and a centre
+  at an end of the range clamps the rolls past it). A colour control's value stays as given
+  and it gets `Turn { hue: hue × level₁, saturation: 1 + saturation × level₂ }`
+  (`ControlValues::turn`, `set_turn`, `turns`; compared by bits with the values; `Turn::NONE`
+  is hue 0, saturation 1). `with_values` (SFX-232 amended) applies a turn after the values:
+  it adds its `hue` to the `hue` of each modifier the control targets (`X.quick` for a target
+  `X.quick.color`, each once) and multiplies its `saturation`, kept within `bounds::HUE` and
+  `bounds::SATURATION`; the control's value stays, so at its default the authored keys turn
+  and off it the picked colour (SFX-063 applies the recolour, then the hue, then the
+  saturation); a turn that is none, not finite, or names no colour control does nothing.
+  A given value SFX-232 reports
+  (unknown, of the other kind, not finite) does nothing as before: a control with a spread
+  then rolls around the definition's value. All of it is pure: the same definition, seed and
+  values give the same variant and values.
+- **Tests:** crates/simple_effects/tests/it/variance.rs (proptest)
+
+### SFX-275 An instance runs its variant
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `EffectInstance::with_controls(def, seed, values)` (and `new`, `with_controls_in`)
+  runs the bake of `with_values(def, varied(def, seed, values))` (SFX-232 amended): so it is,
+  bit for bit and update for update, the instance of the same seed of the definition whose
+  controls hold the rolled values and whose targeted modifiers hold the turns (particles, batches, lights, events, effect spawns, a GPU
+  emitter's tables), and an instance of a definition without a spread, or with `exact` values,
+  runs as before SE30. `controls()` is the values as given, `variant()` the instance's
+  `quick::variant`. Instances of one definition with different seeds run their own variants;
+  with one seed the same (`restart` and `set_def` keep the seed and so the variant).
+  `set_controls(values)`: the values it has do nothing (SFX-233); other values whose `varied`
+  equals the running ones (`exact` turned on or off where nothing varies) are kept without a
+  bake or a flash, returning `true`; others are taken as SFX-233 says. `set_def` rolls with the
+  new definition. Through a `BakeCache` (SFX-234) the instances of one definition with equal
+  given values share at most `variants` bakes, one per variant they roll. `ControlValues` has
+  `exact` (false by default; `.exact()`, `set_exact`, `is_exact`): it turns the variance off
+  and is compared with the values. A bake costs 1 to 10 ms for a varied arena preset
+  (SFX-273), once per variant while the cache keeps it (SFX-234).
+- **Tests:** crates/simple_effects/tests/it/variance.rs (proptest)
+
+### SFX-276 Variance on a Bevy entity
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, screenshot
+- **Rule:** `EffectControls` has `exact: bool` (false by default, reflected; `.exact()`), handed
+  to the instance with the values (SFX-237): an entity runs the variant of its
+  `ParticleEffect`'s seed, and one with `exact` the definition with its values as before SE30;
+  a change of `exact` is a change of `EffectControls`, taken as SFX-233 and SFX-275 say. The
+  seed stays the one the game gives (`ParticleEffect::with_seed`; 0 when it gives none, so
+  entities spawned without seeds are alike, as their particles are), and an effect a spawn
+  rule spawns has its own hashed seed (SFX-191) and so its own variant, taking its spawner's
+  `EffectControls`, `exact` with them (SFX-237). Entities of one definition with equal values
+  share the bake of each variant through `EffectBakes`. In a rendering app two entities of a
+  varied definition with different seeds are drawn differently, and with `exact` alike.
+- **Tests:** crates/bevy_simple_effects/tests/it/overrides.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-277 The editor shows and edits variance
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** The editor's copies (`view copies=N`, side by side on a grid; copy `i` the seed
+  `seed + i`) each run their own variant, so copies show the effect's variance; the view
+  setting `variance` (`on`, the default, or `off`: `EditorAction::SetVariance`, a view setting:
+  not in the file, not on the undo stack) gives every copy `exact` values when off, to see the
+  authored centre. `ctl next_seed` (as the `seed +` button and the S key) moves every copy to
+  the next seed, so to other variants; `status` lists `seed` and copy 0's `variant` (`null`
+  without one). The spreads are parameters (SFX-273): `set control.size.vary=0.2`, the Advanced
+  tree; `ctl control add|set NAME --vary A` (a slider) and `--vary-hue D --vary-saturation S`
+  (a colour) set them, `edit controls` has a `vary ±` field per slider and `vary hue ±` and
+  `vary saturation ±` per colour, all through `SetControl` (one undo step; a spread the
+  definition refuses changes nothing, SFX-105); `ctl quick` and the control replies list
+  `vary`. The gallery's script and the `bake` command show the authored centre
+  (`variance=off`, `exact`).
+- **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/shell.rs
+
+### SFX-278 The arena packs' one-shots vary; their cues do not
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** The one-shots of the packs EP12, EP18, EP19 and EP20 carry these spreads (SFX-273),
+  so hits one after another differ a little in hue, amount and light; every other control
+  of the packs' presets has none, and every preset keeps 4 variants:
+
+  | Preset | Spreads |
+  |---|---|
+  | `crit_hit` | `color` hue 8, saturation 0.15; `size` 0.12; `streaks` 0.3; `light` 0.2 |
+  | `dash_blink` | `color` hue 8, saturation 0.1; `amount` 0.3; `light` 0.2 |
+  | `death_poof` | `color` hue 10, saturation 0.15; `amount` 0.3; `light` 0.2 |
+  | `ground_slam` | `color` hue 6, saturation 0.15; `dust` 0.3; `chips` 0.4; `light` 0.2; `distortion` 0.2 |
+  | `disc_ricochet` | `color` hue 6, saturation 0.1; `sparks` 0.4; `light` 0.2 |
+  | `disc_split` | `color` hue 6, saturation 0.1; `light` 0.2 |
+  | `fire_impact` | `color` hue 8, saturation 0.15; `amount` 0.3; `light` 0.25 |
+  | `frost_impact` | `color` hue 6, saturation 0.15; `amount` 0.3; `light` 0.2 |
+  | `ice_shatter` | `color` hue 6, saturation 0.15; `amount` 0.3; `light` 0.2 |
+  | `shock_impact` | `color` hue 8, saturation 0.1; `amount` 0.3; `light` 0.25 |
+  | `emp_dome` | `color` hue 6, saturation 0.1; `light` 0.2 |
+  | `launch_burst` | `color` hue 8, saturation 0.1; `light` 0.2 |
+
+  What a game reads as a rule stays exact: a size or reach that is the gameplay's (`dash_blink`'s
+  `distance`, `ground_slam`'s, `emp_dome`'s and `launch_burst`'s `radius`, `death_poof`'s and
+  `ice_shatter`'s body `height` and `radius`, `disc_split`'s `count`), and the cues and loops
+  (`area_telegraph`, `proximity_mine`, `kill_zone_wall`, `spawn_in` and the packs' other
+  presets) have no spread. A hue spread is at most 10 degrees, so a colour keeps what it
+  cues (fire orange, frost pale blue, a team's colour), and a game that colour-codes a rule
+  plays the effect `exact`. "Default" with variance: the files' controls at their defaults
+  are each preset's centre (SFX-260..SFX-263's tests hold for it, `quick::bake` and an
+  `exact` instance play it); an instance with a seed plays its variant, each varied slider
+  within its spread of its default and inside its range, each colour control turning the
+  modifiers it targets by a hue within its hue spread and a saturation within 1 ± its spread
+  (SFX-274: the authored colours turn, a white core stays white); the four variants of a varied preset run four
+  different definitions; and no emitter's pool fills in any variant at full intensity.
+- **Tests:** crates/bevy_simple_effects/tests/it/pack_variance.rs
+
+## The preview height (SE31)
+
+Until SE31 the editor showed every effect with its origin on the scene's floor (`y = 0`), so
+an effect whose origin is meant to be in the air (a hit at a body's middle, a disc in flight,
+a nozzle, a portal's centre) was cut in half by the floor, and the gallery's script raised
+such effects for their pictures by moving every emitter, field and light of each, one preset
+at a time. SE31 makes the height data: each effect says how high above the floor a preview
+shows its origin, the editor stands its node there, and the gallery takes it from the file.
+
+### SFX-279 An effect's preview height
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property
+- **Rule:** `EffectDef::preview_height: f32` (default 0; builder `EffectDef::preview_height(h)`):
+  how high above the floor a preview (the editor, the gallery) shows the effect's origin, the
+  height that origin is meant to have where the effect is used: about 1 for a hit at a
+  body's middle, a nozzle or a muzzle a little higher, 0 for an effect on the ground or on a
+  surface. It is a viewing hint only: nothing in the core or the adapter reads it, so an
+  instance of a definition that differs only in it runs bit for bit the same (SFX-012), and a
+  game places an effect with its entity's transform as before. Named for what reads it
+  (`preview`: only previews) and what it is (`height`: a distance up from the floor along the
+  world's up, not an offset of the effect: it moves no emitter, field, light or beam end
+  relative to the effect's origin, so the effect's own frame stays the game's). Parameter
+  `effect.preview_height` (group `effect`, after `effect.variants`; a float, typical
+  `0..10`, refused below 0, above `MAX_PREVIEW_HEIGHT` (1000: a kilometre is past any preview,
+  and the editor's camera moves by the change of height, SFX-280, which a huge height would
+  round away) or not finite; not structural), explained in `doc` (title "Preview
+  height", unit "units above the floor", saying that only previews read it and that the
+  editor's view setting `lift` overrides it). `validate` refuses a negative height or one
+  above 1000 at `effect.preview_height` (a NaN with every number). RON writes `preview_height: 1.2` after
+  `duration` and `prewarm` only when it is not 0; a file without it reads 0, so every file
+  before SE31 reads and writes back as before. The Rust snippet writes `preview_height` only
+  when it is not 0 (`..Default::default()` gives 0).
+- **Tests:** crates/simple_effects/tests/it/preview_height.rs (proptest)
+
+### SFX-280 The editor shows an effect at its preview height
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** The editor stands its preview node (every copy's origin) `model::node_height(s)`
+  high in the world: the scene's floor (`model::floor_height`: the wire scene's grid and the
+  point scene's floor at 0, the PBR scene's metal floor at `PBR_FLOOR` = −1.2; a textured
+  floor where its scene's flat one is, SFX-207) plus the lift (`model::lift`): the view
+  setting `lift` when it is given, else the edited definition's `preview_height`. So a
+  ground effect stands on the floor in every scene (in the PBR scene too, where every effect
+  stood 1.2 above the metal before SE31), and the engine presets, raised 1.2 (SFX-281), stand
+  in the PBR scene exactly where they stood, beside its hull. The motion paths (`line`,
+  `circle`) and the copies' grid run at that height (`scene::node_pose`: `copy_pose` raised);
+  what is placed relative to a copy follows it (the shape, light and hover gizmos, the PBR
+  scene's hull, which never lies lower than its radius above the floor, the test body's
+  sweep, orbit and drop, SFX-217); a seek (SFX-140) plays at that height, its timeline's key
+  holding it. The targets' preview points (SFX-240, amended) are given relative to the
+  lifted origin's height: the world point of `X,Y,Z` is `(X, Y + node_height, Z)`
+  (`model::preview_targets`), so a point at the origin's height reads `Y = 0` in every scene
+  and at any lift. The view setting `lift` (`ctl view lift=auto|Y`: `auto`, the default, the
+  effect's own; or a height `Y` in `0..=1000`; `EditorAction::SetLift(Option<f32>)`, JSON
+  `{"set_lift":1.5}` or `null`) is a view setting like `variance` (SFX-277): not in the file,
+  not on the undo stack, kept while other effects are shown (a session's), refused with
+  nothing changed for a height outside `0..=1000` or not finite (all or none with the rest of a
+  `view`); `view` lists it (`auto` or the number), `status` gives `lift` (the height above
+  the floor in use), and the View tab has a row (a check box `lift: the effect's (h)`, off
+  for a value of the session). The camera follows the node: whenever an action changes the
+  node's height (another effect, another scene, the effect's `preview_height` edited, an
+  undo, a reload, the `lift` setting) the orbit's target, and so the camera, moves up by the
+  change, so the effect stays framed as it was; a camera placed (`ctl camera`, SFX-108) is
+  where it was placed until the height next changes. At the start the orbit's target is at
+  the node's height. The effect is the same in its own frame wherever the node stands
+  (SFX-279: nothing reads the height), up to what depends on world coordinates: float rounding
+  at another height (a few particles more or fewer of an emission by distance on a moving
+  node) and world-space noise sampled at other places. The test body's Avian floor for a
+  dropped ball stays where it was (SFX-221: −1.2 in the wire scene, under its grid).
+- **Tests:** crates/simple_effects_editor/tests/it/model.rs, crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs, crates/simple_effects_editor/tests/it/gpu.rs
+
+### SFX-281 The presets' preview heights
+
+- **Source:** none (a library addition)
+- **Oracle:** derived
+- **Rule:** A shipped preset whose origin is meant to be in the air carries a preview height
+  (SFX-279): by its description, and for the test presets whose description does not place
+  their origin (`sparks`, `fl_particle_burst`) by what they show (a spray from a nozzle, a
+  puff in the air). Every other preset has none (0): an origin on the ground, at a
+  character's feet, on a surface, a pad, a pedestal's top, a basin's water, a vent's mouth,
+  under a cloud or a canopy, and `spirit_ribbons`, whose own offsets already hold the spirit
+  about 1.1 over its origin:
+
+  | Height | Presets | Where the origin is |
+  |---|---|---|
+  | 0.9 | `cloak_shimmer` | a body's middle (its rings start 0.9 below it, at the feet) |
+  | 1 | `crit_hit`, `dash_blink`, `pickup_sparkle`, `disc_projectile`, `disc_split`, `magic_projectile`, `magic_impact`, `lightning_arc`, `energy_tether`, `water_spray`, `fl_particle_burst` | a hit at a body's middle, an item, a disc or a bolt in flight, an arc's or a tether's end, a hose's nozzle (its ground control, −1 by default, then on the floor), a demonstration puff |
+  | 1.2 | `spell_charge`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`, `laser_beam`, `sparks`, `fl_beam` | a caster's hand, a ship's nozzle, a gun's muzzle, a weapon's beam: where the PBR scene showed them before SE31 |
+  | 1.3 | `shield_bubble`, `tesla_coil` | a shield around a character's chest, a coil's top electrode (its arcs' unseen stems reach 1.2 below) |
+  | 1.4 | `torch_candle` | a torch's head |
+  | 1.5 | `tractor_beam` | the projector |
+  | 1.6 | `shield_hit` | a hit on top of a shield whose centre is 1.2 below it |
+  | 2.6 | `dust_motes` | the middle of a ball of dust 2.5 in radius |
+  | 3 | `vortex` | the centre of an upright ring 2.6 in radius |
+  | 3.4 | `void_singularity` | a singularity in the air, its spirals clear of the floor |
+  | 3.5 | `portal` | the centre of an upright portal whose rim is about 3.2 out |
+  | 6 | `vacuum_explosion`, `ship_explosion`, `missile_explosion`, `mine_explosion` | a blast in space (the last three amended by EP21, SFX-282) |
+  | 9 | `galaxy_vortex` | the core of a whirlpool whose disc reaches 8.5 out |
+  | 10 | `warp_tunnel` | a viewer in space |
+
+  The built-in presets' old definitions (SFX-082) migrate with these heights. The gallery's
+  script (SFX-203) shows each preset at its own height (`view lift=auto`, with the other view
+  settings it resets per preset): what it raised by hand before (every emitter's offset,
+  field centres, beam ends and light offsets of `dash_blink`, `crit_hit`, `pickup_sparkle`,
+  `disc_projectile`, `disc_split`, `void_singularity`, `magic_projectile`, `magic_impact`,
+  `spell_charge`, `shield_bubble`, `water_spray` with its ground control, `lightning_arc`,
+  `tesla_coil`, `energy_tether`, `warp_tunnel`, `vacuum_explosion`, `tractor_beam`,
+  `shield_hit` and `torch_candle`) is gone. Their stills stay as they were (within the
+  renderer's noise), but for `warp_tunnel`, `shield_bubble`, `magic_projectile` and
+  `disc_projectile`: the old way moved their emitters off the origin inside the effect's own
+  frame, where their noise and spawn shapes then drew other particles; at the preview height
+  every emitter is where the file puts it, so the same picture shows other particles (made
+  again). It keeps what is not a
+  height (the stand-ins, `torch_candle`'s and `warp_tunnel`'s moves along the floor,
+  `tractor_beam`'s target, now `5.5,1.5,0` relative to the lifted origin, the lamp,
+  `cloak_shimmer`'s picture in the metal scene at its old place, `lift=1.2`,
+  `disc_projectile`'s longer trail). The stills of
+  the presets it did not raise and the floor cut (`portal`, `vortex`, `galaxy_vortex`,
+  `dust_motes`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`,
+  `laser_beam`, `sparks`, `fl_particle_burst`; `fl_beam` draws nothing without the port's
+  textures, its still the same) are made again at their heights: the cameras of
+  the tall ones (`portal`, `vortex`, `galaxy_vortex`, `dust_motes`) raised and drawn back to
+  hold them, the others' cameras, which looked about a unit up already, as they were.
+- **Tests:** crates/bevy_simple_effects/tests/it/preview_heights.rs, crates/bevy_simple_effects/tests/it/preset_files.rs
+
+## The space explosions pack (EP21)
+
+EP21 (2026-12-05) adds three one-shot presets as files and nothing to the library, for a
+space-combat game's ships, missiles and mines (the Freelancer port's enhanced mode draws its
+explosions with the library's presets, ENH-031 there): `ship_explosion`, the second version of
+`vacuum_explosion` (which stays as it is), and two variations of it, `missile_explosion` and
+`mine_explosion`. The three share one set of controls, so a game configures every explosion
+alike (its particle counts, the cloud's colour), and each instance rolls a variant (SE30), so
+explosions one after another differ: the cloud's lobes, swell and hue, the ring's tilt, the
+debris and the light. Its one rule records what the files claim.
+
+### SFX-282 The space explosions pack's presets
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, property, screenshot
+- **Rule:** `ship_explosion`, `missile_explosion` and `mine_explosion` ship as files in the
+  form `io::to_ron` writes, each with its description, provenance, a description on every
+  emitter and controls whose descriptions name every target's path; with every control at
+  its default the running definition is the file's own, and every `Set` target of a slider
+  holds, in the file, exactly what the slider sets at its default (as SFX-247 says for EP15).
+  **One-shots.** Each is a one-shot without a prewarm (`duration` 0.5, 0.4 and 0.4 s) whose
+  bursts all fire within its duration; at intensity 0 and 1 it is finished within 4.5, 2.5
+  and 3.5 s and not before 3, 1.5 and 2 s. No emitter has a field, an animation or a GPU
+  simulation, every emitter is in the world's space, and every particle keeps the velocity it
+  was born with, bit for bit, on a straight line. The emitters that are one quad a burst
+  (`flash`, `glint`, `ring`, `ring_wake`, `shock`, `core`) have `lod_scale` 1: at a level of
+  detail of 0.5 each still emits its quads while the bursts of many emit half.
+  **One set of controls.** Each has the sliders `size` (0.25..4, no spread), `particles`,
+  `cloud`, `sparks`, `debris`, `ring`, `shimmer` (each 0..2), `cloud_turn` (−50..50°),
+  `cloud_lobes` (0..1, 0.5 by default), `cloud_swell` (0.6..1.4), `light` (0..3) and the colours
+  `fire_color`, `cloud_color` and `ring_color`; the two with a flat ring (`ship_explosion`,
+  `missile_explosion`) also `tilt` (−25..25°). `particles` multiplies the density of every
+  emitter of many particles (the gas and its lobes, the debris, the sparks, the glinting dust,
+  the ring's streaks) and leaves the single quads one each; `cloud` the gas and its lobes,
+  `sparks` the sparks and the dust, `debris` the debris: at 0 none, at 2 twice as many (the
+  same seed). `cloud_color` recolours the gas and its lobes and nothing else; `fire_color` the
+  core, the sparks and the debris; `ring_color` the ring's emitters. `size` at 2 doubles every
+  particle's speed and size and divides the streaks' stretch, so a streak's drawn length is
+  twice its length at 1 (as `vacuum_explosion`'s, SFX-247). `ring` at 0 draws the ring's
+  emitters black, `shimmer` at 0 gives `shock` no strength, `light` at 0 no light and at 3
+  three times its intensity.
+  **The ring.** On the flat two, `ring` (the thin leading edge), `ring_wake` (its body, a
+  broader rim) and `shock` (the shimmer: the `distortion` look, no colour of its own) are
+  quads in the effect's XZ plane (`Axis`, `+Y`, local) born at one time with the streaks that
+  ride the edge (`ring_sparks`, `ring_tears`); on the mine they face the camera (a shell, round
+  from every side) and `ring_sparks` are born on a sphere. `shock` grows exactly as `ring` does
+  (the same size and lifetime). `ring_wake` slows (EaseOut) and is never larger than `ring`
+  while both are alive, so the body falls behind the edge. `ring_sparks` fly at the edge's
+  speed (half its growth over its life) at intensity 0, 0.5 and 1 and stay on it (within a
+  seventh of its radius and 0.15 units), in its plane on the flat two; `ring_tears` (the torn
+  edge, the flat two) fly within 7 degrees of the plane at the edge's speed give or take 16 %,
+  some above the plane and some below. **`tilt`** turns the ring's plane about the effect's Z:
+  at every value the normal of `ring`, `ring_wake` and `shock` and the plane of `ring_sparks`
+  and `ring_tears` stay together (within 1 degree), the tilt is the value within 1 degree,
+  and exactly at 0 and at either end.
+  **The cloud.** Its ball (`gas`) and lobes (`lobe_a`, `lobe_b`, and on the ship and the mine
+  `lobe_c`: cones of the same look and colours, turned off the centre) fly out of the centre;
+  `cloud_turn` turns each lobe's heading and `cloud_lobes` shares the lobes' puffs between them
+  (at 0.5 as written; toward an end one lobe swells and another shrinks to none), so the
+  cloud's mean direction leans another way.
+  **Variance.** Each has 16 variants and these spreads, and no other control has one: `tilt`
+  25 (the flat two), `cloud_turn` 50, `cloud_lobes` 0.5, `cloud_swell` 0.2, `debris` 0.25,
+  `light` 0.15, `cloud_color` hue 12 and saturation 0.2, `ring_color` hue 5. `size` and the
+  counts a game sets have none. The 16 variants of each preset run 16 different definitions,
+  each varied slider within its spread of its default and inside its range, and the cloud's
+  lean differs between variants; with every slider at its largest, at its smallest, each alone
+  at either end, and in every variant, no emitter's pool fills before the explosion is over.
+- **Tests:** crates/bevy_simple_effects/tests/it/space_pack.rs

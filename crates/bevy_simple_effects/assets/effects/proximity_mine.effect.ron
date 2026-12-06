@@ -1,0 +1,439 @@
+EffectDef(
+    name: "proximity_mine",
+    description: "A proximity mine, armed and waiting, looping until it is despawned: a blinking core over a steady dim point, a thin warning ring on the ground at the mine's reach and a pulse running out to it, and a light that blinks with the core. The effect's origin is the mine on the ground, its +Y up. EffectInputs::intensity is how close it is to going off (0..1): at 0 (armed, calm) it blinks once a second and pulses every 2 seconds; toward 1 (about to blow) it blinks faster (3 a second at 0.5, 8 at 1), brighter and larger, and pulses three times a second. Its reach is the `radius` control (per entity through EffectControls). It starts full (a prewarm of 2 s). Every emitter lives in the effect's space (space: Local) and rides on the entity, and keeps its rate at any level of detail (lod_scale 1: the blinks are the countdown). At the blast, despawn it and spawn the blast (an explosion) there. The light stands on the blink's particle and is lit in its colour times the blink's hue: the colour's square, a deeper shade. About 10 particles, 4 draws and one light. Additive, unlit. Controls: color, radius, light.",
+    provenance: "original: made for EP18 (the disc weapons pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "core",
+            description: "The blink: one flash of the glow look (a white-hot core) 0.12 units over the ground at each blink, a flash a second at intensity 0, 3 at 0.5 and 8 at 1 (the rate), each 0.25 seconds at intensity 0 and 0.08 at 1, shrinking as it fades; 0.4 units across at 0 and 0.7 at 1, and brighter. The light stands on it, so it blinks with it. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.12, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 8.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.25,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.08,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.4,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.25,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.7,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.45,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.5, 1.1875, 1.0125, 1.0),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.0, 0.25, 0.15, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(5.0, 2.375, 2.025, 1.0),
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(2.0, 0.5, 0.3, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 0.0,
+                    "whiten": 1.0,
+                    "width": 0.35,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ember",
+            description: "The armed mine between blinks: soft small glows 0.12 units over the ground, 10 a second, each fading in and out within 0.4 seconds, a steady dim point 0.2 units across, so the mine never vanishes. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.12, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(10.0),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.4),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.2),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.8, 0.2, 0.12, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(0.8, 0.2, 0.12, 0.5),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.2, 0.12, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ring",
+            description: "The warning ring: thin rings flat on the ground (facing Axis, the effect's +Y, local) 0.02 units up, 5.0 units across (twice the `radius`: its quick size is the radius over 2.5), 6 a second, each fading in and out within 0.6 seconds, so the ring stands steady and faint where the danger ends. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.02, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(6.0),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(5.0),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.2, 0.3, 0.18, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.2, 0.3, 0.18, 0.45),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 0.3, 0.18, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 14.0,
+                    "whiten": 0.1,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "pulse",
+            description: "The pulse: a ring flat on the ground (facing Axis, +Y, local) 0.03 units up that runs out from the mine to the warning ring and flares there, from 0.15 to 1 times its 5.0 units over its 0.5 seconds; one every 2 seconds at intensity 0, 1 a second at 0.5 and 3 at 1, brighter with the intensity. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.03, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.5,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 1.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.75,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 5.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.0, 0.25, 0.15, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.7,
+                            value: Vec4(1.5, 0.375, 0.225, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.0, 0.25, 0.15, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.0, 0.5, 0.3, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.7,
+                            value: Vec4(3.0, 0.75, 0.45, 0.9),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(2.0, 0.5, 0.3, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 10.0,
+                    "whiten": 0.1,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 2.0,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(1.0, 0.25, 0.15)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 4000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 12000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(4.0),
+            count: 1,
+            spread: Particles(
+                emitter: 0,
+            ),
+            radius: Const(0.05),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The mine's colour, its owner's (a warning red by default): every emitter's colour at its own brightness and the light's (effect.quick.color); the blink's middle stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.25, 0.15),
+                value: Vec3(1.0, 0.25, 0.15),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Radius",
+            description: "The reach of the mine in units: the warning ring's and the pulse's size (ring.quick.size, pulse.quick.size, both twice the radius across).",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 8.0,
+                default: 2.5,
+                value: 2.5,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.quick.size",
+                    mode: Multiply,
+                    scale: 0.4,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "pulse.quick.size",
+                    mode: Multiply,
+                    scale: 0.4,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the blink lights the ground: the light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

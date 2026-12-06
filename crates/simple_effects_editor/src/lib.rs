@@ -339,6 +339,8 @@ impl Plugin for EditorPlugin {
             .world()
             .get_resource::<OffscreenTarget>()
             .map(|t| t.0.clone());
+        // SFX-280: the camera frames the effect where its node stands.
+        let height = model::node_height(&state);
         app.insert_resource(Model(state))
             .insert_resource(actions)
             .insert_resource(Capture {
@@ -354,7 +356,7 @@ impl Plugin for EditorPlugin {
                 yaw: 0.5,
                 pitch: 0.3,
                 distance: 10.0,
-                target: Vec3::new(-3.2, 0.0, 0.0),
+                target: Vec3::new(-3.2, height, 0.0),
             })
             .init_resource::<EguiFocus>()
             .init_resource::<scene::Copies>()
@@ -444,6 +446,7 @@ impl Runner<'_, '_, '_> {
         while let Some(action) = queue.pop_front() {
             let watching = self.watchers.as_ref().is_some_and(|w| !w.is_empty());
             let before = watching.then(|| control::protocol::snapshot(model));
+            let height = model::node_height(model);
             let effects = model::update(model, action.clone());
             if refused.is_none() {
                 refused = model.refused.clone();
@@ -489,6 +492,8 @@ impl Runner<'_, '_, '_> {
                     other => self.fx.perform(other, model),
                 }
             }
+            // SFX-280: the camera moves with the node, so the effect stays framed as it was.
+            self.fx.raise_camera(model::node_height(model) - height);
             if let (Some(before), Some(w)) = (before, self.watchers.as_mut()) {
                 let changed = control::protocol::diff(&before, &control::protocol::snapshot(model));
                 w.send(

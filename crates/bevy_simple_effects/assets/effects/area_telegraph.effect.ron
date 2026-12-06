@@ -1,0 +1,545 @@
+EffectDef(
+    name: "area_telegraph",
+    description: "A warning on the ground where something will strike (a meteor, an artillery shell, an area spell), looping until it is despawned: a ring of light at the danger's reach, a soft fill that grows from the centre to the ring as the countdown runs, a bright front at the fill's edge and a pulse of the rim that comes faster and brighter near the end. Everything lies flat on the ground (facing Axis, the effect's +Y) and is unlit and additive, so it reads on any floor; brighten it with `brightness` on a light floor; the rings' own glow leaves a small bright point at the centre, where the strike lands. The effect's origin is the centre on the ground, its +Y up; the ring is `radius` units out (4.0 by default, per entity through EffectControls). EffectInputs::intensity is the countdown's progress (0..1): drive it from 0 when the warning appears to 1 at the strike; the fill reaches the ring at 1, and the pulse runs from 0.7 a second at 0 to 6 at 1. At the strike, despawn it and spawn the strike's effect. It starts full (a prewarm of 1 s). Every emitter lives in the effect's space (space: Local) and keeps its rate at any level of detail (lod_scale 1: it is a fairness cue). No light: many may show at once. The rim can be dashed (`dashes`, 0 solid), its dashes turning slowly (`spin`, turns a second). About 12 particles, 4 draws and no light. Controls: color, radius, brightness, dashes, spin.",
+    provenance: "original: made for EP20 (the arena pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "ring",
+            description: "The rim: a thin ring of the shape look (SE23, kind 0) flat on the ground (facing Axis, the effect's +Y, local) 0.02 units up, 8.0 units across (twice the `radius`: its quick size is the radius over 4.0), its line 0.035 of the quad's half side wide with a soft glow inward, 6 a second, each fading in and out within 0.6 seconds, so the ring stands steady where the danger ends; a little brighter toward the end (the intensity). Solid by default; with the `dashes` control that many dashes (each 0.6 of its period, round-ended), turning `spin` turns a second counter-clockwise seen from above (its `shape` channel). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.02, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(6.0),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(8.0),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(3.0, 0.96, 0.24, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(3.0, 0.96, 0.24, 0.6),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(3.0, 0.96, 0.24, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(4.0, 1.28, 0.32, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(4.0, 1.28, 0.32, 0.85),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(4.0, 1.28, 0.32, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [
+                CustomChannel(
+                    name: "shape",
+                    value: Curve(
+                        input: NodeAge,
+                        curve: {
+                            "keys": [
+                                Key(
+                                    t: 0.0,
+                                    value: Vec4(0.0, 0.0, 0.0, 0.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 1.0,
+                                    value: Vec4(0.02, 0.0, 0.0, 0.0),
+                                    interp: Linear,
+                                ),
+                            ],
+                            "before": Clamp,
+                            "after": Extrapolate,
+                            "bake": 0,
+                        },
+                    ),
+                    description: "shape.x is the rim's turn in turns (the shape look reads it): a straight line over the effect's age, 0.02 a second (the `spin` control sets its slope), the same for every particle of the rim at every moment, so the dashes turn steadily. y, z, w unused.",
+                ),
+            ],
+            appearance: Appearance(
+                look: "shape",
+                params: {
+                    "dashes": 0.0,
+                    "duty": 0.6,
+                    "glow": 0.12,
+                    "kind": 0.0,
+                    "size": 0.965,
+                    "soft": 0.012,
+                    "width": 0.035,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "pulse",
+            description: "The countdown's pulse: a flash of the rim (flat, facing Axis, +Y, local) 0.03 units up, 8.0 units across at its birth and 1.04 times that as it fades, so each pulse flares just outward; 0.7 a second at intensity 0, 1.5 at 0.6, 3 at 0.85 and 6 at 1 (the rate), each 0.45 seconds long at 0 and 0.14 at 1, and far brighter toward the end (a white-hot flash at 1): the rim pulses faster and brighter as the countdown runs out. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.03, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.7,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: 1.5,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 6.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.45,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: 0.25,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.14,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 8.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 8.32,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(1.4, 0.448, 0.112, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: Vec4(1.4, 0.448, 0.112, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.8, 0.256, 0.064, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(3.5, 1.834, 1.246, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.1,
+                            value: Vec4(3.5, 1.834, 1.246, 1.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(1.6, 0.512, 0.128, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 10.0,
+                    "whiten": 0.3,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "fill",
+            description: "The countdown's fill: a soft disc of light flat on the ground (facing Axis, +Y, local) 0.01 units up that grows from the centre to the rim as the intensity goes from 0 to 1 (its size a curve over the intensity: none at 0, 8.0 units across at 1), brighter toward its edge and fainter in the middle, a little stronger as it grows; 6 a second, each fading in and out within 0.6 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.01, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(6.0),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 8.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.7, 0.224, 0.056, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.7, 0.224, 0.056, 0.12),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.7, 0.224, 0.056, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.9, 0.288, 0.072, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.9, 0.288, 0.072, 0.25),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.9, 0.288, 0.072, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 1.5,
+                    "rim_power": 2.0,
+                    "whiten": 0.0,
+                    "width": 0.8,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "front",
+            description: "The fill's front: a thin bright ring flat on the ground (facing Axis, +Y, local) 0.025 units up at the fill's edge (the same size over the intensity), sweeping out from the centre to meet the rim as the countdown runs out; 6 a second, each fading in and out within 0.6 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.025, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(6.0),
+            bursts: [],
+            capacity: 8,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 8.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.0, 0.64, 0.16, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(2.0, 0.64, 0.16, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(2.0, 0.64, 0.16, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.8, 0.896, 0.224, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(2.8, 0.896, 0.224, 0.75),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(2.8, 0.896, 0.224, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 3.0,
+                    "rim_power": 14.0,
+                    "whiten": 0.1,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 1.0,
+    lights: [],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The warning's colour (a hot orange by default; an owner's or a team's colour): every emitter's colour at its own brightness (effect.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.32, 0.08),
+                value: Vec3(1.0, 0.32, 0.08),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Radius",
+            description: "The danger's reach in units: the rim's, the pulse's, the fill's and the front's size (ring.quick.size, pulse.quick.size, fill.quick.size, front.quick.size; the rim twice the radius across).",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 12.0,
+                default: 4.0,
+                value: 4.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.quick.size",
+                    mode: Multiply,
+                    scale: 0.25,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "pulse.quick.size",
+                    mode: Multiply,
+                    scale: 0.25,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fill.quick.size",
+                    mode: Multiply,
+                    scale: 0.25,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "front.quick.size",
+                    mode: Multiply,
+                    scale: 0.25,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "brightness",
+            title: "Brightness",
+            description: "How bright the whole warning is, for a dark or a bright floor: every emitter's brightness (effect.quick.brightness).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "dashes",
+            title: "Dashes",
+            description: "The rim's dashes (rounded to a whole number); 0 (the default) a solid rim, as a fairness cue reads best; 8 to 24 a dashed warning ring (ring.look.dashes).",
+            unit: "dashes",
+            kind: Slider(
+                min: 0.0,
+                max: 32.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.look.dashes",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "spin",
+            title: "Spin",
+            description: "How fast a dashed rim turns, in turns a second (counter-clockwise seen from above; negative: the other way; 0 still): the slope of the rim's turn over the effect's age (ring.custom.shape.keys[1].value.r, its value after one second). A solid rim shows no turn.",
+            unit: "turns/s",
+            kind: Slider(
+                min: -0.25,
+                max: 0.25,
+                default: 0.02,
+                value: 0.02,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.custom.shape.keys[1].value.r",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

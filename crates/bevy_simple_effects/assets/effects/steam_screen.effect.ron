@@ -1,0 +1,437 @@
+EffectDef(
+    name: "steam_screen",
+    description: "A screen of steam, one shot that lingers about six seconds: a dense white billow thrown out of the middle at the start with a hiss of thin jets and a spray of hot droplets, kept thick for three seconds, then thinning and gone, a cloud that hides what is behind it; the reaction when fire meets frost. The effect's origin is the middle of it on the ground, its +Y up; the screen reaches about `radius` units round it (2.5 by default, per entity through EffectControls) and stands about 3 units tall. Spawn it with DespawnWhenFinished. EffectInputs::intensity is not used (the screen is always whole; the `amount` control thins it). Every emitter is in the world (space: World): the screen stays where it was made and rises and drifts along the world's axes. The puffs are alpha-blended and lit by the scene's lights (no light of its own: dark in the dark), sorted back to front and soft where they meet the ground; the spray additive. About 70 particles at its thickest, 4 draws and no light. Controls: color, radius, amount.",
+    provenance: "original: made for EP19 (the elements pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "billow",
+            description: "The billow: 28 dense lit puffs thrown out of the middle at the start, up and out within 1.4 radians of the effect's +Y at 3.5 to 6.5 units a second (the `radius` control scales it), held by the air (field 0: a hold of 2.5 a second, so each stops about 2 units out at the default radius, rising on at 0.15 units a second) and stirred by slow turbulence (field 1), swelling from 0.6 to 2.6 units and thinning out at the end of their 4.25 to 5.75 seconds; white, alpha-blended and nearly opaque, lit by the scene, sorted back to front and soft where they meet the ground. In the world (space: World).",
+            offset: Vec3(0.0, 0.3, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.4,
+                radius: 0.3,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 28,
+                    repeat: None,
+                ),
+            ],
+            capacity: 100,
+            lifetime: Const(5.0),
+            lifetime_jitter: 0.15,
+            speed: Const(5.0),
+            speed_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.6,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: 2.2,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.92, 0.95, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: Vec4(0.92, 0.95, 1.0, 0.85),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.874, 0.9025, 0.95, 0.765),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.828, 0.855, 0.9, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.3, 0.3),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 0.15, 0.0),
+                    rate: Const(2.5),
+                ),
+                Noise(
+                    strength: Const(0.25),
+                    frequency: 0.5,
+                    scroll: Vec3(0.0, 0.05, 0.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.4,
+                lit: 0.8,
+                rounded: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "fill",
+            description: "The screen kept thick: lit puffs born at rest in a ball of 1.75 units round a point a unit up, drifting (field 0, air rising at 0.12 units a second; field 1 turbulence), 1.6 to 2.4 units across, fading in and out over 2.55 to 3.45 seconds; 10 a second for the first 3 seconds, then none, so the screen thins and is gone about 6.5 seconds after the start. Alpha-blended, lit, sorted, soft. In the world (space: World).",
+            offset: Vec3(0.0, 1.0, 0.0),
+            shape: Sphere(
+                radius: 1.75,
+                surface: false,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 10.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 3.0,
+                        value: 10.0,
+                        interp: Step,
+                    ),
+                    Key(
+                        t: 3.01,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 140,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.15,
+            speed: Const(0.15),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.6,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.4,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.92, 0.95, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: Vec4(0.92, 0.95, 1.0, 0.8),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.874, 0.9025, 0.95, 0.72),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.828, 0.855, 0.9, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (-0.2, 0.2),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 0.12, 0.0),
+                    rate: Const(1.0),
+                ),
+                Noise(
+                    strength: Const(0.3),
+                    frequency: 0.5,
+                    scroll: Vec3(0.0, 0.05, 0.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.4,
+                lit: 0.8,
+                rounded: 0.6,
+            ),
+        ),
+        EmitterDef(
+            name: "hiss",
+            description: "The hiss where fire meets frost: thin wisps shot up from the middle within 0.4 radians of +Y at 2.4 to 4 units a second for the first 0.6 seconds (40 a second), held by the air (field 0) and swelling from 0.2 to 0.9 units as they fade within 0.5 to 0.7 seconds; alpha-blended, lit, sorted. In the world (space: World).",
+            offset: Vec3(0.0, 0.1, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.4,
+                radius: 0.4,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 40.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: 40.0,
+                        interp: Step,
+                    ),
+                    Key(
+                        t: 0.61,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 110,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.15,
+            speed: Const(3.2),
+            speed_jitter: 0.25,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.2,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.9,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.92, 0.95, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.06,
+                        value: Vec4(0.92, 0.95, 1.0, 0.55),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.874, 0.9025, 0.95, 0.495),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.828, 0.855, 0.9, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [
+                Air(
+                    wind: Vec3(0.0, 0.5, 0.0),
+                    rate: Const(2.0),
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                sort: BackToFront,
+                soft: 0.2,
+                lit: 0.8,
+                rounded: 0.4,
+            ),
+        ),
+        EmitterDef(
+            name: "spray",
+            description: "Spray: 20 hot droplets thrown up and out at the start within 1 radian of +Y at 2 to 5 units a second, falling (field 0, the world's -Y at 9) and gone within 0.36 to 0.84 seconds; small pale points, additive. In the world (space: World).",
+            offset: Vec3(0.0, 0.1, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.0,
+                radius: 0.3,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 20,
+                    repeat: None,
+                ),
+            ],
+            capacity: 80,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.4,
+            speed: Const(3.5),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Const(0.035),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.38, 1.425, 1.5, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.92, 0.95, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.0, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(3.05),
+    lights: [],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The steam's colour (a cool white by default): every emitter's colour at its own brightness (effect.quick.color); lit, so the scene's light colours it too.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.92, 0.95, 1.0),
+                value: Vec3(0.92, 0.95, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Radius",
+            description: "The screen's reach in units: how far the billow is thrown (billow.quick.length, its speed: it stops about 0.8 of the radius out) and how large its puffs are (billow.quick.size), the ball the screen is kept thick in (fill.shape.radius, 0.7 of it) and its puffs' size (fill.quick.size), all times the radius over 2.5.",
+            unit: "units",
+            kind: Slider(
+                min: 0.5,
+                max: 8.0,
+                default: 2.5,
+                value: 2.5,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "billow.quick.length",
+                    mode: Multiply,
+                    scale: 0.4,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "billow.quick.size",
+                    mode: Multiply,
+                    scale: 0.4,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fill.shape.radius",
+                    mode: Set,
+                    scale: 0.7,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fill.quick.size",
+                    mode: Multiply,
+                    scale: 0.4,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How thick the screen is: the billow's, the fill's and the hiss's puffs (billow.quick.density, fill.quick.density, hiss.quick.density), each burst's count and each rate times it.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "billow.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "fill.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "hiss.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

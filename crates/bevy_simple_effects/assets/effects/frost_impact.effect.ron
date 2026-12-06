@@ -1,0 +1,631 @@
+EffectDef(
+    name: "frost_impact",
+    description: "A frost impact, one shot that is over within a second and a half: a cold flash, sharp ice shards (mesh particles) bursting out, falling and skittering on the surface, a puff of frost, a thin ring racing out flat on the surface, a six-pointed frost crystal left glittering on it, cold glints and a cold light. The effect's origin is the hit on the surface, its +Y the surface's normal (the ring and the crystal lie in its XZ plane, the shards bounce on it): spawn it there with DespawnWhenFinished. Frost is sharp: shards pointing along their flight, thin rings, a crystal of six points. EffectInputs::intensity is the hit's strength (0..1): the shards' speed (0.6 times at 0), the flash, the ring, the crystal and the light. Every emitter lives in the effect's space (space: Local). Additive and unlit but the shards (lit mesh particles); one light. A body frozen solid that breaks is ice_shatter. About 45 particles, 6 draws and one light. Controls: color, amount, light.",
+    provenance: "original: made for EP19 (the elements pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "flash",
+            description: "The hit's flash: one cold white glow (the glow look's core) 0.12 units over the surface, 1.1 to 1.7 units across over its 0.12 seconds (0.7 to 1.1 at intensity 0). One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.12, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.12),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.7,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.1,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.1,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.7,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.52, 2.856, 3.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.88, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "shards",
+            description: "Ice shards: 14 sharp crystals (mesh particles, the shard shape, a double pyramid 0.16 units long pointing along its flight, lit by the scene with a cold glow of their own) thrown out of the hit within 1.2 radians of the effect's +Y at 2.5 to 4.5 units a second (jitter 0.3, 0.6 times at intensity 0), falling (field 0, 9 units a second squared along the effect's -Y) and bouncing on the surface (field 1, a plane 0.02 units over it), shrinking away at the end of their 0.63 to 1.17 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 1.2,
+                radius: 0.05,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 14,
+                    repeat: None,
+                ),
+            ],
+            capacity: 56,
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.1,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.5,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.16,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: 0.16,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Const(Vec4(0.6, 0.88, 1.0, 1.0)),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, -9.0, 0.0)),
+                Plane(
+                    point: Vec3(0.0, 0.02, 0.0),
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    restitution: 0.3,
+                    friction: 0.5,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+                mesh: Some(ParticleMesh(
+                    shape: Shard,
+                    scale: Vec3(1.2, 1.0, 1.2),
+                    orient: Velocity,
+                    roughness: 0.1,
+                    metallic: 0.0,
+                    emissive: 0.8,
+                    opaque: true,
+                    scale_jitter: 0.4,
+                    shade_jitter: 0.12,
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "puff",
+            description: "The frost puff: 10 soft pale glows thrown out of a ball of 0.15 units at 1 to 1.8 units a second, stopped by a drag of 3 a second while they swell from 0.3 to 1.1 units and fade within 0.6 to 0.8 seconds, soft where they meet the surface: a breath of cold at the hit. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.15, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 0.15,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 10,
+                    repeat: None,
+                ),
+            ],
+            capacity: 40,
+            lifetime: Const(0.7),
+            lifetime_jitter: 0.15,
+            speed: Const(1.4),
+            speed_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.1,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.608, 0.7424, 0.8, 0.5),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.44, 0.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(3.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+                soft: 0.3,
+            ),
+        ),
+        EmitterDef(
+            name: "ring",
+            description: "The frost ring: one thin ring lying flat on the surface (facing Axis, the effect's +Y, local) 0.02 units over it, racing from 0.2 to 1.8 units across over 0.35 seconds (to 1.2 at intensity 0), the glow look's rim. One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.02, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.35),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.2,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.2,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.2,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.8,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.5, 2.2, 2.5, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.88, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 10.0,
+                    "whiten": 0.4,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "frost",
+            description: "The frost left on the surface: one six-pointed crystal lying flat on it (facing Axis, the effect's +Y, local; the star look, its points thin) 0.01 units over it, growing to 1.4 units across (to 1 at intensity 0), turned at random, glittering pale and fading within 1.4 seconds. One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.01, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(1.4),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.8,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.1,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.6, 1.88, 2.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(0.72, 1.056, 1.2, 0.8),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.36, 0.528, 0.6, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "star",
+                params: {
+                    "core": 1.0,
+                    "halo": 0.25,
+                    "rays": 6.0,
+                    "sharpness": 7.0,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glints",
+            description: "Cold glints: 16 small twinkling points thrown out of the hit within 1.3 radians of +Y at 0.8 to 2.4 units a second, slowed by a drag of 2 a second and sinking (a gravity of 1.5), flashing white now and then (the twinkle look) for 0.56 to 1.04 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 1.3,
+                radius: 0.1,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 16,
+                    repeat: None,
+                ),
+            ],
+            capacity: 64,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.3,
+            speed: Const(1.6),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.06,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.03,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.5, 2.2, 2.5, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(1.2, 1.76, 2.0, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.88, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(2.0),
+                Gravity(Vec3(0.0, -1.5, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "peak": 3.0,
+                    "rate": 5.0,
+                    "white": 0.7,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(0.1),
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.35, 0.0),
+            color: Const(Vec3(0.6, 0.88, 1.0)),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 6000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: 2700.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 16000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.15,
+                            value: 7200.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.6,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Const(6.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.1),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The frost's colour (an icy blue by default): every emitter's colour at its own brightness, the shards' too, and the light's (effect.quick.color); the flash's middle stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.6, 0.88, 1.0),
+                value: Vec3(0.6, 0.88, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                hue: 6.0,
+                saturation: 0.15,
+            ),
+        ),
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How many shards, puffs and glints the hit throws (shards.quick.density, puff.quick.density, glints.quick.density): each burst's count times it, rounded down; 0 leaves the flash, the ring, the frost and the light.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "shards.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "puff.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glints.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                amount: 0.3,
+            ),
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the hit lights its surroundings: the light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                amount: 0.2,
+            ),
+        ),
+    ],
+)

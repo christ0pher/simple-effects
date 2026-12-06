@@ -1,0 +1,836 @@
+EffectDef(
+    name: "disc_projectile",
+    description: "A glowing disc in flight, looping until it is despawned: a white-hot core in a halo, a glowing rim and a three-pointed star spinning in the disc's plane, sparks flung off its edge, a bright trail and a wider glow behind it, motes shed along the way, and a light in its colour on what it passes. The effect's origin is the disc's centre and it flies along the effect's +Z; the disc lies in the effect's XZ plane (its axis +Y: tilt the entity to tilt the disc). Move the entity yourself (the effect does not move it): the halo, the core, the rim and the star ride on it (space: Local), while the sparks, both trail bands and the motes are left in the world (space: World), so the trail stays where the disc was, around a curve and through a bounce (spawn disc_ricochet there). EffectInputs::intensity is the disc's charge (0..1): 1 at full power, lower dims the disc, its sparks and its light; at 0 the disc is dark and only a faint trail and the motes remain. At the hit, stop the entity, set its intensity to 0 and despawn it once the trail's length has passed (0.45 s times `trail_length`; the motes live up to 0.65 s times it), so the trail dies away instead of vanishing. Sized for a disc about 0.3 units across (the `size` control makes it 0.25 to 4 times that), its halo large enough to read at 40 units. In the editor, judge it with motion=line or motion=circle. About 70 particles at 30 units a second (and two bands of about 18 and 27 joints at 60 frames a second), 8 draws and one light. Additive, unlit. Controls: color, accent, size, trail_length, spin, light.",
+    provenance: "original: made for EP18 (the disc weapons pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "halo",
+            description: "The disc's halo, what reads at a distance: soft round glows at the origin in the effect's own frame (space: Local, riding on the disc), each fading in and out within a quarter of a second while the next ones come (24 a second), so together they are one steady glow about a unit across, at any level of detail (lod_scale 1). Its brightness follows the intensity (its colour's outer curve), dark at 0. The light stands on it.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(24.0),
+            bursts: [],
+            capacity: 16,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.25),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.85,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.05,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.25, 0.7, 1.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.25, 0.7, 1.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.25, 0.7, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.25, 0.7, 1.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.25, 0.7, 1.0, 0.35),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.25, 0.7, 1.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The disc's white-hot heart: compact glows at the origin facing the camera (the glow look's core and whitening), 30 a second, each 0.16 seconds, 0.2 to 0.26 units across (inside the rim), so the disc is a bright point from any side, also edge-on, at any level of detail (lod_scale 1). In the effect's own frame (space: Local). Its brightness follows the intensity, dark at 0.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(30.0),
+            bursts: [],
+            capacity: 16,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.16),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.2,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.26,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.75, 2.1, 3.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.75, 2.1, 3.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.75, 2.1, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.75, 2.1, 3.0, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(0.75, 2.1, 3.0, 1.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.75, 2.1, 3.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 0.0,
+                    "whiten": 1.0,
+                    "width": 0.35,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "rim",
+            description: "The glowing edge: thin rings lying in the disc's plane (facing Axis, the effect's +Y, local: the disc lies in the effect's XZ plane), quads 0.36 units across whose glow look's rim runs near their edge, 20 a second, each fading in and out within 0.3 seconds, so the rim is steady. In the accent colour (the element's tint). In the effect's own frame (space: Local); dark at intensity 0.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(20.0),
+            bursts: [],
+            capacity: 16,
+            lifetime: Const(0.3),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.36),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.5, 2.0, 1.25, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(2.5, 2.0, 1.25, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(2.5, 2.0, 1.25, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(2.5, 2.0, 1.25, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: Vec4(2.5, 2.0, 1.25, 0.7),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(2.5, 2.0, 1.25, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 10.0,
+                    "whiten": 0.4,
+                    "width": 0.05,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "blades",
+            description: "The spin: one three-pointed star lying in the disc's plane (facing Axis, the effect's +Y, local; the star look, its points thin), 0.36 units across, turning at 15 radians a second (about 2.4 turns a second; the `spin` control scales it), so the disc reads as a spinning blade. One particle all the effect's life (lod_scale 1), in the effect's own frame (space: Local); its brightness follows the intensity, dark at 0.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(100000.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.36),
+            color: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.875, 2.45, 3.5, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.875, 2.45, 3.5, 1.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (15.0, 15.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "star",
+                params: {
+                    "core": 0.0,
+                    "halo": 0.15,
+                    "rays": 3.0,
+                    "sharpness": 3.0,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "Sparks thrown off the edge: born on the rim (a ring of 0.17 units in the disc's plane, the shape turned to the effect's XZ plane) and flung outward from it at 2.5 units a second (jitter 0.4; the `spin` control scales it) with 0.3 of the disc's velocity, slowed by a drag of 4 a second; short streaks along their flight (velocity-stretched) in the accent colour, white-hot at first, gone within 0.13 to 0.31 seconds. 40 a second at intensity 1, none at 0. In the world (space: World): the disc leaves them behind.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.17,
+                inner_radius: 0.17,
+                aim: Outward,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 40.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 64,
+            lifetime: Const(0.22),
+            lifetime_jitter: 0.4,
+            speed: Const(2.5),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.3,
+            size: Const(0.035),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.0, 3.52, 2.8, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(2.0, 1.6, 1.0, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 0.8, 0.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(4.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.3,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "trail",
+            description: "The trail's bright thread: a band through the path the disc's centre took over the last 0.3 seconds (strip Trail: left in the world, space: World, so it stays where the disc was, around curves and bounces), a joint recorded each frame the disc has moved at least 0.04 units, 0.14 units wide at the disc tapering to nothing at its end (size over the input Strip), white-hot in the owner's colour fading with each joint's age; about a third as bright at intensity 0.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Trail(
+                length: 0.3,
+                spacing: 0.04,
+            ),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.14,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.3, 0.84, 1.2, 0.9),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.15, 0.42, 0.6, 0.6),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.05, 0.14, 0.2, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.875, 2.45, 3.5, 1.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.35,
+                            value: Vec4(0.45, 1.26, 1.8, 0.8),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.15, 0.42, 0.6, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "whiten": 1.0,
+                    "width": 0.4,
+                },
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "trail_glow",
+            description: "The trail's glow: a second, wider and fainter band through the same path over the last 0.45 seconds (strip Trail, in the world, space: World), 0.25 units wide at the disc, widening to 0.5 a sixth of the way back and tapering to nothing, fading to nothing with each joint's age; about a third as bright at intensity 0.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [],
+            capacity: 256,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            strip: Trail(
+                length: 0.45,
+                spacing: 0.06,
+            ),
+            size: Curve(
+                input: Strip,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.25,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: 0.5,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.0875, 0.245, 0.35, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.025, 0.07, 0.1, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.25, 0.7, 1.0, 0.5),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.075, 0.21, 0.3, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "Motes shed along the way: 3 twinkling points for every unit the disc travels (emission by distance, none while it stands still), born in a ball of 0.1 units around it and pushed outward at 0.5 units a second (jitter 0.6), slowed by a drag of 2.5 a second and stirred by turbulence while they shrink and blink out within 0.35 to 0.65 seconds. In the world (space: World).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.1,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            per_distance: Const(3.0),
+            bursts: [],
+            capacity: 512,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.3,
+            speed: Const(0.5),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.625, 1.75, 2.5, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.25, 0.7, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(2.5),
+                Noise(
+                    strength: Const(0.8),
+                    frequency: 1.5,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "peak": 2.6,
+                    "rate": 6.0,
+                    "white": 0.6,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    preview_height: 1.0,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.25, 0.7, 1.0)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 12000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(5.0),
+            count: 1,
+            spread: Emitter(
+                emitter: 0,
+                shape: Sphere,
+                softness: Const(0.0),
+                falloff: Const(0.0),
+                reach: false,
+            ),
+            radius: Const(0.1),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 2,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The disc's colour, its owner's (a cool blue by default): the halo, the core, the spinning star, both trail bands and the motes at their own brightness (halo.quick.color, core.quick.color, blades.quick.color, trail.quick.color, trail_glow.quick.color, motes.quick.color), and the light, which stands on the halo; the core's white-hot middle stays white.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.25, 0.7, 1.0),
+                value: Vec3(0.25, 0.7, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "halo.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "blades.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "trail.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "trail_glow.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "accent",
+            title: "Accent",
+            description: "The element's tint on the edge (a hot white-gold by default, for a disc without an element): the rim and the sparks thrown off it (rim.quick.color, sparks.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.8, 0.5),
+                value: Vec3(1.0, 0.8, 0.5),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rim.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The disc's scale: every emitter's size (effect.quick.size: the halo, the core, the rim, the star, the sparks, the bands' widths and the motes) and the ring the sparks leave from (sparks.shape.radius, sparks.shape.inner_radius).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.shape.inner_radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "trail_length",
+            title: "Trail length",
+            description: "How long the trail stays behind the disc, in time: the seconds the two bands reach back (trail.strip.length, trail_glow.strip.length) and how long the motes live (motes.quick.lifetime). In units it is this times the disc's speed: about 9 units at 30 units a second.",
+            unit: "×",
+            kind: Slider(
+                min: 0.2,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "trail.strip.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "trail_glow.strip.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.lifetime",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "spin",
+            title: "Spin",
+            description: "How fast the disc spins: the star's turn (blades.spin.min, blades.spin.max) and how hard the sparks are flung off the edge (sparks.quick.length, their speed). 0 holds the star still and lets the sparks fall off with the disc's velocity only.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "blades.spin.min",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "blades.spin.max",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the disc lights what it passes: the light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

@@ -228,7 +228,7 @@ pub const LIGHT_GROUPS: [&str; MAX_LIGHT_LAYERS] = [
 /// A custom field can be listed but not chosen (it needs a function).
 pub const FIELDS: &[&str] = &[
     "gravity", "drag", "air", "radial", "vortex", "noise", "jitter", "plane", "kill", "custom",
-    "dust",
+    "dust", "orbit",
 ];
 
 /// The longest lists [`set`] makes.
@@ -266,7 +266,8 @@ pub(crate) fn set_number(def: &mut EffectDef, path: &str, value: f32) {
 }
 
 /// Every parameter of `def`, in a fixed order: the effect's (`effect.duration`,
-/// `effect.prewarm`, `effect.lights`, `effect.light_budget`, then each layer's `lights[i].…`), then each
+/// `effect.prewarm`, `effect.lights`, `effect.light_budget`, `effect.variants`,
+/// `effect.preview_height`, then each layer's `lights[i].…`), then each
 /// emitter's in definition order (SFX-023, SFX-040).
 pub fn params(def: &EffectDef) -> Vec<Param> {
     let mut copy = def.clone();
@@ -367,7 +368,7 @@ pub fn set_by(
 /// negative, a per-particle `every` of at least 1, a budget in `1..=MAX_LIGHT_BUDGET` the
 /// layers fit in; capacities at least 1 and at most [`MAX_CAPACITY`], at most
 /// [`MAX_CUSTOM`] custom channels with unique non-empty names, burst repeats positive,
-/// a duration and a prewarm not negative. (Curves are checked when they are built or read.)
+/// a duration, a prewarm and a preview height not negative. (Curves are checked when they are built or read.)
 pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
     let mut errors = Vec::new();
     let mut err = |path: String, message: String| errors.push(ValidationError { path, message });
@@ -409,6 +410,33 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                 "the light layers cast {} lights, over the budget of {}",
                 def.lights_requested(),
                 def.light_budget
+            ),
+        );
+    }
+    // SFX-279 (a NaN is reported above, with every number).
+    if def.preview_height < 0.0 {
+        err(
+            "effect.preview_height".into(),
+            format!("negative preview height {}", def.preview_height),
+        );
+    } else if def.preview_height > crate::effect::MAX_PREVIEW_HEIGHT {
+        err(
+            "effect.preview_height".into(),
+            format!(
+                "preview height {} above {}",
+                def.preview_height,
+                crate::effect::MAX_PREVIEW_HEIGHT
+            ),
+        );
+    }
+    // SFX-273: how many variants the instances take.
+    if def.variants == 0 || def.variants > crate::quick::MAX_VARIANTS {
+        err(
+            "effect.variants".into(),
+            format!(
+                "{} variants, not in 1..={}",
+                def.variants,
+                crate::quick::MAX_VARIANTS
             ),
         );
     }
@@ -583,10 +611,69 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                         }
                     }
                 }
+                // SFX-272: a whole slider's numbers are whole.
+                if c.whole {
+                    for (what, x) in [
+                        ("min", min),
+                        ("max", max),
+                        ("default", default),
+                        ("value", value),
+                    ] {
+                        if x.fract() != 0.0 {
+                            err(
+                                at.clone(),
+                                format!("a whole slider's {what} {x} is not a whole number"),
+                            );
+                        }
+                    }
+                }
             }
             ControlKind::Color { default, value } => {
                 if !(default.is_finite() && value.is_finite()) {
                     err(at.clone(), "a colour must be finite".into());
+                }
+                if c.whole {
+                    err(at.clone(), "a colour control cannot be whole".into());
+                }
+            }
+        }
+        // SFX-273: a spread of the control's kind, finite, not negative, within its bounds.
+        let v = c.vary;
+        let vat = format!("{at}.vary");
+        let bad = |x: f32| !(x.is_finite() && x >= 0.0);
+        if bad(v.amount) || bad(v.hue) || bad(v.saturation) {
+            err(vat.clone(), "a spread is finite and not negative".into());
+        }
+        match c.kind {
+            ControlKind::Slider { min, max, .. } => {
+                if v.hue != 0.0 || v.saturation != 0.0 {
+                    err(
+                        vat.clone(),
+                        "a slider varies by `amount`, not by `hue` or `saturation`".into(),
+                    );
+                }
+                if v.amount > max - min {
+                    err(
+                        vat.clone(),
+                        format!("amount {} is wider than the range {min}..{max}", v.amount),
+                    );
+                }
+            }
+            ControlKind::Color { .. } => {
+                if v.amount != 0.0 {
+                    err(
+                        vat.clone(),
+                        "a colour varies by `hue` and `saturation`, not by `amount`".into(),
+                    );
+                }
+                if v.hue > 180.0 {
+                    err(vat.clone(), format!("hue {} is above 180 degrees", v.hue));
+                }
+                if v.saturation > 1.0 {
+                    err(
+                        vat.clone(),
+                        format!("saturation {} is above 1", v.saturation),
+                    );
                 }
             }
         }
@@ -606,8 +693,18 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                         && !p.path.starts_with("control.")
                 })
             };
+            // SFX-271: a whole-number parameter without a hard maximum (no index, table size,
+            // light count or budget), and not a capacity (the pool's size).
+            let whole = |path: &str| {
+                list.iter().any(|p| {
+                    p.path == path
+                        && matches!(p.kind, ParamKind::Int { hard: false, .. })
+                        && !p.structural
+                        && !(p.emitter.is_some() && p.label == "capacity")
+                })
+            };
             let ok = match c.kind {
-                ControlKind::Slider { .. } => float(&t.path),
+                ControlKind::Slider { .. } => float(&t.path) || whole(&t.path),
                 ControlKind::Color { .. } => {
                     t.path.ends_with(".quick.color")
                         && ["r", "g", "b"]
@@ -618,8 +715,9 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
             if !ok {
                 let why = match c.kind {
                     ControlKind::Slider { .. } => format!(
-                        "`{}` is not a float parameter (see params; controls and lists cannot \
-                         be targets)",
+                        "`{}` is not a float or whole-number parameter (see params; controls, \
+                         lists' lengths, capacities, indices and light counts cannot be \
+                         targets)",
                         t.path
                     ),
                     ControlKind::Color { .. } => format!(
@@ -795,7 +893,9 @@ impl<'p> Walker<'p> {
                     return None;
                 }
                 let v = make(value);
-                if matches!(kind, ParamKind::Float { .. }) && !v.is_finite() {
+                // SFX-023, SFX-271: a non-finite float or integer is refused.
+                if matches!(kind, ParamKind::Float { .. } | ParamKind::Int { .. }) && !v.is_finite()
+                {
                     *result = Some(Err(format!("not a finite number ({v})")));
                     return None;
                 }
@@ -1303,6 +1403,21 @@ fn walk(def: &mut EffectDef, w: &mut Walker) {
         true,
         &mut def.light_budget,
     );
+    // SFX-273: how many rolls of the controls' spreads the instances take.
+    w.int(
+        "effect.variants".into(),
+        1,
+        crate::quick::MAX_VARIANTS,
+        true,
+        &mut def.variants,
+    );
+    // SFX-279: how high above the floor a preview shows the origin (no particle reads it).
+    w.bounded(
+        "effect.preview_height".into(),
+        (0.0, 10.0),
+        (0.0, crate::effect::MAX_PREVIEW_HEIGHT),
+        &mut def.preview_height,
+    );
     // SFX-062: the effect-wide modifiers; SFX-066: the named controls.
     w.group = "quick";
     quick(w, "effect", &mut def.quick);
@@ -1395,6 +1510,7 @@ fn trigger(w: &mut Walker, n: &str, e: &mut EmitterDef, names: &[String]) {
                 parent: names.iter().find(|m| *m != n).cloned().unwrap_or_default(),
                 event,
                 count: 1,
+                every: 1,
             },
         });
     }
@@ -1409,6 +1525,8 @@ fn trigger(w: &mut Walker, n: &str, e: &mut EmitterDef, names: &[String]) {
         t.parent = m.clone();
     }
     w.int(format!("{n}.trigger.count"), 0, 16, false, &mut t.count);
+    // SFX-270: every Nth event.
+    w.int(format!("{n}.trigger.every"), 1, 16, false, &mut t.every);
     if let TriggerEvent::Every { interval } = &mut t.event {
         w.float(format!("{n}.trigger.interval"), (0.01, 1.0), interval);
     }
@@ -2479,6 +2597,7 @@ fn field_params(
         Field::Kill { .. } => 8,
         Field::Custom(_) => 9,
         Field::Dust { .. } => 10,
+        Field::Orbit { .. } => 11,
     };
     if let Some(k) = w.choice(format!("{at}.kind"), FIELDS, kind, true)
         && k != kind
@@ -2510,6 +2629,8 @@ fn field_params(
                 center: Vec3::ZERO,
                 radius: 5.0,
             },
+            // SFX-265: the orbit field.
+            11 => Field::orbit(Vec3::ZERO, Vec3::Y, 1.0, 3.0, 4.0),
             _ => {
                 w.fail("a custom field needs its function: set it in code".into());
                 return;
@@ -2614,6 +2735,39 @@ fn field_params(
             value(w, &format!("{at}.center"), center, &[(-10.0, 10.0)]);
             center_follow(w);
             w.float(format!("{at}.radius"), (0.0, 50.0), radius);
+        }
+        // SFX-265.
+        Field::Orbit {
+            center,
+            axis,
+            radius,
+            speed,
+            pull,
+            band,
+            bounds,
+        } => {
+            value(w, &format!("{at}.center"), center, &[(-5.0, 5.0)]);
+            center_follow(w);
+            value(w, &format!("{at}.axis"), axis, &[(-1.0, 1.0)]);
+            scalar(w, "radius", radius, (0.0, 10.0));
+            scalar(w, "speed", speed, (-20.0, 20.0));
+            w.float(format!("{at}.pull"), (0.0, 20.0), pull);
+            if *pull < 0.0 {
+                *pull = 0.0;
+            }
+            let mut on = band.is_some();
+            if w.toggle(format!("{at}.band"), true, &mut on) {
+                *band = match (on, *band) {
+                    (true, Some(b)) => Some(b),
+                    (true, None) => Some((0.0, 0.0)),
+                    (false, _) => None,
+                };
+            }
+            if let Some((low, high)) = band {
+                w.float(format!("{at}.band.low"), (-5.0, 5.0), low);
+                w.float(format!("{at}.band.high"), (-5.0, 5.0), high);
+            }
+            bounds_params(w, at, bounds);
         }
     }
 }
@@ -2763,7 +2917,9 @@ fn quick(w: &mut Walker, at: &str, q: &mut Quick) {
 }
 
 /// A named control's value (SFX-066): `control.<name>` for a slider (refused outside its
-/// range), `control.<name>.r`/`.g`/`.b` for a colour.
+/// range), `control.<name>.r`/`.g`/`.b` for a colour; then its spread (SFX-273):
+/// `control.<name>.vary` for a slider, `control.<name>.vary.hue` and `.vary.saturation` for a
+/// colour.
 fn control(w: &mut Walker, c: &mut Control) {
     let at = format!("control.{}", c.name);
     match &mut c.kind {
@@ -2771,7 +2927,17 @@ fn control(w: &mut Walker, c: &mut Control) {
             min, max, value, ..
         } => {
             let (lo, hi) = (*min, *max);
-            w.bounded(at, (lo, hi), (lo, hi), value);
+            // SFX-272: a whole slider keeps the value rounded (refused outside the range first).
+            if w.bounded(at.clone(), (lo, hi), (lo, hi), value) && c.whole {
+                *value = value.round().clamp(lo, hi);
+            }
+            let span = (hi - lo).max(0.0);
+            w.bounded(
+                format!("{at}.vary"),
+                (0.0, span * 0.5),
+                (0.0, span),
+                &mut c.vary.amount,
+            );
         }
         ControlKind::Color { value, .. } => {
             for (i, comp) in ["r", "g", "b"].iter().enumerate() {
@@ -2782,6 +2948,18 @@ fn control(w: &mut Walker, c: &mut Control) {
                     &mut value[i],
                 );
             }
+            w.bounded(
+                format!("{at}.vary.hue"),
+                (0.0, 30.0),
+                (0.0, 180.0),
+                &mut c.vary.hue,
+            );
+            w.bounded(
+                format!("{at}.vary.saturation"),
+                (0.0, 0.5),
+                (0.0, 1.0),
+                &mut c.vary.saturation,
+            );
         }
     }
 }
@@ -2952,6 +3130,11 @@ pub fn props_mut<'a>(def: &'a mut EffectDef) -> Vec<PropEntry<'a>> {
                 Field::Jitter { strength, rate } => vec![
                     ("strength", &[(0.0, 20.0)], strength),
                     ("rate", &[(0.0, 10.0)], rate),
+                ],
+                // SFX-265.
+                Field::Orbit { radius, speed, .. } => vec![
+                    ("radius", &[(0.0, 10.0)], radius),
+                    ("speed", &[(-20.0, 20.0)], speed),
                 ],
                 _ => Vec::new(),
             };

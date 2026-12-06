@@ -39,6 +39,7 @@ EffectDef(
         ),
     ],
     duration: None,
+    preview_height: 1.0,
     lights: [],
     light_budget: 1,
 )

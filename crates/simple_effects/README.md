@@ -48,7 +48,9 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   turn and move with it; its fields act in that frame).
 - **Fields** (`Field`): gravity, linear drag, air (the velocity approaches a wind), radial
   (attract or repel, a force or an approach, with a falloff curve), vortex (swirl and pull
-  around an axis), noise (seeded curl-noise turbulence, `noise`), jitter (random target
+  around an axis), orbit (holds particles circling an axis at a radius and speed, drawn onto
+  the circle with a time constant, optionally into a height band; exact at any step rate;
+  SE24), noise (seeded curl-noise turbulence, `noise`), jitter (random target
   velocities), plane (bounce with restitution and friction, or kill), kill regions, `Bounds`
   (sphere or box) for where a field acts, and `Custom` (a `fn` pointer plus four parameters: no
   allocation, no `dyn`).
@@ -62,6 +64,11 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   frame) and the per-particle properties as tables (`gpu::tables`, read by `gpu::lookup`).
   `gpu::unsupported` lists what keeps an emitter on the CPU. Without a backend
   (`EffectInstance::set_gpu`, off by default) everything runs as before, bit for bit.
+- **Preview height** (`EffectDef::preview_height`, units; `0` by default, left out of files):
+  how high above the floor the editor and the gallery show the effect's origin (a hit at a
+  body's middle about 1, a nozzle 1.2). A viewing hint only: no instance reads it, so the
+  particles are the same at any height, and a game places the effect with its transform
+  (SFX-279).
 - **Prewarm** (`EffectDef::prewarm`, seconds; `0` by default): a looping effect starts as if it
   had already played that long. The first `update` of a fresh instance (new, `restart`, a
   `set_def` that starts afresh) first plays `prewarm_steps(seconds)` steps of `PREWARM_STEP`
@@ -164,12 +171,20 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   the GPU sort's arithmetic, which `sort.wesl` mirrors (SFX-188).
 - **Named looks** (module `look`): an emitter's `Appearance` names what its quads look like
   (`look`: `soft_glow`, `streak`, `star`, `beam`, `flame`, `twinkle`, `glow`, `spikes`, `wisp`,
-  or an app's own) and holds the look's
+  `sprite`, `six_way`, `distortion`, `shape`, or an app's own) and holds the look's
   numbers as data (`params`, by name; left out: the look's default). The catalogue explains each
   number (title, description, unit, default, typical range) and the custom channel a look reads
   (`beam`, `heat`), so the looks are parameters like any other (`<emitter>.look`,
   `<emitter>.look.<name>`), checked (`param::validate`; `look::unknown_looks` against an app's
-  looks) and written to files. The drawing is the adapter's.
+  looks) and written to files. The drawing is the adapter's; what its shaders compute is a core
+  function a test pins (`glow_terms`, `spike_terms`, `wisp_terms`, `flipbook_frames`, …).
+- **Shape looks** (the look `shape`, SE23): marks from signed distances, no texture: a ring
+  (solid, dashed or dotted), a heart, a plus, a cross, an arrow, a chevron, an exclamation mark,
+  a warning triangle (`kind` 0..7, `look::SHAPE_KINDS`), with a size, a line width, dashes and
+  their share, a soft edge, a glow and an outline. `look::shape_distance(p, numbers)` is the
+  signed distance, `look::shape_coverage(q, turn, px, numbers)` what a pixel shows (its edge
+  never sharper than a pixel `px`); the channel `shape`'s x turns the mark (a curve over the
+  effect's age turns a dashed ring steadily).
 - **Files** (`io`, feature `ron`): `to_ron`/`from_ron` (every struct refuses unknown fields;
   older files' `material` reads as `look`, one `light` as the first layer), `from_ron_with_looks`
   (also the looks' names), and `report`, which puts every error at its file and line
@@ -189,7 +204,10 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   emitter's) and the light layers follow the colour. An effect also declares **named
   controls** (`EffectDef::controls`, `Control`): one slider or colour each, mapped onto
   modifiers or any float parameter (`ControlTarget`: multiply, divide or set, with a scale and
-  offset). Both are parameters (`effect.quick.size`, `core.quick.color.r`, `control.length`),
+  offset), or a whole-number one such as a burst's count (not a capacity, an index or a light
+  count; rounded half away from zero; SE29), a slider of whole numbers only with
+  `Control::whole`. Both are parameters (`effect.quick.size`, `core.quick.color.r`,
+  `control.length`),
   saved in RON and Rust when they do something. An instance runs `quick::bake`'s definition (the
   controls applied, the modifiers folded into the keys); neutral values run bit for bit as
   none. `quick::recolor_prop` recolours a colour property's keys themselves;
@@ -209,6 +227,19 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   one: its offset, its beam's far end, a field's centre (module `target`). Without a target
   the vector is the definition's; without values and follows everything runs as before.
 
+- **Variance between instances** (SE30): a control may carry a spread, `Control::vary(Vary::
+  amount(0.2))` for a slider (in its units, to either side) or `Vary::color(hue_degrees,
+  saturation_share)` for a colour (`vary: Vary(amount: 0.2)` in RON; parameters
+  `control.<name>.vary`, `.vary.hue`, `.vary.saturation`). Each instance rolls one of the
+  effect's `variants` (`EffectDef::variants`, 4 by default) from its seed, a hash that draws
+  nothing from the particles' generators (`quick::variant`), and runs every varied control at
+  that variant's share of its spread around the value it is given or the definition's
+  (`quick::varied`; each variant takes another evenly spaced share from −1 to 1 per control,
+  `quick::level`). So the same seed plays the same, two seeds two looks, and the bake of each
+  variant is shared through a `BakeCache` (a varied preset's bake measured 1 to 10 ms once per
+  variant). `ControlValues::new().exact()` plays the values exactly; `quick::bake` of a
+  definition is always its centre.
+
 ```rust
 use simple_effects::*;
 let def = EffectDef::new("flame")
@@ -227,7 +258,7 @@ The crates are not on crates.io yet: take them from a release's tag.
 
 ```toml
 [dependencies]
-simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
 ```
 
 ## Use

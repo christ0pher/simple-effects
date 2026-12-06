@@ -206,6 +206,29 @@ pub enum Field {
     /// A user field (not serialized).
     #[cfg_attr(feature = "serde", serde(skip))]
     Custom(CustomField),
+    /// An orbit (SFX-264): holds particles circling the line through `center` along `axis`
+    /// (both local) at `radius` (world units), turning at `speed` radians a second
+    /// (counter-clockwise seen from the axis's tip), drawn onto the circle with the time
+    /// constant `1/pull`; with a `band` (heights along the axis from the centre) also into it,
+    /// else their motion along the axis is their own. It sets the velocity: see
+    /// [`orbit_velocity`].
+    Orbit {
+        center: Vec3,
+        axis: Vec3,
+        radius: Prop<f32>,
+        speed: Prop<f32>,
+        pull: f32,
+        #[cfg_attr(
+            feature = "serde",
+            serde(default, skip_serializing_if = "Option::is_none")
+        )]
+        band: Option<(f32, f32)>,
+        #[cfg_attr(
+            feature = "serde",
+            serde(default, skip_serializing_if = "Bounds::is_everywhere")
+        )]
+        bounds: Bounds,
+    },
 }
 
 impl Field {
@@ -241,6 +264,20 @@ impl Field {
             frequency,
             scroll: Vec3::ZERO,
             seed: 0,
+            bounds: Bounds::Everywhere,
+        }
+    }
+
+    /// An orbit round `axis` through `center` at `radius`, turning at `speed` rad/s, drawn
+    /// onto its circle at `pull` (1/s); no band, everywhere (SFX-264).
+    pub fn orbit(center: Vec3, axis: Vec3, radius: f32, speed: f32, pull: f32) -> Self {
+        Field::Orbit {
+            center,
+            axis,
+            radius: Prop::Const(radius),
+            speed: Prop::Const(speed),
+            pull,
+            band: None,
             bounds: Bounds::Everywhere,
         }
     }
@@ -358,6 +395,79 @@ pub fn vortex_accel(
     (a.cross(r_hat) * strength - r_hat * pull) * f
 }
 
+/// The salt of an orbit's own direction for a particle on its axis (SFX-264).
+pub const ORBIT_SALT: u32 = 0x2f6b_1a37;
+
+/// Two unit vectors at right angles to each other and to the unit vector `a` (SFX-264): `u` is
+/// `a × X` normalized, or `a × Z` when `a` is within about 0.1 radians of `±X`; `w = a × u`.
+pub fn orbit_basis(a: Vec3) -> (Vec3, Vec3) {
+    let across = if a.x.abs() < 0.995 {
+        a.cross(Vec3::X)
+    } else {
+        a.cross(Vec3::Z)
+    };
+    let u = across.normalize_or_zero();
+    (u, a.cross(u))
+}
+
+/// An orbit's velocity for a particle at `p` moving at `v` over `dt` (SFX-264, pure): the
+/// velocity that takes it to its place on (or toward) the circle of `radius` round the line
+/// through `center` along `axis` after the step, turned by `speed·dt`, its distance from the
+/// circle (and from the `band`) times `exp(−pull·dt)`; without a band its velocity along the
+/// axis is kept. On the axis the particle's direction comes from its `seed`.
+#[allow(clippy::too_many_arguments)]
+pub fn orbit_velocity(
+    p: Vec3,
+    v: Vec3,
+    dt: f32,
+    (center, axis): (Vec3, Vec3),
+    (radius, speed, pull): (f32, f32, f32),
+    band: Option<(f32, f32)>,
+    seed: u32,
+) -> Vec3 {
+    if dt.is_nan() || dt <= 0.0 {
+        return v;
+    }
+    let a = axis.normalize_or_zero();
+    if a == Vec3::ZERO {
+        return v;
+    }
+    let rel = p - center;
+    let h = rel.dot(a);
+    let perp = rel - a * h;
+    let rho = perp.length();
+    let r_hat = if rho > 0.0 && rho.is_finite() && (1.0 / rho).is_finite() {
+        perp / rho
+    } else {
+        let (u, w) = orbit_basis(a);
+        let phi = std::f32::consts::TAU * crate::beam::unit(hash_u32(seed ^ ORBIT_SALT));
+        u * phi.cos() + w * phi.sin()
+    };
+    let r = if radius > 0.0 { radius } else { 0.0 };
+    let k = if pull > 0.0 { pull } else { 0.0 };
+    let e = (-k * dt).exp();
+    let rho2 = r + (rho - r) * e;
+    let (s, c) = (speed * dt).sin_cos();
+    let turned = r_hat * c + a.cross(r_hat) * s;
+    let across = (turned * rho2 - perp) / dt;
+    // Exactly across the axis: no rounding left along it to build up in a kept velocity.
+    let across = across - a * across.dot(a);
+    let along = match band {
+        Some((low, high)) => {
+            let (lo, hi) = if low <= high {
+                (low, high)
+            } else {
+                (high, low)
+            };
+            // `max` then `min`: no panic on a NaN end.
+            let hb = h.max(lo).min(hi);
+            ((hb + (h - hb) * e) - h) / dt
+        }
+        None => v.dot(a),
+    };
+    across + a * along
+}
+
 /// The velocity after one velocity field acting on one particle at world position `p` with
 /// velocity `v` over `dt` (SFX-010, SFX-091..SFX-093); planes and kill regions leave it
 /// ([`Field::moves`]). `ctx` holds the particle's age and speed for the fields' curves.
@@ -424,6 +534,26 @@ pub(crate) fn act(
             v,
             jitter_target(particle_draws(seed, age), strength.eval(ctx)),
             approach_blend(rate.eval(ctx), dt),
+        ),
+        Field::Orbit {
+            center,
+            axis,
+            radius,
+            speed,
+            pull,
+            band,
+            bounds,
+        } if inside(bounds) => orbit_velocity(
+            p,
+            v,
+            dt,
+            (
+                frame.transform.transform_point3(*center),
+                frame.transform.transform_vector3(*axis),
+            ),
+            (radius.eval(ctx), speed.eval(ctx), *pull),
+            *band,
+            seed,
         ),
         Field::Custom(c) => {
             let mut out = v;

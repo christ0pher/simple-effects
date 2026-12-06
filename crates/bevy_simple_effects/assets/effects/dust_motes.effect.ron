@@ -106,6 +106,7 @@ EffectDef(
     ],
     duration: None,
     prewarm: 10.0,
+    preview_height: 2.6,
     lights: [],
     light_budget: 32,
     controls: [

@@ -1,5 +1,5 @@
 //! The built-in looks drawn (spec `simple_effects.md` SFX-075, SFX-079): `soft_glow` is the
-//! particle material alone ([`ParticleBase`](crate::ParticleBase)); `streak`, `star`, `beam`, `flame`, `twinkle`, `glow`, `spikes`, `wisp`, `sprite` and `six_way` are one
+//! particle material alone ([`ParticleBase`](crate::ParticleBase)); `streak`, `star`, `beam`, `flame`, `twinkle`, `glow`, `spikes`, `wisp`, `sprite`, `six_way` and `shape` are one
 //! material extension, [`LookMaterial`], whose uniform carries the look's id, the custom
 //! channel it reads and its numbers from the emitter's definition (`Appearance::params`, the
 //! catalogue in `simple_effects::look`). The shaders are `looks/*.wesl`. `distortion` (SFX-243)
@@ -35,7 +35,7 @@ pub const NO_CHANNEL: u32 = u32::MAX;
 #[derive(Debug, Clone, Copy, Default, PartialEq, ShaderType, Reflect)]
 #[reflect(Debug, Default, PartialEq)]
 pub struct LookUniform {
-    /// The look's index in `simple_effects::look::LOOKS` (1 streak, 2 star, 3 beam, 4 flame, 5 twinkle, 6 glow, 7 spikes, 8 wisp, 9 sprite, 10 six_way; 11 distortion has its own material, [`DistortionMaterial`]).
+    /// The look's index in `simple_effects::look::LOOKS` (1 streak, 2 star, 3 beam, 4 flame, 5 twinkle, 6 glow, 7 spikes, 8 wisp, 9 sprite, 10 six_way, 12 shape; 11 distortion has its own material, [`DistortionMaterial`]).
     pub look: u32,
     /// The custom channel the look reads, by its index in the emitter's channels;
     /// [`NO_CHANNEL`] when the emitter has none of that name.
@@ -218,6 +218,7 @@ pub(crate) fn register(app: &mut App) {
         bevy::shader::load_shader_library!(app, "wisp.wesl");
         bevy::shader::load_shader_library!(app, "sprite.wesl");
         bevy::shader::load_shader_library!(app, "six_way.wesl");
+        bevy::shader::load_shader_library!(app, "shape.wesl");
         bevy::shader::load_shader_library!(app, "look.wesl");
         bevy::shader::load_shader_library!(app, "distortion.wesl");
         // One material (pipeline) for every look.

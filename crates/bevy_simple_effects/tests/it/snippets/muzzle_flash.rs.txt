@@ -103,6 +103,7 @@ pub fn def() -> EffectDef {
             },
         ],
         duration: None,
+        preview_height: 1.2,
         lights: vec![
             LightDef {
                 offset: Vec3::new(0.0, 0.0, 0.0),
@@ -136,6 +137,8 @@ pub fn def() -> EffectDef {
                 targets: vec![
                     ControlTarget { path: "effect.quick.size".into(), mode: MapMode::Multiply, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
+                vary: Vary::NONE,
             },
             Control {
                 name: "color".into(),
@@ -147,6 +150,8 @@ pub fn def() -> EffectDef {
                     ControlTarget { path: "flare.quick.color".into(), mode: MapMode::Set, scale: 1.0, offset: 0.0 },
                     ControlTarget { path: "embers.quick.color".into(), mode: MapMode::Set, scale: 1.0, offset: 0.0 },
                 ],
+                whole: false,
+                vary: Vary::NONE,
             },
         ],
         ..Default::default()

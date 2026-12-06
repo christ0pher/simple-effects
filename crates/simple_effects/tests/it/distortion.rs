@@ -17,10 +17,10 @@ fn close(a: f32, b: f32) -> bool {
     (a - b).abs() <= 1e-6 + 1e-5 * b.abs()
 }
 
-// spec: SFX-241
+// spec: SFX-241, SFX-267
 #[test]
-fn the_catalogue_ends_with_distortion_and_its_seven_numbers() {
-    assert_eq!(look::LOOKS.len(), 12);
+fn the_catalogue_holds_distortion_at_eleven_with_its_seven_numbers() {
+    assert_eq!(look::LOOKS.len(), 13);
     assert_eq!(look::LOOKS[11], &look::DISTORTION);
     assert_eq!(look::NAMES[11], "distortion");
     assert_eq!(look::index("distortion"), Some(11));

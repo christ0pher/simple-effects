@@ -39,7 +39,7 @@ The crates are not on crates.io yet: take them from a release's tag.
 
 ```toml
 [dependencies]
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
 ```
 
 Each release line supports one Bevy version (a Bevy minor version breaks its API); CI tests the
@@ -47,6 +47,7 @@ lowest and the newest Bevy patch release the manifests allow.
 
 | bevy_simple_effects | Bevy |
 |---|---|
+| 0.2.0 | 0.20 (0.20.1 or later) |
 | 0.1.0 | 0.20 (0.20.1 or later) |
 
 ## Effects as files
@@ -142,7 +143,9 @@ EffectDef(
   `material`; their names (`default`, `thruster_flame`, `muzzle_flash`, `laser_beam`) are the
   looks' aliases and still read.
 - Optional fields: `description`, `provenance`, `duration` (`None`), `prewarm` (`0`: seconds a
-  looping effect has already played when it starts, so it starts full), a key's `interp`
+  looping effect has already played when it starts, so it starts full), `preview_height` (`0`:
+  how high above the floor the editor and the gallery show the origin; the adapter ignores
+  it, an entity's transform places the effect), a key's `interp`
   (`Linear`), `blend` (`Add`), `quick` (neutral), `controls` (none), `light_budget`, the light
   layers' `radius` and `smoothing`, a curve's loop modes and table.
 - Every other field is required; an unknown one is an error at its line.
@@ -162,9 +165,14 @@ EffectDef(
 - Fields (SE2): `Gravity(Vec3)`, `LinearDrag(k)`, `Air(wind, rate)`, `Radial(center, strength,
   radius, falloff, approach, bounds)`, `Vortex(center, axis, strength, pull, radius, falloff,
   bounds)`, `Noise(strength, frequency, scroll, seed, bounds)`, `Jitter(strength, rate)`,
-  `Plane(point, normal, restitution, friction, kill)`, `Kill(bounds, inside)`; `strength`,
-  `rate` and `pull` are properties (`Const(2.0)` or curves), `falloff` a curve, `bounds`
-  `Everywhere` (default), `Sphere(center, radius)` or `Box(center, half_extents)`.
+  `Plane(point, normal, restitution, friction, kill)`, `Kill(bounds, inside)`,
+  `Orbit(center, axis, radius, speed, pull, band, bounds)` (SE24: particles held circling
+  `axis` at `radius`, `speed` radians a second, drawn onto the circle by `exp(−pull·t)`;
+  `band: Some((low, high))` holds them between two heights along the axis, without it their
+  motion along the axis is their own: a helix; simulated on the GPU too); `strength`,
+  `rate`, `pull` (a vortex's), `radius` and `speed` (an orbit's) are properties (`Const(2.0)`
+  or curves), `falloff` a curve, `bounds` `Everywhere` (default), `Sphere(center, radius)` or
+  `Box(center, half_extents)`.
 
 ### Named looks
 
@@ -182,6 +190,7 @@ EffectDef(
 | `sprite` | the emitter's `texture` (an image path, or one an app puts in `EffectTextures`) in the particle's colour, or a flipbook atlas played over the life or at a frame rate, frames blended | `columns` (1), `rows` (1), `frames` (0: all), `fps` (0: over the life), `cycles` (1), `random_start` (0), `blend` (1) | — |
 | `six_way` | smoke from two six-way lightmaps (`texture`: lit from right, top, back + alpha; `texture2`: left, bottom, front + glow), lit by the scene's lights from wherever they are; a flipbook as `sprite`'s ([docs/six-way.md](../../docs/six-way.md): bake your own or use EmberGen) | `sprite`'s seven, `emissive` (1) | — |
 | `distortion` | no colour: bends what the camera drew behind the particle (heat haze, a shockwave's front, a lens); the particle's alpha fades it, the scene in front hides it; drawn by the distortion pass (below) | `strength` (0.1, in half sizes), `radial` (1; below 0 magnifies), `radius` (0.6), `width` (0.25), `noise` (0), `scale` (3), `speed` (1) | — |
+| `shape` | a mark from a signed distance, no texture: `kind` 0 ring (solid, dashed or dotted), 1 heart, 2 plus, 3 cross, 4 arrow, 5 chevron, 6 exclamation mark, 7 warning triangle; the edge antialiased by the screen-space derivative; the particle's colour, its alpha times the mark's coverage (any blend) | `kind` (0), `size` (0.8), `width` (0.15), `dashes` (0: solid), `duty` (0.5; 0 dots), `soft` (0.02), `glow` (0), `outline` (0: filled) | `shape`: x a turn in turns (a curve over `NodeAge`, `Extrapolate` after its last key, turns it steadily) |
 
 `streak` also pulses like `twinkle` (`rate`, `spread`, `depth`, `sharpness`, `peak`; off by
 default). Every look can be drawn as a ribbon (`facing: Ribbon { max_link }`: one band through
@@ -286,9 +295,13 @@ included (they have no depth); a pixel reads the frame at its offset whatever li
 something nearer right beside a particle can be pulled into the bent area (keep `strength`
 small near edges that matter); overlapping particles add up; an emitter's `resolution` does
 not apply (it is drawn at full size); with a velocity-stretched or ribbon facing the push is
-along the camera's axes, not the quad's. `explosion` (`shock_lens`, control `distortion`),
-`thruster_flame`, `campfire`, `burning` and `lava_embers` (`haze`, control `haze`) and
-`cloak_shimmer` (`bend`, control `bend`) use it; each control at 0 turns it off.
+along the camera's axes, not the quad's. `explosion` and `ground_slam` (`shock_lens`, control
+`distortion`), `void_singularity` (`lens`, control `distortion`: a negative radial push draws
+the picture inward),
+`thruster_flame`, `campfire`, `burning`, `lava_embers` and `fire_line` (`haze`, control `haze`),
+`cloak_shimmer` (`bend`, control `bend`), `teleporter_pad` and `kill_zone_wall` (`shimmer`,
+control `shimmer`), `ship_explosion`, `missile_explosion` and `mine_explosion` (`shock`, control
+`shimmer`) use it; each control at 0 turns it off.
 
 ## How it works
 
@@ -302,8 +315,11 @@ along the camera's axes, not the quad's. `explosion` (`shock_lens`, control `dis
   one costs the CPU only its births. `rain`, `snow`, `falling_leaves`, `fountain`,
   `water_spray`, `dust_motes`, `sandstorm_dust_devil`, `hail`, `aurora`,
   `wind_gust_debris`, `warp_tunnel`, `cloak_shimmer`, `stunned`, `buff_aura`, `debuff_aura`,
-  `torch_candle`, `fireflies`, `steam_vent`, `lava_embers`, `underwater_bubbles` and
-  `marker_column` start that way (`sfx set effect.prewarm=0`, or `prewarm: 0`
+  `torch_candle`, `fireflies`, `steam_vent`, `lava_embers`, `underwater_bubbles`,
+  `marker_column`, `grinding_sparks`, `proximity_mine`, `fire_line`, `toxic_cloud`,
+  `area_telegraph`, `jump_pad`, `teleporter_pad`, `item_pedestal`, `kill_zone_wall` and
+  `orbit_discs` start
+  that way (`sfx set effect.prewarm=0`, or `prewarm: 0`
   in a copy of the file, starts them empty).
 - `SimpleEffectsSystems::Update` (in `PostUpdate`, after transform propagation) advances every
   instance by the frame's `Time` delta at its `GlobalTransform` with its `EffectInputs` and
@@ -324,7 +340,7 @@ along the camera's axes, not the quad's. `explosion` (`shock_lens`, control `dis
   (`RenderBatch::bounds`: a CPU emitter's quads, a GPU emitter's conservative box from its
   slots' spawn places, speeds and ages, its gravity, wind and largest size), never fitted to the
   mesh (`NoAutoAabb`). An emitter whose box cannot be given (`RenderBatch::unbounded`: sizes in
-  pixels; on the GPU a radial, vortex, noise, jitter, plane or custom field, a negative drag or
+  pixels; on the GPU a radial, vortex, orbit, noise, jitter, plane or custom field, a negative drag or
   an animated field, or for a while after a live edit of its fields) keeps `NoFrustumCulling`.
   A custom extension shader whose vertex stage moves quads further out than the built-in one
   needs `NoFrustumCulling` on its draws.
@@ -376,7 +392,7 @@ commands.spawn((
   `heal_levelup` 0.6 ms, `lightning_arc` 1.0 ms). So it is made
   when the values or the definition change, never per frame, and it is shared: every entity
   of one definition with equal values runs the same baked definition (`EffectBakes`; finding
-  it again costs well under a microsecond), and the 32 that were used last and nobody runs
+  it again costs well under a microsecond), and the 64 that were used last and nobody runs
   any more are kept, so a one-shot spawned again with the same values bakes nothing. Give an
   effect a handful of variants, not a new value every frame (each new value is a bake, and
   the effect's GPU tables are built again): what changes every frame belongs in
@@ -401,6 +417,16 @@ commands.spawn((
   own definition has; nothing is logged for the others; what the spawner's definition itself
   holds is not handed on): an entity given `EffectControls::new().color("color", red)` plays
   a red firework whose spawned sparks are red when both effects declare a `color` control.
+- **Variance** (SE30): when the effect's controls carry a spread (`vary` in the file, as the
+  arena packs' one-shots do, SFX-278), each entity plays the variant its `ParticleEffect`'s seed rolls:
+  its controls a little off the values it is given (or the definition's), one of the effect's
+  `variants` (4 by default), so hits spawned one after another do not look the same. Give
+  each entity its own seed for that (`ParticleEffect::named("fire_impact").with_seed(n)`,
+  e.g. a counter of your own); without one every entity has seed 0 and plays alike, as its
+  particles do. Effects spawned by `spawn_effects` have seeds of their own already. The same
+  seed plays the same look, so replays stay exact; `EffectControls::new().exact()` turns the
+  variance off for an entity (a fairness cue, a test). Each variant is one more bake (1 to 10
+  ms for a varied arena preset, once; shared by every entity of that variant).
 
 ## Moving obstacles
 
@@ -415,7 +441,7 @@ velocity is how far it moved over the frame, or with the `avian` feature its Avi
 `EffectInstance::set_obstacles` takes them directly without Bevy. `campfire` reacts.
 
 ```toml
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0", features = ["avian"] }
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0", features = ["avian"] }
 ```
 
 The `avian` feature (off by default; the editor turns it on, so in this workspace's own builds
@@ -769,6 +795,218 @@ take the frame's velocity), and a despawn ends an effect at once, with what it l
 air. `steam_vent`'s wind blows along the world's axes, not the entity's; with the effect's
 `quick.density` below 1 the bubbles' rings are not born (one a bubble: `lod_scale` keeps
 them at any level of detail, the density has no such switch).
+
+And the movement and hits pack (EP12, SFX-260): one-shots for a body that dashes, slams, hits,
+appears and goes, one preset for every player (each has a `color` control: give each
+player's instance its colour through `EffectControls`). Every emitter lives in the effect's
+space; spawn each on its own entity with `DespawnWhenFinished`:
+
+```rust
+// A dash from `from` to `to` (body middles), in the dashing player's colour.
+commands.spawn((
+    ParticleEffect::named("dash_blink").with_seed(seed),
+    EffectTargets::point(to),
+    EffectControls::new().color("color", player_color),
+    Transform::from_translation(from),
+    DespawnWhenFinished,
+));
+// The same player respawning at `feet`, a tall one.
+commands.spawn((
+    ParticleEffect::named("spawn_in").with_seed(seed),
+    EffectControls::new().color("color", player_color).slider("height", 2.4),
+    Transform::from_translation(feet),
+    DespawnWhenFinished,
+));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `dash_blink` | a flash and a poof of light where the body leaves, motes of it drifting apart, a streak along the way that fades from the departure toward the arrival, and at the arrival motes gathering in and a burst (a flash, a ring, sparks) with a light (intensity = the dash's power) | the body's middle at the departure; the arrival is target 0 (`EffectTargets`), else `distance` units along `+Z` | 1 s | about 90 particles and two bands, 9 draws, one light | color, distance, amount, light |
+| `ground_slam` | a flash, a hot spot on the ground, two shockwave rings flat on the ground, lit dust running out with them, chips of the ground (mesh particles) thrown up to bounce and rest, a light, the front bending the ground under it (`shock_lens`, the `distortion` look) (intensity = the slam's strength) | the point of impact on the ground, `+Y` up | 2 s | about 50 particles, 7 draws, one light | color (the energy; the dust and the chips keep theirs), radius (the shockwave's reach), dust, chips, light, distortion |
+| `crit_hit` | small and very readable: a white-hot flash, a four-pointed star that pops, bold streaks thrown out every way, a thin ring, a few glints, a short light; all of it faces the camera and stays within a unit (intensity = how hard the hit was) | the hit point; its turn does not matter | 0.5 s | about 25 particles, 5 draws, one light | color, size (the whole hit, 0.25 to 4), streaks, light |
+| `spawn_in` | a ring of light closing in on the feet, a column narrowing where the body will stand, motes gathering in from a box around it, and at 0.8 s the body resolving in a flash with sparkles and a light: show the model from then (intensity = how grand the arrival is) | the character's feet, `+Y` up | 1.6 s | about 90 particles and a band, 5 draws, one light | height, radius (the body), color, amount, light |
+| `death_poof` | the body's outline bursting into light, a flash, a puff, streaks, a ring over the ground and the body coming apart into motes that drift out, rise and fade: hide the model as it starts (intensity = how violent the end is) | the character's feet, `+Y` up | 2.1 s | about 115 particles and a band, 6 draws, one light | height, radius (the body), color, amount, light |
+
+The lights are short point lights without shadows; where many players dash and hit at once,
+`light` at 0 on the small ones (`crit_hit`) keeps their count down. A burst's count cannot
+follow a control in whole numbers (`amount` is a density, its counts rounded down). Speed
+lines along a dash wait for view-space emitters (SE26).
+
+And the disc weapons pack (EP18, SFX-261): small glowing discs fired from a gun, their
+bounces, a disc stuck and still spinning in a surface, a split and a mine, one preset for
+every player (each has a `color` control for the owner's colour; the disc also an `accent`,
+the element's tint on its edge and sparks). The disc flies with its entity (`+Z` its flight,
+the disc in the entity's XZ plane): its halo, core, rim and spinning star ride on it, its
+sparks, trail and motes are left in the world, so the trail stays where the disc went, round
+curves and through bounces:
+
+```rust
+// A disc in its owner's colour with a frost accent; move the entity along the flight.
+commands.spawn((
+    ParticleEffect::named("disc_projectile").with_seed(seed),
+    EffectControls::new()
+        .color("color", owner_color)
+        .color("accent", Vec3::new(0.6, 0.85, 1.0)),
+    EffectInputs::intensity(charge),
+    Transform::from_translation(muzzle).looking_to(-direction, Vec3::Y),
+));
+// Where it glances off a wall: +Y the wall's normal, +Z the way it leaves along the wall.
+let along = outgoing.reject_from(normal);
+commands.spawn((
+    ParticleEffect::named("disc_ricochet").with_seed(seed),
+    EffectControls::new().color("color", owner_color),
+    Transform::from_translation(hit).looking_to(-along, normal),
+    DespawnWhenFinished,
+));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `disc_projectile` | a white-hot core in a halo that reads at 40 units, a glowing rim and a three-pointed star spinning in the disc's plane, sparks flung off the rim, a bright trail and a wider glow behind it (`Strip::Trail` ribbons in the world), motes shed by the distance flown, a light (intensity = the disc's charge; at 0 the disc is dark) | the disc's centre, `+Z` the flight, the disc in the XZ plane; move the entity; at the hit set the intensity to 0 and despawn it half a second later | loops | about 70 particles at 30 units a second and two bands, 8 draws, one light | color, accent (rim and sparks), size, trail_length, spin, light |
+| `disc_ricochet` | a flash, a fan of sparks along the outgoing direction that fall and bounce, a ring flat on the surface, a hot spot, a short light (intensity = how hard the hit) | the bounce on the surface, `+Y` its normal, `+Z` the outgoing direction | 0.5 s | about 25 particles, 4 draws, one light | color, sparks, light |
+| `disc_split` | a flash, short streaks fanning out forward, a ring across the flight, glints, a short light; the game spawns the new discs (intensity = the charge) | the split, `+Z` the flight | 0.55 s | about 25 particles, 4 draws, one light | color, count (the number of streaks, a whole slider; SE29), light |
+| `grinding_sparks` | a disc (or a grinder, a saw, a wheel) spinning against a surface: sparks thrown along the disc's plane that fall and bounce, hot bits, a flickering glare, the heat in the surface, a little smoke, a flickering light (intensity = how hard it grinds) | the contact, `+Y` the surface's normal, the disc in the YZ plane, sparks thrown toward `+Z` | loops (prewarm 2 s) | about 85 particles at intensity 1, 5 draws, one light | color, spin (more and faster sparks), smoke, light |
+| `proximity_mine` | a blinking core over a dim point, a thin warning ring at the mine's reach and a pulse running out to it, a light blinking with the core; it blinks faster, brighter and larger as the intensity goes from 0 (armed, calm) to 1 (about to blow) | the mine on the ground, `+Y` up | loops (prewarm 2 s) | about 10 particles, 4 draws, one light | color, radius (its reach, per entity), light |
+| `orbit_discs` (SE24) | discs circling a body as a shield: a halo, a white-hot core, a flat rim and a spinning star each, a smooth short tail along the ring behind each, a light at the ring's centre; held on the ring by an orbit field, exact at any frame rate (intensity = the shield's strength) | the body's feet, `+Y` up; everything rides on the entity | loops (prewarm 1.8 s) | about 125 particles for three discs, 5 draws, one light | color, radius, height, count (whole discs, evenly spaced), spin (turn rate), light |
+
+What to know: the mine's light stands on its blink and is lit in its colour times the blink's
+hue, so it shows the colour's square (a deeper shade). The mine keeps every blink and pulse at
+any level of detail (they are its countdown), the disc its halo and core (what reads at a
+distance). The ricochet's sparks fall toward the surface it hit (its `-Y`), on a wall too. A particle's first, partial step is a
+straight move that no field sees, so the ricochet's and the grinder's sparks start just over
+their surface and head away from it. `orbit_discs`' discs are a repeating burst of one at one
+point of the ring, each living a turn and an eighth and handed over to the next one born
+there (additive fades that sum to one disc), so `count` and `spin` change them live; its tails
+are glows held on the ring by their own orbit field at half the discs' rate. Cuts left in
+walls wait for decals (SE19).
+
+And the elements pack (EP19, SFX-262): the hits and lingering areas of an element, each in its
+own shape (fire rises and flickers, frost is sharp and crystalline, shock is jagged, toxic is
+round and blobby, void flows inward), each with a `color` control (the element's tint, its
+natural colour by default). The impacts' origin is the hit, `+Y` the surface's normal; an
+area's is its middle (or, `fire_line`, its start) on the ground, `+Y` up, and its size is a
+control, per entity:
+
+```rust
+// A frost hit on a wall: +Y out of the wall.
+commands.spawn((
+    ParticleEffect::named("frost_impact").with_seed(seed),
+    Transform::from_translation(hit).looking_to(normal.any_orthonormal_vector(), normal),
+    DespawnWhenFinished,
+));
+// A firewall dragged from `start` to `end`: the strip runs along the entity's +Z.
+let along = end - start;
+commands.spawn((
+    ParticleEffect::named("fire_line").with_seed(seed),
+    EffectControls::new().slider("length", along.length()),
+    Transform::from_translation(start).looking_to(-along, Vec3::Y),
+));
+// A poison cloud: fade it out by bringing its intensity to 0 over a second or two, then despawn it.
+commands.spawn((
+    ParticleEffect::named("toxic_cloud").with_seed(seed),
+    EffectControls::new().slider("radius", 3.5),
+    EffectInputs::intensity(thickness),
+    Transform::from_translation(centre),
+));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `fire_impact` | a white-hot flash, flame tongues that leap out and rise, a moment of fire at the hit, embers flying up and flickering, a scorch cooling on the surface, a flickering light (intensity = the hit's strength) | the hit, `+Y` the surface's normal | 1.5 s | about 110 particles at the most, 5 draws, one light | color, amount, light |
+| `fire_line` | flames along a strip with tips licking higher, embers, a glowing bed, three lights flickering along it, a heat haze (`haze`, the `distortion` look) (intensity = the fire's strength; fade it out before despawning) | one end of the strip on the ground, the fire along `+Z` | loops (prewarm 2 s) | about 120 particles at a length of 4, 5 draws, three lights | color, length (units, per entity), light, haze |
+| `frost_impact` | a cold flash, sharp shard mesh particles pointing along their flight that skitter on the surface, a frost puff, a thin ring and a six-pointed frost crystal on the surface, glints, a cold light (intensity = the hit's strength) | the hit, `+Y` the surface's normal | 1.5 s | about 45 particles, 6 draws, one light | color, amount, light |
+| `ice_shatter` | a frozen body bursting: a cold flash, tumbling ice shards and chunks (mesh particles) that fall and come to rest, a lit frost mist, glints, a ring racing out, a cold light; hide the body (intensity = how violent the break) | the character's feet, `+Y` up | 2.75 s | about 95 particles, 6 draws, one light | color, height, radius (the body), amount, light |
+| `shock_impact` | a flash, a star of short jagged arcs (SE20 beams' branches) nearly level and steeper, chosen anew twenty times a second or more, sparks, zigzag crackles, a hot mark, a light that flickers out; a chain to the next target is `lightning_arc` (intensity = the hit's strength) | the hit, `+Y` the surface's normal | 0.65 s | about 40 particles and two bands, 6 draws, one light | color, amount, light |
+| `toxic_cloud` | a lingering cloud of round, lit, sorted, soft puffs over an area, a faint glow of the poison inside, bubbles popping into droplets, a low mist, a dim light (intensity = the cloud's thickness: at 0 it shows nothing, so fade it by the intensity) | the area's middle on the ground, `+Y` up; every emitter in the world | loops (prewarm 4.5 s) | about 130 particles at a radius of 2.5, 5 draws, one light | color, radius (per entity), light |
+| `void_singularity` | a dark core with a glowing rim, motes and streaks drawn in along spirals, rings collapsing onto it, the picture bent inward (`lens`, the `distortion` look), then at 2.2 s a pop: a flash, a burst, a ring, the light flaring (intensity = its strength) | its centre, in the air or on the ground | 2.95 s | about 120 particles at the most, 9 draws, one light | color, radius, light, distortion |
+| `steam_screen` | a dense white billow with a hiss of jets and hot spray, kept thick for three seconds, then thinning: a lit cloud that hides what is behind it, where fire meets frost (no intensity, no light) | its middle on the ground, `+Y` up; every emitter in the world | 6.7 s | about 70 particles, 4 draws, no light | color, radius, amount |
+| `emp_dome` | a flash, a dome of flickering light thrown out to its radius and stopping there, points crackling on it, jagged arcs from the centre up into it, a ground ring racing out, sparks, a flickering light (intensity = the pulse's strength) | the centre on the ground, `+Y` up | 1.25 s | about 150 particles and two bands, 7 draws, one light | color, radius, light |
+
+What to know: the lit clouds (`toxic_cloud`, `steam_screen`, `ice_shatter`'s mist) are lit by
+the scene's lights and dark in the dark; `toxic_cloud` has an unlit inner glow, `steam_screen`
+none. Change `emp_dome`'s size with `radius`, not the entity's scale: its arcs' unseen stems
+are left out by a length in world units. The void's black core is alpha-blended under additive
+glows, so a glow that happens to draw after it can lighten it.
+
+And the arena pack (EP20, SFX-263): an arena's level pieces and fairness cues, placed many
+times in a map, so the loops start full and keep a modest budget; each has a `color` control
+(a team's or an owner's colour; on `item_pedestal` the item's rarity). Every emitter is in the
+effect's space; the origin is the piece's centre on the ground (the pedestal's top), `+Y` up.
+The game drives the intensity (a countdown's progress, a pad's charge, a wall's danger) and the
+sizes per entity:
+
+```rust
+// A strike's warning: the fill reaches the ring as the countdown runs out.
+commands.spawn((
+    ParticleEffect::named("area_telegraph").with_seed(seed),
+    EffectControls::new().slider("radius", blast_radius),
+    EffectInputs::intensity(elapsed / countdown),
+    Transform::from_translation(target),
+));
+// The safe area's wall: set its radius a few times a second as it shrinks (each new value is
+// a bake of the definition, shared by equal values: not every frame).
+controls.set("radius", EffectControlValue::Slider(safe_radius));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `area_telegraph` | flat on the ground, unlit and additive: a ring at the radius, a fill growing from the centre to it with a bright front, the rim pulsing 0.7 to 6 times a second, brighter near the end; a fairness cue, whole at any level of detail (intensity = the countdown's progress); the rim (the `shape` look's ring) solid or dashed, its dashes turning slowly | the centre on the ground, `+Y` up | loops (prewarm 1 s) | about 12 particles, 4 draws, no light | color, radius, brightness, dashes (0: solid), spin |
+| `jump_pad` | a glow and an edge on the pad, rings rising up a column of soft light to its top, motes rushing up it, a light (intensity = the pad's charge) | the pad's centre, `+Y` up | loops (prewarm 2 s) | about 30 particles and a band of 9 joints, 5 draws, one light | color, radius, height, light |
+| `launch_burst` | a flash over the pad, the pad flaring, three rings rushing up and widening, a rush of streaks, a puff blown over the pad's edge, a light (intensity = the launch's strength) | the pad's centre, `+Y` up; spawn it at `jump_pad` with `DespawnWhenFinished` | 0.8 s | about 50 particles, 5 draws, one light | color, radius, light |
+| `teleporter_pad` | a ring of light on the floor with a faint glow in it, a curtain of motes rising off the ring and a column of motes up the middle in a soft column of light, a gentle shimmer (`shimmer`, the `distortion` look), a light (intensity = active or idle); arrivals and departures are `dash_blink` and `spawn_in` | the pad's centre, `+Y` up | loops (prewarm 3 s) | about 100 particles and a band of 11 joints, 6 draws, one light | color, radius, light, shimmer |
+| `item_pedestal` | a soft beam of light, a halo where the item floats, motes spiralling up round it, a slow ring spreading on the pedestal, a light; the colour the item's rarity (intensity = whether the item is there) | the pedestal's top, `+Y` up | loops (prewarm 3 s) | about 30 particles and a band of 11 joints, 4 draws, one light | color, height, light |
+| `kill_zone_wall` | the wall of a shrinking safe area: twinkling motes, streaks and tall faint glows rising round a circle, a glow band flowing round its foot, a shimmer (`shimmer`, the `distortion` look) (intensity = how dangerous) | the area's centre on the ground, `+Y` up | loops (prewarm 3 s) | about 360 particles at a radius of 20 (160 at 2, 770 at 60), 5 draws, no light | color, radius, height, shimmer |
+
+What to know: a flat piece reads less from a low, grazing view (a player's far across a
+room); raise `area_telegraph`'s `brightness` on a light floor. Its rings' own glow leaves a
+small bright point at the centre. `kill_zone_wall`'s rates are times `0.4 + 0.03·radius` and
+its motes', streaks', band's and shimmer's sizes times `0.5 + 0.025·radius`: the particles
+grow with the wall but fewer to each unit of it, and the slider's top (60) bounds them. A
+particle keeps the circle it was born on, so a radius changed at once shows the wall on its new
+circle within three seconds; shrink it in small steps. The sliders clamp: a telegraph wider
+than 12 or a wall wider than 60 shows at that size, so raise the slider's `max` in a copy of
+the file for larger ones (scaling the entity scales the heights too). The wall's `band` keeps
+its rate at any level of detail (the wall must stay readable), so at a low level of detail
+the wall keeps about a third of its cost. A `color` other than the default recolours the
+white-hot keys too (the flashes keep only their looks' whitening). `item_pedestal`'s motes
+need a third of a second to spin up, so below a `height` of 1 they reach only about half of
+it. The telegraph and the wall have no light (many may show at once; a wall round an arena
+has no one place).
+
+And the space explosions pack (EP21, SFX-282): one-shots for a space-combat game's ships,
+missiles and mines, all three without air or gravity (no emitter has a field) and with one set
+of controls, so a game configures every explosion alike. Each rolls one of 16 variants from
+its seed: where the cloud's lobes lie and which is largest, how far it swells and its hue, the
+flat ring's tilt (within 25°), the amount of debris and the light. Give each explosion its own
+seed; `exact()` plays the authored centre:
+
+```rust
+commands.spawn((
+    ParticleEffect::named("ship_explosion").with_seed(explosion_counter),
+    EffectControls::new()
+        .slider("size", ship_radius / 3.0)          // 1 suits a ship of radius 3
+        .slider("particles", 0.6)                    // fewer particles on a slow machine
+        .color("cloud_color", Vec3::new(0.3, 0.6, 1.0)), // a blue cloud (keeps its spread)
+    EffectInputs::intensity(1.0),
+    Transform::from_translation(at).with_rotation(ship_rotation),
+    DespawnWhenFinished,
+));
+```
+
+| Effect | What | Origin, how it is placed | Lasts | Cost | Controls |
+|---|---|---|---|---|---|
+| `ship_explosion` | the second version of `vacuum_explosion` (which stays): a flash and a glare, a flash ring in the effect's XZ plane at 21 units a second with a body that slows behind its edge, a torn edge (streaks running ahead, lagging, lifting off the plane) and a shimmer (`shock`, the `distortion` look); a ball of `wisp` gas with three lobes, tumbling mesh debris, sparks, glinting dust; one light flash (intensity = the blast's energy) | the blast's centre; the ring lies in the effect's XZ plane (turn the entity, or let `tilt` roll) | 4.5 s | about 700 particles, 15 draws, one light | size, fire_color, cloud_color, ring_color, particles, cloud, sparks, debris, ring, shimmer, tilt, cloud_turn, cloud_lobes, cloud_swell, light |
+| `missile_explosion` | smaller, faster and hotter: a yellow-white flash, a warm thin ring at 13 units a second with its body, torn edge and shimmer, a dense spray of fast sparks, a few small hot fragments, a small cloud with two lobes; one light | the burst's centre; the ring in the XZ plane (e.g. across the missile's flight) | 2.5 s | about 390 particles, 14 draws, one light | as `ship_explosion` |
+| `mine_explosion` | round from every side: a double flash, a six-pointed glare, a red-hot shock shell (a camera-facing rim with its body and shimmer) with 260 streaks of shrapnel riding it, fast casing fragments, sparks, dust, a cloud with three lobes; one light | the mine's centre; it looks the same from any side | 3.5 s | about 640 particles, 14 draws, one light | as `ship_explosion` but `tilt` (a shell has none) |
+
+What to know: `particles` multiplies every burst of many (the cloud, the debris, the sparks,
+the dust and the ring's streaks; the single quads stay), `cloud`, `sparks` and `debris` each
+group on top of it, and the pools hold both at 2. `cloud_color` recolours the gas alone,
+`fire_color` the core, sparks and debris; a colour off its default recolours the white-hot keys
+too, and its spread still turns the hue a little per explosion. `size` scales sizes and speeds
+(1 suits a ship of radius 3; raise the slider's `max` in a copy for capital ships). The
+spreads are the variety: a game that wants two explosions alike gives them one seed, or
+`exact()`. The shimmer shows only over something with detail (stars, a planet, ships).
 
 ## Adding an effect
 

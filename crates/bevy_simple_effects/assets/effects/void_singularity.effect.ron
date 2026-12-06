@@ -1,0 +1,1068 @@
+EffectDef(
+    name: "void_singularity",
+    description: "A singularity, one shot that collapses and pops within three seconds: a dark core with a glowing rim swelling at the centre, twinkling motes and streaks drawn in toward it along spirals, faster as they fall, rings collapsing onto it one after another, the picture round it bent inward like a lens (`lens`, the distortion look; the control `distortion` scales it, down to none), then at 2.2 seconds the pop: the core is gone in a white flash, a burst of streaks and a ring racing out, and a dim light flares bright. The effect's origin is the singularity's centre (in the air or on the ground; the spirals turn round its +Y). Spawn it with DespawnWhenFinished. Void flows inward: the motes, the streaks and the rings move toward the centre while the core swells. Its reach is the `radius` control (3 units by default, per entity through EffectControls). EffectInputs::intensity is its strength (0..1): the motes' and streaks' numbers (half and 0.4 times at 0), the pop's flash and speed and the light. Every emitter lives in the effect's space (space: Local). Additive and unlit but the core (alpha-blended black); one light, on the rim. About 120 particles at the most, 9 draws and one light. Controls: color, radius, light, distortion.",
+    provenance: "original: made for EP19 (the elements pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "core",
+            description: "The dark core: one black ball (alpha-blended, the soft glow look) at the centre, growing from 0.6 to 1.6 units across over the collapse and swallowed at the pop (2.2 s). Its colour is black: the colour control leaves it. One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(2.22),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.6,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: 1.6,
+                        interp: EaseIn,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Const(Vec4(0.0, 0.0, 0.0, 0.95)),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+            ),
+        ),
+        EmitterDef(
+            name: "rim",
+            description: "The edge of the dark: one ring of light round the core (the glow look's rim, facing the camera), a third larger than the core and growing with it, brightening toward the pop. The light stands on it. One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(2.22),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.8,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: 2.1,
+                        interp: EaseIn,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.1,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 0.25, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(1.2, 0.5, 2.0, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(2.1, 0.875, 3.5, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(3.28, 2.65, 4.0, 1.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 7.0,
+                    "whiten": 0.5,
+                    "width": 0.05,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "Matter drawn in: twinkling motes born on a sphere of 3 units round the centre (the `radius` control), at rest, then pulled in along spirals: field 0 (a vortex round the effect's +Y) turns them and field 1 (a radial pull with approach 4) draws their velocity toward 1.8 times their distance to the centre, inward, so each is within a third of its distance 0.8 seconds after its birth and whirls faster as it falls. Born from the start to 1 s (80 a second at intensity 1, 40 at 0), each living 0.9 to 1.1 seconds, brightening as it falls in and gone at the core. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 3.0,
+                surface: true,
+            ),
+            rate: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 40.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 40.0,
+                            interp: Step,
+                        ),
+                        Key(
+                            t: 1.01,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 80.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 80.0,
+                            interp: Step,
+                        ),
+                        Key(
+                            t: 1.01,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            bursts: [],
+            capacity: 180,
+            lifetime: Const(1.0),
+            lifetime_jitter: 0.1,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.08,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.12,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 0.25, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.9, 0.375, 1.5, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: Vec4(1.8, 0.75, 3.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(2.46, 1.9875, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    strength: Const(3.6),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                Radial(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    strength: Const(-1.8),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 4.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "peak": 2.5,
+                    "rate": 4.0,
+                    "white": 0.5,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "streaks",
+            description: "Streaks drawn in: thin lines along their flight born on a sphere of 3.6 units, pulled in faster along the same spirals (field 0 the vortex, field 1 a radial pull toward 2.4 times their distance, inward), from the start (rising to full by 0.2 s) to 1.3 s (40 a second at intensity 1, 16 at 0), each 0.8 to 1 second, white-hot as they reach the core. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 3.6000001,
+                surface: true,
+            ),
+            rate: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.2,
+                            value: 16.0,
+                            interp: Step,
+                        ),
+                        Key(
+                            t: 1.3,
+                            value: 16.0,
+                            interp: Step,
+                        ),
+                        Key(
+                            t: 1.31,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.2,
+                            value: 40.0,
+                            interp: Step,
+                        ),
+                        Key(
+                            t: 1.3,
+                            value: 40.0,
+                            interp: Step,
+                        ),
+                        Key(
+                            t: 1.31,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            bursts: [],
+            capacity: 100,
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.1,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.05),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 0.25, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(1.2, 0.5, 2.0, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(2.46, 1.9875, 3.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(2.46, 1.9875, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    strength: Const(4.5),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                Radial(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    strength: Const(-2.4),
+                    radius: 1.0,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 5.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "width": 10.0,
+                },
+                facing: Velocity(
+                    stretch: 0.4,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "rings",
+            description: "Rings collapsing: four thin rings round the core (the glow look's rim, facing the camera), one every 0.45 seconds from the start, each shrinking from 6.6 units across to nothing over 0.8 seconds while it brightens (the `radius` control scales it). One particle a burst at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.45,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 0.9,
+                    count: 1,
+                    repeat: None,
+                ),
+                Burst(
+                    time: 1.35,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 4,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 6.6,
+                        interp: EaseIn,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 0.25, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(0.9, 0.375, 1.5, 0.5),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(1.8, 0.75, 3.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.8, 0.75, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 10.0,
+                    "whiten": 0.3,
+                    "width": 0.02,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "flash",
+            description: "The pop: one white-hot glow at the centre at 2.2 seconds (the glow look's core), 2.5 to 4 units across over 0.2 seconds (1.6 to 2.4 at intensity 0). One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 2.2,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.2),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.6,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.4,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 2.5,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 4.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.52, 2.1, 3.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.25, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.22,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "burst",
+            description: "What the pop throws out: 40 streaks from the centre at 2.2 seconds in every direction at 5 to 9 units a second (0.6 times at intensity 0), stopped by a drag of 3 a second, white-hot cooling to the colour within 0.35 to 0.65 seconds. In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 0.2,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 2.2,
+                    count: 40,
+                    repeat: None,
+                ),
+            ],
+            capacity: 128,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 4.2,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 7.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Const(0.05),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.2, 2.5, 4.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: Vec4(1.5, 0.625, 2.5, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.25, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(3.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.15,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "shock",
+            description: "The pop's ring: one ring round the centre (the glow look's rim, facing the camera) at 2.2 seconds, racing from 0.5 to 6 units across over 0.4 seconds while it fades (the `radius` control scales it). One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 2.2,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.4),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.5,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 6.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.16, 1.425, 3.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.25, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 8.0,
+                    "whiten": 0.3,
+                    "width": 0.02,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "lens",
+            description: "The pull on the light: one unseen camera-facing quad at the centre, 4.8 units across (the `radius` control scales it), that bends the picture behind it toward the centre like a lens (the distortion look, its radial push negative), strongest just before the pop and gone with it; lens.look.strength (0.05) is the most it shifts the picture, in its half sizes. The control `distortion` scales it, down to none. One particle at any level of detail (lod_scale 1). In the effect's space (space: Local).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(2.22),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(4.8),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(1.0, 1.0, 1.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "distortion",
+                params: {
+                    "radial": -1.0,
+                    "radius": 0.35,
+                    "strength": 0.05,
+                    "width": 0.6,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(2.25),
+    preview_height: 3.4,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.6, 0.25, 1.0)),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1500.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 2.0,
+                            value: 3000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 2.18,
+                            value: 300.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 2.2,
+                            value: 20000.0,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 2.7,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 3000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 2.0,
+                            value: 6000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 2.18,
+                            value: 600.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 2.2,
+                            value: 50000.0,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 2.7,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Const(8.0),
+            count: 1,
+            spread: Emitter(
+                emitter: 1,
+                shape: Sphere,
+                softness: Const(0.0),
+                falloff: Const(0.0),
+                reach: false,
+            ),
+            radius: Const(0.3),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The void's colour (a deep violet by default): the rim, the motes, the streaks, the rings, the pop's flash, burst and ring at their own brightness (rim.quick.color, motes.quick.color, streaks.quick.color, rings.quick.color, flash.quick.color, burst.quick.color, shock.quick.color), and the light, which stands on the rim; the dark core and the lens keep theirs.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.6, 0.25, 1.0),
+                value: Vec3(0.6, 0.25, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "rim.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flash.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "burst.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "shock.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Radius",
+            description: "The reach of the pull in units: the spheres the motes and streaks start on (motes.shape.radius, streaks.shape.radius: the radius and 1.2 times it), the vortex that turns them (motes.fields[0].strength, streaks.fields[0].strength, times the radius over 3), the collapsing rings, the pop's ring and the lens (rings.quick.size, shock.quick.size, lens.quick.size), the dark core, its rim and the pop's flash (core.quick.size, rim.quick.size, flash.quick.size), all times the radius over 3, and the light's reach (lights[0].range).",
+            unit: "units",
+            kind: Slider(
+                min: 1.0,
+                max: 8.0,
+                default: 3.0,
+                value: 3.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.shape.radius",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.shape.radius",
+                    mode: Set,
+                    scale: 1.2,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].strength",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "streaks.fields[0].strength",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rings.quick.size",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "shock.quick.size",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lens.quick.size",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.size",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "rim.quick.size",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "flash.quick.size",
+                    mode: Multiply,
+                    scale: 0.33333334,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lights[0].range",
+                    mode: Multiply,
+                    scale: 0.25,
+                    offset: 0.25,
+                ),
+            ],
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the void lights its surroundings, the dim glow while it pulls and the flash of the pop: the light's intensity (effect.quick.light). 0 casts none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "distortion",
+            title: "Distortion",
+            description: "How strongly the void bends the picture behind it: lens.look.strength times it (the distortion look); 0 bends nothing.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "lens.look.strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)
