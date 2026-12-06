@@ -1785,3 +1785,62 @@ fn a_gpu_emitter_with_its_entity_s_values_and_target_is_its_cpu_twin() {
     );
     assert!(green < 0.5 && green_plain > 0.9, "{green} {green_plain}");
 }
+
+// spec: SFX-286, SFX-283
+#[test]
+fn an_idle_gpu_draw_runs_nothing_and_wakes_as_the_cpu_does() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    // 200 at once every second living at most 0.5 s.
+    let e = smoke()
+        .rate(0.0)
+        .burst(Burst {
+            time: 0.0,
+            count: 200,
+            repeat: Some(1.0),
+            ..Default::default()
+        })
+        .lifetime(0.3, 0.2)
+        .field(Field::LinearDrag(1.0));
+    let def = effect(e);
+    let mut app = sim_app(SimpleEffectsPlugin::default());
+    let fx = place(&mut app, &def);
+    let draw = {
+        offscreen::pump(&mut app).unwrap();
+        draw_of(&app, fx, 0)
+    };
+    let id = app.world().get::<ParticleBuffer>(draw).unwrap().buffer.id();
+    let frame = |app: &App| {
+        let frames = &app
+            .world()
+            .resource::<bevy_simple_effects::compat::simulate::SimFrames>()
+            .0;
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].buffer, id);
+        frames[0].idle
+    };
+    let hidden = |app: &App| app.world().get::<Visibility>(draw) == Some(&Visibility::Hidden);
+    let (mut idle, mut ran) = (0, 0);
+    for _ in 0..110 {
+        offscreen::pump(&mut app).unwrap();
+        let live = app.world().get::<EffectState>(fx).unwrap().0.live_of(0);
+        let step = app
+            .world()
+            .get::<EffectState>(fx)
+            .unwrap()
+            .0
+            .gpu_frame(0)
+            .map(|f| (f.step.slots, f.spawns.len(), f.reset))
+            .unwrap();
+        // Idle exactly when the step visits no slot and spawns nothing; asleep while none held.
+        assert_eq!(frame(&app), step == (0, 0, false), "{step:?}");
+        assert_eq!(hidden(&app), live == 0);
+        idle += usize::from(frame(&app));
+        ran += usize::from(!frame(&app));
+    }
+    assert!(idle > 40 && ran > 20, "{idle} idle, {ran} run");
+    // The GPU held nothing while idle, and woke with what the CPU holds after the next bursts.
+    assert_eq!(compare(&def, 130, false, 1.0, 2e-3), 200);
+}

@@ -43,8 +43,10 @@ pub(crate) fn build(app: &mut App, wanted: bool) {
         PostUpdate,
         gather_frames
             .in_set(SimpleEffectsSystems::Upload)
-            .after(crate::render::upload_batches)
             .after(crate::sorting::pick_sort_view)
+            // SFX-283: a seek's zero step hands its particles over before the draws sleep.
+            .before(crate::sleep_effects)
+            .before(crate::render::upload_batches)
             .before(crate::render::fit_meshes),
     );
 }
@@ -81,7 +83,8 @@ pub(crate) fn sync_backend(
 }
 
 /// SFX-151: the frame's frames of every GPU draw, for the render world; SFX-188: with the sort
-/// view when the draw's emitter sorts.
+/// view when the draw's emitter sorts; SFX-286: an idle one (it visits no slot, spawns nothing,
+/// resets nothing) handed over as idle, so its buffers stay and nothing runs.
 fn gather_frames(
     mut effects: Query<(
         &mut EffectState,
@@ -126,6 +129,14 @@ fn gather_frames(
             let Some(frame) = state.0.gpu_frame(draw.emitter) else {
                 continue;
             };
+            if frame.step.slots == 0 && frame.spawns.is_empty() && !frame.reset {
+                frames.0.push(SimFrame::idle(
+                    buffer.buffer.id(),
+                    draw.capacity,
+                    frame.tables.clone(),
+                ));
+                continue;
+            }
             let sort = view.0.filter(|_| {
                 state
                     .0
@@ -142,6 +153,7 @@ fn gather_frames(
                 spawns: frame.spawns.iter().flat_map(|s| s.floats()).collect(),
                 tables: frame.tables.clone(),
                 sort,
+                idle: false,
             });
         }
     }

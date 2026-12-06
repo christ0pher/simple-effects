@@ -1602,11 +1602,20 @@ fn every_appearance_value_reaches_the_gpu_material() {
                 value,
             });
             pump(&mut app, 3);
-            let now = materials(&mut app);
             let emitters: Vec<usize> = match p.emitter {
                 Some(e) => vec![e],
                 None => (0..def.emitters.len()).collect(),
             };
+            // SFX-283, SFX-284: a draw asleep (a burst's, between its bursts) is uploaded sorted
+            // or not, and shadowed, when it wakes: wait for that a while.
+            let mut now = materials(&mut app);
+            for _ in 0..120 {
+                if emitters.iter().any(|e| now.get(e) != base.get(e)) {
+                    break;
+                }
+                pump(&mut app, 1);
+                now = materials(&mut app);
+            }
             if !emitters.iter().any(|e| now.get(e) != base.get(e)) {
                 failures.push(format!(
                     "{}: {} = {value}: the material is the same",
@@ -1615,6 +1624,12 @@ fn every_appearance_value_reaches_the_gpu_material() {
             }
             app.world_mut().resource_mut::<Actions>().send(A::Undo);
             pump(&mut app, 3);
+            for _ in 0..120 {
+                if materials(&mut app) == base {
+                    break;
+                }
+                pump(&mut app, 1);
+            }
             if materials(&mut app) != base {
                 failures.push(format!(
                     "{}: {}: undo left another material",

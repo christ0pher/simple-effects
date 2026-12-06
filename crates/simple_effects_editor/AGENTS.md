@@ -694,7 +694,8 @@ at any density: one splash in three drops.
 ### What costs what
 
 `status` lists each emitter's cost: `particles` (live, capacity) and `draws` over every copy
-(an emitter switched off draws nothing), `overdraw` (how many screens its quads cover from the
+(an emitter switched off draws nothing, nor one with no particle at the moment: its draw sleeps,
+SFX-283), `overdraw` (how many screens its quads cover from the
 camera: 1 is as many pixels shaded as the screen has; a large, dense, additive emitter close to
 the camera is the usual reason for a drop from 60 to 35 fps) and `cpu_us` (one update of the
 first copy with only that emitter on, in microseconds). To find a culprit: read `status`, switch

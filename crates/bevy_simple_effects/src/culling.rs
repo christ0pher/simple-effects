@@ -2,11 +2,16 @@
 //! SFX-175) as its `Aabb`, so Bevy's frustum culling skips the draws out of view.
 
 use crate::compat::{Aabb, NoFrustumCulling};
-use crate::{EffectState, EmitterDraw, EmitterDraws, SimpleEffectsSystems};
+use crate::{EffectAsleep, EffectState, EmitterDraw, EmitterDraws, SimpleEffectsSystems};
 use bevy::prelude::*;
 
 pub(crate) fn build(app: &mut App) {
-    app.add_systems(PostUpdate, bound_draws.in_set(SimpleEffectsSystems::Upload));
+    app.add_systems(
+        PostUpdate,
+        bound_draws
+            .in_set(SimpleEffectsSystems::Upload)
+            .after(crate::sleep_effects),
+    );
 }
 
 /// What [`bound_draws`] reads and writes of a draw.
@@ -18,9 +23,10 @@ type BoundDraw = (
 );
 
 /// SFX-176: a draw's `Aabb` is its batch's box relative to its place; an empty batch an empty
-/// box at its place; an unbounded batch `NoFrustumCulling` instead.
+/// box at its place (the draw sleeps, SFX-283); an unbounded batch `NoFrustumCulling` instead.
+/// An asleep effect's draws keep their boxes.
 pub(crate) fn bound_draws(
-    effects: Query<(&EffectState, &EmitterDraws)>,
+    effects: Query<(&EffectState, &EmitterDraws), Without<EffectAsleep>>,
     mut draws: Query<BoundDraw>,
     mut commands: Commands,
 ) {
