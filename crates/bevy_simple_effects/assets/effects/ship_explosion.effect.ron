@@ -1,0 +1,2059 @@
+EffectDef(
+    name: "ship_explosion",
+    description: "A ship blowing up in space, one shot, over within 4.5 seconds: the second version of vacuum_explosion. A white flash and a four-pointed glare; a flash ring of blue light racing out in one plane at 21 units a second, now with a body (a broad, faint band that slows behind the thin edge and lingers), a torn edge (longer streaks running ahead of it, lagging and lifting off its plane) and a shimmer that bends the stars behind the front (`shock`, the distortion look, control `shimmer`); a sphere of sparks, glinting dust and tumbling metal debris (mesh particles) flying straight out; and a cloud of glowing gas that swells, thins and cools from white through orange to a dim violet within two and a half seconds, a round ball with three lobes. Nothing slows and nothing falls: no emitter has a field. Each explosion is a little different: spawn each with its own seed (ParticleEffect::with_seed) and it rolls one of 16 variants: where the cloud's lobes lie and which is largest, how far it swells, its hue, the ring's tilt (within 25 degrees), the amount of debris and the light (EffectControls::exact turns it off). The effect's origin is the blast's centre and the ring lies in the effect's XZ plane: turn the entity to tilt it further. Spawn it with DespawnWhenFinished. EffectInputs::intensity is the blast's energy (0..1): the glows' and the gas' sizes and every speed from 0.55 times at 0 to the full blast at 1, the light from 0.35 times. One light flashes at the centre (900,000 lumens for a moment, out after 2 seconds). Additive and unlit but the debris, which the scene and the flash light. Controls: size, fire_color, cloud_color, ring_color, particles, cloud, sparks, debris, ring, shimmer, tilt, cloud_turn, cloud_lobes, cloud_swell, light. The single quads keep their one particle at any level of detail; the bursts of many thin out with it.",
+    provenance: "original: made for EP21 (the space explosions pack, for a space-combat game's ships, missiles and mines) as a variation of the library's own vacuum_explosion (EP15), played offscreen in the editor and tuned by eye from screenshots; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    emitters: [
+        EmitterDef(
+            name: "flash",
+            description: "The flash: one white-hot glow at the centre at the first moment (the glow look's core), swelling from 2.6 to 9.5 units across in 0.25 seconds while it fades (1.43 to 5.225 at intensity 0). One particle a burst at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.25),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.43,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 5.225,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 2.6,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 9.5,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.0, 4.4, 5.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(2.6, 2.86, 3.25, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 1.32, 1.5, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 3.0,
+                    "profile": 1.0,
+                    "whiten": 1.0,
+                    "width": 0.2,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glint",
+            description: "The glare: one 4-pointed star with a wide lens bar at the centre (the spikes look), 7.0 to 13.0 units across, fading within 0.45 seconds (3.85 to 7.15 at intensity 0). One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.45),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 3.85,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 7.15,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 7.0,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 13.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.4, 3.0, 4.6, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.008, 1.26, 1.932, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "bar": 2.2,
+                    "core": 2.0,
+                    "core_width": 0.06,
+                    "fringe": 0.14,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 70.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ring",
+            description: "The leading edge of the flash ring: one flat quad lying in the effect's XZ plane (facing Axis, the effect's Y, turning with the entity and tilted by the tilt control; the glow look's rim is the thin ring), born 0.03 seconds after the blast and growing at a steady speed from 0.6 to 24.0 units across in 0.55 seconds while it fades: its edge runs out at 21.27 units a second (11.7 at intensity 0) and does not slow. One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.03,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.55),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.33,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 13.2,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 24.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.6, 4.0, 7.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.8, 3.2, 6.6, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.5, 1.2, 3.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 4.0,
+                    "rim_power": 9.0,
+                    "whiten": 0.3,
+                    "width": 0.015,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ring_wake",
+            description: "The ring's body behind its edge: one flat quad in the same plane with a broader, faint rim (the glow look, rim_power 5), born with the edge at 0.03 seconds and growing from 0.6 to 17.0 units across over 0.8 seconds, fast at first and slowing (EaseOut), so it falls behind the edge and lingers after it as a soft band. One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.03,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.33,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 9.35,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.6,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 17.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.6, 3.6, 0.55),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(0.5, 0.9, 2.4, 0.22),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.15, 0.3, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "profile": 0.0,
+                    "rim": 2.4,
+                    "rim_power": 5.0,
+                    "whiten": 0.1,
+                    "width": 0.02,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ring_sparks",
+            description: "The matter of the flash ring: 150 thin streaks born with it (at 0.03 seconds) on a circle 0.3 units from the centre in the ring's plane (a disc turned into the effect's XZ, aimed outward), at its edge's own speed, 21.27 units a second at intensity 1 and 11.7 at 0, give or take a tenth, so they stay on the edge and fray it.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.3,
+                inner_radius: 0.3,
+                aim: Outward,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.03,
+                    count: 150,
+                    repeat: None,
+                ),
+            ],
+            capacity: 320,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 11.7,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 21.272726,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.1,
+            inherit_velocity: 0.0,
+            size: Const(0.075),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.6, 2.6, 5.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.9, 1.8, 4.2, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 1.0, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 1.5,
+                    "taper": 0.8,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.8,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "ring_tears",
+            description: "The torn edge of the flash ring: 48 longer, brighter streaks born with it (at 0.03 seconds) close to the centre and flying out within 6.4 degrees of the ring's plane (a cone band about the effect's Y), at the edge's speed give or take 15 % (21.27 units a second at intensity 1): some run ahead of the ring, some lag, some lift off its plane, and each fades at its own time (0.25 to 0.75 seconds), so the ring's edge reads ragged.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 1.68,
+                radius: 0.3,
+                inner_angle: 1.46,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.03,
+                    count: 48,
+                    repeat: None,
+                ),
+            ],
+            capacity: 112,
+            lifetime: Const(0.5),
+            lifetime_jitter: 0.5,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 11.7,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 21.272726,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.15,
+            inherit_velocity: 0.0,
+            size: Const(0.085),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 4.0, 7.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.2, 2.2, 5.0, 0.6),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 1.0, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "taper": 0.9,
+                    "width": 8.0,
+                },
+                facing: Velocity(
+                    stretch: 0.9,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The hot core: one glow at the centre that shrinks from 2.4 to 0.6 units across and cools from white to orange over 0.9 seconds (1.32 to 0.33 at intensity 0), the heart of the gas. One particle at any level of detail (lod_scale 1).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 1.32,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.33,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 2.4,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.5, 4.0, 3.2, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(3.4, 1.8, 0.6, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.6, 0.4, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                params: {
+                    "core": 1.5,
+                    "profile": 1.0,
+                    "whiten": 0.8,
+                    "width": 0.3,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "gas",
+            description: "The glowing gas: 66 puffs torn by noise (the wisp look, burning away from their thin parts) thrown out of the centre at 0.66 to 5.94 units a second (0.55 times that at intensity 0), each swelling from 0.9 to 4.2 units across over 1.8 seconds while it cools from white-yellow through orange and red to a dim violet and thins to nothing. The round body of the cloud; the lobes make it lopsided. No field acts on it.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.35,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 66,
+                    repeat: None,
+                ),
+            ],
+            capacity: 300,
+            lifetime: Const(1.8),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.815,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.8,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.495,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 2.31,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.9,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 4.2,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(6.0, 4.6, 2.6, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(4.4, 1.9, 0.45, 0.45),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(1.6, 0.35, 0.1, 0.13),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.6, 0.1, 0.16, 0.045),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.05, 0.25, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.283186),
+            spin: (-0.5, 0.5),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "wisp",
+                params: {
+                    "dissolve": 0.6,
+                    "edge": 0.15,
+                    "edge_glow": 0.25,
+                    "scale": 2.2,
+                    "speed": 0.6,
+                    "texture": 0.75,
+                    "warp": 0.5,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "lobe_a",
+            description: "A lobe of the cloud: 16 puffs of the gas's look and colours thrown into a cone 52 degrees wide (26 to either side of its axis) (the shape's -Z turned by the orientation (25, 0, 0) at cloud_turn 0) at 2.16 to 5.04 units a second (0.55 times that at intensity 0), each swelling from 0.8 to 3.6 units across over 1.7 seconds: a bulge on one side of the ball. The controls cloud_turn (its heading) and cloud_lobes (its share of the puffs) carry spreads, so each explosion rolls where its lobes lie and which is the largest.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(25.0, 0.0, 0.0),
+            shape: Cone(
+                half_angle: 0.45,
+                radius: 0.3,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 16,
+                    repeat: None,
+                ),
+            ],
+            capacity: 144,
+            lifetime: Const(1.7),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.98,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.44,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.98,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.8,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 3.6,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(6.0, 4.6, 2.6, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(4.4, 1.9, 0.45, 0.45),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(1.6, 0.35, 0.1, 0.13),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.6, 0.1, 0.16, 0.045),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.05, 0.25, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.283186),
+            spin: (-0.5, 0.5),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "wisp",
+                params: {
+                    "dissolve": 0.6,
+                    "edge": 0.15,
+                    "edge_glow": 0.25,
+                    "scale": 2.2,
+                    "speed": 0.6,
+                    "texture": 0.75,
+                    "warp": 0.5,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "lobe_b",
+            description: "A lobe of the cloud: 16 puffs of the gas's look and colours thrown into a cone 52 degrees wide (26 to either side of its axis) (the shape's -Z turned by the orientation (-35, 130, 0) at cloud_turn 0) at 2.16 to 5.04 units a second (0.55 times that at intensity 0), each swelling from 0.8 to 3.6 units across over 1.7 seconds: a bulge on one side of the ball. The controls cloud_turn (its heading) and cloud_lobes (its share of the puffs) carry spreads, so each explosion rolls where its lobes lie and which is the largest.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(-35.0, 130.0, 0.0),
+            shape: Cone(
+                half_angle: 0.45,
+                radius: 0.3,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 16,
+                    repeat: None,
+                ),
+            ],
+            capacity: 144,
+            lifetime: Const(1.7),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.98,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.44,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.98,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.8,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 3.6,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(6.0, 4.6, 2.6, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(4.4, 1.9, 0.45, 0.45),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(1.6, 0.35, 0.1, 0.13),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.6, 0.1, 0.16, 0.045),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.05, 0.25, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.283186),
+            spin: (-0.5, 0.5),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "wisp",
+                params: {
+                    "dissolve": 0.6,
+                    "edge": 0.15,
+                    "edge_glow": 0.25,
+                    "scale": 2.2,
+                    "speed": 0.6,
+                    "texture": 0.75,
+                    "warp": 0.5,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "lobe_c",
+            description: "A lobe of the cloud: 12 puffs of the gas's look and colours thrown into a cone 52 degrees wide (26 to either side of its axis) (the shape's -Z turned by the orientation (60, -120, 0) at cloud_turn 0) at 1.8 to 4.2 units a second (0.55 times that at intensity 0), each swelling from 0.7 to 3.0 units across over 1.6 seconds: a bulge on one side of the ball. The controls cloud_turn (its heading) and cloud_lobes (its share of the puffs) carry spreads, so each explosion rolls where its lobes lie and which is the largest.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(60.0, -120.0, 0.0),
+            shape: Cone(
+                half_angle: 0.45,
+                radius: 0.3,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 12,
+                    repeat: None,
+                ),
+            ],
+            capacity: 112,
+            lifetime: Const(1.6),
+            lifetime_jitter: 0.3,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.65,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 3.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.385,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.65,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.7,
+                            interp: EaseOut,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 3.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(6.0, 4.6, 2.6, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(4.4, 1.9, 0.45, 0.45),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.35,
+                        value: Vec4(1.6, 0.35, 0.1, 0.13),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(0.6, 0.1, 0.16, 0.045),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.05, 0.25, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.283186),
+            spin: (-0.5, 0.5),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "wisp",
+                params: {
+                    "dissolve": 0.6,
+                    "edge": 0.15,
+                    "edge_glow": 0.25,
+                    "scale": 2.2,
+                    "speed": 0.6,
+                    "texture": 0.75,
+                    "warp": 0.5,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "debris",
+            description: "The debris: 44 flat metal fragments (tetrahedron mesh particles, each its own proportions and tone, tumbling at up to 7 radians a second) thrown out of the centre in every direction at 1.68 to 6.72 units a second (0.55 times that at intensity 0). No field acts on them: each keeps its velocity and its spin, glowing white-hot at first, cooling through orange to dark metal, and shrinks away at the end of its 3.0 seconds.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.25,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 44,
+                    repeat: None,
+                ),
+            ],
+            capacity: 200,
+            lifetime: Const(3.0),
+            lifetime_jitter: 0.25,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 2.31,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 4.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.6,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.15,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.85,
+                        value: 0.15,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.6, 2.3, 1.1, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(1.7, 0.65, 0.16, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.32, 0.12, 0.07, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.12, 0.09, 0.09, 1.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.283186),
+            spin: (-7.0, 7.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+                mesh: Some(ParticleMesh(
+                    shape: Tetrahedron,
+                    scale: Vec3(1.0, 0.45, 0.8),
+                    orient: Tumble,
+                    roughness: 0.45,
+                    metallic: 0.7,
+                    emissive: 1.5,
+                    opaque: true,
+                    scale_jitter: 0.6,
+                    shade_jitter: 0.3,
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "The sparks: 200 thin streaks drawn along their flight, thrown out of the centre in every direction at 2.7 to 15.3 units a second (0.55 times that at intensity 0), white-hot, then orange, fading over 0.9 to 2.1 seconds. No field acts on them: straight lines at a steady speed.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.2,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 200,
+                    repeat: None,
+                ),
+            ],
+            capacity: 840,
+            lifetime: Const(1.5),
+            lifetime_jitter: 0.4,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 4.95,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 9.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.7,
+            inherit_velocity: 0.0,
+            size: Const(0.05),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(4.0, 3.4, 2.4, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec4(3.0, 1.6, 0.5, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 0.3, 0.05, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "streak",
+                params: {
+                    "head": 2.0,
+                    "taper": 1.0,
+                    "width": 9.0,
+                },
+                facing: Velocity(
+                    stretch: 0.9,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "glitter",
+            description: "The glinting dust: 140 small points thrown out at 0.52 to 4.68 units a second (0.55 times that at intensity 0) that flash white now and then (the twinkle look: fragments turning in the light), drifting on at their first speed for 2.55 to 4.25 seconds: what is left when the gas has gone.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.3,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.02,
+                    count: 140,
+                    repeat: None,
+                ),
+            ],
+            capacity: 600,
+            lifetime: Const(3.4),
+            lifetime_jitter: 0.25,
+            speed: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.43,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            speed_jitter: 0.8,
+            inherit_velocity: 0.0,
+            size: Const(0.07),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.5, 1.7, 2.4, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.7,
+                        value: Vec4(1.0, 1.2, 1.8, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.8, 1.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.92,
+                    "peak": 3.0,
+                    "rate": 5.0,
+                    "sharpness": 5.0,
+                    "spread": 0.6,
+                    "white": 0.7,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "shock",
+            description: "The shimmer of the ring: one unseen flat quad in the ring's plane growing with the edge (0.6 to 24.0 units across over 0.55 seconds from 0.03 seconds) that bends the picture just inside its rim (the distortion look: a thin ring pushing outward, no colour of its own), the stars and ships behind it squeezed as the front passes. Its alpha is how strongly it bends, fading out over its life; shock.look.strength is the most it shifts the picture, in its half sizes. The control `shimmer` scales it, down to none.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.03,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 2,
+            lod_scale: Some(Const(1.0)),
+            lifetime: Const(0.55),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.33,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 13.2,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 24.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.0, 1.0, 1.0),
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "distortion",
+                params: {
+                    "radius": 0.9,
+                    "strength": 0.05,
+                    "width": 0.07,
+                },
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(0.5),
+    preview_height: 6.0,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec3(0.8, 0.9, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.3,
+                        value: Vec3(1.0, 0.7, 0.4),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 2.0,
+                        value: Vec3(1.0, 0.4, 0.15),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            intensity: Curve2(
+                outer: Intensity,
+                inner: NodeAge,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.03,
+                            value: 315000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.25,
+                            value: 69300.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 10395.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 2.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.03,
+                            value: 900000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.25,
+                            value: 198000.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 29700.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 2.0,
+                            value: 0.0,
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            range: Const(30.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 4,
+    controls: [
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The explosion's scale: every emitter's size and speed (effect.quick.size and effect.quick.length), so the ring, the gas and everything thrown reach that many times as far in the same time; the streaks' stretch a unit of speed is divided by it (ring_sparks.facing.stretch, ring_tears.facing.stretch, sparks.facing.stretch), so a streak is that many times as long, not its square. The light keeps its range and brightness (the light control), the small spheres the particles are born in their size. A game sets it per explosion (a larger ship, a larger blast); it has no spread.",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "effect.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_sparks.facing.stretch",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_tears.facing.stretch",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.facing.stretch",
+                    mode: Divide,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "fire_color",
+            title: "Fire colour",
+            description: "The colour of what burns but the cloud: the hot core, the sparks and the debris' glow (core.quick.color, sparks.quick.color, debris.quick.color). At its default the colours are as written (white-hot, then orange); any other colour gives every key that hue at its own brightness. The light keeps its own colours (white-blue, then orange).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.45, 0.12),
+                value: Vec3(1.0, 0.45, 0.12),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "core.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "debris.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "cloud_color",
+            title: "Cloud colour",
+            description: "The colour of the cloud of glowing gas: the ball and its lobes (gas.quick.color, lobe_a.quick.color, lobe_b.quick.color, lobe_c.quick.color). At its default the keys are as written (white-yellow, orange, red, a dim violet at the end); any other colour gives every key that hue at its own brightness. Each explosion turns the hue by up to 12 degrees either way and the saturation by up to a fifth (its spread), so no two clouds burn quite alike.",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 0.45, 0.12),
+                value: Vec3(1.0, 0.45, 0.12),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "gas.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_a.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_b.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_c.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                hue: 12.0,
+                saturation: 0.2,
+            ),
+        ),
+        Control(
+            name: "ring_color",
+            title: "Ring colour",
+            description: "The colour of the flash ring: its edge, its body and the streaks that ride on it (ring.quick.color, ring_wake.quick.color, ring_sparks.quick.color, ring_tears.quick.color); the flash, the glare and the glinting dust keep their own. Each explosion turns the hue by up to 5 degrees either way (its spread).",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.4, 0.65, 1.0),
+                value: Vec3(0.4, 0.65, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_wake.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_sparks.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_tears.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                hue: 5.0,
+            ),
+        ),
+        Control(
+            name: "particles",
+            title: "Particles",
+            description: "How many particles every burst of many throws: the density of gas.quick.density, lobe_a.quick.density, lobe_b.quick.density, lobe_c.quick.density, debris.quick.density, sparks.quick.density, glitter.quick.density, ring_sparks.quick.density, ring_tears.quick.density; 1 as written, 0.5 half, 2 twice. The single quads (flash, glare, core, the ring's edge and body, the shimmer) stay one each. It multiplies with cloud, sparks and debris; the pools hold both at their largest.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "gas.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_a.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_b.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_c.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "debris.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glitter.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_tears.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "cloud",
+            title: "Cloud",
+            description: "How many puffs the cloud of gas has: the density of the ball and its lobes (gas.quick.density, lobe_a.quick.density, lobe_b.quick.density, lobe_c.quick.density); 110 (66 in the ball, 44 in the lobes) at 1, none at 0, twice at 2.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "gas.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_a.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_b.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_c.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparks",
+            title: "Sparks",
+            description: "How many sparks and glinting points are thrown: sparks.quick.density and glitter.quick.density, 200 and 140 at 1, none at 0, twice at 2.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "glitter.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "debris",
+            title: "Debris",
+            description: "How many fragments are thrown: debris.quick.density, 44 at 1, none at 0, twice at 2. Each explosion throws up to a quarter more or fewer (its spread).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "debris.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                amount: 0.25,
+            ),
+        ),
+        Control(
+            name: "ring",
+            title: "Ring",
+            description: "The brightness of the flash ring: its edge, its body and its streaks (ring.quick.brightness, ring_wake.quick.brightness, ring_sparks.quick.brightness, ring_tears.quick.brightness); 0 is an explosion without it (the shimmer has its own control).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_wake.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_sparks.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_tears.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "shimmer",
+            title: "Shimmer",
+            description: "How strongly the front bends the picture behind it: the distortion's strength (shock.look.strength) times this. 0 turns it off.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "shock.look.strength",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "tilt",
+            title: "Ring tilt",
+            description: "Turns the ring's plane about the effect's Z axis, in degrees: the edge, the body and the shimmer lean their normal (ring.facing.normal.x, ring_wake.facing.normal.x, shock.facing.normal.x: -0.018652 a degree, a tangent exact at either end and within a degree between) and the streaks' shapes turn about the same axis (ring_sparks.orientation.y, ring_tears.orientation.y). Each explosion rolls a tilt anywhere within 25 degrees either way (its spread), so successive explosions show their rings at different angles; turn the entity for larger ones.",
+            unit: "°",
+            kind: Slider(
+                min: -25.0,
+                max: 25.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "ring.facing.normal.x",
+                    mode: Set,
+                    scale: -0.018652,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_wake.facing.normal.x",
+                    mode: Set,
+                    scale: -0.018652,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "shock.facing.normal.x",
+                    mode: Set,
+                    scale: -0.018652,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_sparks.orientation.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "ring_tears.orientation.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                amount: 25.0,
+            ),
+        ),
+        Control(
+            name: "cloud_turn",
+            title: "Cloud turn",
+            description: "Where the cloud's lobes lie: turns each lobe's cone about its shape's Y by this many degrees (lobe_a.orientation.y = 0 + this, lobe_b.orientation.y = 130 + this, lobe_c.orientation.y = -120 + this). Each explosion rolls a turn anywhere within 50 degrees either way (its spread).",
+            unit: "°",
+            kind: Slider(
+                min: -50.0,
+                max: 50.0,
+                default: 0.0,
+                value: 0.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "lobe_a.orientation.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_b.orientation.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 130.0,
+                ),
+                ControlTarget(
+                    path: "lobe_c.orientation.y",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: -120.0,
+                ),
+            ],
+            vary: Vary(
+                amount: 50.0,
+            ),
+        ),
+        Control(
+            name: "cloud_lobes",
+            title: "Cloud lobes",
+            description: "Which of the cloud's lobes is the largest: shares the lobes' puffs between them (lobe_a.quick.density × (2.0·this + 0.0), lobe_b.quick.density × (-2.0·this + 2.0), lobe_c.quick.density × (1.0·this + 0.5)); at 0.5 each throws as written, toward 0 or 1 one swells and another shrinks away. Each explosion rolls a value anywhere from 0 to 1 (its spread), so one cloud bulges one way and the next another.",
+            unit: "",
+            kind: Slider(
+                min: 0.0,
+                max: 1.0,
+                default: 0.5,
+                value: 0.5,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "lobe_a.quick.density",
+                    mode: Multiply,
+                    scale: 2.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_b.quick.density",
+                    mode: Multiply,
+                    scale: -2.0,
+                    offset: 2.0,
+                ),
+                ControlTarget(
+                    path: "lobe_c.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.5,
+                ),
+            ],
+            vary: Vary(
+                amount: 0.5,
+            ),
+        ),
+        Control(
+            name: "cloud_swell",
+            title: "Cloud swell",
+            description: "How large and far the cloud grows: the puffs' size and reach (gas.quick.size, lobe_a.quick.size, lobe_b.quick.size, lobe_c.quick.size, gas.quick.length, lobe_a.quick.length, lobe_b.quick.length, lobe_c.quick.length). Each explosion swells by up to a fifth more or less (its spread).",
+            unit: "×",
+            kind: Slider(
+                min: 0.6,
+                max: 1.4,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "gas.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_a.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_b.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_c.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "gas.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_a.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_b.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "lobe_c.quick.length",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                amount: 0.2,
+            ),
+        ),
+        Control(
+            name: "light",
+            title: "Light",
+            description: "How brightly the explosion lights its surroundings: the intensity of the light at the centre (effect.quick.light); the particles' own glow stays. Each explosion flashes up to 15 % brighter or dimmer (its spread).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.light",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+            vary: Vary(
+                amount: 0.15,
+            ),
+        ),
+    ],
+    variants: 16,
+)

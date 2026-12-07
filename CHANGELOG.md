@@ -56,6 +56,16 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   (a hit at a body's middle, a disc or a bolt in flight, a nozzle, a muzzle, a shield, a
   portal, an effect in space) carry their height, so the editor and the gallery no longer
   cut them with the floor; the adapter ignores it (an entity's transform places an effect).
+- **The space explosions pack** (EP21, SFX-282), one-shots without air or gravity for a
+  space-combat game, sharing one set of controls (`size`, `particles`, `cloud`, `sparks`,
+  `debris`, `ring`, `shimmer`, `fire_color`, `cloud_color`, `ring_color`, `light`, and the
+  variety `cloud_turn`, `cloud_lobes`, `cloud_swell`, `tilt`): `ship_explosion` (the second
+  version of `vacuum_explosion`, which stays: the flash ring gains a body that slows behind its
+  edge, a torn edge of streaks off its plane, a shimmer that bends what is behind it and a tilt;
+  the cloud gains three lobes), `missile_explosion` (smaller, faster and hotter, a warm ring)
+  and `mine_explosion` (a double flash, a red-hot shock shell round from every side with
+  shrapnel riding it). Each rolls one of 16 variants per seed (the cloud's lobes, swell and hue,
+  the ring's tilt, the debris, the light).
 
 - **Per-instance variance** (SE30): each entity of an effect whose controls have a spread
   plays the variant of its `ParticleEffect`'s seed; `EffectControls::exact` (`.exact()`)
