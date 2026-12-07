@@ -9,6 +9,7 @@ mod config;
 mod control;
 mod control_tcp;
 mod curve_modes;
+mod drafts;
 mod files;
 mod files_tcp;
 mod floor;

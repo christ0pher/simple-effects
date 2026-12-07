@@ -213,6 +213,11 @@ pub fn read_line(r: &mut impl BufRead, max: usize) -> std::io::Result<Option<Lin
 pub struct Inbox {
     pub pending: Vec<(Plan, mpsc::Sender<String>)>,
     pub steps: Vec<(u32, mpsc::Sender<String>)>,
+    /// Requests held to the next frame while the windows' drafts are sent (SFX-288): planned
+    /// then against the state with what the user typed, before the requests that came after.
+    pub deferred: Vec<(Request, mpsc::Sender<String>)>,
+    /// The windows' drafts are to be sent this frame, before the pending requests (SFX-288).
+    pub send_drafts: bool,
 }
 
 /// One `watch` stream.
@@ -407,11 +412,28 @@ pub fn receive(
     shot: ShotTarget,
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
+    scratch: Option<Res<crate::ui::UiScratch>>,
 ) {
-    for Incoming { request, reply } in server.incoming() {
+    let waiting = scratch.is_some_and(|s| s.drafts_waiting());
+    let mut deferring = false;
+    let held = std::mem::take(&mut inbox.deferred)
+        .into_iter()
+        .map(|(request, reply)| (request, reply, true));
+    let new = server
+        .incoming()
+        .into_iter()
+        .map(|Incoming { request, reply }| (request, reply, false));
+    for (request, reply, held) in held.chain(new) {
         let cost = matches!(request, Request::Status);
         let batches = matches!(request, Request::Particles { .. });
-        match protocol::plan(&model.0, &stats.stats_with(cost, batches), request) {
+        let planned = protocol::plan(&model.0, &stats.stats_with(cost, batches), request.clone());
+        if protocol::defers(&planned, waiting, deferring, held) {
+            deferring = true;
+            inbox.send_drafts = true;
+            inbox.deferred.push((request, reply));
+            continue;
+        }
+        match planned {
             Plan::Reply(v) => {
                 let _ = reply.send(v.to_string());
             }
