@@ -49,7 +49,8 @@ pub struct DrawResolution(pub u32);
 /// `low_res.wesl`.
 pub fn build(app: &mut App, shader: Handle<Shader>) {
     app.register_type::<DrawResolution>()
-        .add_plugins(ExtractComponentPlugin::<DrawResolution>::default());
+        // SFX-284: only the draws a view sees.
+        .add_plugins(ExtractComponentPlugin::<DrawResolution>::extract_visible());
     let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
         return;
     };

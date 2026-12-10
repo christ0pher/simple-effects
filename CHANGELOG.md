@@ -41,9 +41,17 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   floor a preview shows the effect's origin (0 by default, left out of files; parameter
   `effect.preview_height`). Only previews read it: the particles are the same at any height.
   A struct literal naming every field of `EffectDef` needs it added.
+- **Asleep instances** (SE32, SFX-287): `EffectInstance::sleeps` says when an
+  instance has nothing alive and nothing to emit, and its update then takes a short step
+  (the clock, the owed fractions, empty batches; no random number drawn) with the same
+  particles afterwards, bit for bit, as the full step.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
+- **Idle effects cost nothing** (SE32, SFX-283..SFX-286): a draw with no particles, a
+  switched-off emitter or an effect that is hidden or `Disabled` is not drawn, and its buffer
+  is not written; a dark light is hidden; an idle GPU emitter runs no compute pass. No API
+  changed.
 - **The presets' preview heights** (SE31, SFX-281): the 33 presets whose origin is in the air
   (a hit at a body's middle, a disc or a bolt in flight, a nozzle, a muzzle, a shield, a
   portal, an effect in space) carry their height, so the editor and the gallery no longer

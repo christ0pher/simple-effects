@@ -218,6 +218,24 @@ pub struct SimFrame {
     pub tables: Arc<Vec<f32>>,
     /// SFX-188: the view its particles are sorted for, when its emitter sorts.
     pub sort: Option<SortView>,
+    /// SFX-286: nothing to run (no slot visited, no spawn, no reset): the draw's buffers and
+    /// what waits for its next pass are kept, no uniform is written, no step or sort runs.
+    pub idle: bool,
+}
+
+impl SimFrame {
+    /// The idle frame of the draw of `buffer` (SFX-286), its `tables` shared.
+    pub fn idle(buffer: AssetId<ShaderBuffer>, capacity: u32, tables: Arc<Vec<f32>>) -> Self {
+        SimFrame {
+            buffer,
+            capacity,
+            step: StepUniform::default(),
+            spawns: Vec::new(),
+            tables,
+            sort: None,
+            idle: true,
+        }
+    }
 }
 
 /// The frames of this frame's GPU emitters (rebuilt every frame, extracted).
@@ -553,6 +571,10 @@ fn prepare(
             .or_insert_with(|| SimRecord::new(&device, frame.capacity));
         rec.run = None;
         rec.sort_run = None;
+        // SFX-286: an idle frame changes nothing the GPU holds.
+        if frame.idle {
+            continue;
+        }
         if frame.step.flags & FLAG_RESET != 0 {
             // A reset empties what waited before it.
             rec.pending.spawns.clear();

@@ -75,7 +75,10 @@ pub(crate) fn finish(app: &mut App) {
 /// SFX-211: this frame's self-shadowing draws, their light in the world; a draw no longer
 /// shaded (made unlit, sized in pixels) gets its buffer back to ones.
 fn gather_shadows(
-    effects: Query<(&EffectState, &EmitterDraws, Option<&GlobalTransform>)>,
+    effects: Query<
+        (&EffectState, &EmitterDraws, Option<&GlobalTransform>),
+        Without<crate::EffectAsleep>,
+    >,
     mut draws: Query<(&EmitterDraw, &ParticleBuffer, &mut ShadowBuffer)>,
     on: Res<EffectShadows>,
     mut frames: ResMut<ShadowFrames>,

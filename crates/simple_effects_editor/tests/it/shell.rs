@@ -360,7 +360,7 @@ fn draw_names(app: &mut App) -> Vec<String> {
         .collect()
 }
 
-// spec: SFX-102, SFX-103
+// spec: SFX-102, SFX-103, SFX-283
 #[test]
 fn emitters_added_renamed_removed_and_moved_reach_the_running_effect_and_its_meshes() {
     use bevy_simple_effects::EmitterMeshes;
@@ -460,7 +460,24 @@ fn emitters_added_renamed_removed_and_moved_reach_the_running_effect_and_its_mes
             .any(|(e, on, live)| *e == 0 && !*on && *live == 0),
         "{shown:?}"
     );
-    assert!(shown.iter().any(|(e, on, _)| *e == 1 && *on), "{shown:?}");
+    // SFX-283: the solo's own draw is drawn while it has particles (it sleeps while it has none:
+    // the app's real clock may not have emitted one yet).
+    assert!(
+        shown
+            .iter()
+            .any(|(e, on, live)| *e == 1 && *on == (*live > 0)),
+        "{shown:?}"
+    );
+    let mut q = app.world_mut().query::<&bevy_simple_effects::EffectState>();
+    let state = q.iter(app.world()).next().unwrap();
+    let on: Vec<bool> = state
+        .0
+        .running()
+        .emitters
+        .iter()
+        .map(|e| e.enabled)
+        .collect();
+    assert_eq!(on, [false, true, false]);
     assert!(
         shown
             .iter()

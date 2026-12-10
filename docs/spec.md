@@ -292,7 +292,8 @@ analytic).
   entity's `EmitterDraw::live` is its emitter's count. In
   `SimpleEffectsSystems::Upload` after it (and before Bevy's `AssetEventSystems`, so the frame's
   extraction carries the frame's batches), a rendering app writes each batch to its draw's
-  buffer.
+  buffer. (Amended by SFX-283: there, after the GPU frames and before Bevy's
+  `VisibilityPropagate`, the draws that draw nothing sleep: hidden, not uploaded.)
 - **Tests:** crates/bevy_simple_effects/tests/it/headless.rs
 
 ### SFX-019 Each emitter draws its capacity of camera-facing quads from a storage buffer
@@ -308,7 +309,8 @@ analytic).
   The vertex shader collapses quads at indices `>= count` and builds the others facing the camera
   (`Facing::Camera`, turned by the rotation) or stretched along the velocity
   (`Facing::Velocity`). The default material is unlit, `AlphaMode::Add`, no depth write, its
-  colour unclamped (HDR, bloom).
+  colour unclamped (HDR, bloom). (Amended by SFX-283, SFX-284: a draw with nothing to draw is
+  hidden, so it costs no draw call, and its buffer is not written until it wakes.)
 - **Tests:** crates/bevy_simple_effects/tests/it/gpu.rs (`FL_GPU_TESTS=1`)
 
 ### SFX-020 A custom particle shader is a `MaterialExtension` over `ParticleBase`
@@ -442,7 +444,8 @@ analytic).
   the first update, then each frame after the update at the sample with its colour, range and
   intensity times `EffectLightSettings::scale` (or `0` when disabled). (SE0e: the light is
   the first of the definition's light layers, `EffectDef::lights`, SFX-040; `thruster_flame`'s
-  lights are SFX-047's.)
+  lights are SFX-047's.) (Amended by SFX-285: a dark light, or one of an effect not shown, is
+  hidden.)
 - **Tests:** crates/simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/gpu.rs (`FL_GPU_TESTS=1`)
 
 ### SFX-028 A definition exports as RON and as Rust, and reads back the same
@@ -1764,7 +1767,8 @@ session missed.
   instance's update clears its pool at once (its particles vanish, they do not die out: while
   tuning, the other emitters show alone at once, and a solo shows only its emitter), owes no
   fraction, fires no burst and emits nothing; its batch is empty and the adapter hides its draw
-  (`Visibility::Hidden`, no draw call). Its fields act on its own particles only, so they act on
+  (`Visibility::Hidden`, no draw call; from SE32 in the same frame, ordered before Bevy's
+  `VisibilityPropagate`, SFX-283). Its fields act on its own particles only, so they act on
   nothing. Each light layer that follows it (`LightSpread::emitter`) is dark (intensity 0; with
   a smoothing it fades as any light does), its lights kept in place, so the light entities and
   the draws stay. On again it starts from nothing, its generator where it was. Switching keeps
@@ -2696,7 +2700,7 @@ instance of the same effect.
   backend and a zero step at once, so its particles are handed over in the same frame. An effect
   built with another backend than `EffectsGpu` now says (the device turned out to have no
   compute shaders after it was placed) is built anew; without a backend no frame is made. The buffers of
-  a draw that is gone are dropped. `EmitterDraw::live` of a GPU emitter is its held slots. What
+  a draw that is gone are dropped. (Amended by SFX-286: an idle frame is not run.) `EmitterDraw::live` of a GPU emitter is its held slots. What
   the GPU holds after `n` frames equals a CPU instance of the same definition, seed and frames
   particle by particle within the tables' and `f32` rounding's tolerance.
 - **Tests:** crates/bevy_simple_effects/tests/it/gpu_sim.rs, crates/bevy_simple_effects/tests/it/headless.rs
@@ -3221,7 +3225,8 @@ the adapter gives each draw that box as its `Aabb` instead of `NoFrustumCulling`
   Each frame, in `SimpleEffectsSystems::Upload` (ordered before
   `VisibilitySystems::CheckVisibility`), a draw whose batch has bounds gets them as its `Aabb`
   relative to its place (SFX-155) and no `NoFrustumCulling`; one with no particles an empty
-  `Aabb` at its place; an `unbounded` one `NoFrustumCulling` (which a new draw starts with).
+  `Aabb` at its place (and it sleeps, SFX-283: hidden, so it is never drawn; an effect whose
+  draws all sleep is skipped, its boxes kept); an `unbounded` one `NoFrustumCulling` (which a new draw starts with).
   Bevy's frustum culling then skips the draws out of every view. The boxes hold the quads the
   library's vertex stage places; a custom material extension whose vertex shader moves them
   further must keep `NoFrustumCulling` on its draws itself.
@@ -3280,7 +3285,8 @@ size, then composites them over the frame with an upsample that keeps the scene'
   the depth prepass, so an opaque material left out of the prepass does not hide them. Particle
   shaders read the scene at a fragment's full-size pixel (`particle_frag`, from its world
   position), not `@builtin(position)`, for soft and lit particles and the `six_way` look; a
-  custom fragment shader must do the same. Property (GPU test): a smoke emitter at half size draws an image close to
+  custom fragment shader must do the same. (Amended by SFX-284: a draw carries
+  `DrawResolution` only with a divisor above 1, extracted only while a view sees it.) Property (GPU test): a smoke emitter at half size draws an image close to
   its full-size one away from edges, is hidden by an opaque wall in front of it, and costs fewer
   fragments (measured with `gpu_smoke --resolution`), for each blend (an additive draw drawn twice
   would double), in a camera's viewport (the rest of the target untouched), and with MSAA drawn
@@ -7224,6 +7230,112 @@ debris and the light. Its one rule records what the files claim.
   lean differs between variants; with every slider at its largest, at its smallest, each alone
   at either end, and in every variant, no emitter's pool fills before the explosion is over.
 - **Tests:** crates/bevy_simple_effects/tests/it/space_pack.rs
+
+## Idle effects cost nothing (SE32)
+
+A world places hundreds of small effects and turns the far ones down (`EffectInputs::lod` 0:
+they spawn nothing and their particles die out). An effect with nothing alive still cost a
+draw call per emitter (an empty batch's box at its place passed the frustum test, so Bevy
+queued, sorted and drew 64 quads the vertex shader threw away), a buffer upload, an extracted
+component, a light Bevy clustered at intensity 0, a compute dispatch for a GPU emitter and a
+full step of the core. From SE32 such an effect sleeps: it costs (almost) nothing and wakes in
+the frame it makes particles again. A game changes nothing: it sets `lod` as before.
+(Requested by a world built on the library, which measured its forest valley's 555 leaf effects
+at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
+
+### SFX-283 A draw sleeps while it draws nothing or its effect is hidden
+
+- **Source:** none (a library addition); bevy_camera 0.20.1 `VisibilitySystems`
+- **Oracle:** property
+- **Rule:** Each frame, in `SimpleEffectsSystems::Upload` after the GPU frames are gathered
+  (SFX-151: a seek's zero step included) and before Bevy's
+  `VisibilitySystems::VisibilityPropagate`, every draw's `Visibility` is `Hidden` while it
+  sleeps and `Inherited` otherwise (only written when it changes). A draw sleeps while its
+  drawn count is 0 (a CPU draw's batch count, a ribbon's joints included; a GPU draw's held
+  slots, `live_of`), its emitter is switched off (SFX-102), or its effect is not shown: the
+  effect entity has `Disabled`, or its own `Visibility` is `Hidden`, or it is `Inherited` (or
+  absent) under a parent whose `InheritedVisibility` is false (as Bevy last propagated it: a
+  parent's change reaches the draws a frame later; the effect's own `Visibility` the same
+  frame). `Visibility::Visible` on the effect shows it whatever its parents. The decision reads
+  the state after the update, never `lod`: an emitter whose `lod_scale` ignores the level of
+  detail keeps drawing. So a draw that wakes (the level of detail back above 0, a burst, a
+  control or definition change, a re-insert) is drawn in the frame its count rises, and an
+  empty draw is no draw call. The effect entity carries `EffectAsleep` while every one of its
+  draws sleeps (or it has none), and the systems that only concern drawing (`upload_batches`,
+  `fit_meshes`, `place_draws`, `bound_draws`, `gather_shadows`) skip it and bring it up to date
+  in the frame it wakes (a draw's `DrawSorted` says how its last upload was sorted, so it can
+  lag while it sleeps; its `DrawResolution` is kept current);
+  the update, the events, the spawns, the lights, the obstacles and the mesh shapes do not.
+  The effect's lights (SFX-027) are hidden while it is not shown, and while their intensity is
+  0 (SFX-285). The adapter owns the draws' and lights' `Visibility`: a game sets the effect's.
+- **Tests:** crates/bevy_simple_effects/tests/it/culling.rs
+
+### SFX-284 A sleeping draw uploads nothing; only a draw drawn smaller carries its resolution
+
+- **Source:** bevy_extract 0.20.1 `ExtractComponentPlugin::extract_visible`
+- **Oracle:** property
+- **Rule:** `upload_batches` writes a draw's buffer (and its `DrawSorted`) only while the draw
+  does not sleep (SFX-283): a sleeping draw's `Assets<ShaderBuffer>::get_mut` is never called,
+  so Bevy sends no `AssetEvent::Modified` for it and neither clones, prepares nor writes its
+  buffer; in the frame it wakes it is written with that frame's batch (one `Modified`). A draw
+  carries `DrawResolution` only while its emitter's divisor is above 1 (taken away when it
+  goes back to 1; the low-resolution pass reads a missing one as 1, SFX-179), and the component
+  is extracted only for draws a view sees (Bevy's `extract_visible`: a draw out of view keeps
+  the copy it had in the render world, which the pass, reading only the phase's items, never
+  looks at).
+- **Tests:** crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-285 A dark light is hidden
+
+- **Source:** bevy_light 0.20.1 `PointLight`, `SpotLight` (they require `Visibility`)
+- **Oracle:** property
+- **Rule:** An effect's light entity (SFX-027) is `Visibility::Hidden` while its intensity is 0
+  (the effect's `EffectLightSettings` off, a light layer that follows an emitter switched off,
+  a finished effect, a sample of intensity 0) or while its effect is not shown (SFX-283), so
+  Bevy neither extracts it nor assigns it to clusters; it is shown again in the frame it is lit,
+  at its sample's place, colour and range.
+- **Tests:** crates/bevy_simple_effects/tests/it/culling.rs
+
+### SFX-286 An idle GPU frame is not run
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** A GPU draw's frame (SFX-151) whose step visits no slot (`Step::slots` 0: nothing
+  held now or in the last update), has no spawn and no reset changes nothing the GPU holds:
+  `gather_frames` hands it over as idle (no step uniform built, no tables cloned), and the
+  render world keeps the draw's buffers and anything that waits for its next pass but writes
+  no uniform, runs no step and no sort for it. The frame in which the last particle dies still
+  runs (it visits the slots that held particles and writes the header's count 0), so a draw
+  wakes from a GPU that holds nothing.
+- **Tests:** crates/bevy_simple_effects/tests/it/gpu_sim.rs (`FL_GPU_TESTS=1`)
+
+### SFX-287 An asleep instance's update is cheap and changes nothing else
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** `EffectInstance::update` of a started instance (no prewarm step in it), not just
+  redefined, without lights, none of whose emitters keeps slots or would take them (a GPU
+  emitter with a backend, switched off or not), whose emitters each are either switched off or
+  hold no particle, are no alchemy emitter, no ribbon drawn from joints (a trail or a beam),
+  gather no burst events and, in a step (`dt` above 0) before the duration's end, have a count
+  factor of exactly 0 at the update's inputs (`count_factor(lod, ctx)`: `lod_scale`'s value,
+  else the level of detail; a zero step or a duration over emits nothing at any factor, a NaN
+  duration is never over), takes a short path: the age and the elapsed time advance by `dt`, the last frame becomes `transform`, the
+  events and effect spawns are emptied, the flash is off, the switched-off emitters are reset
+  as SFX-102 says, the owed fractions follow the same arithmetic as a full step (they stay as
+  they were for a finite rate), the children's trigger counts and the spawn rules' counts stay
+  (their rules change only with a redefinition, which takes the full step), and every batch is
+  empty (count 0, no
+  data, no bounds; `unbounded` for a screen-sized emitter, its axis flag as packing sets it).
+  No random number is drawn. The result equals a full step's bit for bit (the instance, its
+  batches, events, spawns and lights; `EffectInstance: PartialEq`), so SFX-012 holds:
+  property, every built-in effect run through a level of detail of 1, then 0 until it is
+  empty, then 1 again, with and without the short path (`#[doc(hidden)]
+  EffectInstance::update_full`; `update_slept` says which path an update took, and it is taken
+  exactly when `sleeps` says it may be), and a looping burst and a repeating effect wake in
+  phase.
+  `is_finished` and `DespawnWhenFinished` are unchanged.
+- **Tests:** crates/simple_effects/tests/it/asleep.rs
 
 ## The editor's follow-ups (ED1..)
 

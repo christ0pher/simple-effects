@@ -14,7 +14,8 @@ An effect costs per emitter, in three places:
   end without fields and the high end with noise (the source names no machine). Effects are
   updated in parallel on Bevy's task pool.
 - **Draws.** Each emitter of each entity is one draw with its own buffer. Many small effects
-  cost draw calls, not particles.
+  cost draw calls, not particles. A draw with nothing to draw costs none: it sleeps (hidden,
+  not uploaded) until its emitter has particles again.
 - **Pixels.** Large soft particles that overlap are bound by the GPU's fill rate: every
   pixel of every quad is blended. A large, dense, additive emitter close to the camera is
   the usual reason for a frame rate that drops.
@@ -98,6 +99,14 @@ The adapter does not set it: your game does, by whatever measure suits it (dista
 size, a quality setting). An effect that looks wrong at a low LOD can shape the factor with
 an emitter's `lod_scale` curve, for example to keep one particle per event at any level.
 
+At a level of detail of 0 an effect emits nothing and its particles die out; then it costs
+almost nothing. Its draws sleep (no draw call, no upload), the drawing systems skip it (it
+carries `EffectAsleep`), a GPU emitter runs no compute pass, and its update is a short step.
+It keeps updating, so it wakes by itself: in the frame the level of detail rises again (or
+a burst or a control brings particles back) it is drawn as before. Hiding an effect's entity
+(its `Visibility`, a hidden parent, Bevy's `Disabled`) hides its draws and lights the same
+way, while it goes on simulating (`Disabled` stops its update too).
+
 ## Lights
 
 An effect's lights become Bevy point and spot lights without shadows. An effect casts at
@@ -105,8 +114,9 @@ most its `light_budget`, which cannot exceed 64. Where the lights of many effect
 one room, they are what costs.
 
 `EffectLightSettings` on an effect's entity switches its lights off or scales them. A light
-that is switched off still exists as an entity; to be rid of a light for good, use a copy of
-the file without that light layer.
+that is switched off (or dark: a finished effect, a layer that follows an emitter switched
+off) still exists as an entity, but it is hidden, so Bevy neither extracts nor clusters it;
+to be rid of a light for good, use a copy of the file without that light layer.
 
 ## Start-up costs
 

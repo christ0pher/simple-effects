@@ -152,6 +152,7 @@ impl Plugin for SimpleEffectsPlugin {
             .register_type::<EffectLights>()
             .register_type::<EffectLightSettings>()
             .register_type::<EmitterMeshes>()
+            .register_type::<EffectAsleep>()
             .insert_resource(EffectsRender(self.render))
             // SFX-089: the mesh shapes follow their meshes (also in apps without mesh assets).
             .add_message::<AssetEvent<compat::Mesh>>()
@@ -196,6 +197,14 @@ impl Plugin for SimpleEffectsPlugin {
                 )
                     .chain()
                     .in_set(SimpleEffectsSystems::Update),
+            )
+            // SFX-283, SFX-285: the draws and lights that sleep, hidden before Bevy propagates
+            // visibility, so one that wakes is drawn this frame.
+            .add_systems(
+                PostUpdate,
+                sleep_effects
+                    .in_set(SimpleEffectsSystems::Upload)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             );
         if self.render {
             render::build(app);
@@ -505,6 +514,14 @@ pub struct EmitterDraw {
     /// Live particles after the last update.
     pub live: u32,
 }
+
+/// An effect whose draws all sleep (SFX-283): each draws nothing (no particle, its emitter
+/// switched off) or the effect is not shown (hidden, under a hidden parent, `Disabled`); also
+/// one without draws. Set each frame in [`SimpleEffectsSystems::Upload`]; the systems that only
+/// concern drawing skip it. Its instance still updates, so it wakes by itself.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Reflect)]
+#[reflect(Component, Debug, Default, PartialEq)]
+pub struct EffectAsleep;
 
 /// An effect's sort slot among the effects at its place (SFX-155): the count of effects made
 /// before it, modulo `EFFECT_SLOTS`.
@@ -1061,16 +1078,14 @@ pub(crate) fn update_effects(
         });
 }
 
-/// SFX-018: each draw's live count is its emitter's; SFX-102: the draw of an emitter switched
-/// off is hidden (no draw call).
+/// SFX-018: each draw's live count is its emitter's.
 fn mirror_counts(
     effects: Query<(&EffectState, &EmitterDraws)>,
-    mut draws: Query<(&mut EmitterDraw, Option<&mut Visibility>)>,
+    mut draws: Query<&mut EmitterDraw>,
 ) {
     for (state, list) in &effects {
-        let def = state.0.running();
         for draw in list.iter() {
-            let Ok((mut draw, visibility)) = draws.get_mut(draw) else {
+            let Ok(mut draw) = draws.get_mut(draw) else {
                 continue;
             };
             // SFX-151: a GPU emitter's held slots.
@@ -1078,16 +1093,105 @@ fn mirror_counts(
             if draw.live != live {
                 draw.live = live;
             }
+        }
+    }
+}
+
+/// Whether an effect is shown (SFX-283): not `Disabled`, and its own `Visibility` (absent:
+/// `Inherited`) `Visible`, or `Inherited` with no parent or a parent `InheritedVisibility` says
+/// is visible (`parent`: as Bevy last propagated it).
+pub fn effect_shown(disabled: bool, own: Option<&Visibility>, parent: Option<bool>) -> bool {
+    !disabled
+        && match own {
+            Some(Visibility::Hidden) => false,
+            Some(Visibility::Visible) => true,
+            _ => parent.unwrap_or(true),
+        }
+}
+
+/// What [`sleep_effects`] reads of an effect, `Disabled` ones included.
+type SleepParts = (
+    Entity,
+    &'static EffectState,
+    Option<&'static EmitterDraws>,
+    Option<&'static EffectLights>,
+    Option<&'static Visibility>,
+    Option<&'static ChildOf>,
+    Has<bevy::ecs::entity_disabling::Disabled>,
+    Has<EffectAsleep>,
+);
+
+/// What [`sleep_effects`] reads of a light.
+type SleepLight = (
+    &'static mut Visibility,
+    Option<&'static compat::PointLight>,
+    Option<&'static compat::SpotLight>,
+);
+
+/// SFX-283: each draw hidden while it sleeps (nothing to draw: no particle or joint, a GPU
+/// emitter's held slots, its emitter switched off, SFX-102; or its effect not shown), shown
+/// otherwise; the effect [`EffectAsleep`] while all of them sleep. SFX-285: each light hidden
+/// while it is dark or its effect is not shown. Runs after the GPU frames (a seek's zero step)
+/// and before Bevy's `VisibilityPropagate`, so a draw that wakes is drawn this frame.
+#[allow(clippy::type_complexity)]
+pub(crate) fn sleep_effects(
+    effects: Query<
+        SleepParts,
+        (
+            bevy::ecs::query::Allow<bevy::ecs::entity_disabling::Disabled>,
+            Without<EmitterDraw>,
+            Without<EffectLightOf>,
+        ),
+    >,
+    parents: Query<
+        &InheritedVisibility,
+        bevy::ecs::query::Allow<bevy::ecs::entity_disabling::Disabled>,
+    >,
+    mut draws: Query<(&EmitterDraw, &mut Visibility), Without<EffectLightOf>>,
+    mut lights: Query<SleepLight, (With<EffectLightOf>, Without<EmitterDraw>)>,
+    mut commands: Commands,
+) {
+    for (entity, state, list, lit, own, child_of, disabled, asleep) in &effects {
+        let parent = child_of.and_then(|c| parents.get(c.parent()).ok().map(|v| v.get()));
+        let shown = effect_shown(disabled, own, parent);
+        let def = state.0.running();
+        let mut sleeps = true;
+        for draw in list.iter().flat_map(|l| l.iter()) {
+            let Ok((draw, mut visibility)) = draws.get_mut(draw) else {
+                continue;
+            };
+            // A CPU emitter's batch (a ribbon's joints), a GPU emitter's held slots (SFX-151).
+            let count = state
+                .0
+                .batches()
+                .get(draw.emitter)
+                .map_or(0, |b| b.count as usize)
+                .max(state.0.live_of(draw.emitter));
             let on = def.emitters.get(draw.emitter).is_none_or(|e| e.enabled);
-            let want = if on {
+            let awake = shown && on && count > 0;
+            sleeps &= !awake;
+            visibility.set_if_neq(if awake {
                 Visibility::Inherited
             } else {
                 Visibility::Hidden
+            });
+        }
+        for light in lit.iter().flat_map(|l| l.iter()) {
+            let Ok((mut visibility, point, spot)) = lights.get_mut(light) else {
+                continue;
             };
-            if let Some(mut v) = visibility
-                && *v != want
-            {
-                *v = want;
+            let intensity = point.map_or(0.0, |p| p.intensity) + spot.map_or(0.0, |p| p.intensity);
+            visibility.set_if_neq(if shown && intensity > 0.0 {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            });
+        }
+        if sleeps != asleep {
+            if sleeps {
+                commands.entity(entity).try_insert(EffectAsleep);
+            } else {
+                commands.entity(entity).try_remove::<EffectAsleep>();
             }
         }
     }

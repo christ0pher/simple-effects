@@ -314,7 +314,8 @@ fn set_viewport(
     }
 }
 
-/// Whether a draw draws: not hidden (an emitter switched off hides its draw, SFX-102).
+/// Whether a draw draws: not hidden (an emitter switched off hides its draw, SFX-102, and so does
+/// one with nothing to draw or whose effect is hidden, SFX-283).
 pub fn drawn(v: Option<&Visibility>) -> bool {
     v != Some(&Visibility::Hidden)
 }
