@@ -131,6 +131,17 @@ to be rid of a light for good, use a copy of the file without that light layer.
   test profile on the development machine. A bake is made when an entity's values change,
   never per frame, and entities with equal values share it.
 
+## Effects fired again and again
+
+Spawning an effect allocates its instance, an entity, a GPU buffer and a material per
+emitter, and frees them when it finishes; the first of its kind also waits for Bevy to
+compile its pipelines, so it can be drawn a few frames late. For effects fired many times a
+second (muzzle flashes, hits, sparks), keep an `EffectPool` of them: its members are made
+and warmed up while the game loads (`effects_warm` says when every warm-up is done), and
+`FireEffect` restarts an idle one in place, with the same particles a new entity would have.
+A member that finishes goes back to the pool. `EffectWarmUp` warms up any other effect the
+same way.
+
 ## Read on
 
 - [Determinism and the spec](determinism.md): what "the same particles" means across CPU

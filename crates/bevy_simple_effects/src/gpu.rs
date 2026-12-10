@@ -86,12 +86,15 @@ pub(crate) fn sync_backend(
 /// view when the draw's emitter sorts; SFX-286: an idle one (it visits no slot, spawns nothing,
 /// resets nothing) handed over as idle, so its buffers stay and nothing runs.
 fn gather_frames(
-    mut effects: Query<(
-        &mut EffectState,
-        &EmitterDraws,
-        &EffectInputs,
-        &GlobalTransform,
-    )>,
+    mut effects: Query<
+        (
+            &mut EffectState,
+            &EmitterDraws,
+            &EffectInputs,
+            &GlobalTransform,
+        ),
+        Without<crate::EffectIdle>,
+    >,
     mut draws: Query<
         (
             &EmitterDraw,

@@ -309,7 +309,7 @@ pub struct SimulatePass;
 struct SimShader(Handle<Shader>, Handle<Shader>);
 
 #[derive(Resource)]
-struct SimPipeline {
+pub(crate) struct SimPipeline {
     layout: BindGroupLayoutDescriptor,
     step: CachedComputePipelineId,
     spawn: CachedComputePipelineId,
@@ -323,6 +323,14 @@ impl SimPipeline {
     /// The step's and spawn's pipelines: the pass runs once they are compiled.
     fn simulation(&self) -> [CachedComputePipelineId; 2] {
         [self.step, self.spawn]
+    }
+
+    /// Whether the step's and spawn's pipelines are compiled (SFX-291: a warming GPU draw waits
+    /// for them).
+    pub(crate) fn compiled(&self, cache: &PipelineCache) -> bool {
+        self.simulation()
+            .iter()
+            .all(|id| cache.get_compute_pipeline(*id).is_some())
     }
 
     /// The sort's (SFX-188): until they are compiled, frames pack unsorted.

@@ -22,6 +22,7 @@ mod obstacles;
 mod old_presets;
 mod overrides;
 mod pack_variance;
+mod pool;
 mod preset_files;
 mod presets;
 mod preview_heights;

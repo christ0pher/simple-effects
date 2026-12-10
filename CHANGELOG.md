@@ -45,8 +45,22 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   instance has nothing alive and nothing to emit, and its update then takes a short step
   (the clock, the owed fractions, empty batches; no random number drawn) with the same
   particles afterwards, bit for bit, as the full step.
+- **A restart with a new seed** (SE33, SFX-289): `EffectInstance::restart_with(seed, values,
+  cache)` makes an instance what a new one of its definition with that seed and those
+  control values would be, bit for bit, in the memory its particle pools and batches already
+  have.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
+
+- **Warm-ups and pools** (SE33, SFX-290..SFX-296): `EffectWarmUp` on an effect draws its
+  draws (empty) until every camera that sees them has compiled their pipelines, then is
+  removed (`EffectWarmed` is triggered; the run condition `effects_warm` is true once none is
+  left). `EffectPool` makes idle, warmed-up members of an effect; the entity event
+  `FireEffect` restarts one in place at a transform with a seed, inputs, controls and targets
+  (its draws, buffers and materials kept), with the particles a new entity would have; a
+  finished member goes back to its pool (`EffectIdle`); a full pool grows, restarts its
+  oldest or skips (`PoolFull`). Effects spawned at particle events are fired from a pool of
+  their name when there is one.
 
 - **Idle effects cost nothing** (SE32, SFX-283..SFX-286): a draw with no particles, a
   switched-off emitter or an effect that is hidden or `Disabled` is not drawn, and its buffer
