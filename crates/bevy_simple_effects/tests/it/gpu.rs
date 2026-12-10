@@ -2469,10 +2469,60 @@ fn an_effect_no_camera_sees_stays_warming_and_drawn() {
             Some(&Visibility::Inherited)
         );
         let warm = app.world().get::<bevy_simple_effects::DrawWarmUp>(d);
-        assert_eq!(
-            warm,
-            Some(&bevy_simple_effects::DrawWarmUp { ready: false })
+        assert_eq!(warm, Some(&bevy_simple_effects::DrawWarmUp::default()));
+    }
+}
+
+// spec: SFX-291
+#[test]
+fn a_warming_draw_whose_material_is_remade_waits_for_it_again() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    use bevy_simple_effects::{DrawWarmUp, EffectWarmUp, RemakeMaterial};
+    let (mut app, _) = offscreen_app(side_camera());
+    app.register_effect(flash());
+    let fx = app
+        .world_mut()
+        .spawn((ParticleEffect::named("flash"), EffectWarmUp))
+        .id();
+    offscreen::finish(&mut app);
+    let ready = |app: &App, d: Entity| app.world().get::<DrawWarmUp>(d).is_some_and(|w| w.ready);
+    // To the frame whose extraction marked every draw ready (the next update takes the warm-up).
+    let mut frames = 0;
+    loop {
+        offscreen::pump(&mut app).unwrap();
+        frames += 1;
+        assert!(
+            app.world().get::<EffectWarmUp>(fx).is_some(),
+            "not warm yet"
         );
+        let list = draws_of(&app, fx);
+        if list.len() == 2 && list.iter().all(|&d| ready(&app, d)) {
+            break;
+        }
+        assert!(frames < 300, "ready within 300 frames");
+    }
+    // One draw's material made again: what made it ready was its old material's.
+    let first = draws_of(&app, fx)[0];
+    app.world_mut().entity_mut(first).insert(RemakeMaterial);
+    offscreen::pump(&mut app).unwrap();
+    assert!(
+        app.world().get::<EffectWarmUp>(fx).is_some(),
+        "still warming"
+    );
+    assert_eq!(
+        app.world().get::<DrawWarmUp>(first),
+        Some(&DrawWarmUp::default()),
+        "not ready, and the extraction that read the old caches skipped"
+    );
+    // Warm again once the new material's pipelines are.
+    let mut frames = 0;
+    while app.world().get::<EffectWarmUp>(fx).is_some() {
+        offscreen::pump(&mut app).unwrap();
+        frames += 1;
+        assert!(frames < 300, "warm within 300 frames");
     }
 }
 

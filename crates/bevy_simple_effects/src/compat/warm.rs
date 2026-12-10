@@ -39,7 +39,9 @@ fn compiled(cache: &PipelineCache, id: CachedRenderPipelineId) -> bool {
 
 /// SFX-291: each warming draw that is not yet ready is marked ready when at least one view has a
 /// material pipeline for it, every view's material and prepass pipeline for it is compiled, and
-/// (simulated on the GPU, self-shadowing) the compute passes it needs are.
+/// (simulated on the GPU, self-shadowing) the compute passes it needs are. A settling draw (its
+/// material made again in the frame being extracted) is skipped once: the caches still hold what
+/// its old material specialized, which Bevy drops while rendering this frame.
 #[allow(clippy::too_many_arguments)]
 fn report_warm_draws(
     mut main: ResMut<MainWorld>,
@@ -60,6 +62,10 @@ fn report_warm_draws(
     let shadow_ok = !shadows_on || shadow.is_some_and(|p| p.compiled(&cache));
     for (entity, mut warm, on_gpu, shadowed) in query.iter_mut(&mut main) {
         if warm.ready {
+            continue;
+        }
+        if warm.settling {
+            warm.settling = false;
             continue;
         }
         let key = MainEntity::from(entity);

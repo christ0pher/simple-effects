@@ -273,23 +273,16 @@ fn fire(
     let bakes = &mut *bakes;
     bakes.report(state.0.def(), &values, event.depth > 0);
     let before = state.0.running().clone();
-    let gpu_before = on_gpu(&state);
     state.0.restart_with(event.seed, values, &mut bakes.cache);
-    // A run its draws do not fit (or an emitter moved between the CPU and the GPU): built anew.
-    if !draws_fit(&before, state.0.running()) || on_gpu(&state) != gpu_before {
+    // A run its draws do not fit (an emitter moved between the CPU and the GPU among them:
+    // `same_layout`, and the restart keeps the backend): built anew.
+    if !draws_fit(&before, state.0.running()) {
         commands
             .entity(member)
             .insert(pool.effect.clone().with_seed(event.seed));
         return;
     }
     crate::remake_changed(&before, state.0.running(), draws, &mut commands);
-}
-
-/// Which of an instance's emitters run on the GPU.
-fn on_gpu(state: &EffectState) -> Vec<bool> {
-    (0..state.0.def().emitters.len())
-        .map(|e| state.0.on_gpu(e))
-        .collect()
 }
 
 /// SFX-293, SFX-295: a member made idle (finished, or by the game) is free to fire again and

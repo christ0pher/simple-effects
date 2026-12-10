@@ -2,7 +2,7 @@
 //! drawn, empty, until every camera that sees them has compiled their pipelines, so the first
 //! one fired in play is drawn in the frame it is fired.
 
-use crate::{EffectState, EffectsRender, EmitterDraws, SimpleEffectsSystems};
+use crate::{EffectState, EffectsRender, EmitterDraws, RemakeMaterial, SimpleEffectsSystems};
 use bevy::ecs::query::Allow;
 use bevy::prelude::*;
 use bevy::render::RenderApp;
@@ -20,6 +20,9 @@ pub struct EffectWarmUp;
 #[reflect(Component, Debug, Default, PartialEq)]
 pub struct DrawWarmUp {
     pub ready: bool,
+    /// Its material is being made again this frame (SFX-291): the next report reads the render
+    /// world from before the change, so it is skipped.
+    pub settling: bool,
 }
 
 /// Triggered on an effect entity when it is warm (SFX-290): its [`EffectWarmUp`] has just been
@@ -77,11 +80,12 @@ type Warming = (
 
 /// SFX-290: a warming effect with its instance and its draws is warm when every draw is ready
 /// (SFX-291; at once without rendering): its [`EffectWarmUp`] and its draws' [`DrawWarmUp`] are
-/// removed and [`EffectWarmed`] triggered. A draw without [`DrawWarmUp`] gets one.
+/// removed and [`EffectWarmed`] triggered. A draw without [`DrawWarmUp`] gets one; a draw whose
+/// material is made again this frame (SFX-079) is not ready, and settling.
 fn warm_effects(
     by_pipelines: Res<WarmByPipelines>,
     effects: Query<(Entity, &EffectState, Option<&EmitterDraws>), Warming>,
-    draws: Query<Option<&DrawWarmUp>>,
+    draws: Query<(Option<&DrawWarmUp>, Has<RemakeMaterial>)>,
     mut commands: Commands,
 ) {
     for (entity, state, list) in &effects {
@@ -94,8 +98,15 @@ fn warm_effects(
         if by_pipelines.0 {
             for &draw in &list {
                 match draws.get(draw) {
-                    Ok(Some(warm)) => ready &= warm.ready,
-                    Ok(None) => {
+                    Ok((_, true)) => {
+                        commands.entity(draw).try_insert(DrawWarmUp {
+                            ready: false,
+                            settling: true,
+                        });
+                        ready = false;
+                    }
+                    Ok((Some(warm), false)) => ready &= warm.ready,
+                    Ok((None, false)) => {
                         commands.entity(draw).try_insert(DrawWarmUp::default());
                         ready = false;
                     }

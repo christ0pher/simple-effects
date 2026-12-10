@@ -5,7 +5,7 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy_simple_effects::simple_effects::{
-    Burst, EffectDef, EffectSpawn, EmitterDef, Prop, SpawnOn,
+    Burst, Control, ControlTarget, EffectDef, EffectSpawn, EmitterDef, Prop, Simulation, SpawnOn,
 };
 use bevy_simple_effects::{
     DespawnWhenFinished, EffectControls, EffectDepth, EffectIdle, EffectInputs, EffectPool,
@@ -520,6 +520,87 @@ fn two_fires_before_their_commands_are_applied_take_two_members() {
         .collect();
     assert_eq!(seeds, vec![1, 2]);
     assert!(list.iter().all(|&m| !idle(&app, m)));
+}
+
+// spec: SFX-294
+#[test]
+fn a_fired_member_whose_draws_do_not_fit_is_built_anew() {
+    let mut app = app();
+    // A GPU emitter a control moves onto the CPU (a palette keeps it there, SFX-146): a run
+    // its draws do not fit (`same_layout`).
+    let mut def = pop("tinted", 8, 0.2, Some(0.3));
+    def.emitters[0].simulation = Simulation::Gpu;
+    def.controls.push(
+        Control::slider("tint", "Tint", (0.0, 1.0), 0.0)
+            .target(ControlTarget::set("e.palette.amount")),
+    );
+    register(&mut app, def);
+    let pool = app.world_mut().spawn(EffectPool::named("tinted", 1)).id();
+    app.update();
+    let [member] = members(&app, pool)[..] else {
+        panic!("one member");
+    };
+    let mut kept = draws(&app, member);
+    assert_eq!(kept.len(), 1);
+    // Off its default and back: built anew each time, then frame for frame a new effect's.
+    for (round, tint) in [(0, 0.5_f32), (1, 0.0)] {
+        let controls = EffectControls::new().slider("tint", tint);
+        let at = Vec3::new(round as f32, 0.0, 0.0);
+        let (fired, fresh) = fire_and_spawn(&mut app, pool, "tinted", at, 7 + round, controls);
+        assert_eq!(fired, member);
+        let mut frames = 0;
+        loop {
+            app.update();
+            assert_eq!(
+                bits(&app, member),
+                bits(&app, fresh),
+                "round {round} frame {frames}"
+            );
+            if frames == 0 {
+                let now = draws(&app, member);
+                assert_eq!(now.len(), 1);
+                assert_ne!(now, kept, "round {round}: the draws are made again");
+                kept = now;
+            }
+            frames += 1;
+            if idle(&app, member) {
+                break;
+            }
+            assert!(frames < 600, "finishes");
+        }
+        assert_eq!(members(&app, pool), vec![member], "back in its pool");
+        app.world_mut().entity_mut(fresh).despawn();
+    }
+}
+
+// spec: SFX-294
+#[test]
+fn a_full_pool_with_two_members_as_old_restarts_the_first() {
+    let mut app = app();
+    register(&mut app, pop("pop", 8, 5.0, Some(6.0)));
+    let pool = app
+        .world_mut()
+        .spawn(EffectPool::named("pop", 2).when_full(PoolFull::Oldest))
+        .id();
+    app.update();
+    // Both fired in one frame: their instances are as old.
+    app.world_mut()
+        .trigger(FireEffect::new(pool, Transform::IDENTITY).with_seed(1));
+    app.world_mut()
+        .trigger(FireEffect::new(pool, Transform::IDENTITY).with_seed(2));
+    app.update();
+    app.update();
+    let list = members(&app, pool);
+    let age = |app: &App, m: Entity| app.world().get::<EffectState>(m).unwrap().0.age();
+    assert_eq!(age(&app, list[0]).to_bits(), age(&app, list[1]).to_bits());
+    app.world_mut()
+        .trigger(FireEffect::new(pool, Transform::IDENTITY).with_seed(9));
+    app.update();
+    let seeds: Vec<u64> = list
+        .iter()
+        .map(|&m| app.world().get::<EffectState>(m).unwrap().0.seed())
+        .collect();
+    assert_eq!(seeds, vec![9, 2]);
 }
 
 /// The `GlobalTransform` effects have right after the update's spawns and fires.

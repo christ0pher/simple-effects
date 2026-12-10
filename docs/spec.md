@@ -7403,7 +7403,11 @@ user's request, 2026-12-09: "pre-load effects that need rapid succession".)
   it, every view's material pipeline and prepass pipeline for it is
   `CachedPipelineState::Ok`, a draw simulated on the GPU (SFX-151) has the simulation's
   pipelines, and a self-shadowing draw (SFX-211) has the shadow pass's while that pass runs
-  (`EffectShadows`: not without compute shaders). A pipeline that failed
+  (`EffectShadows`: not without compute shaders). A draw whose material is made again
+  (`RemakeMaterial`, SFX-079) while it warms is not ready again and settling: the next
+  extraction (whose caches still hold what its old material specialized; Bevy drops that entry
+  while rendering the frame) leaves it alone, and from the one after it is judged anew. A
+  pipeline that failed
   never becomes ready (the effect stays warming, and Bevy logs the error). The passes that are
   one per camera, not one per draw (the low-resolution composite, SFX-179; the distortion
   resolve, SFX-243), are not waited for.
