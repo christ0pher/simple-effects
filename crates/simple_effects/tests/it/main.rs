@@ -30,6 +30,7 @@ mod packages;
 mod preview_height;
 mod prewarm;
 mod quick;
+mod restart;
 mod ribbons;
 mod self_shadow;
 mod shape_look;

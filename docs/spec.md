@@ -293,7 +293,8 @@ analytic).
   `SimpleEffectsSystems::Upload` after it (and before Bevy's `AssetEventSystems`, so the frame's
   extraction carries the frame's batches), a rendering app writes each batch to its draw's
   buffer. (Amended by SFX-283: there, after the GPU frames and before Bevy's
-  `VisibilityPropagate`, the draws that draw nothing sleep: hidden, not uploaded.)
+  `VisibilityPropagate`, the draws that draw nothing sleep: hidden, not uploaded. Amended by SFX-293: an
+  effect with `EffectIdle` is not updated.)
 - **Tests:** crates/bevy_simple_effects/tests/it/headless.rs
 
 ### SFX-019 Each emitter draws its capacity of camera-facing quads from a storage buffer
@@ -3559,6 +3560,8 @@ as an effect entity that removes itself once finished.
   its instance `is_finished` (past the effect's `duration` with no particle left; the duration as
   its controls set it, so a control may lengthen it or make it none); an effect without a duration
   never finishes.
+  (Amended by SFX-296: a request whose effect has a pool is fired from it; by SFX-295: a pool
+  member that finishes goes back to its pool instead.)
 - **Tests:** crates/bevy_simple_effects/tests/it/spawns.rs
 
 ## Mesh particles (SE4c)
@@ -7268,6 +7271,8 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
   the update, the events, the spawns, the lights, the obstacles and the mesh shapes do not.
   The effect's lights (SFX-027) are hidden while it is not shown, and while their intensity is
   0 (SFX-285). The adapter owns the draws' and lights' `Visibility`: a game sets the effect's.
+  (Amended by SFX-293: an effect with `EffectIdle` is not shown; by SFX-290: a warming effect's
+  draws do not sleep.)
 - **Tests:** crates/bevy_simple_effects/tests/it/culling.rs
 
 ### SFX-284 A sleeping draw uploads nothing; only a draw drawn smaller carries its resolution
@@ -7336,3 +7341,149 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
   phase.
   `is_finished` and `DespawnWhenFinished` are unchanged.
 - **Tests:** crates/simple_effects/tests/it/asleep.rs
+
+## Pre-loaded and pooled effects (SE33)
+
+A game fires some effects in rapid succession: muzzle flashes, hits, sparks, a projectile's
+impacts (SFX-192 spawns them by the dozen). Each one used to cost a whole effect: a new instance
+and its pools, a light and a draw entity per emitter, a GPU buffer and a material per draw, all
+freed again when it finished. And the first of its kind waited for Bevy to compile its render
+pipelines, so the first shot was late or missing. From SE33 a game can warm effects up while it
+loads (`EffectWarmUp`: their pipelines are compiled before play, with a run condition that says
+when) and keep a pool of them (`EffectPool`): firing one restarts an idle member in place, keeping
+its draws, buffers and materials, and a member that finishes goes back to the pool instead of
+being despawned. Firing a member gives the particles a newly spawned effect would have. (The
+user's request, 2026-12-09: "pre-load effects that need rapid succession".)
+
+### SFX-289 An instance restarts with a seed and control values
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** `EffectInstance::restart_with(seed, values, cache)` makes the instance what
+  `EffectInstance::with_controls_in(def, seed, values, cache)` makes of its definition (`def`,
+  the one it was made with or last given: the variant rolled from the new seed, SFX-274, the bake
+  of the values, SFX-232), keeping what a restart keeps (`restart`: its backend, SFX-151; its
+  obstacles, SFX-214; whether bodies are on, SFX-219; its targets, SFX-235) and starting the next
+  epoch. Its updates then give, bit for bit, the batches, counts, lights, events and spawns of a
+  new instance made that way (with the same backend, obstacles, bodies and targets). The
+  memory of its particle pools and batches is kept: an emitter's pool and batch keep their
+  capacity, so a restart allocates no particle storage.
+- **Tests:** crates/simple_effects/tests/it/restart.rs
+
+### SFX-290 An effect warms up
+
+- **Source:** bevy 0.20.1 `examples/showcase/loading_screen.rs` (pipelines read from the render
+  world's `PipelineCache` during extraction)
+- **Oracle:** property
+- **Rule:** An effect entity with `EffectWarmUp` warms up: its draws are drawn (amending
+  SFX-283: they do not sleep, even empty, with their emitter switched off, or their effect not
+  shown or idle, SFX-293), so every camera that sees them (by their render layers, SFX-134)
+  specializes and compiles their pipelines while they draw nothing; they are not culled by
+  their bounds (amending SFX-176: they keep `NoFrustumCulling`, so where the effect stands does
+  not matter). It is warm once it has its
+  instance and its draws and every draw is ready: at once in an app without rendering
+  (`EffectsRender(false)` or no render app), else when SFX-291 says so. Then, in
+  `SimpleEffectsSystems::Upload` before the draws sleep, `EffectWarmUp` is removed, the draws
+  sleep or wake by SFX-283 that same frame, and the entity event `EffectWarmed` is triggered on
+  the effect. An effect whose definition is not there yet (a file still loading, a name not
+  registered), a mesh emitter whose mesh has not loaded, or an app with no camera that sees the
+  effect stays warming; a `Disabled` one warms as any other. `effects_warm`, a run condition,
+  is true while no entity has `EffectWarmUp` (`Disabled` ones included; a loading screen waits
+  on it). A re-inserted `ParticleEffect` keeps
+  `EffectWarmUp` and warms its new draws.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-291 A warming draw's pipelines are ready
+
+- **Source:** bevy_pbr 0.20.1 `SpecializedMaterialPipelineCache`,
+  `SpecializedPrepassMaterialPipelineCache`; bevy_render 0.20.1 `PipelineCache`
+- **Oracle:** property
+- **Rule:** In Bevy's `ExtractSchedule` (so what the last rendered frame left) the render world
+  marks a warming draw (`DrawWarmUp`) ready when at least one view has a material pipeline for
+  it, every view's material pipeline and prepass pipeline for it is
+  `CachedPipelineState::Ok`, a draw simulated on the GPU (SFX-151) has the simulation's
+  pipelines, and a self-shadowing draw (SFX-211) has the shadow pass's while that pass runs
+  (`EffectShadows`: not without compute shaders). A pipeline that failed
+  never becomes ready (the effect stays warming, and Bevy logs the error). The passes that are
+  one per camera, not one per draw (the low-resolution composite, SFX-179; the distortion
+  resolve, SFX-243), are not waited for.
+- **Tests:** crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-292 An effect pool and its members
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** `EffectPool { effect, size, when_full }` (immutable) on an entity makes `size` member
+  entities when it is inserted (a re-insert despawns the old members and makes new ones): each
+  has the pool's `effect` (seed 0), `PooledIn(pool)` (the pool lists them in `PoolMembers`, in
+  the order they were made; despawning the pool despawns them), `EffectIdle` (SFX-293),
+  `EffectWarmUp` (SFX-290), the pool's `RenderLayers` when it has one, and a `Transform` at the
+  origin. Members are root entities: a fired member stands where it was fired in the world.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
+
+### SFX-293 An idle effect
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** An effect entity with `EffectIdle` is not updated (amending SFX-018: its instance,
+  clock and particles stay as they were), its events and spawns are not read again (SFX-190,
+  SFX-192), and it is not shown (amending SFX-283: its draws and lights sleep; a warming one's
+  draws are still drawn, SFX-290), and its particle bodies stop (SFX-220: they are despawned and
+  none are made or moved for it). Inserting `EffectIdle` on a running member returns it to its
+  pool at once (its particles vanish, its `EffectDepth` is removed); on any other effect it
+  pauses and hides it until removed.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs,
+  crates/bevy_simple_effects/tests/it/bodies.rs
+
+### SFX-294 Firing an effect from a pool
+
+- **Source:** none (a library addition)
+- **Oracle:** derived (a fired member against a newly spawned effect, bit for bit)
+- **Rule:** The entity event `FireEffect { entity: pool, transform, seed, inputs, controls,
+  targets }` takes the pool's first idle member (in `PoolMembers` order) that has its instance,
+  and in the observer: sets its `Transform`, `EffectInputs`, `EffectControls` and
+  `EffectTargets` to the event's, its `GlobalTransform` to the transform's (a root: so the GPU's
+  hand-over of the frame, SFX-148, starts it there), removes its `EffectDepth` and `EffectIdle`,
+  takes away its
+  particle bodies (SFX-220), and restarts its instance with the seed and the controls' values
+  (SFX-289). When the restarted instance runs a definition its draws fit (`draws_fit`, as a
+  reloaded definition, SFX-079), the draws, their buffers and materials are kept (a material
+  whose numbers changed is remade); otherwise the member's `ParticleEffect` is inserted again
+  with the seed (built anew, SFX-017). From then on the member gives, frame for frame, the
+  particles of an entity spawned in the same frame as
+  `(effect with the seed, transform, inputs, controls, targets)`. When no member is idle the
+  pool's `when_full` decides: `PoolFull::Grow` (the default) spawns that entity as a new member
+  (`PooledIn`, not warming: its kind's pipelines are compiled; its `GlobalTransform` set too); `PoolFull::Oldest` restarts the
+  running member whose instance is oldest (the first in order on a tie) as above;
+  `PoolFull::Skip` does nothing. A `FireEffect` on an entity without `EffectPool` does nothing.
+  A member fired counts as running at once: two fires before the commands of the first are
+  applied (two `World::trigger` calls in a row) take two members.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
+
+### SFX-295 A finished member goes back to its pool
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** After the update (where SFX-192 despawns a finished effect), a running pool member
+  whose instance `is_finished` becomes idle (`EffectIdle` inserted, so its `EffectDepth` is
+  removed, SFX-293)
+  and is fired again later; nothing is despawned. A member whose effect has no duration never
+  finishes: it runs until the game inserts `EffectIdle` (SFX-293) or fires it with
+  `PoolFull::Oldest`.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
+
+### SFX-296 Spawned effects are fired from a pool of their name
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** (Amends SFX-192.) A request whose effect has a pool (an entity with an `EffectPool`
+  whose `effect` names it, without a file; with several such pools, one of them) is fired from
+  that pool (SFX-294) instead
+  of spawned: at the request's position, with its seed, the spawner's controls and targets,
+  default inputs, and `EffectDepth(depth + 1)` on the member fired or grown. The depth limit, the
+  effect's `duration`, and the cap of `MAX_SPAWNED_EFFECTS` (running members with `EffectDepth`
+  above 0 count; idle ones carry none) apply as before; a pool's `PoolFull::Skip` drops a request
+  it has no member for. A request spawned as before (no pool) gets its `GlobalTransform` with its
+  `Transform` (it is spawned after the frame's propagation: so the GPU's hand-over of the frame,
+  SFX-148, starts it at its place, not at the origin).
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
