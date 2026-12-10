@@ -1,6 +1,7 @@
 //! simple_effects' tests (spec docs/spec.md).
 
 mod alchemy;
+mod asleep;
 mod authoring;
 mod beams;
 mod bodies;

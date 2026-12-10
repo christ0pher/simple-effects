@@ -1040,8 +1040,31 @@ impl EffectInstance {
     /// game's obstacles and with the bodies moved by the core (SFX-228); what those steps
     /// report (events, effect spawns) is dropped. With a backend, the GPU plays the steps of
     /// the emitters whose step stays the same through them (SFX-229).
+    ///
+    /// SFX-287: an asleep instance (nothing held, nothing to emit) takes a short path with the
+    /// same result.
     pub fn update(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A) {
+        self.update_by(dt, inputs, transform, true);
+    }
+
+    /// [`Self::update`] always by the full step, never the asleep instance's short path
+    /// (SFX-287): for the tests that prove the two equal.
+    #[doc(hidden)]
+    pub fn update_full(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A) {
+        self.update_by(dt, inputs, transform, false);
+    }
+
+    /// [`Self::update`], saying whether it took the asleep instance's short path (SFX-287): for
+    /// the tests that prove it is taken.
+    #[doc(hidden)]
+    pub fn update_slept(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A) -> bool {
+        self.update_by(dt, inputs, transform, true)
+    }
+
+    /// The update; whether it took the short path.
+    fn update_by(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A, short: bool) -> bool {
         let dt = if dt.is_finite() && dt > 0.0 { dt } else { 0.0 };
+        let mut slept = false;
         let steps = if self.started {
             0
         } else {
@@ -1058,6 +1081,8 @@ impl EffectInstance {
             self.bodies = bodies;
             self.obstacles = obstacles;
             self.advance(dt, inputs, transform, Phase::After(steps));
+        } else if short && self.asleep_step(dt, inputs, transform) {
+            slept = true;
         } else {
             self.advance(dt, inputs, transform, Phase::Plain);
         }
@@ -1066,6 +1091,7 @@ impl EffectInstance {
         if steps > 0 {
             self.flashed = true;
         }
+        slept
     }
 
     /// One step of [`Self::update`], `dt` already not negative and finite. A prewarm's step
@@ -1378,13 +1404,7 @@ impl EffectInstance {
             // update (SFX-006).
             let emitting = duration.is_none_or(|d| age0 < d);
             if emitting && dt > 0.0 {
-                let owe = |rate: f32, amount: f32, owed: &mut f32| {
-                    let want = rate.max(0.0) * factor * amount + *owed;
-                    let want = if want.is_finite() { want } else { 0.0 };
-                    let whole = want.floor();
-                    *owed = want - whole;
-                    whole as usize
-                };
+                let owe = |rate: f32, amount: f32, owed: &mut f32| owe(rate, factor, amount, owed);
                 // SFX-169: an alchemy emitter's rate is counted from its last emit, above.
                 let by_time = if alchemy {
                     0
@@ -1656,6 +1676,98 @@ impl EffectInstance {
         // SFX-027, SFX-031: the lights at the current frame.
         let finished = self.is_finished();
         self.sample_lights(transform, &ctx, finished, dt);
+    }
+
+    /// Whether this update of the instance is an asleep instance's (SFX-287): started, not just
+    /// redefined, without lights, every emitter either switched off (and not kept by a GPU
+    /// backend) or holding nothing on the CPU with nothing to emit: no alchemy, no joints, no
+    /// burst events, and a count factor of exactly 0 unless the step is 0 or the duration over.
+    #[doc(hidden)]
+    pub fn sleeps(&self, dt: f32, inputs: &Inputs, transform: Affine3A) -> bool {
+        let dt = if dt.is_finite() && dt > 0.0 { dt } else { 0.0 };
+        self.quiet(dt, inputs, transform).is_some()
+    }
+
+    /// What an asleep instance's update reads, when this update (`dt` not negative and finite)
+    /// is one ([`Self::sleeps`]); the cheap tests first.
+    fn quiet(&self, dt: f32, inputs: &Inputs, transform: Affine3A) -> Option<Quiet> {
+        if !self.started || self.redefined || !self.run.lights.is_empty() {
+            return None;
+        }
+        for (e, (def, state)) in self.run.emitters.iter().zip(&self.emitters).enumerate() {
+            // SFX-146, SFX-148: slots (or a handover into them) are the full step's.
+            if state.gpu.is_some() || (self.gpu && self.effective.get(e).copied().unwrap_or(false))
+            {
+                return None;
+            }
+            if def.enabled
+                && (!state.pool.is_empty()
+                    || joints_only(def)
+                    || def.emission == crate::emitter::Emission::Alchemy
+                    || def.gathers(crate::emitter::SpawnOn::Burst))
+            {
+                return None;
+            }
+        }
+        let quiet = Quiet::of(self, dt, inputs, transform);
+        self.run
+            .emitters
+            .iter()
+            .zip(&self.emitters)
+            .filter(|(def, _)| def.enabled)
+            .all(|(def, state)| {
+                // SFX-008: a burst fires only in a step, before the duration's end.
+                (quiet.dt == 0.0 || quiet.past || def.count_factor(quiet.lod, &quiet.ctx) == 0.0)
+                    && quiet.owed(def, state).is_some()
+            })
+            .then_some(quiet)
+    }
+
+    /// SFX-287: the step of an asleep instance, when [`Self::sleeps`] (else `false`, nothing
+    /// changed). What [`Self::advance`] would change, changed as it would: the clock, the last
+    /// frame, the owed fractions by the same arithmetic, the switched-off emitters' reset
+    /// (SFX-102); empty events, spawns, batches and lights. No random number is drawn. (The
+    /// children's trigger counts and the spawn rules' counts, which a full step restarts when the
+    /// rules changed, stay: a change of rules is a redefinition, which takes the full step.)
+    fn asleep_step(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A) -> bool {
+        let Some(quiet) = self.quiet(dt, inputs, transform) else {
+            return false;
+        };
+        let age1 = self.age + dt;
+        for (def, state) in self.run.emitters.iter().zip(&mut self.emitters) {
+            if !def.enabled {
+                // SFX-102, SFX-169: as the full step resets an emitter switched off.
+                state.pool.clear();
+                state.owed = 0.0;
+                state.owed_distance = 0.0;
+                state.last_emit = age1 as f64;
+                state.last_pos = None;
+                state.trail.clear();
+            } else {
+                state.trail.clear();
+                if let Some((by_time, by_distance)) = quiet.owed(def, state) {
+                    state.owed = by_time;
+                    state.owed_distance = by_distance;
+                }
+            }
+        }
+        // SFX-014, SFX-174: every batch empty, as packing an empty pool leaves it.
+        for (batch, def) in self.batches.iter_mut().zip(&self.run.emitters) {
+            let ribbon = matches!(def.appearance.facing, crate::emitter::Facing::Ribbon { .. });
+            batch.data.clear();
+            batch.count = 0;
+            batch.axis = def.appearance.facing.is_perp() || ribbon;
+            batch.unbounded = def.appearance.screen_size;
+            batch.bounds = None;
+        }
+        self.events.clear();
+        self.spawns.clear();
+        self.flashed = false;
+        self.lights.clear();
+        self.age = age1;
+        self.started = true;
+        self.prev = Some(transform);
+        true
     }
 
     /// SFX-031, SFX-040..SFX-045: every layer's lights.
@@ -2000,6 +2112,83 @@ impl Joint {
             brightness: 1.0,
         }
     }
+}
+
+/// What an asleep instance's update reads (SFX-287): its level of detail and context as
+/// [`EffectInstance::advance`] makes them, whether it still emits continuously, and the distance
+/// its frame travelled.
+struct Quiet {
+    lod: f32,
+    ctx: Ctx,
+    /// The continuous rate and the distance owe particles (a step, before the duration's end).
+    emitting: bool,
+    /// The duration is over: nothing emits whatever the level of detail (false for a NaN one,
+    /// whose bursts never stop).
+    past: bool,
+    dt: f32,
+    travelled: f32,
+}
+
+impl Quiet {
+    fn of(fx: &EffectInstance, dt: f32, inputs: &Inputs, transform: Affine3A) -> Self {
+        let age0 = fx.age;
+        let prev = fx.prev.unwrap_or(transform);
+        Quiet {
+            lod: if inputs.lod.is_nan() {
+                0.0
+            } else {
+                inputs.lod.clamp(0.0, 1.0)
+            },
+            ctx: Ctx {
+                intensity: inputs.intensity,
+                lod: inputs.lod,
+                node_age: age0 + dt,
+                particle_age_norm: 0.0,
+                particle_speed: 0.0,
+                params: inputs.params,
+                strip: 0.0,
+            },
+            emitting: dt > 0.0 && fx.run.duration.is_none_or(|d| age0 < d),
+            past: fx.run.duration.is_some_and(|d| age0 >= d),
+            dt,
+            // As `frame_parts` gives the translations.
+            travelled: Vec3::from(transform.translation).distance(Vec3::from(prev.translation)),
+        }
+    }
+
+    /// An enabled emitter's owed fractions after the update, by the full step's arithmetic;
+    /// `None` when it would emit after all.
+    fn owed(&self, def: &EmitterDef, state: &EmitterState) -> Option<(f32, f32)> {
+        let (mut by_time, mut by_distance) = (state.owed, state.owed_distance);
+        if self.emitting {
+            let factor = def.count_factor(self.lod, &self.ctx);
+            let n = owe(def.rate.eval(&self.ctx), factor, self.dt, &mut by_time);
+            let m = if def.per_distance == crate::prop::Prop::Const(0.0) {
+                0
+            } else {
+                owe(
+                    def.per_distance.eval(&self.ctx),
+                    factor,
+                    self.travelled,
+                    &mut by_distance,
+                )
+            };
+            if n + m > 0 {
+                return None;
+            }
+        }
+        Some((by_time, by_distance))
+    }
+}
+
+/// SFX-007, SFX-090: the whole particles `rate · factor · amount` and the fraction owed come to;
+/// the new fraction into `owed` (a non-finite sum owes nothing).
+fn owe(rate: f32, factor: f32, amount: f32, owed: &mut f32) -> usize {
+    let want = rate.max(0.0) * factor * amount + *owed;
+    let want = if want.is_finite() { want } else { 0.0 };
+    let whole = want.floor();
+    *owed = want - whole;
+    whole as usize
 }
 
 /// Whether `def` draws its own joints (a ribbon's trail or beam, SFX-184) instead of particles.

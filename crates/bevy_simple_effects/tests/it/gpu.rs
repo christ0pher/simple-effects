@@ -1,10 +1,13 @@
 //! The flame drawn offscreen (spec simple_effects.md SFX-019, SFX-020, SFX-022), its light
-//! (SFX-027) and its reflection probe (SFX-034). Needs a GPU:
+//! (SFX-027), its reflection probe (SFX-034) and the uploads a sleeping draw skips (SFX-284).
+//! Needs a GPU:
 //! runs with `FL_GPU_TESTS=1` (`just test-gpu`), skips otherwise.
 
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
+use bevy_simple_effects::SimpleEffectsApp;
 use bevy_simple_effects::compat::offscreen::{self, RenderTarget, Screenshot, ScreenshotCaptured};
+use bevy_simple_effects::simple_effects;
 use bevy_simple_effects::{
     EffectInputs, EffectLightSettings, EffectProbe, EffectReflectionProbe, ParticleEffect,
     SimpleEffectsPlugin, face_schedule,
@@ -465,7 +468,7 @@ fn floor_from_above(def: simple_effects::EffectDef, effect: Transform, name: &st
     let (mut app, target) =
         offscreen_app(Transform::from_xyz(0.0, 8.0, 0.0).looking_at(Vec3::ZERO, Vec3::NEG_Z));
     app.insert_resource(GlobalAmbientLight::NONE);
-    bevy_simple_effects::SimpleEffectsApp::register_effect(&mut app, def);
+    app.register_effect(def);
     let mesh = app
         .world_mut()
         .resource_mut::<Assets<Mesh>>()
@@ -2196,4 +2199,142 @@ fn entities_of_a_varied_definition_are_drawn_in_their_variants_and_exact_ones_al
     // Exact: both the definition's orange, whatever their seeds.
     assert!(apart(ea, eb) < 6.0, "exact ones alike: {ea:?} {eb:?}");
     assert!(ea[0] > ea[1] && ea[1] > ea[2], "orange: {ea:?}");
+}
+
+/// The particle buffers Bevy was told were modified, each frame (SFX-284).
+#[derive(Resource, Default)]
+struct Modified(Vec<AssetId<bevy_simple_effects::compat::ShaderBuffer>>);
+
+fn note_modified(
+    mut events: MessageReader<AssetEvent<bevy_simple_effects::compat::ShaderBuffer>>,
+    mut modified: ResMut<Modified>,
+) {
+    for event in events.read() {
+        if let AssetEvent::Modified { id } = event {
+            modified.0.push(*id);
+        }
+    }
+}
+
+/// An offscreen app with `def` placed (seed 1) and the modified buffers noted; the effect.
+fn pulse_app(def: simple_effects::EffectDef) -> (App, Entity) {
+    let (mut app, _) = offscreen_app(side_camera());
+    app.init_resource::<Modified>()
+        .add_systems(Last, note_modified)
+        .register_effect(def.clone());
+    let fx = app
+        .world_mut()
+        .spawn((
+            ParticleEffect::named(def.name).with_seed(1),
+            Transform::IDENTITY,
+        ))
+        .id();
+    offscreen::finish(&mut app);
+    (app, fx)
+}
+
+/// A CPU emitter that bursts every half second, its particles living 0.1 s.
+fn pulse() -> simple_effects::EmitterDef {
+    simple_effects::EmitterDef::new("pulse")
+        .rate(0.0)
+        .burst(simple_effects::Burst {
+            time: 0.0,
+            count: 20,
+            repeat: Some(0.5),
+            ..Default::default()
+        })
+        .lifetime(0.1, 0.0)
+        .speed(1.0, 0.0)
+        .capacity(64)
+}
+
+// spec: SFX-284
+#[test]
+fn a_sleeping_draw_uploads_nothing_and_a_waking_one_once() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    let (mut app, fx) = pulse_app(simple_effects::EffectDef::new("pulse").emitter(pulse()));
+    offscreen::pump(&mut app).unwrap();
+    let draw = app
+        .world()
+        .get::<bevy_simple_effects::EmitterDraws>(fx)
+        .unwrap()
+        .iter()
+        .next()
+        .unwrap();
+    let id = app
+        .world()
+        .get::<bevy_simple_effects::ParticleBuffer>(draw)
+        .unwrap()
+        .buffer
+        .id();
+    let (mut idle, mut busy) = (0, 0);
+    for _ in 0..80 {
+        app.world_mut().resource_mut::<Modified>().0.clear();
+        offscreen::pump(&mut app).unwrap();
+        let count = app
+            .world()
+            .get::<bevy_simple_effects::EffectState>(fx)
+            .unwrap()
+            .0
+            .batches()[0]
+            .count;
+        let sent = app
+            .world()
+            .resource::<Modified>()
+            .0
+            .iter()
+            .filter(|m| **m == id)
+            .count();
+        assert_eq!(
+            sent,
+            usize::from(count > 0),
+            "{count} particles, {sent} uploads"
+        );
+        idle += usize::from(count == 0);
+        busy += usize::from(count > 0);
+    }
+    assert!(idle > 40 && busy > 10, "{idle} idle frames, {busy} busy");
+}
+
+// spec: SFX-284, SFX-179
+#[test]
+fn only_a_draw_drawn_smaller_carries_its_resolution() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    use bevy_simple_effects::compat::low_res::DrawResolution;
+    let mut half = pulse().rate(30.0).lifetime(1.0, 0.0);
+    half.name = "half".into();
+    half.appearance.resolution = simple_effects::Resolution::Half;
+    let mut def = simple_effects::EffectDef::new("halves")
+        .emitter(pulse().rate(30.0).lifetime(1.0, 0.0))
+        .emitter(half);
+    let (mut app, fx) = pulse_app(def.clone());
+    for _ in 0..5 {
+        offscreen::pump(&mut app).unwrap();
+    }
+    let draws: Vec<Entity> = app
+        .world()
+        .get::<bevy_simple_effects::EmitterDraws>(fx)
+        .unwrap()
+        .iter()
+        .collect();
+    let resolution = |app: &App, d: Entity| app.world().get::<DrawResolution>(d).copied();
+    assert_eq!(
+        resolution(&app, draws[0]),
+        None,
+        "full size: none (read as 1)"
+    );
+    assert_eq!(resolution(&app, draws[1]), Some(DrawResolution(2)));
+    // Back to full size: taken away.
+    def.emitters[1].appearance.resolution = simple_effects::Resolution::Full;
+    app.register_effect(def);
+    for _ in 0..3 {
+        offscreen::pump(&mut app).unwrap();
+    }
+    assert_eq!(resolution(&app, draws[1]), None);
 }

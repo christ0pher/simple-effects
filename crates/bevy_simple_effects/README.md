@@ -343,6 +343,19 @@ control `shimmer`), `ship_explosion`, `missile_explosion` and `mine_explosion` (
   an animated field, or for a while after a live edit of its fields) keeps `NoFrustumCulling`.
   A custom extension shader whose vertex stage moves quads further out than the built-in one
   needs `NoFrustumCulling` on its draws.
+- Idle effects cost (almost) nothing (SE32, SFX-283..SFX-287): a draw with nothing to draw (no
+  live particle, its emitter switched off) or whose effect is hidden (its `Visibility`, a
+  hidden parent, Bevy's `Disabled`) is `Visibility::Hidden`: no draw call, no buffer upload, no
+  extracted resolution; an effect whose draws all sleep carries `EffectAsleep` and the drawing
+  systems skip it; a dark light (intensity 0: its `EffectLightSettings` off, a finished effect)
+  is hidden, so Bevy does not cluster it; a GPU emitter with nothing held runs no compute pass;
+  and the core's update of an instance with nothing held and nothing to emit is a short step
+  with the same result. Nothing to call: set `EffectInputs::lod` to 0 on far effects (they spawn
+  nothing and their particles die out) and they sleep; back above 0 they are drawn again in the
+  frame their particles come back. The update keeps running, so they wake by themselves (a
+  burst, a control, a re-insert). A game that hides an effect's entity hides its draws and
+  lights too (from its own `Visibility` the same frame, from a parent's a frame later). The
+  adapter owns the draws' and lights' `Visibility`: set the effect's, not theirs.
 - `SimpleEffectsPlugin::headless()` simulates without rendering (tests, tools).
 
 ## Per entity: controls and targets

@@ -9,7 +9,7 @@ use crate::gpu::{EffectsGpu, GpuDraw};
 use crate::material::{ParticleBase, ParticleParams};
 use crate::mesh_particles::{MeshParams, MeshParticleMaterial, MeshSource, ParticleMeshes};
 use crate::{
-    DrawSlot, EffectRegistry, EffectState, EmitterDraw, EmitterDrawOf, EmitterDraws,
+    DrawSlot, EffectAsleep, EffectRegistry, EffectState, EmitterDraw, EmitterDrawOf, EmitterDraws,
     RemakeMaterial, SimpleEffectsSystems,
 };
 use bevy::prelude::*;
@@ -49,6 +49,7 @@ pub(crate) fn build(app: &mut App) {
             )
                 .chain()
                 .after(crate::sorting::pick_sort_view)
+                .after(crate::sleep_effects)
                 .before(crate::culling::bound_draws)
                 .in_set(SimpleEffectsSystems::Upload),
         );
@@ -315,14 +316,17 @@ fn remake_materials(
 }
 
 /// SFX-019: each draw's buffer gets its emitter's batch (SFX-151: not a GPU draw's), back to
-/// front for the sort camera when its emitter sorts (SFX-186, SFX-187).
+/// front for the sort camera when its emitter sorts (SFX-186, SFX-187). SFX-284: not a sleeping
+/// draw's (hidden, SFX-283; nor any of an asleep effect's): its buffer is left alone, so Bevy
+/// neither re-extracts nor rewrites it, until the frame it wakes.
 pub(crate) fn upload_batches(
-    effects: Query<(&EffectState, &EmitterDraws, Option<&GlobalTransform>)>,
+    effects: Query<(&EffectState, &EmitterDraws, Option<&GlobalTransform>), Without<EffectAsleep>>,
     mut draws: Query<
         (
             &EmitterDraw,
             &ParticleBuffer,
             &mut crate::sorting::DrawSorted,
+            &Visibility,
         ),
         Without<GpuDraw>,
     >,
@@ -332,9 +336,12 @@ pub(crate) fn upload_batches(
     for (state, list, transform) in &effects {
         let rotation = transform.map_or(Quat::IDENTITY, |t| t.rotation());
         for draw in list.iter() {
-            let Ok((draw, buffer, mut drawn_sorted)) = draws.get_mut(draw) else {
+            let Ok((draw, buffer, mut drawn_sorted, visibility)) = draws.get_mut(draw) else {
                 continue;
             };
+            if *visibility == Visibility::Hidden {
+                continue;
+            }
             let Some(batch) = state.0.batches().get(draw.emitter) else {
                 continue;
             };
@@ -368,7 +375,7 @@ pub(crate) fn upload_batches(
 /// count, a GPU draw's highest slot (SFX-151; a GPU draw without a frame keeps its mesh).
 #[allow(clippy::type_complexity)]
 pub(crate) fn fit_meshes(
-    effects: Query<(&EffectState, &EmitterDraws)>,
+    effects: Query<(&EffectState, &EmitterDraws), Without<EffectAsleep>>,
     mut draws: Query<(
         &EmitterDraw,
         &mut DrawnQuads,
@@ -438,8 +445,12 @@ pub(crate) fn fit_meshes(
 /// shader ignores the draw's transform; only the transparent sort reads it), so effects sort by
 /// their distance, not all at the world's origin. Runs after transform propagation and sets the
 /// draw's global transform too, so this frame's extraction sorts it there.
+#[allow(clippy::type_complexity)]
 pub(crate) fn place_draws(
-    effects: Query<(&EmitterDraws, Option<&GlobalTransform>), Without<EmitterDraw>>,
+    effects: Query<
+        (&EmitterDraws, Option<&GlobalTransform>),
+        (Without<EmitterDraw>, Without<EffectAsleep>),
+    >,
     mut draws: Query<(&mut Transform, &mut GlobalTransform), With<EmitterDraw>>,
 ) {
     for (list, at) in &effects {
@@ -460,7 +471,9 @@ pub(crate) fn place_draws(
     }
 }
 
-/// SFX-179: each draw carries its emitter's resolution divisor (SFX-177) into the render world.
+/// SFX-179: each draw carries its emitter's resolution divisor (SFX-177) into the render world;
+/// SFX-284: only one above 1 (none reads as 1); kept current while the draw sleeps (an editor
+/// shows it, and the pass reads it only for draws a view sees).
 pub(crate) fn resolve_resolutions(
     effects: Query<(&EffectState, &EmitterDraws)>,
     draws: Query<(
@@ -483,10 +496,19 @@ pub(crate) fn resolve_resolutions(
                 .get(draw.emitter)
                 .filter(|e| e.appearance.mesh.is_none())
                 .map_or(1, |e| e.appearance.resolution.divisor());
-            if now.map(|r| r.0) != Some(want) {
-                commands
-                    .entity(entity)
-                    .insert(crate::compat::low_res::DrawResolution(want));
+            match now.map(|r| r.0) {
+                Some(n) if n == want => {}
+                Some(_) if want <= 1 => {
+                    commands
+                        .entity(entity)
+                        .remove::<crate::compat::low_res::DrawResolution>();
+                }
+                None if want <= 1 => {}
+                _ => {
+                    commands
+                        .entity(entity)
+                        .insert(crate::compat::low_res::DrawResolution(want));
+                }
             }
         }
     }
