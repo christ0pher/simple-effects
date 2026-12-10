@@ -1099,17 +1099,207 @@ pub fn base(key: &str) -> Doc {
             "Mesh shape",
             "The mesh each particle draws: cube (side 1), sphere (diameter 1), tetrahedron, \
              shard (a double pyramid 1 long on its Y axis, 0.3 across, for splinters and \
-             glass) or asset (the mesh at the emitter's mesh path, e.g. a rock from a glTF \
-             file; ctl text E.mesh.path PATH). Changing it rebuilds the emitter's draws.",
+             glass), asset (the mesh at the emitter's mesh path, e.g. a rock from a glTF \
+             file; ctl text E.mesh.path PATH), or a surface made for the shade stack: disc, \
+             ring, tube (a cylinder, or a cone with taper 1), dome, globe (a sphere with UVs \
+             around and up) or torus. Changing it rebuilds the emitter's draws.",
             "",
         ),
         "mesh.orient" => d(
             "Mesh orientation",
             "How each particle's mesh is turned: tumble (about its own random axis by its \
              rotation, so spin makes debris tumble), velocity (its Y axis along its velocity, \
-             for shards and bolts flying point first) or upright (about the world's Y axis, \
-             for things that stay upright).",
+             for shards and bolts flying point first), upright (about the world's Y axis, \
+             for things that stay upright) or camera (its Y axis toward the camera, so a disc \
+             or a ring always faces the viewer).",
             "",
+        ),
+        "shade" => d(
+            "Shade stack",
+            "Draws the emitter with a surface shader described as data instead of its look: \
+             layers of patterns (noise, cells, ridges, stripes, hexagons, gradients) tiled, \
+             turned, twisted, panned and joined, eroded over each particle's life with a glowing \
+             edge, masked, posterized and coloured through a gradient ramp. Each particle moves \
+             the patterns by its seed. The look's numbers are ignored while it is on; switching \
+             it on or off rebuilds the emitter's draws.",
+            "",
+        ),
+        "shade.coords" => d(
+            "Shade coordinates",
+            "Where the layers start: uv (the quad's 0..1 across and up; a ribbon's across and \
+             along its band) or polar (the angle about the centre in turns, and the distance from \
+             it, 1 at an edge's middle) for swirls, rings and portals. In polar coordinates a \
+             layer's x scale is rounded to a whole number so the pattern meets itself all the way \
+             round.",
+            "",
+        ),
+        "shade.seeded" => d(
+            "Seeded patterns",
+            "Each particle moves its layers by its own seed (up to 64 units), so no two puffs \
+             share a pattern. Off: every particle shows the same pattern.",
+            "",
+        ),
+        "shade.steps" => d(
+            "Shade steps",
+            "Posterizes the stack's value into this many flat bands, for a stylised, cel-shaded \
+             look (0: off; else 2..16).",
+            "bands",
+        ),
+        "shade.layers" => d(
+            "Shade layers",
+            "How many layers the stack has (1..4). Each is a pattern joined to the ones before it \
+             by its op; a new layer starts as a copy of the last.",
+            "layers",
+        ),
+        "shade.layers.source" => d(
+            "Layer pattern",
+            "The layer's pattern, 0..1: noise (three octaves of value noise, equalised so a \
+             threshold of 0.3 cuts about 30%), cells (distance to the nearest random point: \
+             cracks, caustics), ridged (thin bright ridges: lightning, veins), stripes (bands \
+             across x), hexagons (1 at the cells' centres, 0 on their edges), gradient (x), \
+             gradient_y (y) or solid (1).",
+            "",
+        ),
+        "shade.layers.op" => d(
+            "Layer op",
+            "How the layer joins the value of the layers before it: multiply, add, max, min, \
+             subtract or screen (1 - (1-a)(1-b)); each result is clamped to 0..1. The first \
+             layer's op is not used.",
+            "",
+        ),
+        "shade.layers.scale" => d(
+            "Layer scale",
+            "How many times the pattern repeats across the coordinates' x and y (a polar layer's \
+             x is rounded to a whole number). Two noises at scales a power of two apart give \
+             detail at two sizes.",
+            "repeats",
+        ),
+        "shade.layers.rotate" => d(
+            "Layer rotation",
+            "Turns the layer's coordinates about their origin before they are panned and scaled.",
+            "turns",
+        ),
+        "shade.layers.twist" => d(
+            "Layer twist",
+            "Turns the quad about its centre by this many turns per unit of distance from it \
+             before the coordinates are taken: swirls, whirlpools and portals (negative turns the \
+             other way).",
+            "turns per unit radius",
+        ),
+        "shade.layers.pan" => d(
+            "Layer pan",
+            "Moves the pattern this far a second with the particle's age, in the coordinates' \
+             units before scaling (polar: x in turns a second, y in radius units a second). Two \
+             layers panned in different directions and multiplied is the classic moving energy.",
+            "units/s",
+        ),
+        "shade.layers.flow" => d(
+            "Layer flow",
+            "Distorts the layer's coordinates by a noise this strong (in the layer's units): the \
+             coordinates wobble with the pan, the flowing look of fire and water.",
+            "layer units",
+        ),
+        "shade.layers.low" => d(
+            "Layer low",
+            "Levels: the pattern value that becomes 0 (with high, the value that becomes 1; \
+             between them it is stretched, outside clamped; high below low inverts it).",
+            "value",
+        ),
+        "shade.layers.high" => d(
+            "Layer high",
+            "Levels: the pattern value that becomes 1 (high equal to low makes a hard cut at that \
+             value).",
+            "value",
+        ),
+        "shade.erosion" => d(
+            "Erosion",
+            "Eats the stack away where its value is below a threshold that moves over each \
+             particle's life (or follows the emitter's custom channel erode): dissolves, puffs \
+             that burn away, slashes that vanish from tail to tip, with a glowing band along the \
+             cut.",
+            "",
+        ),
+        "shade.erosion.from" => d(
+            "Erosion from",
+            "The threshold at the particle's birth: 0 keeps everything, 1 nothing. A custom \
+             channel named erode (its x) sets the threshold instead of from and to.",
+            "fraction",
+        ),
+        "shade.erosion.to" => d(
+            "Erosion to",
+            "The threshold at the particle's death (eased from 'from' by the ease): 1 erodes \
+             everything by the end of the life.",
+            "fraction",
+        ),
+        "shade.erosion.ease" => d(
+            "Erosion ease",
+            "How the threshold moves from 'from' to 'to' over the life: linear, ease_in (slow, \
+             then fast), ease_out (fast, then slow) or smooth.",
+            "",
+        ),
+        "shade.erosion.softness" => d(
+            "Erosion softness",
+            "How soft the cut is, in the stack's value: small for a crisp burning edge, larger \
+             for a soft fade.",
+            "value",
+        ),
+        "shade.erosion.edge" => d(
+            "Erosion edge",
+            "The width of the glowing band along the cut, in the stack's value (0: no band).",
+            "value",
+        ),
+        "shade.erosion.edge_color" => d(
+            "Edge colour",
+            "The colour of the band along the cut (linear, may be brighter than 1), its alpha its \
+             strength; not tinted by the particle's colour.",
+            "linear RGBA",
+        ),
+        "shade.erosion.solid" => d(
+            "Solid erosion",
+            "Draws what the erosion keeps at full strength instead of at the stack's value: a \
+             solid surface that dissolves, rather than a pattern that thins.",
+            "",
+        ),
+        "shade.mask.radial" => d(
+            "Radial mask",
+            "Fades the quad out toward the circle through its edges' middles, over this much of \
+             the radius (1: from the centre, 0: off, a square quad).",
+            "fraction of radius",
+        ),
+        "shade.mask.edge" => d(
+            "Edge mask",
+            "Fades the quad out toward its left and right edges (a ribbon's sides) over this much \
+             of the half width (0: off).",
+            "fraction of half width",
+        ),
+        "shade.mask.intersect" => d(
+            "Intersection glow",
+            "Makes the surface glow where it comes within this distance of the scene behind it: \
+             where a shield meets the ground or a wave hits a wall (0: off). Needs the camera's \
+             depth prepass.",
+            "units",
+        ),
+        "shade.mask.fresnel" => d(
+            "Fresnel rim",
+            "Shows a mesh's rim: where the surface turns away from the camera the stack shows, \
+             where it faces the camera squarely only the fresnel floor does; the power sharpens \
+             the rim (2: soft, 5: thin). For shields and holograms; 0 off. A quad faces the \
+             camera squarely, so on one only the floor shows.",
+            "power",
+        ),
+        "shade.mask.fresnel_floor" => d(
+            "Fresnel floor",
+            "How much of the stack shows where a surface with a fresnel rim faces the camera \
+             squarely (0: only the rim, 1: everywhere).",
+            "0..1",
+        ),
+        "shade.ramp" => d(
+            "Shade ramp",
+            "The colour of each stack value (a gradient map), times the particle's colour: a \
+             constant tints, a curve over the value (its keys at 0..1) turns one grey pattern \
+             into fire or ice, a curve of curves changes the ramp over the particle's life (its \
+             outer keys at 0..1 of the life). Its inputs read particle_age.",
+            "linear RGBA",
         ),
         "self_shadow" => d(
             "Self-shadow",
@@ -1206,6 +1396,36 @@ pub fn base(key: &str) -> Doc {
             "How much the rock pattern bumps the surface, so the light catches a rough face \
              instead of a flat one (0: flat faces).",
             "0..1",
+        ),
+        "mesh.surface.segments" => d(
+            "Segments",
+            "How many columns a surface shape has around its axis: more is rounder (and more \
+             vertices per particle).",
+            "3..256",
+        ),
+        "mesh.surface.rings" => d(
+            "Rings",
+            "How many rows a surface shape has across: out from the centre of a disc, up a \
+             tube or a dome, around a torus's tube. More is smoother.",
+            "1..64",
+        ),
+        "mesh.surface.inner" => d(
+            "Inner radius",
+            "The hole of a ring or a torus, as a share of its outer radius (0: a ring becomes \
+             a disc).",
+            "0..0.95",
+        ),
+        "mesh.surface.sweep" => d(
+            "Sweep",
+            "How much of a whole turn a surface shape goes around, centred on its X axis: 1 a \
+             whole ring or tube, less an arc (a sword slash), a curtain or a slice.",
+            "turns",
+        ),
+        "mesh.surface.taper" => d(
+            "Taper",
+            "How much a tube narrows toward its top: 0 a cylinder, 1 a cone (a tractor beam, a \
+             spotlight), below 0 a funnel widening upward (a tornado).",
+            "-1..1",
         ),
         "soft" => d(
             "Soft edge",
@@ -1563,6 +1783,7 @@ const PROPS: &[&str] = &[
     "fields.pull",
     "fields.falloff",
     "blackbody.temperature",
+    "shade.ramp",
 ];
 
 /// Splits a label into its base key, the custom channel (for `custom.<name>…`), the property

@@ -107,6 +107,14 @@ pub const KINDS: &[(&str, &str)] = &[
         "The mesh a mesh particle draws (EMITTER.mesh.shape).",
     ),
     (
+        "shade_source",
+        "The pattern a shade layer makes (EMITTER.shade.layers[I].source).",
+    ),
+    (
+        "shade_op",
+        "How a shade layer joins the layers before it (EMITTER.shade.layers[I].op).",
+    ),
+    (
         "light_spread",
         "Where a light layer's lights stand (lights[I].spread).",
     ),
@@ -132,6 +140,48 @@ pub const KINDS: &[(&str, &str)] = &[
 
 /// One choice's sentence, by kind and name (the looks have theirs in [`crate::look`]).
 const CHOICES: &[(&str, &str, &str)] = &[
+    (
+        "shade_source",
+        "noise",
+        "Three octaves of value noise, equalised: a threshold of 0.3 cuts about 30%.",
+    ),
+    (
+        "shade_source",
+        "cells",
+        "The distance to the nearest random point (Voronoi): cracks, caustics, cells.",
+    ),
+    (
+        "shade_source",
+        "ridged",
+        "Ridged noise: thin bright ridges for lightning, veins and energy.",
+    ),
+    ("shade_source", "stripes", "Soft bands across x."),
+    (
+        "shade_source",
+        "hexagons",
+        "A hexagon grid: 1 at the cells' centres, 0 on their edges.",
+    ),
+    ("shade_source", "gradient", "x, clamped to 0..1."),
+    ("shade_source", "gradient_y", "y, clamped to 0..1."),
+    ("shade_source", "solid", "1 everywhere."),
+    (
+        "shade_op",
+        "multiply",
+        "The product: patterns cut each other.",
+    ),
+    ("shade_op", "add", "The sum, clamped to 1."),
+    ("shade_op", "max", "The brighter of the two."),
+    ("shade_op", "min", "The darker of the two."),
+    (
+        "shade_op",
+        "subtract",
+        "The value before minus this one, clamped to 0.",
+    ),
+    (
+        "shade_op",
+        "screen",
+        "1 - (1 - a)(1 - b): brightens without clipping.",
+    ),
     (
         "shape",
         "point",
@@ -365,6 +415,36 @@ const CHOICES: &[(&str, &str, &str)] = &[
         "The mesh at the emitter's mesh path (a glTF rock, a leaf).",
     ),
     (
+        "mesh_shape",
+        "disc",
+        "A flat disc facing +Y, its UV as seen from above: portals, telegraphs.",
+    ),
+    (
+        "mesh_shape",
+        "ring",
+        "A flat ring (an arc with a sweep below 1), UV around and across: slashes, rims.",
+    ),
+    (
+        "mesh_shape",
+        "tube",
+        "An open tube, a cone with taper 1: pillars, beams, tornadoes, warp tunnels.",
+    ),
+    (
+        "mesh_shape",
+        "dome",
+        "The upper half of a sphere: domes, blasts from the ground.",
+    ),
+    (
+        "mesh_shape",
+        "globe",
+        "A sphere with UVs around and up: shields, orbs.",
+    ),
+    (
+        "mesh_shape",
+        "torus",
+        "A torus: shockwave rings with thickness.",
+    ),
+    (
         "light_spread",
         "point",
         "All the layer's lights at its offset.",
@@ -502,6 +582,13 @@ const FEATURES: &[Feature] = &[
         on: 1.0,
         doc: "self_shadow",
         prefix: "EMITTER.self_shadow.",
+    },
+    Feature {
+        name: "shade",
+        set: "EMITTER.shade",
+        on: 1.0,
+        doc: "shade",
+        prefix: "EMITTER.shade.",
     },
     Feature {
         name: "bodies",
@@ -645,6 +732,8 @@ pub fn choices(kind: &str) -> &'static [&'static str] {
         "sort" => param::SORTS,
         "resolution" => param::RESOLUTIONS,
         "mesh_shape" => crate::mesh_particle::MESH_SHAPES,
+        "shade_source" => crate::shade::SOURCES,
+        "shade_op" => crate::shade::OPS,
         "light_spread" => param::SPREADS,
         "light_shape" => param::LIGHT_SHAPES,
         "curve" => param::PROP_KINDS,
@@ -692,6 +781,16 @@ fn chosen(kind: &str, name: &str) -> (String, EffectDef, String, String) {
             ("EMITTER.trigger", "EMITTER.trigger.", "")
         }
         "mesh_shape" => ("EMITTER.mesh.shape", "", ""),
+        "shade_source" | "shade_op" => {
+            put("EMITTER.shade", 1.0);
+            let set = if kind == "shade_op" {
+                "EMITTER.shade.layers[I].op"
+            } else {
+                "EMITTER.shade.layers[I].source"
+            };
+            put(set, index);
+            (set, "", "")
+        }
         "light_spread" => {
             put("effect.lights", 1.0);
             put("lights[I].spread", index);
@@ -924,6 +1023,7 @@ pub fn uses(def: &EffectDef) -> Vec<(Option<String>, Vec<String>)> {
             ("animate", !e.animate.is_empty()),
             ("mesh", a.mesh.is_some()),
             ("self_shadow", a.self_shadow.is_some()),
+            ("shade", a.shade.is_some()),
             ("bodies", e.bodies.is_some()),
             ("obstacles", e.obstacles.is_some()),
             ("events", e.events != Default::default()),

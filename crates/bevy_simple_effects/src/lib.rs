@@ -55,7 +55,9 @@ pub use files::{
     EffectLoader, KnownLooks,
 };
 pub use gpu::{EffectsGpu, GpuDraw, GpuSimulationReady};
-pub use looks::{DistortionMaterial, EffectTextures, LookMaterial, LookUniform};
+pub use looks::{
+    DistortionMaterial, EffectTextures, LookMaterial, LookUniform, ShadeMaterial, ShadeUniform,
+};
 pub use material::{
     EFFECT_ORDER_STEP, EFFECT_SLOTS, EMITTER_ORDER_STEP, MaterialMaker, PARTICLE_SHADER,
     ParticleBase, ParticleMaterial, ParticleParams, default_maker, extension_maker,
@@ -839,17 +841,21 @@ pub fn draws_fit(old: &EffectDef, new: &EffectDef) -> bool {
         && old.light_kinds() == new.light_kinds()
         && old.emitters.iter().zip(&new.emitters).all(|(a, b)| {
             a.appearance.look == b.appearance.look
+                    // SFX-323: a shade stack draws with a material of its own.
+                    && a.appearance.shade.is_some() == b.appearance.shade.is_some()
                     // SFX-195: a mesh's source is its draw's mesh.
                     && a.appearance.mesh.as_ref().map(mesh_source)
                         == b.appearance.mesh.as_ref().map(mesh_source)
         })
 }
 
-/// What a mesh draw copies (SFX-195): its shape, and its path for an asset only.
-fn mesh_source(m: &simple_effects::ParticleMesh) -> (simple_effects::MeshShape, &str) {
+/// What a mesh draw copies (SFX-195, SFX-324): its shape, its path for an asset only, a
+/// surface's numbers.
+fn mesh_source(m: &simple_effects::ParticleMesh) -> (simple_effects::MeshShape, &str, [u32; 5]) {
+    let key = crate::mesh_particles::surface_key(m);
     match m.shape {
-        simple_effects::MeshShape::Asset => (m.shape, m.path.as_str()),
-        shape => (shape, ""),
+        simple_effects::MeshShape::Asset => (m.shape, m.path.as_str(), key),
+        shape => (shape, "", key),
     }
 }
 
@@ -924,9 +930,15 @@ fn remake_changed(
     commands: &mut Commands,
 ) {
     for (i, draw) in draws.iter().flat_map(|d| d.iter()).enumerate() {
-        if before.emitters.get(i).map(|e| &e.appearance)
-            != after.emitters.get(i).map(|e| &e.appearance)
-        {
+        // SFX-323: the custom channels' names in order too (a shade stack's `erode` is found
+        // by its name); their values reach the shader with the particles.
+        let look = |d: &EffectDef| {
+            d.emitters.get(i).map(|e| {
+                let names: Vec<String> = e.custom.iter().map(|c| c.name.clone()).collect();
+                (e.appearance.clone(), names)
+            })
+        };
+        if look(before) != look(after) {
             commands.entity(draw).insert(RemakeMaterial);
         }
     }

@@ -12,7 +12,7 @@ use crate::compat::{
 use crate::material::ParticleParams;
 use bevy::prelude::*;
 use simple_effects::mesh_particle::SHARD_HALF_WIDTH;
-use simple_effects::{MeshOrient, MeshShape, ParticleMesh};
+use simple_effects::{MeshOrient, MeshShape, ParticleMesh, Surface};
 use std::collections::BTreeMap;
 
 /// The mesh particles' shader: the vertex stage and the fragment.
@@ -27,7 +27,7 @@ pub const ATTRIBUTE_PARTICLE_INDEX: MeshVertexAttribute =
 #[reflect(Debug, Default, PartialEq)]
 pub struct MeshParams {
     pub scale: Vec3,
-    /// `0` tumble, `1` along the velocity, `2` upright.
+    /// `0` tumble, `1` along the velocity, `2` upright, `3` toward the camera.
     pub orient: u32,
     pub roughness: f32,
     pub metallic: f32,
@@ -53,6 +53,7 @@ impl MeshParams {
                 MeshOrient::Tumble => 0,
                 MeshOrient::Velocity => 1,
                 MeshOrient::Upright => 2,
+                MeshOrient::Camera => 3,
             },
             roughness: mesh.roughness,
             metallic: mesh.metallic,
@@ -111,18 +112,88 @@ impl Material for MeshParticleMaterial {
         false
     }
 
-    /// Positions, normals and copy indices at locations 0, 1 and 2; back faces culled.
+    /// Positions, normals, copy indices and UVs at locations 0 to 3; back faces culled.
     fn specialize(
         _pipeline: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         layout: &MeshVertexBufferLayoutRef,
         _key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        descriptor.vertex.buffers = vec![layout.0.get_layout(&[
-            Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
-            Mesh::ATTRIBUTE_NORMAL.at_shader_location(1),
-            ATTRIBUTE_PARTICLE_INDEX.at_shader_location(2),
-        ])?];
+        descriptor.vertex.buffers = vec![copy_layout(layout)?];
+        Ok(())
+    }
+}
+
+/// The vertex layout of a mesh of copies (SFX-195, SFX-326): positions, normals, copy indices
+/// and UVs at locations 0 to 3.
+pub(crate) fn copy_layout(
+    layout: &MeshVertexBufferLayoutRef,
+) -> Result<crate::compat::VertexBufferLayout, SpecializedMeshPipelineError> {
+    Ok(layout.0.get_layout(&[
+        Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
+        Mesh::ATTRIBUTE_NORMAL.at_shader_location(1),
+        ATTRIBUTE_PARTICLE_INDEX.at_shader_location(2),
+        Mesh::ATTRIBUTE_UV_0.at_shader_location(3),
+    ])?)
+}
+
+/// The shaded mesh particles' fragment (SFX-326).
+pub const SHADE_MESH_SHADER: &str = "embedded://bevy_simple_effects/shade_mesh.wesl";
+
+/// The material of a mesh emitter with a shade stack (SFX-326): the stack's uniform (binding 0,
+/// as [`crate::looks::ShadeMaterial`]'s), the particles and their parameters (90, 91) and the
+/// mesh's numbers (92); placed as [`MeshParticleMaterial`] places its copies, drawn unlit by
+/// the stack, both sides, blended as the emitter's blend (never opaque).
+#[derive(Asset, AsBindGroup, Debug, Clone, Reflect)]
+#[reflect(Debug)]
+pub struct ShadeMeshMaterial {
+    #[uniform(0)]
+    pub shade: crate::looks::ShadeUniform,
+    #[storage(90, read_only)]
+    pub particles: Handle<ShaderBuffer>,
+    #[uniform(91)]
+    pub params: ParticleParams,
+    #[uniform(92)]
+    pub mesh: MeshParams,
+    pub alpha_mode: AlphaMode,
+    /// The draw order among transparent draws (as `ParticleBase::order`).
+    pub order: f32,
+}
+
+impl Material for ShadeMeshMaterial {
+    fn vertex_shader() -> ShaderRef {
+        MESH_PARTICLE_SHADER.into()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        SHADE_MESH_SHADER.into()
+    }
+
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+
+    fn depth_bias(&self) -> f32 {
+        self.order
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    /// As [`MeshParticleMaterial`]'s, with both sides drawn.
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        descriptor.vertex.buffers = vec![copy_layout(layout)?];
+        descriptor.primitive.cull_mode = None;
         Ok(())
     }
 }
@@ -148,9 +219,31 @@ fn flat(triangles: &[[Vec3; 3]]) -> Mesh {
     .with_inserted_indices(Indices::U32(indices))
 }
 
+/// A surface's mesh (SFX-324): `simple_effects::surface::build`'s positions, normals, UVs and
+/// triangles.
+pub fn surface_mesh(shape: MeshShape, surface: &Surface) -> Option<Mesh> {
+    let m = simple_effects::surface::build(shape, surface)?;
+    let v3 = |v: &[simple_effects::glam::Vec3]| v.iter().map(|p| p.to_array()).collect::<Vec<_>>();
+    let uvs: Vec<[f32; 2]> = m.uvs.iter().map(|p| p.to_array()).collect();
+    Some(
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, v3(&m.positions))
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, v3(&m.normals))
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+        .with_inserted_indices(Indices::U32(m.indices)),
+    )
+}
+
 /// A built-in shape's mesh (SFX-193, SFX-195); `None` for an asset. Counter-clockwise faces
-/// seen from outside.
+/// seen from outside. A surface shape (SFX-324) is made with its default numbers (see
+/// [`surface_mesh`]).
 pub fn builtin_mesh(shape: MeshShape) -> Option<Mesh> {
+    if simple_effects::surface::is_surface(shape) {
+        return surface_mesh(shape, &Surface::default());
+    }
     match shape {
         MeshShape::Cube => Some(Cuboid::new(1.0, 1.0, 1.0).mesh().build()),
         MeshShape::Sphere => Sphere::new(0.5).mesh().ico(2).ok(),
@@ -180,7 +273,7 @@ pub fn builtin_mesh(shape: MeshShape) -> Option<Mesh> {
             }
             Some(flat(&faces))
         }
-        MeshShape::Asset => None,
+        _ => None,
     }
 }
 
@@ -215,6 +308,13 @@ pub fn replicate(source: &Mesh, copies: u32) -> Result<Mesh, String> {
     else {
         return Err("no Float32x3 normals in the main world".into());
     };
+    // SFX-326: its UVs, or zeros for a mesh without them.
+    let uvs = match source.try_attribute_option(Mesh::ATTRIBUTE_UV_0) {
+        Ok(Some(VertexAttributeValues::Float32x2(uvs))) if uvs.len() == positions.len() => {
+            uvs.clone()
+        }
+        _ => vec![[0.0, 0.0]; positions.len()],
+    };
     let n = positions.len();
     if (n as u64).saturating_mul(u64::from(copies)) > MAX_COPIED_VERTICES.max(n as u64) {
         return Err(format!(
@@ -229,10 +329,12 @@ pub fn replicate(source: &Mesh, copies: u32) -> Result<Mesh, String> {
     let mut out_positions = Vec::with_capacity(total);
     let mut out_normals = Vec::with_capacity(total);
     let mut out_index = Vec::with_capacity(total);
+    let mut out_uvs = Vec::with_capacity(total);
     let mut out_indices = Vec::with_capacity(indices.len() * copies as usize);
     for c in 0..copies {
         out_positions.extend_from_slice(positions);
         out_normals.extend_from_slice(normals);
+        out_uvs.extend_from_slice(&uvs);
         out_index.extend(std::iter::repeat_n(c, n));
         let base = c * n as u32;
         out_indices.extend(indices.iter().map(|k| base + k));
@@ -244,6 +346,7 @@ pub fn replicate(source: &Mesh, copies: u32) -> Result<Mesh, String> {
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, out_positions)
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, out_normals)
     .with_inserted_attribute(ATTRIBUTE_PARTICLE_INDEX, out_index)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, out_uvs)
     .with_inserted_indices(Indices::U32(out_indices)))
 }
 
@@ -252,11 +355,31 @@ pub fn replicate(source: &Mesh, copies: u32) -> Result<Mesh, String> {
 #[reflect(Component, Debug, PartialEq)]
 pub struct MeshSource(pub Handle<Mesh>);
 
+/// What makes a surface's mesh differ (SFX-324): its numbers' bits; zeros for other shapes.
+pub(crate) fn surface_key(mesh: &ParticleMesh) -> [u32; 5] {
+    if !simple_effects::surface::is_surface(mesh.shape) {
+        return [0; 5];
+    }
+    let s = mesh.surface.clamped();
+    [
+        s.segments,
+        s.rings,
+        s.inner.to_bits(),
+        s.sweep.to_bits(),
+        s.taper.to_bits(),
+    ]
+}
+
 /// The built-in shapes' meshes, made once, and the meshes of copies, one per (source mesh,
 /// copies).
 #[derive(Resource, Default)]
 pub(crate) struct ParticleMeshes {
+    /// The four solid shapes' meshes, by shape index, kept.
     builtin: BTreeMap<u8, Handle<Mesh>>,
+    /// The surfaces' meshes by shape index and numbers' bits (SFX-324): held only by the draws
+    /// that copy them (their `MeshSource`), so one no draw uses any more is dropped (and
+    /// forgotten here with its copies) instead of every number a slider passed through staying.
+    surfaces: BTreeMap<(u8, [u32; 5]), AssetId<Mesh>>,
     copies: BTreeMap<(AssetId<Mesh>, u32), Handle<Mesh>>,
     /// Sources that cannot be copied (warned about once, until they change).
     failed: std::collections::BTreeSet<AssetId<Mesh>>,
@@ -270,14 +393,27 @@ impl ParticleMeshes {
         meshes: &mut Assets<Mesh>,
         server: Option<&AssetServer>,
     ) -> Option<Handle<Mesh>> {
-        let key = mesh.shape.index() as u8;
-        if let Some(h) = self.builtin.get(&key) {
+        let shape = mesh.shape.index() as u8;
+        if simple_effects::surface::is_surface(mesh.shape) {
+            let key = (shape, surface_key(mesh));
+            if let Some(h) = self
+                .surfaces
+                .get(&key)
+                .and_then(|id| meshes.get_strong_handle(*id))
+            {
+                return Some(h);
+            }
+            let h = meshes.add(surface_mesh(mesh.shape, &mesh.surface)?);
+            self.surfaces.insert(key, h.id());
+            return Some(h);
+        }
+        if let Some(h) = self.builtin.get(&shape) {
             return Some(h.clone());
         }
         match builtin_mesh(mesh.shape) {
             Some(m) => {
                 let h = meshes.add(m);
-                self.builtin.insert(key, h.clone());
+                self.builtin.insert(shape, h.clone());
                 Some(h)
             }
             None if mesh.path.is_empty() => {
@@ -325,9 +461,11 @@ impl ParticleMeshes {
         }
     }
 
-    /// Forgets the copies of `source` (it changed).
+    /// Forgets the copies of `source` (it changed, or no draw uses it), and a surface whose
+    /// mesh it was.
     pub(crate) fn forget(&mut self, source: AssetId<Mesh>) {
         self.copies.retain(|(id, _), _| *id != source);
+        self.surfaces.retain(|_, id| *id != source);
         self.failed.remove(&source);
     }
 }

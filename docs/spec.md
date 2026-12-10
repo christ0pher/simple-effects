@@ -7926,3 +7926,208 @@ parameter. The pixel half of AG3 (coverage, luminance) needs rendering and comes
   not empty, else `target/simple_effects_editor/snapshots`. A name is letters, digits, `_` and
   `-` only; any other is refused. `ctl` runs these itself against the editor.
 - **Tests:** crates/simple_effects_editor/tests/it/scripts.rs
+
+## The shade stack (SH1)
+
+The first unit of `docs/shader-effects.md`: a surface shader described as data, so an emitter can
+draw artist-style patterns (panned noises, polar swirls, erosion with a glowing edge, gradient
+maps) on its quads instead of a round glow. Hit points (rings rippling from targets over a
+surface) and the fresnel mask need a surface position and a normal, so they come with the
+surface primitives (SH2: the fresnel mask, SFX-326).
+
+### SFX-318 The shade stack is data
+
+- **Source:** idea: the "bread and butter" techniques of realtimevfx.com and the master shaders
+  driven by per-particle data (Alisavakis; Niagara's dynamic parameters); built anew.
+- **Oracle:** derived
+- **Rule:** `Appearance::shade: Option<shade::Shade>` (`None`, the default, left out of files;
+  old files read the same). With it set the emitter draws with the shade stack instead of its
+  look (a mesh emitter keeps its mesh material). A `Shade` holds `coords` (`Uv` default, `Polar`),
+  `layers` (1..=`MAX_LAYERS` = 4; default one `Noise` layer at scale 3), `seeded` (default on),
+  `erosion: Option<Erosion>`, `mask` (default `radial` 1), `steps` (0 off, else 2..=16) and
+  `ramp: Prop<Vec4>` (default white); each field at its default is left out of a file. Every
+  number is a parameter at `<emitter>.shade…` in the group `appearance`, with its `doc` entry:
+  `shade` (on/off, from the defaults; structural), `coords`, `seeded`, `steps`, `layers` (a new
+  layer copies the last), `layers[i].{source, op, scale.x, scale.y, rotate, twist, pan.x, pan.y,
+  flow, low, high}`, `erosion` (on/off, from its defaults) and `erosion.{from, to, ease,
+  softness, edge, edge_color.r…a, solid}`, `mask.{radial, edge, intersect}` and the property
+  `ramp` (also in `props_mut`, so the curve editor edits it). One step, a negative softness,
+  edge or mask width are refused; a ramp's curves read `particle_age` (its value, and the life
+  for a curve of curves), so a ramp's input set to anything else is refused, as is a curve
+  copied onto it (`curve copy`) that reads another input; other edits leave a ramp read from a
+  file as it is. `param::validate` reports a stack with no
+  layers or more than 4, one step or more than 16, and a ramp reading another input.
+  `codegen` writes the stack (`shade: Some(shade::Shade { … })`) and the written Rust builds
+  the same definition.
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-319 Coordinates and the layers' transforms
+
+- **Source:** idea: polar coordinates and twist for whirlpools and portals (80.lv, the
+  Hearthstone whirlpool), panned multiplied noises (Julian Love, GDC 2013), UV distortion
+  (Catlike Coding, *Texture Distortion*); built anew.
+- **Oracle:** derived
+- **Rule:** With `d = uv·2 − 1` (the quad's point in `[−1, 1]²`), each layer `l`: `d` turned by
+  `twist·|d|` turns about the centre; the coordinates `c` are `d·½ + ½` (uv) or `(atan2(d.y,
+  d.x)/2π + ½, |d|)` (polar: ½ toward +x, ¾ toward +y); then `c` turned by `rotate` turns about
+  its origin (uv) or moved by `(rotate, 0)` (polar: the turn adds to the angle, so the seam
+  stays whole), moved by `pan · age` (age in seconds), multiplied by `scale` (a polar layer's x
+  scale rounded to a whole number, at least 1, which is also the period its patterns repeat
+  along x so they meet themselves all the way round); with `seeded` a pattern layer (`noise`,
+  `cells`, `ridged`, `stripes`, `hexagons`: not the gradients nor `solid`, which the move would
+  clamp to 1) moved by `(hash01(seed ^
+  0x165667b1 ^ k), hash01(seed ^ 0xd3a2646c ^ k)) · 64`, `k = l · 0x9e3779b9` (wrapping); with
+  `flow` moved by `2·flow·(fbm(c + (3.1, 7.7)) − ½, fbm(c + (11.3, 1.9)) − ½)` (the same period).
+  Same seed, same pattern; another seed, another; unseeded, every particle the same.
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-320 Sources, levels and ops
+
+- **Source:** idea: value and gradient noise, fBm and ridged multifractals (Perlin; Musgrave,
+  *Texturing and Modeling*), cellular noise (Worley 1996), a hexagon grid as the nearer of two
+  offset rectangular grids (a common shader tutorial technique); built anew.
+- **Oracle:** derived, property
+- **Rule:** `shade::value_noise(x, y, period)` is `look::value_noise` whose lattice x index is
+  wrapped to `0..period` (`rem_euclid`) when the period is above 0 (the same numbers without
+  one); `fbm` sums three octaves as `look::fbm` does (octave o at frequency 2^o,
+  shifted by o·(17.3, 9.1), its lattice period 2^o·period). `gradient_noise(x, y, period)` is
+  gradient noise in about `−1..1`: each corner's gradient at the angle `2π·hash01(hash_u32(cx ^
+  hash_u32(cy)))`, the dot products blended by the same quintic, times √2; `ridged` sums its
+  octaves as `fbm` does, each folded to `clamp(1 − |n|, 0, 1)⁸`, over 1.75 (thin bright ridges). The sources, each in `0..1`: `noise` = `equalize(fbm)`,
+  where `equalize` maps through `FBM_QUANTILES` (fbm's values at its quantiles 0, 1/32 … 1, measured)
+  piecewise linearly, so the noise spreads evenly over `0..1`; `cells` the distance to the
+  nearest of one point per unit cell (`hash_u32(wrapped cx ^ hash_u32(cy))` = k, the point at the
+  cell + `(hash01(k), hash01(k ^ 0x68e31da4))`, the 3 × 3 cells around), at most 1; `ridged`;
+  `stripes` `½ − ½cos(2πx)`; `hexagons` `clamp(1 − 2·max(|g.x|, ½|g.x| + 0.866|g.y|), 0, 1)` for
+  `g` the offset from the nearest centre of a grid of unit spacing (1 at the centres, 0 on the
+  edges); `gradient` x and `gradient_y` y clamped to `0..1`; `solid` 1. Levels map `low` → 0 and
+  `high` → 1, clamped (`high` below `low` inverts; equal, 1 at or above `low`, else 0). Each
+  layer after the first joins the value before it by its op: multiply, add, max, min,
+  subtract, screen `1 − (1 − a)(1 − b)`, clamped to `0..1` (the first layer's op is unused).
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-321 Erosion
+
+- **Source:** idea: erosion with smoothstepped thresholds and a glowing edge on equalised noise
+  (realtimevfx.com, erosion workflows; Unity dissolve articles); built anew.
+- **Oracle:** derived, property
+- **Rule:** The threshold `th` is the emitter's custom channel `erode` (its x) when it has one,
+  else `from + (to − from)·ease(age_norm)` (linear `t`, ease_in `t²`, ease_out `1 − (1 − t)²`,
+  smooth `t²(3 − 2t)`). With `s = max(softness, 0.001)` and `t = th·(1 + s) − s`: `keep =
+  smoothstep(t, t + s, v)` and, with `edge` above 0, `band = keep · (1 − smoothstep(t + s, t + s
+  + edge, v)) · clamp(t/s + 1, 0, 1)` (else 0). A threshold of 0 keeps everything with no band;
+  1 keeps nothing. On a `noise` layer the share eroded is the threshold within 0.04 (the
+  noise is equalised). Without erosion `keep` is 1 and `band` 0.
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-322 Masks, steps, the ramp and the colour drawn
+
+- **Source:** idea: gradient maps and the ramp's row by the lifetime (Simon Trümpler,
+  *Fallout 4: the mushroom case*), posterized stylised fire, intersection glows of shields;
+  built anew.
+- **Oracle:** derived
+- **Rule:** From the stack's value `v`: `value = keep` (erosion `solid`) or `v · keep`; times the
+  masks (`radial` > 0: `1 − smoothstep(1 − radial, 1, |d|)`; `edge` > 0: `1 − smoothstep(1 −
+  edge, 1, |d.x|)`); with `intersect` > 0 and a finite gap (how far the scene lies behind the
+  fragment, from the depth prepass) raised to at least `1 − clamp(gap/intersect, 0, 1)`; with
+  steps `n`, `min(floor(value·n), n − 1)/(n − 1)`. The ramp is baked to 16 samples over the value
+  (0..1) and, for a curve of curves, 4 rows over the life (its outer keys at 0, ⅓, ⅔, 1),
+  sampled bilinearly (a constant: every sample; a curve: one row). The fragment is `A = colour.a ·
+  ramp.a · value`, `P = colour.rgb · ramp.rgb · A`, plus the band `b = band · masks · edge.a ·
+  colour.a`: `P += edge.rgb · b`, `A += b·(1 − A)` (`shade::evaluate_packed` returns `[P, A]`).
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-323 The shade material draws what the core computes
+
+- **Oracle:** derived, screenshot
+- **Rule:** `shade::pack(shade, erode_channel)` lays a stack out as 82 `vec4`s (head: (coords,
+  layers, seeded, steps), (erosion on, from, to, ease), (softness, edge, the erode channel or
+  −1, the ramp's rows), the edge colour, (radial, edge, intersect, solid), (fresnel, fresnel
+  floor, 0, 0) (SFX-326); 3 per layer: (source,
+  op, low, high), (scale x, scale y, rotate, twist), (pan x, pan y, flow, period); then 4 rows
+  × 16 ramp samples; unused slots 0). The adapter draws an emitter with a stack (not a mesh)
+  with `ShadeMaterial`, a material extension of the particle base whose uniform is that layout
+  and whose shader (`looks/shade.wesl`) repeats `shade::evaluate_packed` function for function
+  (its `FBM_QUANTILES` and layout constants equal the core's), reads the particle's age, seed,
+  age through its life, colour and `erode` channel, the depth gap (`particle_gap`, none without
+  a depth prepass), and draws `particle_output(P/A, A)` lit (SFX-130), soft-faded (SFX-124) and
+  discarded when it adds nothing (SFX-153). A stack switched on or off rebuilds the draws; a
+  changed stack, or custom channels renamed, added or removed (the `erode` channel is found by
+  its name), remakes the material; a channel's value alone does not. Rendered, a still particle's pixels match the core's
+  prediction at their uv.
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/shade.rs
+
+## Surface primitives (SH2)
+
+The second unit of `docs/shader-effects.md`: meshes made for shaders (discs, rings and arcs,
+tubes and cones, domes, globes, tori), a mesh orientation that faces the camera, and mesh
+particles drawn by the shade stack with a fresnel rim. Hit points stay open (they need data
+per instance in the material).
+
+### SFX-324 Surface shapes
+
+- **Source:** idea: the shield, portal, slash and pillar meshes of game VFX (realtimevfx.com
+  breakdowns), polar UVs for swirls; built anew.
+- **Oracle:** derived, property
+- **Rule:** `MeshShape` gains `Disc`, `Ring`, `Tube`, `Dome`, `Globe` and `Torus`, after
+  `Asset` (so the older shapes keep their indices in `MESH_SHAPES`), and `ParticleMesh` the
+  field `surface: Surface { segments: u32, rings: u32, inner: f32, sweep: f32, taper: f32 }`
+  (defaults 48, 16, 0.6, 1, 0; left out of files at the defaults; old files read the same).
+  `surface::build(shape, &surface) -> Option<SurfaceMesh>` (pure; the numbers clamped into
+  `3..=256`, `1..=64`, `0..=0.95`, `0.01..=1`, `−1..=1`; `None` for the other shapes) makes a
+  grid of `segments + 1` columns `u = i/segments` at the angle `θ = 2π·sweep·(u − ½)` around
+  `+Y` (direction `(cos θ, 0, sin θ)`) and `rings + 1` rows `v = j/rings`: `Disc` at radius
+  `½v`, normal `+Y`, UV `(½ + x, ½ + z)` (so the stack's polar coordinates are the point's angle
+  and radius); `Ring` at radius `½(inner + (1 − inner)v)`, normal `+Y`, UV `(u, v)`; `Tube` at
+  `y = v − ½`, radius `½(1 − taper·v)`, normal `normalize(dir + ½taper·Y)`, UV `(u, v)`;
+  `Dome` at the elevation `½πv` on a sphere of radius ½ (its rim at the origin), `Globe` at
+  the latitude `π(v − ½)`, both with the outward normal and UV `(u, v)`; `Torus` with the
+  ring radius `¼(1 + inner)`, the tube radius `¼(1 − inner)` and the tube angle `2πv`, its
+  outward normal, UV `(u, v)`. A row that closes to a point (the disc's centre, a ring's or a
+  torus's centre at `inner` 0, the globe's poles, the dome's top, a taper of 1's tip) is that
+  point exactly. Each grid cell is two
+  triangles, each wound counter-clockwise seen from the side its vertices' normals point to;
+  one with two corners at the same point is left out, every other kept however small. A surface's
+  vertices lie within `surface::extent` (½; for the tube `√(r² + ¼)`, `r` its wider end), which
+  the emitter's bounds use (SFX-194). Parameters `<e>.mesh.surface.{segments, rings, inner,
+  sweep, taper}` exist while the shape is a surface, with `doc`: a fraction outside its range
+  is refused, a whole number held in its range (as every whole-number parameter);
+  `param::validate` reports a surface's numbers out of range (not a non-surface shape's, which
+  nothing reads). The Rust export writes `surface: Surface { … }`.
+  The adapter makes a surface's mesh from `build` (positions, normals, `UV_0`, indices; one
+  per shape and numbers while a draw uses it: one no draw uses any more is dropped with its
+  copies), and a change of the numbers builds the emitter's draws anew.
+- **Tests:** crates/simple_effects/tests/it/surface.rs, crates/simple_effects/tests/it/mesh_particles.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+### SFX-325 Meshes that face the camera
+
+- **Oracle:** derived
+- **Rule:** `MeshOrient::Camera` (`camera` in `MESH_ORIENTS`, after the others) turns a mesh
+  particle's `+Y` toward the camera: `mesh_rotation_seen(orient, rotation, velocity, seed,
+  to_eye)` is `Quat::from_rotation_arc(+Y, unit_or_up(to_eye)) · turn(+Y, rotation)` for it (the
+  others as `mesh_rotation`, which is `mesh_rotation_seen` with `to_eye = +Y`), and
+  `mesh_vertex_seen(mesh, row, local, normal, eye)` places a vertex as `mesh_vertex` with
+  `to_eye = eye − position`. The mesh particles' vertex shader turns a camera mesh toward the
+  view's world position.
+- **Tests:** crates/simple_effects/tests/it/surface.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+### SFX-326 Shaded mesh particles and the fresnel rim
+
+- **Source:** idea: fresnel rims of shields and holograms (common shader practice); built anew.
+- **Oracle:** derived, screenshot
+- **Rule:** `Mask` gains `fresnel` (a power, 0 off, typical `0..8`, refused below 0 or above
+  `MAX_FRESNEL` 64) and `fresnel_floor` (`0..1`), left out of files at 0, each reported by
+  `param::validate` outside its range; `ShadeInput::facing` is `|n·v|`
+  (1 by default, as on a quad): with `fresnel` above 0 the masks are multiplied by `floor +
+  (1 − floor)·(1 − clamp(facing, 0, 1))^fresnel`; packed at slot 5 as `(fresnel, floor, 0, 0)`.
+  Parameters `<e>.shade.mask.{fresnel, fresnel_floor}` with `doc`. A mesh emitter with a
+  shade stack draws with `ShadeMeshMaterial` (bindings 0 the stack's uniform, 90 and 91 the
+  particle base's, 92 the mesh's numbers): the mesh particles' vertex stage (which passes the
+  mesh's UV, the particle's age, age through its life and index, every copied mesh carrying
+  `UV_0`, zeros for a mesh without) and the fragment `shade_mesh.wesl`: `shade_evaluate` at the
+  mesh's UV with the facing of the interpolated normal toward the camera, the depth gap and the
+  `erode` channel, `particle_output(P/A, A)`, discarded when it adds nothing; unlit, both sides,
+  blended as the emitter's blend (`opaque` is not used). Turning the stack on or off on a mesh
+  emitter builds its draws anew. Rendered, a camera-facing disc's pixels match the core's
+  prediction at the UV their ray meets the disc.
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/surface.rs

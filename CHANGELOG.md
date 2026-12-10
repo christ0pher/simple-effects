@@ -57,6 +57,18 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   variations within the parameters' ranges (`explore`), colour ramps and curve shapes
   (`ramp`), whole-effect edits by each number's unit (`intent::rescale`, `retime`,
   `make_loop`, `make_one_shot`; controls follow), recipes and archetypes (`recipe`).
+- **The shade stack** (SH1, SFX-318..SFX-323): `Appearance::shade` draws an emitter with a
+  surface shader described as data instead of its look: uv or polar coordinates, up to four
+  layers of patterns (equalised noise, cells, ridged noise, stripes, hexagons, gradients),
+  each tiled, turned, twisted, panned and flow-distorted, levelled and joined by an op;
+  erosion over the life or by a channel with a glowing edge; radial, edge and intersection
+  masks; posterize steps; a gradient ramp that may change over the life. `shade::evaluate` is
+  what the adapter's shader draws.
+- **Surface shapes** (SH2, SFX-324..SFX-326): mesh particles can be discs, rings and arcs,
+  tubes and cones, domes, globes and tori (`ParticleMesh::surface`, `surface::build`), turned
+  toward the camera (`MeshOrient::Camera`); the shade stack's `mask.fresnel` shows a mesh's
+  rim. A struct literal naming every field of `ParticleMesh` or `shade::Mask` needs the new
+  ones.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
@@ -153,6 +165,11 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   glows at a `radius` and `height`, a glow band flowing round its foot, a shimmer: the
   eleventh; the radius can change while it runs, and the particles grow with it but fewer to
   each unit of wall).
+- **Shaded particles and surfaces** (SH1, SH2, SFX-323, SFX-326): `ShadeMaterial` draws a
+  quad emitter's shade stack and `ShadeMeshMaterial` a mesh emitter's, unlit, both sides, with
+  a fresnel rim and an intersection glow where the surface meets the scene (with a
+  `DepthPrepass`); both shaders repeat `simple_effects::shade`, pinned pixel for pixel by GPU
+  tests. Copied meshes carry `UV_0`.
 
 ### simple_effects_editor
 

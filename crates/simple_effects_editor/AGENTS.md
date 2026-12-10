@@ -267,6 +267,44 @@ sfx view ambient=0.05 lamp=0                             # judge it in the dark,
 Turning it on or off rebuilds the emitter's draws; density, light and cells change live. Only
 lit quads are shadowed (`lit` above 0, no mesh, sizes in the world).
 
+### A shaded surface instead of a round glow (SH1)
+
+```sh
+sfx set puff.shade=1                                     # on: one noise layer (scale 3) in a soft circle
+sfx set puff.shade.layers=2 puff.shade.layers[1].scale.x=6 puff.shade.layers[1].scale.y=6
+sfx set puff.shade.layers[0].pan.y=0.4 puff.shade.layers[1].pan.y=-0.7   # two noises panned apart
+sfx set puff.shade.erosion=1                             # eaten away over the life, glowing edge
+sfx set puff.shade.erosion.edge_color.r=4 puff.shade.erosion.edge=0.08
+sfx set puff.shade.ramp.kind=1                           # a gradient map over the value (0..1)
+sfx set portal.shade.coords=1 portal.shade.layers[0].twist=0.8   # polar, swirled
+sfx set portal.shade.layers[0].source=3 portal.shade.steps=4     # stripes, four flat bands
+```
+
+`shade` replaces the look (its numbers are kept and ignored); turning it on or off rebuilds the
+emitter's draws, every other number remakes its material live. Sources: 0 noise, 1 cells, 2
+ridged, 3 stripes, 4 hexagons, 5 gradient, 6 gradient_y, 7 solid; ops: 0 multiply, 1 add, 2 max,
+3 min, 4 subtract, 5 screen. A custom channel named `erode` (its x) drives the erosion's
+threshold per particle instead of `from`/`to`; `mask.intersect` needs the camera's depth
+prepass (`sfx view` has one).
+
+### Shaded surfaces: shields, portals, slashes, pillars (SH2)
+
+```sh
+sfx set shield.mesh=1 shield.mesh.shape=9 shield.mesh.orient=2 shield.mesh.opaque=0   # a globe
+sfx set shield.shade=1 shield.shade.layers[0].source=4 shield.shade.mask.radial=0
+sfx set shield.shade.mask.fresnel=2 shield.shade.mask.fresnel_floor=0.15             # a bright rim
+sfx set slash.mesh=1 slash.mesh.shape=6 slash.mesh.orient=3                          # a ring facing the camera
+sfx set slash.mesh.surface.sweep=0.35 slash.mesh.surface.inner=0.8                   # an arc
+sfx set beam.mesh=1 beam.mesh.shape=7 beam.mesh.surface.taper=1                      # a cone
+```
+
+Shapes: 5 disc, 6 ring, 7 tube, 8 dome, 9 globe, 10 torus (after cube, sphere, tetrahedron,
+shard, asset); orientations: 0 tumble, 1 velocity, 2 upright, 3 camera. A mesh emitter with a
+stack is drawn by the stack, unlit, both sides, as its blend (`opaque` off); the disc's UV is
+the point seen from above (polar coordinates are its angle and radius), the others' UV runs
+around (u) and across or up (v). Changing a surface's numbers (`mesh.surface.segments`, `rings`,
+`inner`, `sweep`, `taper`) rebuilds the draws.
+
 ### Something moving through the effect (SE4d-a)
 
 ```sh

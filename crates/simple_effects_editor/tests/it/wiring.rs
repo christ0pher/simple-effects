@@ -714,7 +714,11 @@ fn check_param(
             || p.path.ends_with(".simulation")
             // SFX-195: a mesh switched on or off, or another shape, builds the draws anew.
             || p.path.ends_with(".mesh")
-            || p.path.ends_with(".mesh.shape"))
+            || p.path.ends_with(".mesh.shape")
+            // SFX-324: a surface's numbers make its mesh anew.
+            || p.path.contains(".mesh.surface.")
+            // SFX-323: a shade stack switched on or off draws with another material.
+            || p.path.ends_with(".shade"))
     {
         Seen::Draws
     } else if observe(&authored, 7, true) != base.long() {

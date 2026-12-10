@@ -65,6 +65,7 @@ fn every_kind_lists_exactly_its_choices_in_order() {
             "animate",
             "mesh",
             "self_shadow",
+            "shade",
             "bodies",
             "obstacles",
             "events",

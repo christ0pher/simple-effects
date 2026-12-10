@@ -249,6 +249,18 @@ fn particle_soft(frag: vec4<f32>) -> f32 {
     return k;
 }
 
+// SFX-322: how far the scene lies behind the fragment (view depth, world units) from the view's
+// depth prepass, as simple_effects::shade::ShadeInput::gap; 1e38 (none) without one.
+fn particle_gap(frag: vec4<f32>) -> f32 {
+    var g = 1e38;
+    @if(DEPTH_PREPASS) {
+        let scene = bevy_pbr::render::view_transformations::depth_ndc_to_view_z(bevy_pbr::prepass::utils::prepass_depth(frag, 0u));
+        let here = bevy_pbr::render::view_transformations::depth_ndc_to_view_z(frag.z);
+        g = here - scene;
+    }
+    return g;
+}
+
 // Bevy's PBR lighting (apply_pbr_lighting) of a white, fully rough, non-metallic surface
 // without reflectance at the fragment with normal `n`, seen along `n`; `indirect` 0 leaves out the ambient and
 // environment light (Bevy's diffuse occlusion), 1 takes them in.

@@ -14,6 +14,7 @@ pub use bevy::light::{
     ParallaxCorrection, PointLight, SpotLight,
 };
 pub use bevy::material::AlphaMode;
+pub use bevy::mesh::VertexBufferLayout;
 pub use bevy::mesh::{
     Indices, Mesh, Mesh3d, MeshVertexAttribute, MeshVertexBufferLayoutRef, PrimitiveTopology,
     VertexAttributeValues, VertexFormat,

@@ -148,6 +148,13 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   each other toward one light (a direction or a point in the effect's space); `grid_of`,
   `splat`, `march` and `transmittance` are the arithmetic of the adapter's compute pass
   (SFX-209, SFX-210).
+- **The shade stack** (`Appearance::shade`, module `shade`): a surface shader described as
+  data that replaces the look: uv or polar coordinates, up to four layers of patterns (noise,
+  cells, ridged, stripes, hexagons, gradients) tiled, turned, twisted, panned, flow-distorted,
+  levelled and joined, an erosion over the life with a glowing edge, masks (radial, edge, the
+  scene's intersection, a mesh's fresnel rim), steps and a gradient ramp. `pack` lays it out
+  for the GPU and `evaluate_packed` is the arithmetic its shader repeats (SFX-318..SFX-323,
+  SFX-326).
 - **Events** (`EmitterDef::events`, `EffectInstance::events`): an emitter can report its
   particles' births and deaths and its bursts' firings each update, in the world, for a game
   to react to; they never change the particles (SFX-189).
@@ -163,6 +170,11 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   (`rock_surface`: gradient noise in the mesh's own frame mottles the colour and bumps the
   normals, SFX-198); `mesh_rotation` and `mesh_vertex` place a vertex as the adapter's shader does, and the
   emitter's box grows by the mesh's extent (an asset mesh's emitter is unbounded) (SFX-194).
+  Surfaces made for the shade stack (module `surface`, SFX-324): `Disc`, `Ring` (an arc with a
+  `sweep` below 1), `Tube` (a cone with `taper` 1), `Dome`, `Globe` and `Torus`, their numbers
+  in `ParticleMesh::surface` and their meshes (positions, normals, UVs laid out for panning and
+  polar coordinates) from `surface::build`; `MeshOrient::Camera` turns a mesh toward the camera
+  (`mesh_rotation_seen`, `mesh_vertex_seen`, SFX-325).
 - **Sorting** (`Appearance::sort`, module `sort`): `BackToFront` draws an emitter's particles
   the farthest from the camera first, so alpha-blended smoke layers by depth; `sort::order` and
   `sort::sorted` reorder a packed batch for a `SortView` (perspective: by distance from the eye;

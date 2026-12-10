@@ -63,6 +63,7 @@ fn the_default_mesh() {
             scale_jitter: 0.0,
             shade_jitter: 0.0,
             rock: None,
+            surface: simple_effects::Surface::default(),
         }
     );
     // Every field may be left out of a file.
@@ -112,11 +113,25 @@ fn mesh_parameters_files_and_code() {
         def.emitters[0].appearance.mesh,
         Some(ParticleMesh::default())
     );
+    // SFX-324: the surfaces after the asset, so the older shapes keep their indices.
     assert_eq!(
         MESH_SHAPES,
-        ["cube", "sphere", "tetrahedron", "shard", "asset"]
+        [
+            "cube",
+            "sphere",
+            "tetrahedron",
+            "shard",
+            "asset",
+            "disc",
+            "ring",
+            "tube",
+            "dome",
+            "globe",
+            "torus"
+        ]
     );
-    assert_eq!(MESH_ORIENTS, ["tumble", "velocity", "upright"]);
+    // SFX-325: the camera after the others.
+    assert_eq!(MESH_ORIENTS, ["tumble", "velocity", "upright", "camera"]);
     // The shape is structural (its draws are built anew); the rest is not.
     assert!(param::set(&mut def, "rocks.mesh.shape", 3.0).unwrap());
     assert!(!param::set(&mut def, "rocks.mesh.orient", 1.0).unwrap());
@@ -137,6 +152,7 @@ fn mesh_parameters_files_and_code() {
         scale_jitter: 0.0,
         shade_jitter: 0.0,
         rock: None,
+        surface: simple_effects::Surface::default(),
     };
     assert_eq!(def.emitters[0].appearance.mesh, Some(want.clone()));
     let list = param::params(&def);
@@ -168,7 +184,8 @@ fn mesh_parameters_files_and_code() {
         "mesh: Some(ParticleMesh { shape: MeshShape::Shard, path: \"models/rock.glb#Mesh0\".into(), \
          scale: Vec3::new(1.0, 3.0, 1.0), orient: MeshOrient::Velocity, roughness: 0.25, \
          metallic: 0.5, emissive: 2.0, opaque: false, scale_jitter: 0.0, shade_jitter: 0.0, \
-         rock: None })"
+         rock: None, surface: Surface { segments: 48, rings: 16, inner: 0.6, sweep: 1.0, \
+         taper: 0.0 } })"
     ));
     // Off again: gone from the file.
     assert!(param::set(&mut def, "rocks.mesh", 0.0).unwrap());

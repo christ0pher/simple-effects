@@ -447,6 +447,14 @@ pub struct Appearance {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub self_shadow: Option<crate::self_shadow::SelfShadow>,
+    /// The shade stack (SFX-318): a surface shader described as data that replaces the look
+    /// (`None`, the default, left out of files: the look draws). A mesh emitter keeps its
+    /// mesh material.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub shade: Option<crate::shade::Shade>,
 }
 
 /// How [`Facing::Velocity`] lays a particle's quad (SFX-156..SFX-158). The default is the
@@ -695,6 +703,7 @@ impl Default for Appearance {
             velocity_axis: VelocityAxis::default(),
             mesh: None,
             self_shadow: None,
+            shade: None,
         }
     }
 }
@@ -1421,6 +1430,11 @@ impl EmitterDef {
     pub fn appearance(mut self, look: impl Into<String>, facing: Facing) -> Self {
         self.appearance.look = look.into();
         self.appearance.facing = facing;
+        self
+    }
+    /// Draws with the shade stack instead of the look (SFX-318).
+    pub fn shade(mut self, shade: crate::shade::Shade) -> Self {
+        self.appearance.shade = Some(shade);
         self
     }
     /// One of the look's numbers (SFX-075).

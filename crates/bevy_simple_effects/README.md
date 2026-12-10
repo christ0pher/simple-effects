@@ -211,7 +211,11 @@ camera that has a `DepthPrepass`), fade out near the camera (`near_fade: (start,
 in particle sizes of view depth: big smoke flown through dissolves instead of filling the screen,
 and a particle faded out draws nothing), and be lit by the scene's lights (`lit`, 0..1: as a matte
 sheet seen from both sides; `rounded`, 0..1: as balls, bright on the side facing the light),
-shadow each other (`self_shadow: Some(SelfShadow(density, light: Direction(v) | Point(p),
+be shaded by a stack of patterns instead of their look (`shade: Some((layers: [(source: Noise,
+scale: (3, 3), pan: (0, 0.4))], erosion: Some(…), ramp: …))`, SFX-318..SFX-323: drawn by
+`ShadeMaterial`, whose shader `looks/shade.wesl` repeats `simple_effects::shade`; the
+intersection glow wants a `DepthPrepass`; a mesh emitter with a stack draws its meshes with
+`ShadeMeshMaterial`, unlit, both sides, with a fresnel rim from `mask.fresnel`, SFX-326), shadow each other (`self_shadow: Some(SelfShadow(density, light: Direction(v) | Point(p),
 cells))`, SFX-209..SFX-211: lit particles deep in the cloud or on its far side from the light
 receive less of its direct light; a compute pass per frame gathers the particles' opacity in a
 grid of `cells`³ around them and marches it toward the light, for CPU and GPU emitters; without
@@ -248,7 +252,9 @@ quad draw would have) and draws with `MeshParticleMaterial`: Bevy's PBR lighting
 particle's colour, with the mesh's roughness, metallic and glow (each particle its own
 proportions and tone with `scale_jitter` and `shade_jitter`, and with `rock` a procedural rock
 surface: mottled and bumpy, a different pattern on every particle, no image files), opaque (writing depth) or
-blended as the emitter's `blend`. CPU and GPU emitters draw alike; mesh particles cast no
+blended as the emitter's `blend`. The surface shapes (`Disc`, `Ring`, `Tube`, `Dome`, `Globe`,
+`Torus`, SFX-324) are built from `simple_effects::surface::build` with UVs
+(`mesh_particles::surface_mesh`), and every copied mesh carries `UV_0`. CPU and GPU emitters draw alike; mesh particles cast no
 shadows and are not in the depth prepass, and an asset mesh's emitter is never culled. Per emitter, independent of the look, the core can tint each
 particle from a cosine `palette` or a `blackbody` temperature and sweep `wave`s of brightness
 through it (outward, around, spiral).

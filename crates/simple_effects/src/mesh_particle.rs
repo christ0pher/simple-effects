@@ -44,6 +44,18 @@ pub struct ParticleMesh {
     /// A procedural rock surface (SFX-198); `None` (the default, left out of files) plain.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub rock: Option<RockSurface>,
+    /// The numbers of a surface shape (`Disc` … `Torus`, SFX-324); left out of files when they
+    /// are the defaults.
+    #[cfg_attr(
+        feature = "serde",
+        serde(skip_serializing_if = "crate::mesh_particle::is_default_surface")
+    )]
+    pub surface: crate::surface::Surface,
+}
+
+/// Whether `s` is the default surface (it is then left out of files).
+pub fn is_default_surface(s: &crate::surface::Surface) -> bool {
+    *s == crate::surface::Surface::default()
 }
 
 /// A procedural rock surface (SFX-198): noise in the mesh's own frame mottles its colour and
@@ -87,6 +99,7 @@ impl Default for ParticleMesh {
             scale_jitter: 0.0,
             shade_jitter: 0.0,
             rock: None,
+            surface: crate::surface::Surface::default(),
         }
     }
 }
@@ -95,8 +108,8 @@ impl ParticleMesh {
     /// How far its vertices reach per unit of a particle's size (SFX-194, SFX-197): the
     /// shape's extent times its largest scale times `1 + scale_jitter`; `None` for an asset.
     pub fn reach(&self) -> Option<f32> {
-        self.shape
-            .extent()
+        crate::surface::extent(self.shape, &self.surface)
+            .or(self.shape.extent())
             .map(|e| e * self.scale.abs().max_element() * (1.0 + self.scale_jitter.clamp(0.0, 1.0)))
     }
 }
@@ -116,18 +129,49 @@ pub enum MeshShape {
     Shard,
     /// The mesh asset at the [`ParticleMesh::path`].
     Asset,
+    /// A flat disc of diameter 1 facing `+Y`, its UV the point seen from above (SFX-324).
+    Disc,
+    /// A flat ring facing `+Y`, 1 across, its hole `surface.inner` of that; UV around, across.
+    Ring,
+    /// An open tube 1 high and 1 across, narrowing by `surface.taper` (a cone at 1); UV around,
+    /// up.
+    Tube,
+    /// The upper half of a sphere of diameter 1, its rim at its origin; UV around, up.
+    Dome,
+    /// A sphere of diameter 1 with UVs around and up (latitude and longitude).
+    Globe,
+    /// A torus 1 across, its hole `surface.inner` of that; UV around, around the tube.
+    Torus,
 }
 
 /// The shapes' names in the parameter tree, in [`MeshShape`]'s order.
-pub const MESH_SHAPES: &[&str] = &["cube", "sphere", "tetrahedron", "shard", "asset"];
+pub const MESH_SHAPES: &[&str] = &[
+    "cube",
+    "sphere",
+    "tetrahedron",
+    "shard",
+    "asset",
+    "disc",
+    "ring",
+    "tube",
+    "dome",
+    "globe",
+    "torus",
+];
 
 /// The shapes in [`MESH_SHAPES`]' order.
-pub const MESH_SHAPE_LIST: [MeshShape; 5] = [
+pub const MESH_SHAPE_LIST: [MeshShape; 11] = [
     MeshShape::Cube,
     MeshShape::Sphere,
     MeshShape::Tetrahedron,
     MeshShape::Shard,
     MeshShape::Asset,
+    MeshShape::Disc,
+    MeshShape::Ring,
+    MeshShape::Tube,
+    MeshShape::Dome,
+    MeshShape::Globe,
+    MeshShape::Torus,
 ];
 
 /// The shard's half width across its long axis.
@@ -140,6 +184,13 @@ impl MeshShape {
         match self {
             MeshShape::Cube | MeshShape::Tetrahedron => Some(0.75f32.sqrt()),
             MeshShape::Sphere | MeshShape::Shard => Some(0.5),
+            // SFX-324: the tube's widest (a funnel of taper −1).
+            MeshShape::Tube => Some(1.25f32.sqrt()),
+            MeshShape::Disc
+            | MeshShape::Ring
+            | MeshShape::Dome
+            | MeshShape::Globe
+            | MeshShape::Torus => Some(0.5),
             MeshShape::Asset => None,
         }
     }
@@ -161,16 +212,20 @@ pub enum MeshOrient {
     Velocity,
     /// Turned by its rotation about the world's `+Y`.
     Upright,
+    /// Its `+Y` toward the camera, turned by its rotation about it (SFX-325): a disc or a ring
+    /// that always faces the viewer.
+    Camera,
 }
 
 /// The orientations' names in the parameter tree, in [`MeshOrient`]'s order.
-pub const MESH_ORIENTS: &[&str] = &["tumble", "velocity", "upright"];
+pub const MESH_ORIENTS: &[&str] = &["tumble", "velocity", "upright", "camera"];
 
 /// The orientations in [`MESH_ORIENTS`]' order.
-pub const MESH_ORIENT_LIST: [MeshOrient; 3] = [
+pub const MESH_ORIENT_LIST: [MeshOrient; 4] = [
     MeshOrient::Tumble,
     MeshOrient::Velocity,
     MeshOrient::Upright,
+    MeshOrient::Camera,
 ];
 
 /// `(h >> 8) / 2²⁴`: a hash in `[0, 1)`.
@@ -188,9 +243,27 @@ pub fn tumble_axis(seed: u32) -> Vec3 {
     Vec3::new(r * phi.cos(), r * phi.sin(), z)
 }
 
-/// A mesh particle's rotation (SFX-194, pure).
+/// A mesh particle's rotation (SFX-194, pure); a `Camera` one as if the camera were straight
+/// above it ([`mesh_rotation_seen`] knows where it is).
 pub fn mesh_rotation(orient: MeshOrient, rotation: f32, velocity: Vec3, seed: u32) -> Quat {
+    mesh_rotation_seen(orient, rotation, velocity, seed, Vec3::Y)
+}
+
+/// A mesh particle's rotation seen from a camera in the direction `to_eye` (SFX-194, SFX-325,
+/// pure): `Camera` turns `+Y` onto `to_eye`'s direction (`+Y` for a tiny one) after turning by
+/// `rotation` about `+Y`; the others as [`mesh_rotation`].
+pub fn mesh_rotation_seen(
+    orient: MeshOrient,
+    rotation: f32,
+    velocity: Vec3,
+    seed: u32,
+    to_eye: Vec3,
+) -> Quat {
     match orient {
+        MeshOrient::Camera => {
+            Quat::from_rotation_arc(Vec3::Y, unit_or_up(to_eye))
+                * Quat::from_axis_angle(Vec3::Y, rotation)
+        }
         MeshOrient::Upright => Quat::from_axis_angle(Vec3::Y, rotation),
         MeshOrient::Velocity => {
             Quat::from_rotation_arc(Vec3::Y, unit_or_up(velocity))
@@ -208,7 +281,25 @@ pub fn mesh_vertex(
     local: Vec3,
     normal: Vec3,
 ) -> (Vec3, Vec3) {
-    let r = mesh_rotation(mesh.orient, row.rotation, row.velocity, row.seed);
+    mesh_vertex_seen(mesh, row, local, normal, row.position + Vec3::Y)
+}
+
+/// [`mesh_vertex`] seen from a camera at `eye` (SFX-325, pure): a `Camera` mesh turns toward
+/// it.
+pub fn mesh_vertex_seen(
+    mesh: &ParticleMesh,
+    row: &ParticleRow,
+    local: Vec3,
+    normal: Vec3,
+    eye: Vec3,
+) -> (Vec3, Vec3) {
+    let r = mesh_rotation_seen(
+        mesh.orient,
+        row.rotation,
+        row.velocity,
+        row.seed,
+        eye - row.position,
+    );
     // SFX-197: the particle's own proportions on top of the mesh's scale.
     let scale = mesh.scale * mesh_variation(mesh, row.seed).0;
     let p = row.position + r * (local * scale) * row.size;

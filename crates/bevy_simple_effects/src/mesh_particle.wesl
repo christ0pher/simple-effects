@@ -9,7 +9,7 @@ import bevy_pbr::render::mesh_view_bindings::view;
 struct MeshParams {
     // The mesh's scale on its own axes.
     scale: vec3<f32>,
-    // 0 tumble, 1 along the velocity, 2 upright.
+    // 0 tumble, 1 along the velocity, 2 upright, 3 toward the camera.
     orient: u32,
     roughness: f32,
     metallic: f32,
@@ -34,6 +34,8 @@ struct MeshVertex {
     @location(1) normal: vec3<f32>,
     // The copy's (the particle's) index.
     @location(2) index: u32,
+    // SFX-326: the mesh's UV (zeros for a mesh without UVs).
+    @location(3) uv: vec2<f32>,
 }
 
 struct MeshParticleOutput {
@@ -47,6 +49,10 @@ struct MeshParticleOutput {
     @location(4) local_normal: vec3<f32>,
     @location(5) @interpolate(flat) rotation: vec4<f32>,
     @location(6) @interpolate(flat) seed: u32,
+    // SFX-326: the mesh's UV, the particle's age and age over its lifetime, and its index.
+    @location(7) uv: vec2<f32>,
+    @location(8) @interpolate(flat) age: vec2<f32>,
+    @location(9) @interpolate(flat) index: u32,
 }
 
 const PI: f32 = 3.14159265358979;
@@ -105,8 +111,11 @@ fn tumble_axis(seed: u32) -> vec3<f32> {
     return vec3(r * cos(phi), r * sin(phi), z);
 }
 
-// simple_effects::mesh_particle::mesh_rotation.
-fn mesh_rotation(rotation: f32, velocity: vec3<f32>, seed: u32) -> vec4<f32> {
+// simple_effects::mesh_particle::mesh_rotation_seen.
+fn mesh_rotation(rotation: f32, velocity: vec3<f32>, seed: u32, to_eye: vec3<f32>) -> vec4<f32> {
+    if mesh_params.orient == 3u {
+        return quat_mul(quat_arc_from_y(unit_or_up(to_eye)), quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation));
+    }
     if mesh_params.orient == 2u {
         return quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation);
     }
@@ -254,7 +263,7 @@ fn vertex(in: MeshVertex) -> MeshParticleOutput {
     }
     // simple_effects::mesh_particle::mesh_vertex.
     let seed = bitcast<u32>(v3.w);
-    let q = mesh_rotation(v3.x, v1.xyz, seed);
+    let q = mesh_rotation(v3.x, v1.xyz, seed, view.world_position - v0.xyz);
     // SFX-197: the particle's own proportions and shade.
     let variation = mesh_variation(seed);
     let scale = mesh_params.scale * variation.xyz;
@@ -271,6 +280,9 @@ fn vertex(in: MeshVertex) -> MeshParticleOutput {
     out.local_normal = local_normal;
     out.rotation = q;
     out.seed = seed;
+    out.uv = in.uv;
+    out.age = vec2(v3.y, v0.w);
+    out.index = i;
     return out;
 }
 

@@ -236,6 +236,10 @@ fn v3(v: Vec3) -> String {
     format!("Vec3::new({}, {}, {})", f(v.x), f(v.y), f(v.z))
 }
 
+fn v2(v: glam::Vec2) -> String {
+    format!("simple_effects::glam::Vec2::new({}, {})", f(v.x), f(v.y))
+}
+
 fn v4(v: Vec4) -> String {
     format!("Vec4::new({}, {}, {}, {})", f(v.x), f(v.y), f(v.z), f(v.w))
 }
@@ -1113,6 +1117,57 @@ fn appearance(w: &mut W, a: &Appearance) {
             ),
         );
     }
+    // SFX-318: written when on, each field.
+    if let Some(sh) = &a.shade {
+        w.open("shade: Some(shade::Shade {");
+        w.field("coords", &format!("shade::Coords::{:?}", sh.coords));
+        w.open("layers: vec![");
+        for l in &sh.layers {
+            w.line(&format!(
+                "shade::Layer {{ source: shade::Source::{:?}, op: shade::Op::{:?}, scale: {},                  rotate: {}, twist: {}, pan: {}, flow: {}, low: {}, high: {} }},",
+                l.source,
+                l.op,
+                v2(l.scale),
+                f(l.rotate),
+                f(l.twist),
+                v2(l.pan),
+                f(l.flow),
+                f(l.low),
+                f(l.high)
+            ));
+        }
+        w.close("],");
+        w.field("seeded", &sh.seeded.to_string());
+        let erosion = match &sh.erosion {
+            None => "None".to_string(),
+            Some(e) => format!(
+                "Some(shade::Erosion {{ from: {}, to: {}, ease: shade::Ease::{:?}, softness: {},                  edge: {}, edge_color: {}, solid: {} }})",
+                f(e.from),
+                f(e.to),
+                e.ease,
+                f(e.softness),
+                f(e.edge),
+                v4(e.edge_color),
+                e.solid
+            ),
+        };
+        w.field("erosion", &erosion);
+        w.field(
+            "mask",
+            &format!(
+                "shade::Mask {{ radial: {}, edge: {}, intersect: {}, fresnel: {}, \
+                 fresnel_floor: {} }}",
+                f(sh.mask.radial),
+                f(sh.mask.edge),
+                f(sh.mask.intersect),
+                f(sh.mask.fresnel),
+                f(sh.mask.fresnel_floor)
+            ),
+        );
+        w.field("steps", &sh.steps.to_string());
+        prop(w, "ramp", &sh.ramp);
+        w.close("}),");
+    }
     // SFX-193: written when set, each field.
     if let Some(m) = &a.mesh {
         w.field(
@@ -1120,7 +1175,8 @@ fn appearance(w: &mut W, a: &Appearance) {
             &format!(
                 "Some(ParticleMesh {{ shape: MeshShape::{:?}, path: {:?}.into(), scale: {}, \
                  orient: MeshOrient::{:?}, roughness: {}, metallic: {}, emissive: {}, opaque: {}, \
-                 scale_jitter: {}, shade_jitter: {}, rock: {} }})",
+                 scale_jitter: {}, shade_jitter: {}, rock: {}, surface: Surface {{ segments: {}, \
+                 rings: {}, inner: {}, sweep: {}, taper: {} }} }})",
                 m.shape,
                 m.path,
                 v3(m.scale),
@@ -1140,7 +1196,13 @@ fn appearance(w: &mut W, a: &Appearance) {
                         f(r.contrast),
                         f(r.bumps)
                     ),
-                }
+                },
+                // SFX-324.
+                m.surface.segments,
+                m.surface.rings,
+                f(m.surface.inner),
+                f(m.surface.sweep),
+                f(m.surface.taper),
             ),
         );
     }
@@ -1166,6 +1228,7 @@ fn appearance(w: &mut W, a: &Appearance) {
         || a.ribbon_uv == crate::ribbon::RibbonUv::Profile
         || a.mesh.is_none()
         || a.self_shadow.is_none()
+        || a.shade.is_none()
     {
         w.line("..Default::default()");
     }

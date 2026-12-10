@@ -132,6 +132,48 @@ SFX-306, SFX-311, SFX-313) and the help and AGENTS.md behind the code. **Open:**
 (the user chose a CLI); the shader units SH1..SH5 and packs EP22..EP24 next
 ([shader-effects.md](shader-effects.md)).
 
+## Shader effects (SH1..SH5, EP22..EP24, 2026-12-10)
+
+The user, 2026-12-09: "We dont have super many shader/shading effects. … make a proposal to
+build many AND/OR enhance ours so we have 2 different versions: shader effect and normal
+ones" (the proposal: [shader-effects.md](shader-effects.md)), then "yes commit it, then start
+SH1 and stop when all are done": the order SH1, SH2, SH4, EP22, SH3, EP23, EP24 (a list for the
+user to pick from: presets are not rewritten unasked), SH5.
+
+| Unit | What landed | State |
+|---|---|---|
+| SH1 | The shade stack (`simple_effects::shade`, `Appearance::shade`): uv or polar coordinates, up to four layers (equalised value noise, cells, ridged gradient noise, stripes, hexagons, two gradients, solid) tiled, turned, twisted, panned, flow-distorted, levelled and joined by six ops; an erosion over the life or by an `erode` channel with a glowing edge; radial, edge and intersection masks; posterize steps; a gradient ramp over the value (a curve of curves: it may change over the life). `pack` (82 vec4s) and `evaluate_packed`, which `ShadeMaterial` (`looks/shade.wesl`) repeats; parameters with `doc`, RON, the Rust export, `kit` (`shade`, sources, ops). SFX-318..SFX-323. | done 2026-12-10 |
+| SH2 | Surface shapes for the stack (`simple_effects::surface`): `Disc`, `Ring` (an arc below a full `sweep`), `Tube` (a cone with `taper`), `Dome`, `Globe`, `Torus` with UVs laid out for panning and polar coordinates (`ParticleMesh::surface`); `MeshOrient::Camera`; the stack's fresnel rim (`mask.fresnel`, `fresnel_floor`); `ShadeMeshMaterial` (`shade_mesh.wesl`: the mesh particles' vertex stage, the stack per fragment, unlit, both sides); copied meshes carry `UV_0`. SFX-324..SFX-326. | done 2026-12-10 |
+
+**Verification** (2026-12-10, Windows, RTX 4090): `cargo fmt`, clippy `-D warnings` (workspace, the
+core alone, the adapter, the editor without Avian), `cargo doc -D warnings`, spec coverage 309 of
+309 rules named by tests, lint-tests; every test with `FL_GPU_TESTS=1`: core 708 + 2, adapter 350
+(349, and `files::a_relative_directory_is_the_working_directorys`, which needs the target
+directory on the checkout's drive: see Open), editor 296 + 1 (the flaky
+`control_tcp::watch_tags_user_and_agent_actions` failed once under the suite's load, 3 of 3
+alone); the shaded cases match the core within 3/255 on every pixel sampled. **Reviews** (independent,
+read-only; every finding fixed with a test that failed before it). SH1: the ramp lock rewrote
+curves it was not asked about (now only a ramp's `kind` forces the age inputs, and picking
+another input is refused, as is `copy_curve` onto a ramp from another input); the polar
+coordinates' turn tore the seam (now a shift of the angle); the seed moved the gradients (now
+only the patterns); the ridged noise drew a grid (now gradient noise); the equalisation
+left the noise's values unevenly spread (now 33 quantiles); a renamed custom channel kept the old erosion (now the
+material is made again). SH2: every surface's numbers a slider passed through kept a mesh and
+its copies for good (now a surface's mesh is held only by the draws using it and dropped with
+its copies after); triangles with area near a disc's centre were dropped by an area threshold
+(now only those with two corners at one point, the closing rows made exact); a file's fresnel
+numbers out of range went unreported; a solid shape's unread surface numbers were checked;
+`draws_fit` for surface numbers and the stack on a mesh had no test; the rule said whole
+numbers out of range were refused (they are held in range, as every whole-number parameter:
+the rule now says so). **Open:** hit points on a surface (a ripple where a shot lands) are not
+built; the GPU cases do not cover a layer's turn, the ops other than multiply and add, a ramp
+of more than one row or premultiplied output; lit (unshaded) open surfaces still cull their
+back faces, so a tumbling lit disc vanishes from behind; with an orthographic camera, camera
+meshes turn toward the camera's position and the fresnel reads the view direction; the
+adapter test `files::a_relative_directory_is_the_working_directorys` fails only because the
+build's target directory is on another drive than the checkout (F: is full); the
+`EP22..EP24` packs, SH3, SH4 and SH5 follow.
+
 ## Release as open source (2026-11-28)
 
 The user's plan: build what a release needs and prepare the repository on GitHub first, then
