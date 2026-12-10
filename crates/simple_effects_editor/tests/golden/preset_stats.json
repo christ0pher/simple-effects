@@ -102,6 +102,34 @@
     "steps": 360
   },
   {
+    "effect": "black_hole",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "core",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "disc",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "photon_ring",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "lens",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 4,
+    "steps": 360
+  },
+  {
     "effect": "buff_aura",
     "emitters": [
       {
@@ -561,6 +589,24 @@
     "steps": 67
   },
   {
+    "effect": "dissolve_out",
+    "emitters": [
+      {
+        "mean_live": 0.42,
+        "name": "body",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 80.8,
+        "name": "embers",
+        "peak_live": 268
+      }
+    ],
+    "finished_at": 2.7,
+    "peak_live": 269,
+    "steps": 258
+  },
+  {
     "effect": "dust_motes",
     "emitters": [
       {
@@ -965,6 +1011,19 @@
     "steps": 360
   },
   {
+    "effect": "force_field_wall",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "wall",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 1,
+    "steps": 360
+  },
+  {
     "effect": "fountain",
     "emitters": [
       {
@@ -1175,6 +1234,29 @@
     "steps": 360
   },
   {
+    "effect": "ground_crack",
+    "emitters": [
+      {
+        "mean_live": 0.44,
+        "name": "crack",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 3.57,
+        "name": "chunks",
+        "peak_live": 9
+      },
+      {
+        "mean_live": 7.87,
+        "name": "dust",
+        "peak_live": 20
+      }
+    ],
+    "finished_at": 3.17,
+    "peak_live": 30,
+    "steps": 405
+  },
+  {
     "effect": "ground_slam",
     "emitters": [
       {
@@ -1330,6 +1412,29 @@
     "finished_at": 3.52,
     "peak_live": 199,
     "steps": 342
+  },
+  {
+    "effect": "hologram",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "beam",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "base",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "figure",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 3,
+    "steps": 360
   },
   {
     "effect": "ice_shatter",
@@ -3404,6 +3509,24 @@
     ],
     "finished_at": null,
     "peak_live": 284,
+    "steps": 360
+  },
+  {
+    "effect": "water_ripple",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "caustics",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "ripples",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 2,
     "steps": 360
   },
   {

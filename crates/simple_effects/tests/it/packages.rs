@@ -2965,8 +2965,10 @@ fn the_data_file_holds_what_the_effect_files_and_the_script_say() {
         assert_eq!(whole("capacity"), capacity, "{name}");
         assert!(whole("particles") <= capacity, "{name}");
         assert!(whole("lights") <= def.light_budget, "{name}");
-        // A shader version is seen as its family's particles version (SFX-281, SFX-331).
+        // A shader version is seen as its family's particles version (SFX-281, SFX-331); a
+        // shader-first effect with no family (SFX-334) as itself.
         let seen = match def.style {
+            simple_effects::Style::Shader if def.family.is_empty() => name,
             simple_effects::Style::Shader => {
                 assert!(script.contains("case \"${1%_shader}\" in"), "{name}");
                 assert_eq!(name, format!("{}_shader", def.family), "{name}");

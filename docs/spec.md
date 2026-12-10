@@ -7138,7 +7138,7 @@ shows its origin, the editor stands its node there, and the gallery takes it fro
   | 1.6 | `shield_hit` | a hit on top of a shield whose centre is 1.2 below it |
   | 2.6 | `dust_motes` | the middle of a ball of dust 2.5 in radius |
   | 3 | `vortex` | the centre of an upright ring 2.6 in radius |
-  | 3.4 | `void_singularity` | a singularity in the air, its spirals clear of the floor |
+  | 3.4 | `void_singularity`, `black_hole` (EP23) | a singularity in the air, its spirals or its disc clear of the floor |
   | 3.5 | `portal` | the centre of an upright portal whose rim is about 3.2 out |
   | 6 | `vacuum_explosion`, `ship_explosion`, `missile_explosion`, `mine_explosion` | a blast in space (the last three amended by EP21, SFX-282) |
   | 9 | `galaxy_vortex` | the core of a whirlpool whose disc reaches 8.5 out |
@@ -7776,7 +7776,10 @@ parameter. The pixel half of AG3 (coverage, luminance) needs rendering and comes
   (`front` from +Z, `side` from +X, `top` from +Y with −Z up, `three` from (1, 0.6, 1); default
   `front`). Every row is drawn with the same cameras: each looks at the centre of the box most
   particles are in (per axis the middle 90 % of every row's live particles at the moments,
-  `stats::spread`, joined with the effect's place at the start and the last moment) from its
+  `stats::spread`, in the world (a local emitter's particles through the instance's place),
+  joined with the whole box of every shaded mesh emitter's particles drawn then, their meshes'
+  reach included (SFX-194; amended with EP23: one large surface's centre is not where it is
+  seen), and with the effect's place at the start and the last moment) from its
   side, at the distance where a sphere of half the box's diagonal (at least 0.5) fills the
   field of view (40°) with a tenth to spare. Every row has the same seed, inputs, controls at
   their exact defaults and motion. More than `MAX_TILES` (128) tiles is refused; `--frames`,
@@ -8299,3 +8302,35 @@ surfaces of SH2 have their own subdivision (`segments`, `rings`) for the detail 
   tolerance of SFX-194's test, at an age where the amount (`end`) and the scroll (`pan`)
   have changed it; without `displace` the draw is as before.
 - **Tests:** crates/bevy_simple_effects/tests/it/mesh_particles.rs
+
+## Shader-first effects (EP23)
+
+The pack of `docs/shader-effects.md` that a particle swarm does badly. Split in two (STATUS):
+EP23a, the six with no particles version of their own (each the one version of its family),
+and EP23b, the six that come with one.
+
+### SFX-334 The shader-first effects
+
+- **Source:** ideas: an accretion disc and a photon ring around a black shadow, ripples and
+  caustics, cracks opening and cooling, a dissolve with a burning edge, scanline holograms,
+  hexagon force fields with an intersection glow (common effects-work practice, talks and
+  articles of the craft); built anew.
+- **Oracle:** derived, screenshot
+- **Rule:** `black_hole`, `water_ripple`, `ground_crack`, `dissolve_out`, `hologram` and
+  `force_field_wall` ship as files in the form `io::to_ron` writes, valid, style `Shader` and
+  no family (each its own, one version: `family::problems` reports nothing). Each description
+  says it is shader-first and names its controls as `Controls: NAME, ….` in their order; each control's description names every path it targets; each emitter has a
+  description; the provenance is original and copies no data. Most of what each draws is the
+  shade stack: at least one emitter has a mesh and a stack, and the four that loop
+  (`black_hole`, `water_ripple`, `hologram`, `force_field_wall`) hold no particle but their
+  surfaces (one per emitter, at most 4 live). The one-shots end: `ground_crack` lasts 3 s and
+  `dissolve_out` 2 s (their durations), each finished within a second after, when its last
+  particle is gone. The files hold their controls' defaults (a bake leaves them as they
+  are), and each slider at either end of its range changes the baked effect. The patterns move
+  as the texts say (on the core's evaluation of the stack): `water_ripple`'s rings run out from
+  the centre, `hologram`'s scanlines and its beam's bands rise, and `hologram`'s `flicker` holds
+  it steady at 0 and dips it to `1/(2·flicker)` of full above.
+  `black_hole` floats at a preview height of 3.4 (SFX-281); the others stand on the ground.
+  `kit render` frames a mesh by its reach (SFX-309), so a sheet of any of them shows the whole
+  surface.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_first.rs, crates/simple_effects/tests/it/stats.rs

@@ -301,6 +301,7 @@ shot() {
     case "${1%_shader}" in
         area_telegraph)    echo "2    0,5,10      0,0,0       still 12" ;;
         aurora)            echo "6    0,1.6,24    0,8.5,0     still 12" ;;
+        black_hole)        echo "2    0,4.6,10.5  0,3.4,0     still 12" ;;
         buff_aura)         echo "1    0,2.6,4.2   0,0.85,0    still 11" ;;
         bullet_impact)     echo "0.04 0,0.55,1.9  0,0.3,0     still 12" ;;
         burning)           echo "2.5  0,1.5,4.8   0,1.15,0    still 11" ;;
@@ -313,6 +314,7 @@ shot() {
         disc_projectile)   echo "1.5  -1.6,1.5,4.2 -1.6,1,0   line  12" ;;
         disc_ricochet)     echo "0.06 1.2,1.1,3.2 0.8,0.2,0   still 12" ;;
         disc_split)        echo "0.05 0.3,1.6,2.8 0.6,1,0     still 12" ;;
+        dissolve_out)      echo "0.75 0,1.4,4.2   0,1,0       still 12" ;;
         dust_motes)        echo "3    0,4,3.5     0,3.6,0     still 12" ;;
         dust_puff)         echo "0.3  0,1.1,3     0,0.3,0     still 10.5" ;;
         emp_dome)          echo "0.4  0,3,11      0,1.5,0     still 12" ;;
@@ -323,14 +325,17 @@ shot() {
         fire_line)         echo "2    2,2.2,6.5   2,0.8,0     still 12" ;;
         fireflies)         echo "4    0,1.5,7.5   0,1.1,0     still 12" ;;
         fl_particle_burst) echo "0.6  0,1.2,5     0,1,0       still 12" ;;
+        force_field_wall)  echo "2    2,1.8,6.5   0,1.2,0     still 12" ;;
         fountain)          echo "5    0,1.4,4.6   0,1.15,0    still 10.5" ;;
         frost_impact)      echo "0.35 0,1.3,3.5   0,0.4,0     still 12" ;;
         frozen)            echo "3    0,1.4,3.6   0,0.95,0    still 11" ;;
         galaxy_vortex)     echo "4    19,11,15    0,8.5,0     still 12" ;;
+        ground_crack)      echo "0.9  0,3.6,6.2   0,0,0       still 12" ;;
         ground_slam)       echo "0.12 0,2.6,7     0,0.4,0     still 11" ;;
         grinding_sparks)   echo "2    1.3,1.2,3.4 1,0.3,0     still 12" ;;
         hail)              echo "3    2.6,0.9,3.8 0,0.45,0    still 10.5" ;;
         heal_levelup)      echo "1.4  0,1.8,6     0,1.3,0     still 11" ;;
+        hologram)          echo "2    0,1.9,5     0,1.3,0     still 12" ;;
         ice_shatter)       echo "0.5  0,1.6,5.5   0,0.8,0     still 12" ;;
         laser_beam)        echo "1.05 -1,1.6,4    -2.5,1,0    still 12" ;;
         item_pedestal)     echo "3    0,1.6,5     0,1.1,0     still 12" ;;
@@ -384,6 +389,7 @@ shot() {
         void_singularity)  echo "1.2  0,3.4,9.5   0,3.4,0     still 12" ;;
         vortex)            echo "3    6.2,3.6,2.5 0,3,0       still 12" ;;
         warp_tunnel)       echo "2    0,10,8      -44,10,8    still 12" ;;
+        water_ripple)      echo "2    0,2.6,4.6   0,0,0       still 12" ;;
         water_spray)       echo "5    2.4,1.5,6.2 2.4,0.7,0   still 10.5" ;;
         wind_gust_debris)  echo "1.4  5.5,1,3     0,0.45,0    still 10.5" ;;
         *)                 echo "2    0,1.5,4.5   0,0.9,0     still 12" ;;

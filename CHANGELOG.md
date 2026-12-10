@@ -192,6 +192,13 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   bands), `warp_tunnel_shader` (a tunnel of dashed lines), `tractor_beam_shader` (pulses down
   the beam), `aurora_shader` (curtains of rays) and `cloak_shimmer_shader` (a scanline
   hologram).
+- **Shader-first effects** (EP23a, SFX-334): `black_hole`, `water_ripple`, `ground_crack`,
+  `dissolve_out`, `hologram` and `force_field_wall`, style `Shader` and each its own family (no
+  particles version), drawn mostly by the shade stack.
+- **Contact sheets frame shaded surfaces by their reach** (SFX-309): `kit render` (and
+  `stats::spread`) joins the whole box of every shaded mesh emitter's particles, so one large
+  surface is seen whole, not from inside it; a local emitter's particles are framed where they
+  are drawn in the world when the effect moves (`--move`).
 - **Displaced meshes drawn** (SH3, SFX-333): the mesh particles' vertex stage repeats
   `displace` for lit and shaded meshes (`MeshParams` has the displacement's numbers; a struct
   literal naming every field needs them); `explosion_shader` (a boiling, eroding fireball

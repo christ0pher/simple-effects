@@ -155,8 +155,14 @@ fn the_shipped_families_keep_their_contract() {
                 "family {name}"
             );
         }
-        // A shader version's family is its particles version's name.
-        for d in styles.get(&Style::Shader).into_iter().flatten() {
+        // A shader version that names a family names its particles version (one with no
+        // family, a shader-first effect of EP23, is its family's one version).
+        for d in styles
+            .get(&Style::Shader)
+            .into_iter()
+            .flatten()
+            .filter(|d| !d.family.is_empty())
+        {
             assert!(
                 defs.iter()
                     .any(|p| p.name == d.family_name() && p.style == Style::Particles),

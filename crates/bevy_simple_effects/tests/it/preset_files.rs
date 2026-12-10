@@ -412,6 +412,7 @@ fn the_presets_that_bend_the_air_do_it_lightly_and_a_control_turns_it_off() {
         }
     }
     let want = [
+        ("black_hole.effect.ron", "lens", "distortion"),
         ("burning.effect.ron", "haze", "haze"),
         ("campfire.effect.ron", "haze", "haze"),
         ("cloak_shimmer.effect.ron", "bend", "bend"),

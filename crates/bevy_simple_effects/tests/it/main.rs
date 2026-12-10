@@ -31,6 +31,7 @@ mod probe;
 mod registry;
 mod scifi_pack;
 mod shade;
+mod shader_first;
 mod shader_pack;
 mod sorting;
 mod space_pack;

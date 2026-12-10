@@ -1102,6 +1102,18 @@ than that version, and keeps its controls, so the same `EffectControls` drive ei
 Each file's description lists its controls. With `EffectStyle(Style::Shader)` the app plays these
 for their families' names.
 
+And shader-first effects with no particles version (EP23, SFX-334): style `Shader`, each its
+own family, so either style plays them. Most of what they draw is the shade stack:
+
+| Effect | What it draws | Controls |
+|---|---|---|
+| `black_hole` | a black shadow, a flickering photon ring, a tipped accretion disc of streaming gas and a lens bending the picture behind; floats (preview height 3.4) | color, size, spin, distortion |
+| `water_ripple` | rings of light running out over a disc on the water, over drifting cellular caustics | color, size, speed, rings |
+| `ground_crack` | cracks opening out over the ground in under a second, white-hot cooling to a dull red, rock chunks and dust thrown up (3 s) | size, heat_color, debris, dust |
+| `dissolve_out` | a solid globe (a stand-in for your mesh) burning away with a glowing edge, ashes drifting off (2 s) | color, embers, size |
+| `hologram` | a scanline globe (a stand-in for your mesh), flickering, in a projector's cone of light | color, size, flicker, scanlines |
+| `force_field_wall` | a wall of glowing hexagon edges that breathes, glowing where it cuts the ground | color, width, height, pulse |
+
 ## Adding an effect
 
 A file: write `NAME.effect.ron` (by hand, or tune it in the editor and save as), load it with

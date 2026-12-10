@@ -147,6 +147,8 @@ user to pick from: presets are not rewritten unasked), SH5.
 | SH4 | Two styles of an effect: `EffectDef::style` (`Particles`, `Shader`) and `family` (module `family`: `versions`, `problems`, `contract`: the same controls, both looping or both ending within max(0.25 s, 10 %)); `EffectStyle`, `EffectRegistry::resolve`, `ParticleEffect::with_style`, `PlayedStyle` (an effect keeps the style of the version it first played; what it spawns asks for that style); `effect.style` and the text `effect.family` in the parameter tree, the windows and `diff`; `ctl style particles\|shader`, style and family in `ctl effects` and `kit effects`. A shader version is named `<name>_shader` (one effect a file, as every preset). SFX-327..SFX-330. | done 2026-12-10 |
 | EP22 | The shader versions: eleven presets `NAME_shader` (style `Shader`, family `NAME`) of `shield_bubble`, `portal`, `vortex`, `void_singularity`, `emp_dome`, `area_telegraph`, `heal_levelup`, `warp_tunnel`, `tractor_beam`, `aurora`, `cloak_shimmer`: the stack on globes, discs, rings, domes and tubes or on the particles versions' own bands (`ribbon_uv: Stretch`), each with its particles version's controls (`family::contract` empty), no more live particles (e.g. portal 29 against 1285, aurora 51 against 2217), stills and pages on the site. Fixed with them: uv layers join across a wrapping surface's seam (`surface::wraps`, `shade::pack_on`; SFX-319), and a mask's `radial: 0.0` is kept in a saved file (it read back as 1; SFX-318). SFX-331, SFX-281 amended. | done 2026-12-10 |
 | SH3 | Vertex displacement: `ParticleMesh::displace` (`Displace`: amount, end, scale, 1..4 octaves, pan, seeded) moves a mesh particle's vertices along their normals by a scrolling fBm of gradient noise sampled at their place in the mesh's own frame (no seam on a globe) and bends the normal by the noise's gradient (`mesh_particle::displace`, in `mesh_vertex`); the reach grows by `|amount|·max(1, end)`; the vertex stage repeats it for lit and shaded meshes (`MeshParams`). Params, docs, codegen. Two shader versions that waited for it: `explosion_shader` (the fireball a boiling, eroding globe) and `sandstorm_dust_devil_shader` (the dust and ropes a swaying funnel). SFX-332, SFX-333; SFX-331 amended | done 2026-12-10 |
+| EP23a | Shader-first effects with no particles version (EP23 split in two: these six stand alone, each its own family; EP23b's six come with a particles version): `black_hole` (shadow, photon ring, tipped accretion disc, lens; floats at 3.4), `water_ripple` (rings over caustics), `ground_crack` (cracks opening by a panned front and cooling, rock_impact's chunks and dust), `dissolve_out` (a globe burning away with a glowing edge, ashes), `hologram` (scanlines, fresnel, flicker, a projector cone), `force_field_wall` (hexagon edges with an intersection glow). `kit render` frames a mesh by its reach (SFX-309 amended). SFX-334 | done 2026-12-10 |
+| EP23b | Shader-first effects with a particles version: `sword_slash`, `claw_swipe`, `magic_circle`, `energy_orb`, `tornado`, `fire_pillar`, each `NAME` (particles) and `NAME_shader` | next |
 
 **Verification** (2026-12-10, Windows, RTX 4090): `cargo fmt`, clippy `-D warnings` (workspace, the
 core alone, the adapter, the editor without Avian), `cargo doc -D warnings`, spec coverage 309 of
@@ -232,6 +234,31 @@ normal or the rock pattern on a displaced mesh (screenshots only); shapes with h
 (cube, shard, tetrahedron) open at their edges when displaced (documented); the dust devil's
 column stands still where the particles version's wanders; displacement is per vertex, so a
 coarse surface shows its facets (the twins use globes of 64 by 32 and tubes of 64 by 24).
+
+**EP23a verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 317 of
+317, lint-tests, pages-check; core 720 + 2, adapter 373 with `FL_GPU_TESTS=1` (372 and the
+cross-drive test), editor 298 (297 and the flaky watch test under load, which passes alone).
+Peak live particles over 6 s: black_hole 4, water_ripple 2, hologram 3, force_field_wall 1,
+ground_crack 30, dissolve_out 269. Found while building: `kit render` framed a mesh by its
+centre (a black hole's sheet was drawn from inside its shadow; now shaded surfaces are framed
+whole, SFX-309); the SH4 test that every shader version names a particles version was
+stricter than SFX-327 ("when there is one") and now holds only shader versions that name a
+family (a `NAME_shader` without one is still caught by SFX-331's test); the gallery's data
+test now sees a shader-first effect by its own name. **Review** (independent; each fixed with
+a test that failed before it): `water_ripple`'s rings ran inward (the pan after the quarter
+turn had the wrong sign); `hologram`'s `flicker` worked backwards (now a screened floor of
+`1/(2·flicker)`: 0 steady); its scanlines and its beam's bands stood still (the pan was on the
+axis the turned stripes do not read); `dissolve_out`'s `edge_color` could not reach the
+edge (a colour control sets only modifier colours: now `color` tints the body and the ashes,
+the edge keeps its own colour); `stats::spread` joined local particles in local space with
+boxes in the world under `--move`, and every lit mesh's box whole (a stray chunk set the
+frame; now only shaded surfaces, and local particles through the instance's place); texts:
+the caustics' veins, the beam's fade, the debris count, the wall's faint sheet and its drift,
+the dissolve's blotches and timings, a black hole of three surfaces and a lens, the
+provenance of the looping four. **Open:** hit ripples on a surface (`force_field_wall`, the
+proposal's `water_ripple`) are not built; a colour control cannot set a stack's colours
+(an erosion's edge, a ramp); `hologram` and `dissolve_out` show a globe until a game gives
+them its own mesh; EP23b follows.
 
 ## Release as open source (2026-11-28)
 

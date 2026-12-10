@@ -6,6 +6,7 @@
 //! configuration and seed give the same stats.
 
 use crate::effect::{EffectDef, EffectInstance, Inputs};
+use crate::emitter::Space;
 use crate::prop::Prop;
 use crate::quick::ControlValues;
 use glam::{Affine3A, Vec3, Vec4};
@@ -277,7 +278,10 @@ pub fn run(def: &EffectDef, cfg: &RunConfig) -> Stats {
 /// Where most of an effect's particles are at `moments` (seconds) of a run like [`run`]'s
 /// (SFX-309): every live particle at those steps, per axis from the `(1 - share) / 2` to the
 /// `(1 + share) / 2` quantile (nearest rank) of their places, so a few strays do not set the
-/// box; `None` when none is alive then. Pure.
+/// box, joined with the whole box of every shaded mesh emitter's particles then, their meshes'
+/// reach included (a shaded surface is few and large: its centre is not where it is seen); in
+/// the world (a local emitter's particles through the instance's place); `None` when none is
+/// alive then. Pure.
 pub fn spread(
     def: &EffectDef,
     cfg: &RunConfig,
@@ -299,12 +303,32 @@ pub fn spread(
     at.dedup();
     let last = at.last().copied()?;
     let mut places: Vec<Vec3> = Vec::new();
+    let mut meshes: Option<(Vec3, Vec3)> = None;
     for step in 1..=last.max(1) {
         let t = step as f32 * dt;
-        inst.update(dt, &cfg.inputs, Affine3A::from_translation(cfg.motion * t));
+        let frame = Affine3A::from_translation(cfg.motion * t);
+        inst.update(dt, &cfg.inputs, frame);
         if at.binary_search(&step).is_ok() {
-            for e in 0..def.emitters.len() {
-                places.extend(inst.pool(e).position.iter().copied());
+            for (e, emitter) in def.emitters.iter().enumerate() {
+                // In the world, where the camera is: a local emitter's particles through the
+                // instance's place.
+                let pool = &inst.pool(e).position;
+                match emitter.space {
+                    Space::World => places.extend(pool.iter().copied()),
+                    Space::Local => places.extend(pool.iter().map(|p| frame.transform_point3(*p))),
+                }
+                // A shaded surface is drawn whole: few and large, its centre is not where it
+                // is seen (lit meshes, debris, stay points, so a stray does not set the box).
+                let appearance = &emitter.appearance;
+                if appearance.mesh.is_none() || appearance.shade.is_none() {
+                    continue;
+                }
+                if let Some((a, b)) = inst.batches().get(e).and_then(|b| b.bounds) {
+                    meshes = Some(match meshes {
+                        None => (a, b),
+                        Some((lo, hi)) => (lo.min(a), hi.max(b)),
+                    });
+                }
             }
         }
     }
@@ -319,5 +343,9 @@ pub fn spread(
         (rank((1.0 - share) * 0.5), rank((1.0 + share) * 0.5))
     };
     let (x, y, z) = (axis(|p| p.x), axis(|p| p.y), axis(|p| p.z));
-    Some((Vec3::new(x.0, y.0, z.0), Vec3::new(x.1, y.1, z.1)))
+    let (lo, hi) = (Vec3::new(x.0, y.0, z.0), Vec3::new(x.1, y.1, z.1));
+    Some(match meshes {
+        Some((a, b)) if a.is_finite() && b.is_finite() => (lo.min(a), hi.max(b)),
+        _ => (lo, hi),
+    })
 }
