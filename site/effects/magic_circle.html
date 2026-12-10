@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>magic_circle · simple-effects</title>
+  <meta name="description" content="A magic circle on the ground, looping until it is despawned: two rings of twinkles, 3.6 and 2.2 units across, turning slowly in opposite ways, and a column of glints rising from it.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#magic_circle">All presets</a>
+    <a rel="prev" href="lightning_strike.html">← <code>lightning_strike</code></a>
+    <a rel="next" href="magic_circle_shader.html"><code>magic_circle_shader</code> →</a>
+  </nav>
+  <header>
+    <h1><code>magic_circle</code></h1>
+    <p>Loops, and starts full: as if it had already played 2 s.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/magic_circle.webp" alt="A magic circle on the ground, looping until it is despawned" width="960" height="540">
+  </figure>
+  <p class="description">A magic circle on the ground, looping until it is despawned: two rings of twinkles, 3.6 and 2.2 units across, turning slowly in opposite ways, and a column of glints rising from it. Its origin is on the ground at its centre, its +Y up. Controls: color, size, motes, spin.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of magic_circle">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>color</code></td><td>color</td><td>linear RGB</td><td>1, 1, 1</td><td>The circle's colour, white for the default arcane blue, gold for a holy one, green for a druid's (effect.quick.color).</td></tr>
+        <tr><td><code>size</code></td><td>slider</td><td>0.25 to 3 ×</td><td>1</td><td>The circle's size, times its 3.6 units across: the rings (outer.shape.radius, outer.shape.inner_radius, outer.fields[0].radius, inner.shape.radius, inner.shape.inner_radius, inner.fields[0].radius), the twinkles' and glints' size (effect.quick.size) and where the glints rise (motes.shape.radius).</td></tr>
+        <tr><td><code>motes</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How many motes rise from it, times 40 a second (motes.quick.density); 0 raises none.</td></tr>
+        <tr><td><code>spin</code></td><td>slider</td><td>0 to 4 ×</td><td>1</td><td>How fast the rings turn, times their 0.4 and 0.6 radians a second (outer.fields[0].speed, inner.fields[0].speed); 0 holds them.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns magic_circle"><code>use bevy::prelude::*;
+use bevy_simple_effects::{EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_magic_circle(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("magic_circle"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .color("color", Vec3::new(1.0, 1.0, 1.0))
+            .slider("size", 1.0)
+            .slider("motes", 1.0)
+            .slider("spin", 1.0),
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>351 <span>of 580 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>3</dd></div>
+    <div><dt>Lights</dt><dd>0</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 2 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#magic_circle">All presets</a>
+    <a rel="prev" href="lightning_strike.html">← <code>lightning_strike</code></a>
+    <a rel="next" href="magic_circle_shader.html"><code>magic_circle_shader</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

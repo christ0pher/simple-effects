@@ -164,6 +164,8 @@ clip() {
 # `kill_zone_wall` at a radius of 6 so the scene holds it.
 # The shader versions (EP22) are seen as their particles versions are (`shot` reads the family's
 # name), with their particles versions' changes for the picture (their own emitters' names).
+# The shader-first pack (EP23): the swings (`sword_slash`, `claw_swipe`) lie in the effect's
+# XY plane, so they are seen from its +Z, the world's +X.
 stand_in=$work/stand_in.ron
 stick=$work/stick.ron
 cat >"$stick" <<'RON'
@@ -307,6 +309,7 @@ shot() {
         burning)           echo "2.5  0,1.5,4.8   0,1.15,0    still 11" ;;
         campfire)          echo "8    0,1.6,3.9   0,1.4,0     still 11" ;;
         crit_hit)          echo "0.05 0,1.3,3     0,1,0       still 12" ;;
+        claw_swipe)        echo "0.12 4.2,1.4,0   0,1.2,0     still 12" ;;
         cloak_shimmer)     echo "3    0.6,0.6,4.2 -2,0.1,-1.2 still 11" ;;
         dash_blink)        echo "0.12 2,1.6,5.5   2,1,0       still 12" ;;
         debuff_aura)       echo "1    0,2.6,4.2   0,0.85,0    still 10" ;;
@@ -318,10 +321,12 @@ shot() {
         dust_motes)        echo "3    0,4,3.5     0,3.6,0     still 12" ;;
         dust_puff)         echo "0.3  0,1.1,3     0,0.3,0     still 10.5" ;;
         emp_dome)          echo "0.4  0,3,11      0,1.5,0     still 12" ;;
+        energy_orb)        echo "1    0,1.2,3.6   0,1,0       still 12" ;;
         energy_tether)     echo "4.2  2.5,1.5,5.4 2.5,1,0     still 12" ;;
         explosion)         echo "0.4  0,2.2,10    0,1.8,0     still 11" ;;
         falling_leaves)    echo "9    3.2,1,2.2   0,1,0       still 10.5" ;;
         fire_impact)       echo "0.3  0,1.4,4.2   0,0.6,0     still 12" ;;
+        fire_pillar)       echo "0.7  0,3,10      0,2.5,0     still 12" ;;
         fire_line)         echo "2    2,2.2,6.5   2,0.8,0     still 12" ;;
         fireflies)         echo "4    0,1.5,7.5   0,1.1,0     still 12" ;;
         fl_particle_burst) echo "0.6  0,1.2,5     0,1,0       still 12" ;;
@@ -346,6 +351,7 @@ shot() {
         lightning_arc)     echo "2.3  2,1.5,4.6   2,1,0       still 12" ;;
         lightning_strike)  echo "0.125 0,3,21     0,6.6,0     still 12" ;;
         magic_impact)      echo "0.12 0,1.5,4.4   0,1,0       still 12" ;;
+        magic_circle)      echo "2    0,3.4,6     0,0.3,0     still 12" ;;
         magic_projectile)  echo "1.5  -1.7,1.6,5  -1.7,1,0    line  12" ;;
         marker_column)     echo "3    0,1.5,5.2   0,1.55,0    still 12" ;;
         marker_ping)       echo "3    0,1.7,5     0,0.9,0     still 11" ;;
@@ -378,10 +384,12 @@ shot() {
         steam_screen)      echo "1.5  0,1.8,9     0,1.2,0     still 10.5" ;;
         steam_vent)        echo "0    1.8,1.5,5   0,1.6,0     still 10" ;;
         storm_cloud)       echo "5    0,4,12      0,3,0       still 10.5" ;;
+        sword_slash)       echo "0.1  4.6,1.4,0   0,1.2,0     still 12" ;;
         tesla_coil)        echo "3.1  0,2,4.6     0,2,0       still 12" ;;
         teleporter_pad)    echo "3    0,2,6.5     0,1.1,0     still 12" ;;
         thruster_flame)    echo "2    0,1.5,4     -1,1,0      still 12" ;;
         torch_candle)      echo "1    1.5,1.7,-2.4 0,1.35,-5.6 still 11" ;;
+        tornado)           echo "4    0,5,22      0,5,0       still 12" ;;
         toxic_cloud)       echo "3    0,2.5,8     0,0.8,0     still 11" ;;
         tractor_beam)      echo "4    2.7,2.4,7.5 2.7,2.2,0   still 12" ;;
         underwater_bubbles) echo "2   0,1.7,4.2   0,1.6,0     still 12" ;;

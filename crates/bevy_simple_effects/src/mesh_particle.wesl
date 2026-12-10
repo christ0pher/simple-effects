@@ -120,6 +120,16 @@ fn tumble_axis(seed: u32) -> vec3<f32> {
     return vec3(r * cos(phi), r * sin(phi), z);
 }
 
+// simple_effects::mesh_particle::velocity_frame: +Y onto `d`, +X kept level.
+fn velocity_frame(d: vec3<f32>) -> vec4<f32> {
+    var yaw = 0.0;
+    if d.x * d.x + d.z * d.z > 1e-12 {
+        yaw = atan2(d.x, d.z);
+    }
+    let pitch = acos(clamp(d.y, -1.0, 1.0));
+    return quat_mul(quat_axis_angle(vec3(0.0, 1.0, 0.0), yaw), quat_axis_angle(vec3(1.0, 0.0, 0.0), pitch));
+}
+
 // simple_effects::mesh_particle::mesh_rotation_seen.
 fn mesh_rotation(rotation: f32, velocity: vec3<f32>, seed: u32, to_eye: vec3<f32>) -> vec4<f32> {
     if mesh_params.orient == 3u {
@@ -129,7 +139,7 @@ fn mesh_rotation(rotation: f32, velocity: vec3<f32>, seed: u32, to_eye: vec3<f32
         return quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation);
     }
     if mesh_params.orient == 1u {
-        return quat_mul(quat_arc_from_y(unit_or_up(velocity)), quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation));
+        return quat_mul(velocity_frame(unit_or_up(velocity)), quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation));
     }
     return quat_axis_angle(tumble_axis(seed), rotation);
 }

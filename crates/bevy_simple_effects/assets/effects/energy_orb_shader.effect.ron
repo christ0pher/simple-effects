@@ -1,0 +1,449 @@
+EffectDef(
+    name: "energy_orb_shader",
+    description: "The shader version of energy_orb (style Shader, family energy_orb): the same orb, its glows drawn as one shaded globe: its surface heaving and crawling with thin bright veins, brightest at its outline. The star of spikes and the glints drawn in are the particles version's. Shader-first. Its origin is the orb's centre, in the air (previewed a unit up). Controls (the particles version's): color, size, sparkles.",
+    provenance: "original: made for EP23 (shader-first effects, the shader version) from a displaced globe with ridged noise and a fresnel rim, tuned by eye from contact sheets; the techniques are common knowledge of the craft; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "orb",
+            description: "The orb: a globe 0.7 units across, its surface heaving (the displacement: lumps of noise, two octaves, boiling outward and up) and crawling with thin bright veins of energy (ridged noise panned across it, two patterns joined by their brighter), brightest at its outline (a fresnel rim on a floor of 0.35), violet to white (its colour violet, the ramp its lightness).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 1,
+            lifetime: Const(1000000.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.7),
+            color: Const(Vec4(1.0, 0.5, 2.0, 1.0)),
+            rotation: (0.0, 0.0),
+            spin: (0.8, 0.8),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Camera,
+                blend: Add,
+                mesh: Some(ParticleMesh(
+                    shape: Globe,
+                    scale: Vec3(1.0, 1.0, 1.0),
+                    orient: Upright,
+                    roughness: 0.6,
+                    metallic: 0.0,
+                    emissive: 0.0,
+                    opaque: false,
+                    displace: Some(Displace(
+                        amount: 0.08,
+                        end: 1.0,
+                        scale: 2.5,
+                        octaves: 2,
+                        pan: Vec3(0.0, 0.8, 0.0),
+                        seeded: true,
+                    )),
+                    surface: Surface(
+                        segments: 64,
+                        rings: 32,
+                        inner: 0.6,
+                        sweep: 1.0,
+                        taper: 0.0,
+                    ),
+                )),
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Ridged,
+                            scale: Vec2(5.0, 3.0),
+                            pan: Vec2(0.3, 0.5),
+                            low: 0.1,
+                            high: 0.8,
+                        ),
+                        Layer(
+                            source: Ridged,
+                            op: Max,
+                            scale: Vec2(7.0, 4.0),
+                            pan: Vec2(-0.4, 0.3),
+                            low: 0.15,
+                            high: 0.9,
+                        ),
+                        Layer(
+                            source: Solid,
+                            op: Max,
+                            scale: Vec2(3.0, 3.0),
+                            low: -2.0,
+                            high: 8.0,
+                        ),
+                    ],
+                    mask: Mask(
+                        radial: 0.0,
+                        fresnel: 2.0,
+                        fresnel_floor: 0.35,
+                    ),
+                    ramp: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.3, 0.2, 0.4, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(1.0, 1.0, 1.0, 0.8),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(1.6, 1.8, 1.4, 1.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "glint",
+            description: "The glint: a star of spikes over the orb's heart (magic_projectile's glint).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(7.0),
+            bursts: [],
+            capacity: 8,
+            lifetime: Const(0.34),
+            lifetime_jitter: 0.25,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.4,
+                        value: 1.05,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve2(
+                outer: Intensity,
+                inner: ParticleAgeNorm,
+                curves: [
+                    (0.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.8, 0.65, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.8, 0.65, 2.4, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                    (1.0, [
+                        Key(
+                            t: 0.0,
+                            value: Vec4(0.8, 0.65, 2.4, 0.0),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 0.4,
+                            value: Vec4(0.8, 0.65, 2.4, 0.8),
+                            interp: Smooth,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: Vec4(0.6, 0.45, 2.0, 0.0),
+                            interp: Linear,
+                        ),
+                    ]),
+                ],
+            ),
+            rotation: (0.0, 1.5707964),
+            spin: (-1.6, 1.6),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "spikes",
+                params: {
+                    "core": 1.0,
+                    "core_width": 0.08,
+                    "fringe": 0.06,
+                    "length": 1.0,
+                    "rays": 4.0,
+                    "thinness": 55.0,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "The motes: glints drawn in toward the orb from around it (spell_charge's motes). The control `sparkles` scales how many.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 1.2,
+                surface: false,
+                inner_radius: 0.7,
+            ),
+            rate: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 20.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 110.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 640,
+            lifetime: Const(1.7),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.14,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 0.4, 2.2, 0.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.12,
+                        value: Vec4(0.7, 0.5, 2.4, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(1.2, 1.0, 3.0, 1.0),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 1.0, 3.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Radial(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    strength: Curve(
+                        input: Intensity,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: -0.9,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: -1.7,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    radius: 1.2,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 30.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.1,
+                            value: 14.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.25,
+                            value: 5.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 0.5,
+                            value: 1.8,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 0.6,
+                            interp: Linear,
+                        ),
+                    ],
+                    approach: 5.0,
+                ),
+                Vortex(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    strength: Const(3.5),
+                    radius: 1.2,
+                    falloff: [
+                        Key(
+                            t: 0.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                        Key(
+                            t: 1.0,
+                            value: 1.0,
+                            interp: Linear,
+                        ),
+                    ],
+                ),
+                Kill(
+                    bounds: Sphere(
+                        center: Vec3(0.0, 0.0, 0.0),
+                        radius: 0.09,
+                    ),
+                    inside: true,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "depth": 0.7,
+                    "peak": 2.4,
+                    "rate": 6.0,
+                    "sharpness": 3.0,
+                    "spread": 0.5,
+                    "white": 0.6,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 1.0,
+    preview_height: 1.0,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The orb's colour, white for the default violet, any other for another school of magic (effect.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 1.0, 1.0),
+                value: Vec3(1.0, 1.0, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The orb's size: its glows, globe and glints (effect.quick.size) and how far around it the glints are drawn in from (motes.shape.radius, motes.shape.inner_radius, motes.fields[0].radius).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.shape.inner_radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.fields[0].radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparkles",
+            title: "Sparkles",
+            description: "How many motes are drawn in (motes.quick.density); 0 draws none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+    style: Shader,
+    family: "energy_orb",
+)

@@ -1,0 +1,233 @@
+EffectDef(
+    name: "sword_slash",
+    description: "A sword's swing, one shot: a bright steel-blue arc sweeping clockwise round a circle 2.2 units across in the effect's XY plane (seen from its +Z) for a third of a second, and a burst of sparks from the circle's upper right, the last out by 0.75 s. Its origin is the circle's centre, in the air (previewed 1.2 units up). Controls: color, size, sparks.",
+    provenance: "original: made for EP23 (shader-first effects, the particles version) from a ribbon through particles held on a circle by an orbit field, tuned by eye from contact sheets; the techniques are common knowledge of the craft; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "arc",
+            description: "The swing: a bright band 0.12 wide through particles born at the top of a circle 2.2 units across for a tenth of a second and carried round it clockwise (an orbit field, 16 radians a second), drawn in the order they were born (a ribbon): the first born have gone furthest, so the band lies along an arc that sweeps on round the circle's right side and fades within a quarter second of its birth.",
+            offset: Vec3(0.0, 1.1, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 400.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: 400.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.101,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.1,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 80,
+            lifetime: Const(0.24),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(0.12),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.6, 1.8, 2.2, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.6,
+                        value: Vec4(0.8, 1.1, 1.6, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.5, 1.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Orbit(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 0.0, 1.0),
+                    radius: Const(1.1),
+                    speed: Const(-16.0),
+                    pull: 60.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Ribbon(
+                    max_link: 0.0,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "The sparks: a burst of 40 sparks flung from where the blade's head is 0.08 s into the swing (the circle's upper right), falling and going out within two thirds of a second. The control `sparks` scales how many.",
+            offset: Vec3(0.96, 0.53, 0.0),
+            shape: Sphere(
+                radius: 0.1,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.08,
+                    count: 40,
+                    repeat: None,
+                ),
+            ],
+            capacity: 120,
+            lifetime: Const(0.45),
+            lifetime_jitter: 0.4,
+            speed: Const(6.0),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Const(0.05),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.0, 1.6, 1.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 0.48, 0.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(2.5),
+                Gravity(Vec3(0.0, -4.0, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Velocity(
+                    stretch: 0.06,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(0.5),
+    preview_height: 1.2,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The swing's colour, white for the default steel blue, orange for a fire blade, purple for a cursed one (arc.quick.color, sparks.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 1.0, 1.0),
+                value: Vec3(1.0, 1.0, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "arc.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The swing's size, times its 2.2 units across: the circle (arc.fields[0].radius, arc.offset.y), the band's width and the sparks' size (effect.quick.size) and where the sparks fly from (sparks.offset.x, sparks.offset.y).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arc.fields[0].radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "arc.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.offset.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "sparks.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparks",
+            title: "Sparks",
+            description: "How many sparks fly, times 40 (sparks.quick.density); 0 throws none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

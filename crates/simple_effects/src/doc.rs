@@ -1119,7 +1119,8 @@ pub fn base(key: &str) -> Doc {
             "Mesh orientation",
             "How each particle's mesh is turned: tumble (about its own random axis by its \
              rotation, so spin makes debris tumble), velocity (its Y axis along its velocity, \
-             for shards and bolts flying point first), upright (about the world's Y axis, \
+             its X kept level, for shards and bolts flying point first and for discs, rings and \
+             tubes aimed along an emitter's axis), upright (about the world's Y axis, \
              for things that stay upright) or camera (its Y axis toward the camera, so a disc \
              or a ring always faces the viewer).",
             "",

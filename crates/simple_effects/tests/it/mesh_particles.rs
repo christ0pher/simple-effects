@@ -1025,3 +1025,43 @@ fn the_core_places_a_displaced_mesh() {
     ));
     assert!(!close(p0, p1));
 }
+
+// spec: SFX-194
+#[test]
+fn a_velocity_mesh_turns_with_its_velocity_about_the_vertical() {
+    use simple_effects::mesh_particle::velocity_frame;
+    let dirs = [
+        Vec3::Z,
+        Vec3::NEG_Z,
+        Vec3::X,
+        Vec3::new(0.3, 0.8, -0.5).normalize(),
+        Vec3::new(-0.7, -0.2, 0.1).normalize(),
+        Vec3::Y,
+        Vec3::NEG_Y,
+    ];
+    for d in dirs {
+        let q = velocity_frame(d);
+        // +Y onto the direction, +X level.
+        assert!((q * Vec3::Y - d).length() < 1e-5, "{d}");
+        assert!((q * Vec3::X).y.abs() < 1e-5, "{d}");
+        // Turned about the vertical, the direction turns the whole frame with it.
+        if d.x * d.x + d.z * d.z > 1e-6 {
+            for a in [0.4f32, FRAC_PI_2, 2.9, -2.0] {
+                let turn = Quat::from_rotation_y(a);
+                let (p, r) = (velocity_frame(turn * d), turn * q);
+                for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+                    assert!((p * axis - r * axis).length() < 1e-4, "{d} by {a}: {axis}");
+                }
+            }
+        }
+    }
+    // Along +Z it is the shortest turn of +Y, as before the amendment.
+    let old = Quat::from_rotation_arc(Vec3::Y, Vec3::Z);
+    for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+        assert!((velocity_frame(Vec3::Z) * axis - old * axis).length() < 1e-5);
+    }
+    // `mesh_rotation` uses it, after the particle's own turn about +Y.
+    let q = mesh_rotation(MeshOrient::Velocity, 0.7, Vec3::new(0.0, 0.0, 5.0), 1);
+    let want = velocity_frame(Vec3::Z) * Quat::from_axis_angle(Vec3::Y, 0.7);
+    assert!((q * Vec3::X - want * Vec3::X).length() < 1e-5);
+}

@@ -1114,6 +1114,19 @@ own family, so either style plays them. Most of what they draw is the shade stac
 | `hologram` | a scanline globe (a stand-in for your mesh), flickering, in a projector's cone of light | color, size, flicker, scanlines |
 | `force_field_wall` | a wall of glowing hexagon edges that breathes, glowing where it cuts the ground | color, width, height, pulse |
 
+And shader-first effects that come in both styles (EP23b, SFX-335): a particles preset `NAME`
+and its shader version `NAME_shader` (family `NAME`), with the same controls. A shaded
+surface's hue is its own colour (its ramp only lightness), so the colour controls recolour it:
+
+| Family | Particles version | Shader version | Controls |
+|---|---|---|---|
+| `sword_slash` | a ribbon through particles swept clockwise round a circle in the effect's XY plane by an orbit field, sparks from where the blade's head passes (under a second; preview height 1.2) | an arc of a ring in the same plane, brightest at its clockwise end, burning away from its tail; the sparks kept | color, size, sparks |
+| `claw_swipe` | three thin ribbons swept round three circles about one centre, side by side, 0.04 s apart (under half a second; preview height 1.2) | three thin eroding arcs of rings | color, size |
+| `magic_circle` | two rings of twinkles on the ground turning opposite ways, glints rising (loops) | a disc of thin rings of light and a turning band of hexagon marks; the glints kept | color, size, motes, spin |
+| `energy_orb` | `magic_projectile`'s core, halo and glint with `spell_charge`'s motes drawn in (loops; preview height 1) | a heaving globe of bright veins with a fresnel rim; the glint and motes kept | color, size, sparkles |
+| `tornado` | a funnel of dust about 10 units tall circling an orbit whose radius grows with the dust's age, debris, a skirt (loops) | three stacked, displaced, swaying tubes of panned dust; the debris and skirt kept | amount, width, height, dust_color |
+| `fire_pillar` | a roaring column of flame puffs about 5 units tall for two seconds, embers, a glow at its foot | a tube of fire licking up, burning away from its top down over the second half of its 2.6 s; the embers and glow kept | height, radius, color, embers |
+
 ## Adding an effect
 
 A file: write `NAME.effect.ron` (by hand, or tune it in the editor and save as), load it with

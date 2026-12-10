@@ -146,7 +146,7 @@ fn a_density_control_at_its_largest_fits_its_emitters_capacity() {
 }
 
 /// The presets that start full (SFX-231), with their prewarm in seconds.
-const PREWARMED: [(&str, f32); 36] = [
+const PREWARMED: [(&str, f32); 42] = [
     ("area_telegraph.effect.ron", 1.0),
     ("area_telegraph_shader.effect.ron", 1.0),
     ("aurora.effect.ron", 10.0),
@@ -156,6 +156,8 @@ const PREWARMED: [(&str, f32); 36] = [
     ("cloak_shimmer_shader.effect.ron", 3.5),
     ("debuff_aura.effect.ron", 3.5),
     ("dust_motes.effect.ron", 10.0),
+    ("energy_orb.effect.ron", 1.0),
+    ("energy_orb_shader.effect.ron", 1.0),
     ("falling_leaves.effect.ron", 10.0),
     ("fire_line.effect.ron", 2.0),
     ("fireflies.effect.ron", 7.5),
@@ -166,6 +168,8 @@ const PREWARMED: [(&str, f32); 36] = [
     ("jump_pad.effect.ron", 2.0),
     ("kill_zone_wall.effect.ron", 3.0),
     ("lava_embers.effect.ron", 6.5),
+    ("magic_circle.effect.ron", 2.0),
+    ("magic_circle_shader.effect.ron", 2.0),
     ("marker_column.effect.ron", 2.75),
     ("orbit_discs.effect.ron", 1.8),
     ("proximity_mine.effect.ron", 2.0),
@@ -177,6 +181,8 @@ const PREWARMED: [(&str, f32); 36] = [
     ("stunned.effect.ron", 1.5),
     ("teleporter_pad.effect.ron", 3.0),
     ("torch_candle.effect.ron", 1.6),
+    ("tornado.effect.ron", 4.0),
+    ("tornado_shader.effect.ron", 2.5),
     ("toxic_cloud.effect.ron", 4.5),
     ("underwater_bubbles.effect.ron", 4.0),
     ("warp_tunnel.effect.ron", 5.0),

@@ -1,0 +1,248 @@
+EffectDef(
+    name: "magic_circle_shader",
+    description: "The shader version of magic_circle (style Shader, family magic_circle): the same circle, its rings of twinkles drawn as one shaded disc: thin rings of light and a band of hexagon marks turning round it. The rising glints are the particles version's. Shader-first. Its origin is on the ground at its centre, its +Y up. Controls (the particles version's): color, size, motes, spin.",
+    provenance: "original: made for EP23 (shader-first effects, the shader version) from stripes and a hexagon grid on a ring with a pinhole, tuned by eye from contact sheets; the techniques are common knowledge of the craft; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "circle",
+            description: "The circle: a disc 4 units across lying on the ground (a ring with a pinhole, its UV around and out), drawn as a band of hexagon marks two rows deep two thirds of the way out (a hexagon grid 40 round and 12 out, turning slowly, cut to the band by two gradients out), joined by their larger with four thin rings of light (stripes turned a quarter to run across the radius, cut thin; the outermost 3.5 across). Its colour is arcane blue, the ramp only its lightness. The control `spin` scales how fast the marks turn.",
+            offset: Vec3(0.0, 0.02, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 1,
+            lifetime: Const(1000000.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(4.0),
+            color: Const(Vec4(0.9, 1.6, 2.6, 1.0)),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Camera,
+                blend: Add,
+                mesh: Some(ParticleMesh(
+                    shape: Ring,
+                    scale: Vec3(1.0, 1.0, 1.0),
+                    orient: Upright,
+                    roughness: 0.6,
+                    metallic: 0.0,
+                    emissive: 0.0,
+                    opaque: false,
+                    surface: Surface(
+                        segments: 128,
+                        rings: 24,
+                        inner: 0.02,
+                        sweep: 1.0,
+                        taper: 0.0,
+                    ),
+                )),
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Hexagons,
+                            scale: Vec2(40.0, 12.0),
+                            pan: Vec2(0.03, 0.0),
+                            low: 0.45,
+                            high: 0.2,
+                        ),
+                        Layer(
+                            source: GradientY,
+                            scale: Vec2(1.0, 1.0),
+                            low: 0.58,
+                            high: 0.6,
+                        ),
+                        Layer(
+                            source: GradientY,
+                            scale: Vec2(1.0, 1.0),
+                            low: 0.77,
+                            high: 0.75,
+                        ),
+                        Layer(
+                            source: Stripes,
+                            op: Max,
+                            scale: Vec2(4.0, 1.0),
+                            rotate: 0.25,
+                            low: 0.9,
+                        ),
+                    ],
+                    mask: Mask(
+                        radial: 0.0,
+                    ),
+                    ramp: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.25, 0.25, 0.3, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(1.0, 1.0, 1.0, 1.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "motes",
+            description: "The motes: a column of glints rising from the circle, 40 a second born on its area and drifting up about 2 units within their 2 seconds (1.6 units a second, slowed by drag), fading out as they go. The control `motes` scales how many.",
+            offset: Vec3(0.0, 0.05, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 1.6,
+            ),
+            rate: Const(40.0),
+            bursts: [],
+            capacity: 280,
+            lifetime: Const(2.0),
+            lifetime_jitter: 0.3,
+            speed: Const(1.6),
+            speed_jitter: 0.3,
+            inherit_velocity: 0.0,
+            size: Const(0.06),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.6, 1.2, 2.0, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.6, 1.2, 2.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 1.2, 2.0, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(0.5),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "rate": 1.5,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 2.0,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The circle's colour, white for the default arcane blue, gold for a holy one, green for a druid's (effect.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 1.0, 1.0),
+                value: Vec3(1.0, 1.0, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The circle's size, times its 3.6 units across: the disc and the glints' size (effect.quick.size) and where the glints rise (motes.shape.radius).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "motes.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "motes",
+            title: "Motes",
+            description: "How many motes rise from it, times 40 a second (motes.quick.density); 0 raises none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "motes.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "spin",
+            title: "Spin",
+            description: "How fast the marks turn, times their 0.03 turns a second (circle.shade.layers[0].pan.x); 0 holds them.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "circle.shade.layers[0].pan.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+    style: Shader,
+    family: "magic_circle",
+)

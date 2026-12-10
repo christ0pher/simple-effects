@@ -804,6 +804,100 @@
    }
   },
   {
+   "name": "claw_swipe",
+   "description": "A claw swipe, one shot of under half a second: three thin bright arcs side by side, 0.12 apart, each sweeping clockwise round its circle (1.36, 1.6 and 1.84 units across about one centre) in the effect's XY plane (seen from its +Z), 0.04 s after the one inside it, and fading. Its origin is the circles' centre, in the air (previewed 1.2 units up). Controls: color, size.",
+   "duration": 0.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The claws' colour, white for the default pale blue, red for a beast's (claw1.quick.color, claw2.quick.color, claw3.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The swipe's size, times its claws' 1.36 to 1.84 units across: their circles (claw1.fields[0].radius, claw1.offset.y, claw2.fields[0].radius, claw2.offset.y, claw3.fields[0].radius, claw3.offset.y) and their bands' width (effect.quick.size).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.12,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 93,
+    "capacity": 240,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
+   "name": "claw_swipe_shader",
+   "description": "The shader version of claw_swipe (style Shader, family claw_swipe): the same three claws, each drawn as one shaded arc of a ring in the same plane, brightest at its clockwise end and burning away from its tail. Shader-first. Its origin is the circles' centre, in the air (previewed 1.2 units up). Controls (the particles version's): color, size.",
+   "duration": 0.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The claws' colour, white for the default pale blue, red for a beast's (claw1.quick.color, claw2.quick.color, claw3.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The swipe's size, times its claws' 1.36 to 1.84 units across: the rings (effect.quick.size).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.12,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 3,
+    "capacity": 3,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
    "name": "cloak_shimmer",
    "description": "A cloaking field around a body, looping until it is despawned: a body-sized volume that bends the picture behind it with a slow, subtle wobble (the emitter `bend`, the distortion look; the control `bend` scales it, down to none), and over it a shimmer: fine points of light hanging in a loose shell, bands of brightness climbing through them, thin rings of light rising from the feet to the head, and now and then a small glint on the surface. The effect's origin is the body's middle, its +Y up; the volume is 1.5 units tall and about a unit across (the size control); every emitter lives in the effect's space and rides on the body. EffectInputs::intensity is how much of the cloak shows (0..1): at 0 fully cloaked, only the bending, no light at all; toward 1 the points, the rings and the glints come in, more of them and brighter. The bending is the same at any intensity and shows only against a background with detail: over a plain wall there is nothing to see. It starts full (prewarm 3.5 s). The shimmer is additive and unlit; no light. Controls: bend, color, size, glints, sheen.",
    "duration": null,
@@ -1786,6 +1880,124 @@
    }
   },
   {
+   "name": "energy_orb",
+   "description": "An orb of energy hanging in the air, looping until it is despawned: a bright core in a breathing halo, a star of spikes over it and glints drawn in toward it from around. Its origin is the orb's centre, in the air (previewed a unit up). Controls: color, size, sparkles.",
+   "duration": null,
+   "prewarm": 1,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The orb's colour, white for the default violet, any other for another school of magic (effect.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The orb's size: its glows, globe and glints (effect.quick.size) and how far around it the glints are drawn in from (motes.shape.radius, motes.shape.inner_radius, motes.fields[0].radius).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparkles",
+     "title": "Sparkles",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes are drawn in (motes.quick.density); 0 draws none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 121,
+    "capacity": 680,
+    "draws": 4,
+    "lights": 0
+   }
+  },
+  {
+   "name": "energy_orb_shader",
+   "description": "The shader version of energy_orb (style Shader, family energy_orb): the same orb, its glows drawn as one shaded globe: its surface heaving and crawling with thin bright veins, brightest at its outline. The star of spikes and the glints drawn in are the particles version's. Shader-first. Its origin is the orb's centre, in the air (previewed a unit up). Controls (the particles version's): color, size, sparkles.",
+   "duration": null,
+   "prewarm": 1,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The orb's colour, white for the default violet, any other for another school of magic (effect.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The orb's size: its glows, globe and glints (effect.quick.size) and how far around it the glints are drawn in from (motes.shape.radius, motes.shape.inner_radius, motes.fields[0].radius).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparkles",
+     "title": "Sparkles",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes are drawn in (motes.quick.density); 0 draws none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 110,
+    "capacity": 649,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
    "name": "energy_tether",
    "description": "A tether of energy between two points, looping until it is despawned: two bright strands that wander slowly around the straight line between the ends, crossing and parting (smooth, with only a faint shimmer of crackle), pulses of light travelling that line from the origin to the far end, a soft glow around it all, motes drifting off it, a glow at each end, and lights that ride on the pulses. A calm link: a healing or draining beam, a tractor beam, a leash, a power line. The effect's origin is one end; the other is 5 units along the effect's +Z (the beams' strip.to, a point in the effect's space that the entity's transform places and turns): turn the entity so that its +Z points at the far end and set the length control to the distance, or stretch a running tether to a moving target by scaling the entity along its Z by the distance over the length (the pulses live in the effect's own frame and still arrive at the far end). Additive, unlit. EffectInputs::intensity is the link's strength, from a faint thread with a pulse now and then (0) to the full tether (1): the strands', the glow's and the ends' brightness, the number of pulses and motes, and the lights. Controls: color, length, wander, pulse_rate.",
    "duration": null,
@@ -2305,6 +2517,148 @@
     "capacity": 708,
     "draws": 5,
     "lights": 3
+   }
+  },
+  {
+   "name": "fire_pillar",
+   "description": "A pillar of fire, one shot: a column of flames about 5 units tall roaring up from a disc 1.4 units across on the ground for two seconds (the last flames gone by 3 s, the last embers by about 3.7 s), embers thrown up out of it and a glow on the ground at its foot. Its origin is on the ground at its foot, its +Y up. Controls: height, radius, color, embers.",
+   "duration": 2.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How tall the pillar is: how fast the flames rise (flames.speed).",
+     "range": [
+      0.4,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the pillar is: the disc the flames are born on (flames.shape.radius) and the base's glow (base.quick.size).",
+     "range": [
+      0.4,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The fire's colour, white for the default orange, blue for a holy fire, green for a fel one (effect.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "embers",
+     "title": "Embers",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many embers are thrown up (embers.quick.density); 0 throws none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.7,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 195,
+    "capacity": 551,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
+   "name": "fire_pillar_shader",
+   "description": "The shader version of fire_pillar (style Shader, family fire_pillar): the same pillar of fire, its flames drawn as one shaded tube: fire licking up it through a fire ramp, burning away from its top down. The embers and the glow at its foot are the particles version's. Shader-first. Its origin is on the ground at its foot, its +Y up. Controls (the particles version's): height, radius, color, embers.",
+   "duration": 2.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How tall the pillar is: the tube's height and middle (pillar.mesh.scale.y, pillar.offset.y).",
+     "range": [
+      0.4,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "radius",
+     "title": "Radius",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the pillar is: the tube's width (pillar.mesh.scale.x, pillar.mesh.scale.z) and the base's glow (base.quick.size).",
+     "range": [
+      0.4,
+      2.5
+     ],
+     "default": 1
+    },
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The fire's colour, white for the default orange, blue for a holy fire, green for a fel one (effect.quick.color); the tube's burning edge keeps its orange.",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "embers",
+     "title": "Embers",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many embers are thrown up (embers.quick.density); 0 throws none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.7,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 36,
+    "capacity": 232,
+    "draws": 3,
+    "lights": 0
    }
   },
   {
@@ -3994,6 +4348,148 @@
     "capacity": 764,
     "draws": 9,
     "lights": 2
+   }
+  },
+  {
+   "name": "magic_circle",
+   "description": "A magic circle on the ground, looping until it is despawned: two rings of twinkles, 3.6 and 2.2 units across, turning slowly in opposite ways, and a column of glints rising from it. Its origin is on the ground at its centre, its +Y up. Controls: color, size, motes, spin.",
+   "duration": null,
+   "prewarm": 2,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The circle's colour, white for the default arcane blue, gold for a holy one, green for a druid's (effect.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The circle's size, times its 3.6 units across: the rings (outer.shape.radius, outer.shape.inner_radius, outer.fields[0].radius, inner.shape.radius, inner.shape.inner_radius, inner.fields[0].radius), the twinkles' and glints' size (effect.quick.size) and where the glints rise (motes.shape.radius).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "motes",
+     "title": "Motes",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes rise from it, times 40 a second (motes.quick.density); 0 raises none.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "spin",
+     "title": "Spin",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the rings turn, times their 0.4 and 0.6 radians a second (outer.fields[0].speed, inner.fields[0].speed); 0 holds them.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 351,
+    "capacity": 580,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
+   "name": "magic_circle_shader",
+   "description": "The shader version of magic_circle (style Shader, family magic_circle): the same circle, its rings of twinkles drawn as one shaded disc: thin rings of light and a band of hexagon marks turning round it. The rising glints are the particles version's. Shader-first. Its origin is on the ground at its centre, its +Y up. Controls (the particles version's): color, size, motes, spin.",
+   "duration": null,
+   "prewarm": 2,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The circle's colour, white for the default arcane blue, gold for a holy one, green for a druid's (effect.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The circle's size, times its 3.6 units across: the disc and the glints' size (effect.quick.size) and where the glints rise (motes.shape.radius).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "motes",
+     "title": "Motes",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many motes rise from it, times 40 a second (motes.quick.density); 0 raises none.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "spin",
+     "title": "Spin",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the marks turn, times their 0.03 turns a second (circle.shade.layers[0].pan.x); 0 holds them.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 2,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 80,
+    "capacity": 281,
+    "draws": 2,
+    "lights": 0
    }
   },
   {
@@ -6875,6 +7371,124 @@
    }
   },
   {
+   "name": "sword_slash",
+   "description": "A sword's swing, one shot: a bright steel-blue arc sweeping clockwise round a circle 2.2 units across in the effect's XY plane (seen from its +Z) for a third of a second, and a burst of sparks from the circle's upper right, the last out by 0.75 s. Its origin is the circle's centre, in the air (previewed 1.2 units up). Controls: color, size, sparks.",
+   "duration": 0.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The swing's colour, white for the default steel blue, orange for a fire blade, purple for a cursed one (arc.quick.color, sparks.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The swing's size, times its 2.2 units across: the circle (arc.fields[0].radius, arc.offset.y), the band's width and the sparks' size (effect.quick.size) and where the sparks fly from (sparks.offset.x, sparks.offset.y).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks fly, times 40 (sparks.quick.density); 0 throws none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 80,
+    "capacity": 200,
+    "draws": 2,
+    "lights": 0
+   }
+  },
+  {
+   "name": "sword_slash_shader",
+   "description": "The shader version of sword_slash (style Shader, family sword_slash): the same swing, its arc drawn as one shaded surface: an arc of a ring in the same plane, from its top round its right side, brightest at its clockwise end, streaked, burning away from its tail within 0.34 s. The sparks are the particles version's. Shader-first. Its origin is the circle's centre, in the air (previewed 1.2 units up). Controls (the particles version's): color, size, sparks.",
+   "duration": 0.5,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The swing's colour, white for the default steel blue, orange for a fire blade, purple for a cursed one (arc.quick.color, sparks.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The swing's size, times its 2.2 units across: the arc and the sparks' size (effect.quick.size) and where the sparks fly from (sparks.offset.x, sparks.offset.y).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks fly, times 40 (sparks.quick.density); 0 throws none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.1,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 41,
+    "capacity": 121,
+    "draws": 2,
+    "lights": 0
+   }
+  },
+  {
    "name": "teleporter_pad",
    "description": "A teleporter pad, looping until it is despawned: a ring of light on the floor with a faint glow inside it, a curtain of motes rising off the ring and a column of motes up the middle in a soft column of light, a gentle shimmer over the pad (`shimmer`, the distortion look; the control `shimmer` scales it, down to none) and a light. The effect's origin is the pad's centre on the floor, its +Y up; the ring is `radius` units out (1.25 by default, per entity through EffectControls). EffectInputs::intensity is the pad's state (0..1): 1 active (bright, 30 and 12 motes a second), toward 0 idle or recharging (dim, a third as many). The arrival and the departure are EP12's dash_blink and spawn_in, spawned by the game. It starts full (a prewarm of 3 s). Every emitter lives in the effect's space (space: Local); the ring and the floor keep their rate at any level of detail (lod_scale 1). Additive, unlit. About 100 particles and a band of 11 joints, 6 draws and one light. Controls: color, radius, light, shimmer.",
    "duration": null,
@@ -7144,6 +7758,148 @@
     "capacity": 120,
     "draws": 4,
     "lights": 1
+   }
+  },
+  {
+   "name": "tornado",
+   "description": "A tornado, looping until it is despawned: a funnel of dust about 10 units tall, 2 units across at the ground and widening to about 9 at its top, circling fast, dark debris whirled round low in it and a skirt of dust torn off the ground around its foot. Its origin is on the ground at its foot, its +Y up. A larger cousin of sandstorm_dust_devil. Controls: amount, width, height, dust_color.",
+   "duration": null,
+   "prewarm": 4,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dust: the funnel's (funnel.quick.density), the debris (debris.quick.density) and the skirt (skirt.quick.density).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "width",
+     "title": "Width",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the funnel is: how far out the dust circles, at its birth and at its death (funnel.fields[0].radius.keys[0].value, funnel.fields[0].radius.keys[1].value).",
+     "range": [
+      0.4,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How tall the funnel is: how fast the dust rises in its 4 seconds (funnel.speed).",
+     "range": [
+      0.4,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "dust_color",
+     "title": "Dust colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The dust's colour: the funnel's and the skirt's (funnel.quick.color, skirt.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 1403,
+    "capacity": 3030,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
+   "name": "tornado_shader",
+   "description": "The shader version of tornado (style Shader, family tornado): the same tornado, its funnel of dust drawn as three stacked, swaying, displaced tubes streaked with dust carried round and up, joined by their fades. The debris and the skirt are the particles version's. Shader-first. Its origin is on the ground at its foot, its +Y up. Controls (the particles version's): amount, width, height, dust_color.",
+   "duration": null,
+   "prewarm": 2.5,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dust: how thick the funnel's parts are, their first noise's levels lowered by 0.875 for each step of the slider from 0, where they are 1 and 1.625 and the noise (0 to 1) leaves no dust (funnel_low.shade.layers[0].low, funnel_low.shade.layers[0].high, funnel_middle.shade.layers[0].low, funnel_middle.shade.layers[0].high, funnel_top.shade.layers[0].low, funnel_top.shade.layers[0].high), the debris (debris.quick.density) and the skirt (skirt.quick.density).",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "width",
+     "title": "Width",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the funnel is: its parts' widths (funnel_low.mesh.scale.x, funnel_low.mesh.scale.z, funnel_middle.mesh.scale.x, funnel_middle.mesh.scale.z, funnel_top.mesh.scale.x, funnel_top.mesh.scale.z).",
+     "range": [
+      0.4,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How tall the funnel is: its parts' heights and places (funnel_low.mesh.scale.y, funnel_low.offset.y, funnel_middle.mesh.scale.y, funnel_middle.offset.y, funnel_top.mesh.scale.y, funnel_top.offset.y).",
+     "range": [
+      0.4,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "dust_color",
+     "title": "Dust colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The dust's colour: the funnel's parts' and the skirt's (funnel_low.quick.color, funnel_middle.quick.color, funnel_top.quick.color, skirt.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 202,
+    "capacity": 433,
+    "draws": 5,
+    "lights": 0
    }
   },
   {

@@ -195,6 +195,19 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 - **Shader-first effects** (EP23a, SFX-334): `black_hole`, `water_ripple`, `ground_crack`,
   `dissolve_out`, `hologram` and `force_field_wall`, style `Shader` and each its own family (no
   particles version), drawn mostly by the shade stack.
+- **A velocity-oriented mesh keeps its X level** (SFX-194 amended): `MeshOrient::Velocity`
+  turns the mesh's `+Y` onto the velocity with `+X` level (`mesh_particle::velocity_frame`),
+  where it was the shortest turn of `+Y`; the same along `+Z`, but now the mesh turns with the
+  effect about the vertical, so an arc or a pattern aimed along an emitter's axis keeps its
+  place whichever way the effect faces. Meshes aimed along other directions may show turned
+  about their axis (rotationally even ones look the same).
+- **Shader-first effects in both styles** (EP23b, SFX-335): `sword_slash`, `claw_swipe`,
+  `magic_circle`, `energy_orb`, `tornado` and `fire_pillar`, each a particles preset, and their
+  shader versions `sword_slash_shader`, `claw_swipe_shader`, `magic_circle_shader`,
+  `energy_orb_shader`, `tornado_shader` and `fire_pillar_shader`, with the same controls (the
+  swings are ribbons through
+  particles an orbit field sweeps round a circle; their shader versions arcs of rings that
+  burn away).
 - **Contact sheets frame shaded surfaces by their reach** (SFX-309): `kit render` (and
   `stats::spread`) joins the whole box of every shaded mesh emitter's particles, so one large
   surface is seen whole, not from inside it; a local emitter's particles are framed where they

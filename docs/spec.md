@@ -3601,9 +3601,13 @@ scene with Bevy's PBR lighting, in the particle's colour.
 
 - **Oracle:** derived, property
 - **Rule:** `mesh_rotation(orient, rotation, velocity, seed) -> Quat` (pure): `Upright` turns
-  by `rotation` about `+Y`; `Velocity` turns `+Y` onto the velocity's direction (`+Y` for a
-  velocity not longer than `VELOCITY_TINY`, glam's `Quat::from_rotation_arc`) after turning by
-  `rotation` about `+Y`; `Tumble` turns by `rotation` about the particle's own axis
+  by `rotation` about `+Y`; `Velocity` turns `+Y` onto the velocity's direction `d` (`+Y` for a
+  velocity not longer than `VELOCITY_TINY`) after turning by `rotation` about `+Y`, keeping the
+  mesh's `+X` level: `turn(+Y, ψ) · turn(+X, acos d.y)` with `ψ = atan2(d.x, d.z)` (`0` for a
+  vertical `d`), so turning the velocity about the vertical turns the whole mesh with it
+  (amended in EP23b, 2026-12-10: it was glam's `Quat::from_rotation_arc(+Y, d)`, the same for
+  `d = +Z`, whose turn about `d` changed with the velocity's heading, so an arc laid in an
+  effect's plane moved round its circle as the effect turned); `Tumble` turns by `rotation` about the particle's own axis
   `tumble_axis(seed)`: with `h1 = hash_u32(seed)`, `h2 = hash_u32(h1)`, `z = 1 − 2·(h1 >> 8)/2²⁴`,
   `φ = 2π·(h2 >> 8)/2²⁴`, the axis `(√(1−z²)·cos φ, √(1−z²)·sin φ, z)` (uniform on the
   sphere). `mesh_vertex(mesh, row, local, normal) -> (Vec3, Vec3)`: a mesh vertex at `local`
@@ -7130,8 +7134,8 @@ shows its origin, the editor stands its node there, and the gallery takes it fro
   | Height | Presets | Where the origin is |
   |---|---|---|
   | 0.9 | `cloak_shimmer` | a body's middle (its rings start 0.9 below it, at the feet) |
-  | 1 | `crit_hit`, `dash_blink`, `pickup_sparkle`, `disc_projectile`, `disc_split`, `magic_projectile`, `magic_impact`, `lightning_arc`, `energy_tether`, `water_spray`, `fl_particle_burst` | a hit at a body's middle, an item, a disc or a bolt in flight, an arc's or a tether's end, a hose's nozzle (its ground control, −1 by default, then on the floor), a demonstration puff |
-  | 1.2 | `spell_charge`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`, `laser_beam`, `sparks`, `fl_beam` | a caster's hand, a ship's nozzle, a gun's muzzle, a weapon's beam: where the PBR scene showed them before SE31 |
+  | 1 | `crit_hit`, `dash_blink`, `pickup_sparkle`, `disc_projectile`, `disc_split`, `magic_projectile`, `magic_impact`, `lightning_arc`, `energy_tether`, `water_spray`, `fl_particle_burst`, `energy_orb` and `energy_orb_shader` (EP23) | a hit at a body's middle, an item, a disc or a bolt in flight, an arc's or a tether's end, a hose's nozzle (its ground control, −1 by default, then on the floor), a demonstration puff |
+  | 1.2 | `spell_charge`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`, `laser_beam`, `sparks`, `fl_beam`, `sword_slash`, `claw_swipe` and their shader versions (EP23) | a caster's hand, a ship's nozzle, a gun's muzzle, a weapon's beam or swing: where the PBR scene showed them before SE31 |
   | 1.3 | `shield_bubble`, `tesla_coil` | a shield around a character's chest, a coil's top electrode (its arcs' unseen stems reach 1.2 below) |
   | 1.4 | `torch_candle` | a torch's head |
   | 1.5 | `tractor_beam` | the projector |
@@ -8230,7 +8234,9 @@ surface's seam (SFX-319), and a ribbon draws a stack along its band only with `r
   `void_singularity_shader`, `emp_dome_shader`, `area_telegraph_shader`,
   `heal_levelup_shader`, `warp_tunnel_shader`, `tractor_beam_shader`, `aurora_shader`,
   `cloak_shimmer_shader` and, with SH3 (SFX-332), `explosion_shader` (its fireball a displaced
-  globe) and `sandstorm_dust_devil_shader` (its column a displaced funnel) ship as files in the form `io::to_ron` writes, each `NAME_shader` of
+  globe) and `sandstorm_dust_devil_shader` (its column a displaced funnel) and, with EP23b
+  (SFX-335), `sword_slash_shader`, `claw_swipe_shader`, `magic_circle_shader`,
+  `energy_orb_shader`, `tornado_shader` and `fire_pillar_shader` ship as files in the form `io::to_ron` writes, each `NAME_shader` of
   style `Shader` and family `NAME`, a shipped particles preset. Each has its description,
   which begins `The shader version of NAME (style Shader, family NAME)` and lists its controls
   in their order (`Controls (the particles version's): a, b, ….`, none for `portal`), its
@@ -8334,3 +8340,43 @@ and EP23b, the six that come with one.
   `kit render` frames a mesh by its reach (SFX-309), so a sheet of any of them shows the whole
   surface.
 - **Tests:** crates/bevy_simple_effects/tests/it/shader_first.rs, crates/simple_effects/tests/it/stats.rs
+
+### SFX-335 The shader-first effects with a particles version
+
+- **Source:** idea: the proposal docs/shader-effects.md (EP23b): a sword's swing and a claw's
+  swipe from an arc mesh with an eroded gradient, a magic circle from rings and marks on a disc,
+  an orb from a displaced sphere, a tornado from stacked displaced cylinders, a pillar of fire
+  from a cylinder of flowing noise eroded upward; each built anew, its particles version too.
+- **Oracle:** derived, property, screenshot
+- **Rule:** `sword_slash`, `claw_swipe`, `magic_circle`, `energy_orb`, `tornado` and
+  `fire_pillar` ship as particles presets (style `Particles`) and each with its shader version
+  `NAME_shader`, which keep SFX-331 whole (the form, the texts, either standing in for the
+  other, the controls' defaults, the stack on surfaces, no more particles). Their own claims:
+  **The swings** (`sword_slash`'s `arc`, `claw_swipe`'s `claw1..3`) are ribbons through
+  particles held by an orbit field about the origin: 0.2 s in, each holds at least ten live
+  particles, every one in the XY plane (z = 0) within 5 % of its circle's radius (1.1; the
+  claws' 0.68, 0.8 and 0.92, side by side about one centre) and moving clockwise as seen from
+  +Z; their shader versions' arcs (rings) lie in the same planes about the same centre (each
+  ring oriented by its velocity, the emitter turned so that is +Z); `sword_slash`'s `sparks`
+  fly from within 0.2 of where the blade's head (the arc's oldest particle) is one step after
+  they are thrown (0.08 s), on the circle's right (x > 0). **Size:** `size` at 2 doubles the
+  swings' circles (the same claims at twice the radius), the circle's rings of twinkles (their
+  mean distance from its axis, 1.8 and 1.1, within 5 %; at size 2 within 10 % of twice) and in
+  either `sword_slash` where its sparks fly from. **Colour:** in each shader version a pick of
+  its colour control gives every shaded surface its own colour of the picked hue, and every key
+  of its ramp holds lightness only (its channels within a factor of 2 of each other), so the
+  surface takes the hue. **The circle**'s `spin` at 0 holds what turns: the particles version's
+  rings stop (their orbits' speeds are 0) and the shader version's stack has the same value at
+  any point at ages 0 and 2, which differ somewhere at its default; at its default the outer
+  ring turns counter-clockwise and the inner clockwise as seen from above. **The tornado**'s
+  shader version stacks three tubes, each as wide across as deep, standing on the ground (the
+  lowest's foot between −0.1 and 0), each part's foot as wide as the top of the part below
+  (within 0.01; a tube's top is `1 − taper` times its foot) and overlapping it by 0.3 to 0.5
+  units, the top part's top about 10.2 up; its particles version's dust reaches between 8 and
+  12 units up; at `amount` 0 the first layer of each part's stack is 0 everywhere at any age
+  (more than 0.5 somewhere at the default). **The pillar**'s stack (its layers, without flow)
+  is, at every age, on average around its girth less than half as strong a tenth from its top
+  as a fifth up from its foot, so its erosion eats it from the top down; the erosion keeps all
+  of it for the first half of its life and has eaten its weak parts (0.1) three quarters
+  through.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_first.rs, crates/bevy_simple_effects/tests/it/shader_pack.rs

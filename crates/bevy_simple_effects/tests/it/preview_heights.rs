@@ -57,8 +57,15 @@ const RAISED: &[(&str, f32)] = &[
     ("void_singularity_shader", 3.4),
     ("portal_shader", 3.5),
     ("warp_tunnel_shader", 10.0),
-    // The shader-first effects (EP23): a black hole in the air.
+    // The shader-first effects (EP23): a black hole in the air; an orb at a body's middle, a
+    // swing at a weapon's height, both versions.
     ("black_hole", 3.4),
+    ("energy_orb", 1.0),
+    ("energy_orb_shader", 1.0),
+    ("sword_slash", 1.2),
+    ("sword_slash_shader", 1.2),
+    ("claw_swipe", 1.2),
+    ("claw_swipe_shader", 1.2),
 ];
 
 /// Every shipped preset file's text and definition, by name.
@@ -79,7 +86,7 @@ fn shipped() -> BTreeMap<String, (String, EffectDef)> {
 #[test]
 fn the_presets_in_the_air_have_their_heights_and_the_others_none() {
     let all = shipped();
-    assert_eq!(all.len(), 107);
+    assert_eq!(all.len(), 119);
     let raised: BTreeMap<&str, f32> = RAISED.iter().copied().collect();
     assert_eq!(raised.len(), RAISED.len(), "a preset twice");
     for name in raised.keys() {

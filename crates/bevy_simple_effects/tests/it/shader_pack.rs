@@ -1,4 +1,5 @@
-//! The shader versions (spec docs/spec.md SFX-331; EP22's eleven, SH3's two): what the files
+//! The shader versions (spec docs/spec.md SFX-331; EP22's eleven, SH3's two, EP23b's six
+//! (SFX-335)): what the files
 //! claim (their form and texts, that each can stand in for its particles version, that they
 //! draw with the shade stack, that they hold no more particles), on the core's CPU twin.
 
@@ -12,16 +13,22 @@ use bevy_simple_effects::simple_effects::{
 use std::sync::Arc;
 
 /// The particles versions that have a shader version, `NAME_shader`.
-const PACK: [&str; 13] = [
+const PACK: [&str; 19] = [
     "area_telegraph",
     "aurora",
+    "claw_swipe",
     "cloak_shimmer",
     "emp_dome",
+    "energy_orb",
     "explosion",
+    "fire_pillar",
     "heal_levelup",
+    "magic_circle",
     "portal",
     "sandstorm_dust_devil",
     "shield_bubble",
+    "sword_slash",
+    "tornado",
     "tractor_beam",
     "void_singularity",
     "vortex",

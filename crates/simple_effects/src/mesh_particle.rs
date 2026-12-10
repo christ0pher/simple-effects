@@ -322,7 +322,8 @@ pub enum MeshOrient {
     /// About its own random axis (from its seed) by its rotation: tumbling debris.
     #[default]
     Tumble,
-    /// Its `+Y` along its velocity, turned by its rotation about it.
+    /// Its `+Y` along its velocity with its `+X` kept level ([`velocity_frame`]), turned by its
+    /// rotation about it.
     Velocity,
     /// Turned by its rotation about the world's `+Y`.
     Upright,
@@ -357,6 +358,19 @@ pub fn tumble_axis(seed: u32) -> Vec3 {
     Vec3::new(r * phi.cos(), r * phi.sin(), z)
 }
 
+/// The turn of `+Y` onto the unit direction `d` that keeps `+X` level (SFX-194):
+/// `turn(+Y, ψ) · turn(+X, acos d.y)` with `ψ = atan2(d.x, d.z)`, `0` for a vertical `d`. It
+/// turns with `d` about the vertical: a mesh aimed along an effect's axis keeps its place about
+/// that axis whichever way the effect faces.
+pub fn velocity_frame(d: Vec3) -> Quat {
+    let yaw = if d.x * d.x + d.z * d.z > 1e-12 {
+        d.x.atan2(d.z)
+    } else {
+        0.0
+    };
+    Quat::from_rotation_y(yaw) * Quat::from_rotation_x(d.y.clamp(-1.0, 1.0).acos())
+}
+
 /// A mesh particle's rotation (SFX-194, pure); a `Camera` one as if the camera were straight
 /// above it ([`mesh_rotation_seen`] knows where it is).
 pub fn mesh_rotation(orient: MeshOrient, rotation: f32, velocity: Vec3, seed: u32) -> Quat {
@@ -380,8 +394,7 @@ pub fn mesh_rotation_seen(
         }
         MeshOrient::Upright => Quat::from_axis_angle(Vec3::Y, rotation),
         MeshOrient::Velocity => {
-            Quat::from_rotation_arc(Vec3::Y, unit_or_up(velocity))
-                * Quat::from_axis_angle(Vec3::Y, rotation)
+            velocity_frame(unit_or_up(velocity)) * Quat::from_axis_angle(Vec3::Y, rotation)
         }
         MeshOrient::Tumble => Quat::from_axis_angle(tumble_axis(seed), rotation),
     }
