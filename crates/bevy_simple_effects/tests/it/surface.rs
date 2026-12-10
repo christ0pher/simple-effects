@@ -378,3 +378,28 @@ fn a_surface_no_draw_uses_is_dropped() {
         "meshes pile up as the numbers change: {counts:?}"
     );
 }
+
+// spec: SFX-319
+#[test]
+fn a_wrapped_surfaces_uniform_repeats_its_uv_layers() {
+    use bevy_simple_effects::ShadeUniform;
+    let stack = Shade::layers([Layer::new(Source::Noise).scale(4.6, 2.0)]);
+    let on = |shape: MeshShape, surface: Surface| {
+        let def = shaded(shape, MeshOrient::Upright, surface, stack.clone(), V4::ONE);
+        ShadeUniform::new(&stack, &def.emitters[0]).v[shade::HEAD_VEC4S + 2].w
+    };
+    assert_eq!(on(MeshShape::Globe, Surface::default()), 5.0);
+    assert_eq!(on(MeshShape::Tube, Surface::default()), 5.0);
+    assert_eq!(on(MeshShape::Disc, Surface::default()), 0.0);
+    let arc = Surface {
+        sweep: 0.4,
+        ..Surface::default()
+    };
+    assert_eq!(on(MeshShape::Ring, arc), 0.0);
+    // A quad (no mesh) does not wrap.
+    let plain = crate::shade::still(stack.clone(), V4::ONE, &[]);
+    assert_eq!(
+        ShadeUniform::new(&stack, &plain.emitters[0]).v[shade::HEAD_VEC4S + 2].w,
+        0.0
+    );
+}

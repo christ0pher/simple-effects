@@ -146,11 +146,14 @@ fn a_density_control_at_its_largest_fits_its_emitters_capacity() {
 }
 
 /// The presets that start full (SFX-231), with their prewarm in seconds.
-const PREWARMED: [(&str, f32); 31] = [
+const PREWARMED: [(&str, f32); 35] = [
     ("area_telegraph.effect.ron", 1.0),
+    ("area_telegraph_shader.effect.ron", 1.0),
     ("aurora.effect.ron", 10.0),
+    ("aurora_shader.effect.ron", 10.0),
     ("buff_aura.effect.ron", 3.5),
     ("cloak_shimmer.effect.ron", 3.5),
+    ("cloak_shimmer_shader.effect.ron", 3.5),
     ("debuff_aura.effect.ron", 3.5),
     ("dust_motes.effect.ron", 10.0),
     ("falling_leaves.effect.ron", 10.0),
@@ -176,6 +179,7 @@ const PREWARMED: [(&str, f32); 31] = [
     ("toxic_cloud.effect.ron", 4.5),
     ("underwater_bubbles.effect.ron", 4.0),
     ("warp_tunnel.effect.ron", 5.0),
+    ("warp_tunnel_shader.effect.ron", 5.0),
     ("water_spray.effect.ron", 3.5),
     ("wind_gust_debris.effect.ron", 7.0),
 ];
@@ -272,6 +276,19 @@ fn the_presets_that_follow_a_target_say_so() {
             ),
             (
                 "tractor_beam.effect.ron".to_string(),
+                vec![
+                    arc("haze", FollowPoint::BeamEnd),
+                    arc("core", FollowPoint::BeamEnd),
+                    arc("rings", FollowPoint::Offset),
+                    arc("stream", FollowPoint::Offset),
+                    arc("motes", FollowPoint::Offset),
+                    arc("motes", FollowPoint::FieldCenter(0)),
+                    arc("motes", FollowPoint::FieldCenter(1)),
+                    arc("grip", FollowPoint::Offset),
+                ]
+            ),
+            (
+                "tractor_beam_shader.effect.ron".to_string(),
                 vec![
                     arc("haze", FollowPoint::BeamEnd),
                     arc("core", FollowPoint::BeamEnd),
@@ -397,6 +414,7 @@ fn the_presets_that_bend_the_air_do_it_lightly_and_a_control_turns_it_off() {
         ("burning.effect.ron", "haze", "haze"),
         ("campfire.effect.ron", "haze", "haze"),
         ("cloak_shimmer.effect.ron", "bend", "bend"),
+        ("cloak_shimmer_shader.effect.ron", "bend", "bend"),
         ("explosion.effect.ron", "shock_lens", "distortion"),
         ("fire_line.effect.ron", "haze", "haze"),
         ("ground_slam.effect.ron", "shock_lens", "distortion"),
@@ -408,6 +426,7 @@ fn the_presets_that_bend_the_air_do_it_lightly_and_a_control_turns_it_off() {
         ("teleporter_pad.effect.ron", "shimmer", "shimmer"),
         ("thruster_flame.effect.ron", "haze", "haze"),
         ("void_singularity.effect.ron", "lens", "distortion"),
+        ("void_singularity_shader.effect.ron", "lens", "distortion"),
     ]
     .map(|(f, e, c)| (f.to_string(), e.to_string(), c.to_string()));
     assert_eq!(found, want);

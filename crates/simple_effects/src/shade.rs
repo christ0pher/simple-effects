@@ -259,7 +259,7 @@ impl Default for Erosion {
 pub struct Mask {
     /// Fades the quad out toward the circle through its edges' middles over this much of its
     /// radius (0: off, 1: from the centre).
-    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "crate::prop::is_zero"))]
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "is_one"))]
     pub radial: f32,
     /// Fades it out toward its left and right edges (a ribbon's sides) over this much of its
     /// half width (0: off).
@@ -597,6 +597,15 @@ fn period(scale_x: f32) -> f32 {
 /// A stack with more than [`MAX_LAYERS`] layers packs the first ones; steps past
 /// [`MAX_STEPS`] pack as [`MAX_STEPS`].
 pub fn pack(shade: &Shade, erode_channel: Option<usize>) -> Packed {
+    pack_on(shade, erode_channel, false)
+}
+
+/// [`pack`] for a surface whose `u` goes once around and meets itself (`wraps`:
+/// [`surface::wraps`](crate::surface::wraps)): there a pattern layer neither turned nor twisted
+/// has its x scale rounded to a whole number, which is also its period along x, so it joins
+/// across the `u` seam as a polar layer does (SFX-319). Turned or twisted layers and the
+/// gradients and the solid, which could not join, are packed as [`pack`] packs them.
+pub fn pack_on(shade: &Shade, erode_channel: Option<usize>, wraps: bool) -> Packed {
     let mut p = [[0.0; 4]; PACKED_VEC4S];
     let n = shade.layers.len().min(MAX_LAYERS);
     let steps = if shade.steps >= 2 {
@@ -638,7 +647,14 @@ pub fn pack(shade: &Shade, erode_channel: Option<usize>) -> Packed {
     p[5] = [shade.mask.fresnel, shade.mask.fresnel_floor, 0.0, 0.0];
     for (l, layer) in shade.layers.iter().take(n).enumerate() {
         let at = HEAD_VEC4S + l * LAYER_VEC4S;
-        let (sx, per) = if polar {
+        let joins = wraps
+            && layer.rotate == 0.0
+            && layer.twist == 0.0
+            && !matches!(
+                layer.source,
+                Source::Gradient | Source::GradientY | Source::Solid
+            );
+        let (sx, per) = if polar || joins {
             let k = period(layer.scale.x);
             (k, k)
         } else {

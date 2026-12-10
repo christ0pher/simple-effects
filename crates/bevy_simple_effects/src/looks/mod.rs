@@ -139,13 +139,19 @@ impl Default for ShadeUniform {
 
 impl ShadeUniform {
     /// The uniform of `emitter`'s stack (SFX-323): its erosion reads the emitter's custom
-    /// channel `erode` when it has one.
+    /// channel `erode` when it has one, and on a surface whose `u` goes once around its uv
+    /// layers repeat along x (SFX-319).
     pub fn new(stack: &shade::Shade, emitter: &EmitterDef) -> Self {
         let channel = emitter
             .custom
             .iter()
             .position(|c| c.name == shade::ERODE_CHANNEL);
-        let packed = shade::pack(stack, channel);
+        let wraps = emitter
+            .appearance
+            .mesh
+            .as_ref()
+            .is_some_and(|m| simple_effects::surface::wraps(m.shape, &m.surface));
+        let packed = shade::pack_on(stack, channel, wraps);
         ShadeUniform {
             v: packed.map(Vec4::from_array),
         }

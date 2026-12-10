@@ -1077,6 +1077,29 @@ too, and its spread still turns the hue a little per explosion. `size` scales si
 spreads are the variety: a game that wants two explosions alike gives them one seed, or
 `exact()`. The shimmer shows only over something with detail (stars, a planet, ships).
 
+And the shader versions (EP22, SFX-331): eleven presets `NAME_shader`, each the shader version
+(style `Shader`, family `NAME`; see [Two styles](#two-styles-particles-and-shaders)) of a
+particles preset that is a surface in disguise. Each draws its surfaces with the shade stack on
+surface meshes, or on the bands its particles version already had, holds no more particles
+than that version, and keeps its controls, so the same `EffectControls` drive either:
+
+| Effect | What it draws instead | Controls |
+|---|---|---|
+| `shield_bubble_shader` | a net of hexagon edges on a globe over a faint film, with a fresnel rim; the twinkles and ripples kept | color, radius, flow, ripples |
+| `portal_shader` | a polar swirl on a disc and a striped rim | none |
+| `vortex_shader` | a twisted polar swirl of two noises, blue to pink | swirl, pull, density, color |
+| `void_singularity_shader` | an accretion disc turned to the camera, shrinking and eroding | color, radius, light, distortion |
+| `emp_dome_shader` | a crackling dome growing in a quarter second, burning away from the top | color, radius, light |
+| `area_telegraph_shader` | a disc filling in steps toward its rim | color, radius, brightness, dashes, spin |
+| `heal_levelup_shader` | a tapered tube of rays and rising bands | color, height, amount |
+| `warp_tunnel_shader` | a tube of dashed lines rushing past | color, speed, length, amount, radius, glow, rings, light |
+| `tractor_beam_shader` | pulses running down the beam's haze | color, length, width, pull, rings, motes, light |
+| `aurora_shader` | curtains of rays on its two bands | brightness, hue, rays, ray_length, folds, height |
+| `cloak_shimmer_shader` | a scanline hologram globe; the bending kept | bend, color, size, glints, sheen |
+
+Each file's description lists its controls. With `EffectStyle(Style::Shader)` the app plays these
+for their families' names.
+
 ## Adding an effect
 
 A file: write `NAME.effect.ron` (by hand, or tune it in the editor and save as), load it with

@@ -111,6 +111,16 @@ pub struct SurfaceMesh {
     pub indices: Vec<u32>,
 }
 
+/// Whether a surface's `u` goes once around and meets itself, so a pattern can join across that
+/// seam (SFX-319): a ring, tube, dome, globe or torus of a whole sweep (a disc's uv is the point
+/// seen from above, and a part sweep has two free edges).
+pub fn wraps(shape: MeshShape, surface: &Surface) -> bool {
+    matches!(
+        shape,
+        MeshShape::Ring | MeshShape::Tube | MeshShape::Dome | MeshShape::Globe | MeshShape::Torus
+    ) && surface.clamped().sweep >= 1.0
+}
+
 /// Whether `shape` is one of the surfaces [`build`] makes.
 pub fn is_surface(shape: MeshShape) -> bool {
     matches!(

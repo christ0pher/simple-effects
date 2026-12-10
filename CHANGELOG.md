@@ -67,7 +67,9 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 - **Surface shapes** (SH2, SFX-324..SFX-326): mesh particles can be discs, rings and arcs,
   tubes and cones, domes, globes and tori (`ParticleMesh::surface`, `surface::build`), turned
   toward the camera (`MeshOrient::Camera`); the shade stack's `mask.fresnel` shows a mesh's
-  rim. A struct literal naming every field of `ParticleMesh` or `shade::Mask` needs the new
+  rim. On a surface whose `u` goes once around (`surface::wraps`: a ring, tube, dome, globe or
+  torus of a whole sweep) a uv pattern layer neither turned nor twisted repeats along `u` and
+  joins across that seam (`shade::pack_on`; EP22, SFX-319; a torus's `v` seam stays). A struct literal naming every field of `ParticleMesh` or `shade::Mask` needs the new
   ones.
 - **Two styles of an effect** (SH4, SFX-327, SFX-328): `EffectDef::style` (`Particles` or
   `Shader`) and `EffectDef::family` make a family of an effect's particles version and its
@@ -174,6 +176,16 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   a fresnel rim and an intersection glow where the surface meets the scene (with a
   `DepthPrepass`); both shaders repeat `simple_effects::shade`, pinned pixel for pixel by GPU
   tests. Copied meshes carry `UV_0`.
+- **The shader versions** (EP22, SFX-331): eleven presets, a shader version of each particles
+  preset that is a surface in disguise, with its particles version's controls, drawn with the
+  shade stack on surface meshes or on its own bands and holding no more particles:
+  `shield_bubble_shader` (a hexagon net on a globe with a fresnel rim), `portal_shader` (a
+  polar swirl and a striped rim), `vortex_shader`, `void_singularity_shader` (an accretion
+  disc), `emp_dome_shader` (a crackling dome burning away from the top),
+  `area_telegraph_shader` (a fill in steps), `heal_levelup_shader` (a tube of rays and rising
+  bands), `warp_tunnel_shader` (a tunnel of dashed lines), `tractor_beam_shader` (pulses down
+  the beam), `aurora_shader` (curtains of rays) and `cloak_shimmer_shader` (a scanline
+  hologram).
 - **Playing a style** (SH4, SFX-329): the resource `EffectStyle`, `EffectRegistry::resolve`,
   `ParticleEffect::with_style` and `resolve_styled`; an effect keeps the style of the version
   it first played (`PlayedStyle`), and the effects it spawns ask for their versions in it.

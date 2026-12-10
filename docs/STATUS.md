@@ -145,6 +145,7 @@ user to pick from: presets are not rewritten unasked), SH5.
 | SH1 | The shade stack (`simple_effects::shade`, `Appearance::shade`): uv or polar coordinates, up to four layers (equalised value noise, cells, ridged gradient noise, stripes, hexagons, two gradients, solid) tiled, turned, twisted, panned, flow-distorted, levelled and joined by six ops; an erosion over the life or by an `erode` channel with a glowing edge; radial, edge and intersection masks; posterize steps; a gradient ramp over the value (a curve of curves: it may change over the life). `pack` (82 vec4s) and `evaluate_packed`, which `ShadeMaterial` (`looks/shade.wesl`) repeats; parameters with `doc`, RON, the Rust export, `kit` (`shade`, sources, ops). SFX-318..SFX-323. | done 2026-12-10 |
 | SH2 | Surface shapes for the stack (`simple_effects::surface`): `Disc`, `Ring` (an arc below a full `sweep`), `Tube` (a cone with `taper`), `Dome`, `Globe`, `Torus` with UVs laid out for panning and polar coordinates (`ParticleMesh::surface`); `MeshOrient::Camera`; the stack's fresnel rim (`mask.fresnel`, `fresnel_floor`); `ShadeMeshMaterial` (`shade_mesh.wesl`: the mesh particles' vertex stage, the stack per fragment, unlit, both sides); copied meshes carry `UV_0`. SFX-324..SFX-326. | done 2026-12-10 |
 | SH4 | Two styles of an effect: `EffectDef::style` (`Particles`, `Shader`) and `family` (module `family`: `versions`, `problems`, `contract`: the same controls, both looping or both ending within max(0.25 s, 10 %)); `EffectStyle`, `EffectRegistry::resolve`, `ParticleEffect::with_style`, `PlayedStyle` (an effect keeps the style of the version it first played; what it spawns asks for that style); `effect.style` and the text `effect.family` in the parameter tree, the windows and `diff`; `ctl style particles\|shader`, style and family in `ctl effects` and `kit effects`. A shader version is named `<name>_shader` (one effect a file, as every preset). SFX-327..SFX-330. | done 2026-12-10 |
+| EP22 | The shader versions: eleven presets `NAME_shader` (style `Shader`, family `NAME`) of `shield_bubble`, `portal`, `vortex`, `void_singularity`, `emp_dome`, `area_telegraph`, `heal_levelup`, `warp_tunnel`, `tractor_beam`, `aurora`, `cloak_shimmer`: the stack on globes, discs, rings, domes and tubes or on the particles versions' own bands (`ribbon_uv: Stretch`), each with its particles version's controls (`family::contract` empty), no more live particles (e.g. portal 29 against 1285, aurora 51 against 2217), stills and pages on the site. Fixed with them: uv layers join across a wrapping surface's seam (`surface::wraps`, `shade::pack_on`; SFX-319), and a mask's `radial: 0.0` is kept in a saved file (it read back as 1; SFX-318). SFX-331, SFX-281 amended. | done 2026-12-10 |
 
 **Verification** (2026-12-10, Windows, RTX 4090): `cargo fmt`, clippy `-D warnings` (workspace, the
 core alone, the adapter, the editor without Avian), `cargo doc -D warnings`, spec coverage 309 of
@@ -189,6 +190,29 @@ has two versions until EP22, so the shipped-contract test runs on one-version fa
 `family::problems` and `contract` are not yet run by `kit check`/`lint`; `ParticleEffect::style`
 is not reflected (the core's `Style` has no `Reflect`); the editor's two-up view of both
 versions and the site's pages showing both (in the proposal) are not built.
+
+**EP22 verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 314 of
+314, lint-tests, pages-check; core 713 + 2, adapter 368 with `FL_GPU_TESTS=1` (367 and the
+cross-drive test), editor 298 (297 and the flaky watch test under load, which passes alone).
+Peak live particles over 6 s, particles version against shader version: shield 1086/180,
+portal 1285/29, vortex 958/29, void 119/46, EMP dome 148/33, telegraph 13/9, heal 225/199,
+warp 931/284, tractor 177/177, aurora 2217/51, cloak 397/27. **Review** (independent; each
+fixed with a test): `warp_tunnel_shader`'s `radius` scaled the tube's length too (now it also
+divides `tunnel.mesh.scale.y`); `pack_on` rounded turned and twisted layers and the gradients
+on a wrapping surface, where they cannot join (a `length` control moved in steps; now only
+unturned pattern layers); `aurora_shader`'s `ray_length` only dimmed the curtains (now it
+moves where the fade ends, `layers[2].low`); the torus's `v` seam was claimed to join (the
+rule now says `u`); `vortex_shader`'s `swirl` and `pull` moved one of its two patterns; the
+pack test compared only emitters and lights and had a check that could not fail, and did not
+hold the preview heights to the particles versions'. Found while building: a mask's
+`radial: 0.0` was left out of a saved file and read back as 1. **Open:** the twins of
+`sandstorm_dust_devil` and `explosion` wait for SH3; `kit render` frames on particle
+positions, not mesh sizes, so a large flat mesh (`area_telegraph_shader`'s fill) is seen too
+close; on an additive surface the erosion's default edge (0.05, fire orange) glows where the
+value is 0 (the twins set `edge: 0.0` or keep a floor); a torus's `v` seam and the UV globe's
+pinch at its poles stay; no GPU test draws a wrapping surface (the core's seam test and the
+uniform's period are tested); `tractor_beam_shader` holds as many particles as its particles
+version (only the haze is shaded); the aurora's rays slant where its band bends.
 
 ## Release as open source (2026-11-28)
 

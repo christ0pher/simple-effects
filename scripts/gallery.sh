@@ -162,6 +162,8 @@ clip() {
 # The arena pack (EP20): `area_telegraph` is shown at a countdown's progress of 0.6 (its
 # intensity; every other preset at 1) with its rim dashed (SE23: `dashes` 16; solid by default),
 # `kill_zone_wall` at a radius of 6 so the scene holds it.
+# The shader versions (EP22) are seen as their particles versions are (`shot` reads the family's
+# name), with their particles versions' changes for the picture (their own emitters' names).
 stand_in=$work/stand_in.ron
 stick=$work/stick.ron
 cat >"$stick" <<'RON'
@@ -261,17 +263,24 @@ lift() {
             sfx apply "$stick" --emitter stand_in
             sfx view lamp=0 ;;
         fireflies|lava_embers|marker_column|underwater_bubbles) sfx view lamp=0 ;;
-        area_telegraph) sfx intensity 0.6
+        area_telegraph|area_telegraph_shader) sfx intensity 0.6
             sfx set control.dashes=16 ;;
         kill_zone_wall) sfx set control.radius=6 ;;
         disc_projectile) sfx set control.trail_length=3 ;;
         warp_tunnel) sfx set streaks.offset.x=-8 fine.offset.x=-8 rings.offset.x=-8 \
             glow.offset.x=-8 core.offset.x=-8 ;;
-        tractor_beam) sfx view target0=5.5,1.5,0 lamp=0 ;;
+        tractor_beam|tractor_beam_shader) sfx view target0=5.5,1.5,0 lamp=0 ;;
+        warp_tunnel_shader) sfx set streaks.offset.x=-8 tunnel.offset.x=-8 rings.offset.x=-8 \
+            glow.offset.x=-8 core.offset.x=-8 ;;
         cloak_shimmer) sfx set sheen.offset.x=-1.25 rings.offset.x=-1.25 glints.offset.x=-1.25 \
             bend.offset.x=-1.25 sheen.offset.z=-0.9 rings.offset.z=-0.9 glints.offset.z=-0.9 \
             bend.offset.z=-0.9 sheen.offset.y=0.2 rings.offset.y=-0.7 glints.offset.y=0.2 \
             bend.offset.y=0.2 sheen.wave.center.y=-29.8
+            sfx view scene=pbr lift=1.2 ;;
+        cloak_shimmer_shader) sfx set shell.offset.x=-1.25 rings.offset.x=-1.25 \
+            glints.offset.x=-1.25 bend.offset.x=-1.25 shell.offset.z=-0.9 rings.offset.z=-0.9 \
+            glints.offset.z=-0.9 bend.offset.z=-0.9 shell.offset.y=0.2 rings.offset.y=-0.7 \
+            glints.offset.y=0.2 bend.offset.y=0.2
             sfx view scene=pbr lift=1.2 ;;
     esac
 }
@@ -288,7 +297,8 @@ follow() {
 }
 
 shot() {
-    case "$1" in
+    # A shader version (SH4, EP22: `NAME_shader`) is seen as its particles version is.
+    case "${1%_shader}" in
         area_telegraph)    echo "2    0,5,10      0,0,0       still 12" ;;
         aurora)            echo "6    0,1.6,24    0,8.5,0     still 12" ;;
         buff_aura)         echo "1    0,2.6,4.2   0,0.85,0    still 11" ;;

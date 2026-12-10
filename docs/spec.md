@@ -7144,6 +7144,12 @@ shows its origin, the editor stands its node there, and the gallery takes it fro
   | 9 | `galaxy_vortex` | the core of a whirlpool whose disc reaches 8.5 out |
   | 10 | `warp_tunnel` | a viewer in space |
 
+  Amended by SFX-331 (EP22): each shader version `NAME_shader` stands where its particles
+  version does, with its height (`shield_bubble_shader`, `tractor_beam_shader`,
+  `cloak_shimmer_shader`, `vortex_shader`, `void_singularity_shader`, `portal_shader`,
+  `warp_tunnel_shader`; the others none), and the gallery shows it as it shows its particles
+  version (`shot` reads the family's name; the changes made for a picture name its emitters).
+
   The built-in presets' old definitions (SFX-082) migrate with these heights. The gallery's
   script (SFX-203) shows each preset at its own height (`view lift=auto`, with the other view
   settings it resets per preset): what it raised by hand before (every emitter's offset,
@@ -7342,7 +7348,9 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
   empty, then 1 again, with and without the short path (`#[doc(hidden)]
   EffectInstance::update_full`; `update_slept` says which path an update took, and it is taken
   exactly when `sleeps` says it may be), and a looping burst and a repeating effect wake in
-  phase.
+  phase. An effect whose particles outlive the level of detail's fall (a shader-first effect's
+  surfaces, one particle each that lives for ever: SH2, EP22, EP23) holds them at 0 and never
+  sleeps; it is compared bit for bit all the same.
   `is_finished` and `DespawnWhenFinished` are unchanged.
 - **Tests:** crates/simple_effects/tests/it/asleep.rs
 
@@ -7973,13 +7981,19 @@ surface primitives (SH2: the fresnel mask, SFX-326).
   its origin (uv) or moved by `(rotate, 0)` (polar: the turn adds to the angle, so the seam
   stays whole), moved by `pan · age` (age in seconds), multiplied by `scale` (a polar layer's x
   scale rounded to a whole number, at least 1, which is also the period its patterns repeat
-  along x so they meet themselves all the way round); with `seeded` a pattern layer (`noise`,
+  along x so they meet themselves all the way round; likewise, on a surface whose `u` goes
+  once around and meets itself, `surface::wraps`: a ring, tube, dome, globe or torus of a whole
+  sweep (SFX-324), the x scale of a uv pattern layer (`noise`, `cells`, `ridged`, `stripes`,
+  `hexagons`) neither turned nor twisted, so it joins across that `u` seam; a turned or
+  twisted layer, a gradient and `solid` keep their scale there, and a torus's `v`, which also
+  goes around, is not made to join; `shade::pack_on(…, wraps)`, which the adapter calls with
+  the emitter's mesh); with `seeded` a pattern layer (`noise`,
   `cells`, `ridged`, `stripes`, `hexagons`: not the gradients nor `solid`, which the move would
   clamp to 1) moved by `(hash01(seed ^
   0x165667b1 ^ k), hash01(seed ^ 0xd3a2646c ^ k)) · 64`, `k = l · 0x9e3779b9` (wrapping); with
   `flow` moved by `2·flow·(fbm(c + (3.1, 7.7)) − ½, fbm(c + (11.3, 1.9)) − ½)` (the same period).
   Same seed, same pattern; another seed, another; unseeded, every particle the same.
-- **Tests:** crates/simple_effects/tests/it/shade.rs
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/surface.rs
 
 ### SFX-320 Sources, levels and ops
 
@@ -8191,3 +8205,43 @@ setting and no code. Not called "variant" (SE30 uses that word for an instance's
   style; `ctl effects` lists each effect's `style` and `family`. `kit effects` names an
   effect's style when it is a shader version.
 - **Tests:** crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+## The shader versions (EP22)
+
+EP22 (2026-12-10) adds eleven presets as files: a shader version (SH4) of each particles preset
+that is a surface in disguise, drawn with the shade stack (SH1) on surface meshes (SH2) or on
+the bands it already had, where the particles version draws hundreds or thousands of points
+and streaks. The particles versions stay as they are. `sandstorm_dust_devil` and `explosion`,
+also in the proposal's first wave, wait for vertex displacement (SH3). Building them showed
+three defects of SH1 and SH2, fixed with them: a stack's `mask.radial` of 0 was left out of a
+saved file and read back as 1 (SFX-318), noise, cells and ridged layers broke at a wrapping
+surface's seam (SFX-319), and a ribbon draws a stack along its band only with `ribbon_uv`
+`Stretch` or `Tile` (SFX-185, recorded here: a stack across a `Profile` band sees one `v`).
+
+### SFX-331 The shader versions
+
+- **Source:** idea: the same effect as particles or as shaded surfaces (the proposal
+  docs/shader-effects.md, EP22); built anew from each particles version's own emitters.
+- **Oracle:** derived, property, screenshot
+- **Rule:** `shield_bubble_shader`, `portal_shader`, `vortex_shader`,
+  `void_singularity_shader`, `emp_dome_shader`, `area_telegraph_shader`,
+  `heal_levelup_shader`, `warp_tunnel_shader`, `tractor_beam_shader`, `aurora_shader` and
+  `cloak_shimmer_shader` ship as files in the form `io::to_ron` writes, each `NAME_shader` of
+  style `Shader` and family `NAME`, a shipped particles preset. Each has its description,
+  which begins `The shader version of NAME (style Shader, family NAME)` and lists its controls
+  in their order (`Controls (the particles version's): a, b, ….`, none for `portal`), its
+  provenance (original, no data) and a description on every emitter; every control's
+  description names every target's path. **Either can stand in:** `family::contract` finds no
+  difference between each and its particles version (the same controls in the same order,
+  kinds, ranges and defaults; both loop or both end, at about the same time), and
+  `family::problems` none among all the shipped presets; it has its particles version's preview
+  height. With every control at its default the running definition is the file's own, its
+  effect-level numbers too (`quick::bake` takes only the controls away); every `Set` target of
+  a slider holds in the file what the slider sets at its default; every slider changes the
+  running definition at either end that is not its default. `warp_tunnel_shader`'s `radius`
+  widens the tube and divides its length scale by the same, so the tunnel keeps its length. **Shaded:** at least one emitter
+  of each draws with a stack, every such emitter with a mesh draws one of the surfaces
+  (SFX-324), not opaque, and every stack on a ribbon has `ribbon_uv` `Stretch`. **Cheaper or
+  equal:** over 6 s at intensity 1 (seed 1) none holds more live particles at any frame than
+  the most its particles version holds.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_pack.rs, crates/bevy_simple_effects/tests/it/family.rs

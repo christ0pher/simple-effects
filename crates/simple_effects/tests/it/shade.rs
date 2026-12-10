@@ -686,6 +686,20 @@ fn a_stack_is_data_in_files() {
         assert!(!text.contains(left_out), "{left_out}: {text}");
     }
     assert_eq!(io::from_ron(&text).unwrap(), plain);
+    // A number at a value other than its default is written, also 0 where the default is not
+    // (a mask without its radial fade, a layer's levels turned round).
+    for radial in [0.0, 0.4, 1.0] {
+        let mut l = Layer::new(Source::Noise).levels(1.0, 0.0);
+        l.scale = Vec2::ZERO;
+        let stack = Shade::layers([l]).mask(Mask {
+            radial,
+            ..Default::default()
+        });
+        let def = EffectDef::new("p").emitter(EmitterDef::new("e").shade(stack));
+        let text = io::to_ron(&def).unwrap();
+        assert_eq!(io::from_ron(&text).unwrap(), def, "{text}");
+        assert_eq!(text.contains("radial"), radial != 1.0, "{text}");
+    }
     let none = EffectDef::new("p").emitter(EmitterDef::new("e"));
     assert!(!io::to_ron(&none).unwrap().contains("shade"));
     assert!(codegen::to_rust(&def).contains("shade: Some(shade::Shade {"));
@@ -870,4 +884,96 @@ fn a_stack_packs_into_its_uniform() {
     // Unused layers and rows stay zero.
     assert_eq!(p[shade::HEAD_VEC4S + 2 * shade::LAYER_VEC4S], [0.0; 4]);
     assert_eq!(p[shade::RAMP_AT + 16], [0.0; 4]);
+}
+
+// spec: SFX-319
+#[test]
+fn a_uv_layer_joins_across_a_wrapped_surfaces_seam() {
+    use simple_effects::MeshShape;
+    use simple_effects::surface::{self, Surface};
+    // Which surfaces go once around: the ring, tube, dome, globe and torus of a whole sweep.
+    let whole = Surface::default();
+    let half = Surface {
+        sweep: 0.5,
+        ..Surface::default()
+    };
+    for (shape, wraps) in [
+        (MeshShape::Disc, false),
+        (MeshShape::Ring, true),
+        (MeshShape::Tube, true),
+        (MeshShape::Dome, true),
+        (MeshShape::Globe, true),
+        (MeshShape::Torus, true),
+        (MeshShape::Cube, false),
+        (MeshShape::Asset, false),
+    ] {
+        assert_eq!(surface::wraps(shape, &whole), wraps, "{shape:?}");
+        assert!(!surface::wraps(shape, &half), "{shape:?}");
+    }
+    // There a uv layer's x scale is a whole number and its period: u = 0 and u = 1 meet,
+    // panned or not; without wrapping the noise does not.
+    let mut apart = 0;
+    for source in [
+        Source::Noise,
+        Source::Cells,
+        Source::Ridged,
+        Source::Stripes,
+        Source::Hexagons,
+    ] {
+        // Panned, flowing and seeded: the flow's noise and the seed's offset keep the period.
+        let mut layer = Layer::new(source).scale(4.6, 3.0).pan(0.3, 0.1);
+        layer.flow = 0.35;
+        let stack = bare([layer]).seeded(true);
+        let p = shade::pack_on(&stack, None, true);
+        assert_eq!(p[shade::HEAD_VEC4S + 1][0], 5.0);
+        assert_eq!(p[shade::HEAD_VEC4S + 2][3], 5.0);
+        let open = shade::pack(&stack, None);
+        for (v, seed) in [(0.1, 0), (0.4, 7), (0.75, 123_456)] {
+            let inp = |u: f32| ShadeInput {
+                uv: Vec2::new(u, v),
+                age: 1.7,
+                seed,
+                ..Default::default()
+            };
+            let (a, b) = (
+                shade::stack_value(&p, &inp(0.0)),
+                shade::stack_value(&p, &inp(1.0)),
+            );
+            assert!((a - b).abs() < 1e-4, "{source:?} at v {v}: {a} {b}");
+            let (a, b) = (
+                shade::stack_value(&open, &inp(0.0)),
+                shade::stack_value(&open, &inp(1.0)),
+            );
+            apart += usize::from((a - b).abs() > 1e-3);
+        }
+    }
+    assert!(apart > 0);
+    // A turned or twisted layer runs across the seam at a slant and cannot join, and the
+    // gradients and the solid have no period: those are packed as off a wrapping surface,
+    // their scale not rounded (a control on it moves smoothly).
+    let turned = Layer::new(Source::Stripes).scale(18.75, 1.0);
+    let mut twisted = Layer::new(Source::Noise).scale(4.6, 2.0);
+    twisted.twist = 0.5;
+    let mut rotated = turned;
+    rotated.rotate = 0.25;
+    for layer in [
+        rotated,
+        twisted,
+        Layer::new(Source::Gradient).scale(0.4, 1.0),
+        Layer::new(Source::GradientY).scale(2.3, 1.0),
+        Layer::new(Source::Solid).scale(2.3, 1.0),
+    ] {
+        let stack = bare([layer]);
+        assert_eq!(
+            shade::pack_on(&stack, None, true),
+            shade::pack(&stack, None),
+            "{layer:?}"
+        );
+    }
+    // A polar stack is packed the same either way.
+    let polar = bare([Layer::new(Source::Noise).scale(2.6, 1.0)]).coords(Coords::Polar);
+    assert_eq!(
+        shade::pack_on(&polar, None, true),
+        shade::pack(&polar, None)
+    );
 }
