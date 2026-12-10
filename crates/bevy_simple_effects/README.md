@@ -1077,7 +1077,7 @@ too, and its spread still turns the hue a little per explosion. `size` scales si
 spreads are the variety: a game that wants two explosions alike gives them one seed, or
 `exact()`. The shimmer shows only over something with detail (stars, a planet, ships).
 
-And the shader versions (EP22, SFX-331): eleven presets `NAME_shader`, each the shader version
+And the shader versions (EP22, SH3, SFX-331): thirteen presets `NAME_shader`, each the shader version
 (style `Shader`, family `NAME`; see [Two styles](#two-styles-particles-and-shaders)) of a
 particles preset that is a surface in disguise. Each draws its surfaces with the shade stack on
 surface meshes, or on the bands its particles version already had, holds no more particles
@@ -1096,6 +1096,8 @@ than that version, and keeps its controls, so the same `EffectControls` drive ei
 | `tractor_beam_shader` | pulses running down the beam's haze | color, length, width, pull, rings, motes, light |
 | `aurora_shader` | curtains of rays on its two bands | brightness, hue, rays, ray_length, folds, height |
 | `cloak_shimmer_shader` | a scanline hologram globe; the bending kept | bend, color, size, glints, sheen |
+| `explosion_shader` | a fireball globe boiling with displaced lumps and burning away through a fire ramp; the flash, smoke, debris, sparks, shockwave and lens kept | size, fire_color, smoke, debris, sparks, shockwave, light, distortion |
+| `sandstorm_dust_devil_shader` | a swaying, displaced funnel of panned dust; the skirt, grit and scraps kept | amount, height, width, grit, dust_color |
 
 Each file's description lists its controls. With `EffectStyle(Style::Shader)` the app plays these
 for their families' names.

@@ -1846,6 +1846,125 @@
    }
   },
   {
+   "name": "explosion_shader",
+   "description": "The shader version of explosion (style Shader, family explosion): the same ground explosion, one shot of 4 seconds, its fireball of tearing flame puffs drawn as one boiling globe: a ball of fire that swells within a third of a second, its surface heaving with lumps that boil upward (vertex displacement) and churning with flame, white-yellow cooling through orange to dark red as it burns away from its thin parts. The white flash, the dark smoke rolling up, the charred debris bouncing to rest, the shower of sparks, the flat shockwave ring with its skirt of dust and the lens bending the picture behind the shockwave (`shock_lens`, the distortion look; the control `distortion` scales it, down to none) are the particles version's. The effect's origin is on the ground, its +Y up. Controls (the particles version's): size, fire_color, smoke, debris, sparks, shockwave, light, distortion.",
+   "duration": 4,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The explosion's scale: every emitter's size and reach, lights not included (effect.quick.size and effect.quick.length).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "fire_color",
+     "title": "Fire colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of everything that burns: the flash, the fireball, the sparks and the shockwave ring (flash.quick.color, fireball.quick.color, sparks.quick.color, shockwave.quick.color); the light layers follow the flash and the fireball.",
+     "default": [
+      1,
+      0.45,
+      0.1
+     ]
+    },
+    {
+     "name": "smoke",
+     "title": "Smoke",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much smoke is left: smoke.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "debris",
+     "title": "Debris",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many chunks are thrown: debris.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks fly: sparks.quick.density.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "shockwave",
+     "title": "Shockwave",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strong the blast along the ground is: the ring's brightness and the ground dust's amount (shockwave.quick.brightness, dust_ring.quick.density).",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "light",
+     "title": "Light",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How brightly the explosion lights its surroundings: the intensity of both light layers, the one on the flash and the one on the fireball's particles (effect.quick.light); the particles' own glow stays.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "distortion",
+     "title": "Distortion",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How strongly the blast's front bends the picture behind it: the lens' strength (shock_lens.look.strength) times this. 0 turns it off: the explosion then draws exactly as it does without the lens.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 199,
+    "capacity": 807,
+    "draws": 8,
+    "lights": 3
+   }
+  },
+  {
    "name": "falling_leaves",
    "description": "Autumn leaves falling from a canopy above the effect: small flat leaves (mesh particles, lit by the scene's lights) let go one by one, tumbling or gliding down, swaying in slow turbulence and carried by the wind, then lying flat on the ground for a few seconds before they shrivel away. The effect's +Y is up and its origin is on the ground; the canopy is a slab 4.6 units up, 5 by 5 units. Wind blows along the effect's +X. It loops; a leaf lands after about three and a half seconds (a glider after up to four and a half), and the effect starts with leaves already in the air and on the ground (a prewarm of 10 s; 0 starts with none). EffectInputs::intensity is how many fall, from a leaf now and then (0) to a gust shaking the tree (1). Controls: amount, wind, leaf_color, leaf_size, ground.",
    "duration": null,
@@ -5023,6 +5142,89 @@
     "particles": 3249,
     "capacity": 10112,
     "draws": 5,
+    "lights": 0
+   }
+  },
+  {
+   "name": "sandstorm_dust_devil_shader",
+   "description": "The shader version of sandstorm_dust_devil (style Shader, family sandstorm_dust_devil): the same whirling column of sand-coloured dust about six units tall, looping until it is despawned, its thousands of dust puffs and ropes drawn as one shaded funnel: about 1.6 units across at the ground and 3.2 at its top, its waist swaying and its surface streaked with dust carried round and up, fading in at its foot and out toward its top. The grit whipped round its foot, the scraps carried up in it and the skirt of dust torn off the ground around it are the particles version's. The effect's origin is on the ground at the column's foot, its +Y up; the column stands still where the particles version's wanders. Controls (the particles version's): amount, height, width, grit, dust_color.",
+   "duration": null,
+   "prewarm": 5,
+   "controls": [
+    {
+     "name": "amount",
+     "title": "Amount",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much dust: the column's thickness, its first layer's level of full (column.shade.layers[0].high, divided: lower, more of the noise is solid dust), and the skirt's (skirt.quick.density).",
+     "range": [
+      0.25,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "height",
+     "title": "Height",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How tall the dust devil is: the column's height and its middle's place (column.mesh.scale.y, column.offset.y) and how far the scraps are carried up (scraps.fields[1].wind.y).",
+     "range": [
+      0.5,
+      1.8
+     ],
+     "default": 1
+    },
+    {
+     "name": "width",
+     "title": "Width",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How wide the dust devil is: the column's width (column.mesh.scale.x, column.mesh.scale.z), the pull holding the grit and the scraps to it (grit.fields[0].pull, scraps.fields[0].pull, divided) and the skirt's ring (skirt.shape.radius, skirt.shape.inner_radius) (grit.fields[0].pull.keys[0].value, grit.fields[0].pull.keys[1].value, grit.fields[0].pull.keys[2].value, scraps.fields[0].pull.keys[0].value, scraps.fields[0].pull.keys[1].value, scraps.fields[0].pull.keys[2].value).",
+     "range": [
+      0.5,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "grit",
+     "title": "Grit",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How much grit and how many scraps fly in it (grit.quick.density, scraps.quick.density); 0 is dust alone.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    },
+    {
+     "name": "dust_color",
+     "title": "Dust colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The dust's colour: the column's and the skirt's (column.quick.color, skirt.quick.color).",
+     "default": [
+      0.74,
+      0.62,
+      0.44
+     ]
+    }
+   ],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 972,
+    "capacity": 3969,
+    "draws": 4,
     "lights": 0
    }
   },

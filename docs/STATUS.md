@@ -146,6 +146,7 @@ user to pick from: presets are not rewritten unasked), SH5.
 | SH2 | Surface shapes for the stack (`simple_effects::surface`): `Disc`, `Ring` (an arc below a full `sweep`), `Tube` (a cone with `taper`), `Dome`, `Globe`, `Torus` with UVs laid out for panning and polar coordinates (`ParticleMesh::surface`); `MeshOrient::Camera`; the stack's fresnel rim (`mask.fresnel`, `fresnel_floor`); `ShadeMeshMaterial` (`shade_mesh.wesl`: the mesh particles' vertex stage, the stack per fragment, unlit, both sides); copied meshes carry `UV_0`. SFX-324..SFX-326. | done 2026-12-10 |
 | SH4 | Two styles of an effect: `EffectDef::style` (`Particles`, `Shader`) and `family` (module `family`: `versions`, `problems`, `contract`: the same controls, both looping or both ending within max(0.25 s, 10 %)); `EffectStyle`, `EffectRegistry::resolve`, `ParticleEffect::with_style`, `PlayedStyle` (an effect keeps the style of the version it first played; what it spawns asks for that style); `effect.style` and the text `effect.family` in the parameter tree, the windows and `diff`; `ctl style particles\|shader`, style and family in `ctl effects` and `kit effects`. A shader version is named `<name>_shader` (one effect a file, as every preset). SFX-327..SFX-330. | done 2026-12-10 |
 | EP22 | The shader versions: eleven presets `NAME_shader` (style `Shader`, family `NAME`) of `shield_bubble`, `portal`, `vortex`, `void_singularity`, `emp_dome`, `area_telegraph`, `heal_levelup`, `warp_tunnel`, `tractor_beam`, `aurora`, `cloak_shimmer`: the stack on globes, discs, rings, domes and tubes or on the particles versions' own bands (`ribbon_uv: Stretch`), each with its particles version's controls (`family::contract` empty), no more live particles (e.g. portal 29 against 1285, aurora 51 against 2217), stills and pages on the site. Fixed with them: uv layers join across a wrapping surface's seam (`surface::wraps`, `shade::pack_on`; SFX-319), and a mask's `radial: 0.0` is kept in a saved file (it read back as 1; SFX-318). SFX-331, SFX-281 amended. | done 2026-12-10 |
+| SH3 | Vertex displacement: `ParticleMesh::displace` (`Displace`: amount, end, scale, 1..4 octaves, pan, seeded) moves a mesh particle's vertices along their normals by a scrolling fBm of gradient noise sampled at their place in the mesh's own frame (no seam on a globe) and bends the normal by the noise's gradient (`mesh_particle::displace`, in `mesh_vertex`); the reach grows by `|amount|·max(1, end)`; the vertex stage repeats it for lit and shaded meshes (`MeshParams`). Params, docs, codegen. Two shader versions that waited for it: `explosion_shader` (the fireball a boiling, eroding globe) and `sandstorm_dust_devil_shader` (the dust and ropes a swaying funnel). SFX-332, SFX-333; SFX-331 amended | done 2026-12-10 |
 
 **Verification** (2026-12-10, Windows, RTX 4090): `cargo fmt`, clippy `-D warnings` (workspace, the
 core alone, the adapter, the editor without Avian), `cargo doc -D warnings`, spec coverage 309 of
@@ -205,14 +206,32 @@ moves where the fade ends, `layers[2].low`); the torus's `v` seam was claimed to
 rule now says `u`); `vortex_shader`'s `swirl` and `pull` moved one of its two patterns; the
 pack test compared only emitters and lights and had a check that could not fail, and did not
 hold the preview heights to the particles versions'. Found while building: a mask's
-`radial: 0.0` was left out of a saved file and read back as 1. **Open:** the twins of
-`sandstorm_dust_devil` and `explosion` wait for SH3; `kit render` frames on particle
+`radial: 0.0` was left out of a saved file and read back as 1. **Open:** (the twins of
+`sandstorm_dust_devil` and `explosion` came with SH3); `kit render` frames on particle
 positions, not mesh sizes, so a large flat mesh (`area_telegraph_shader`'s fill) is seen too
 close; on an additive surface the erosion's default edge (0.05, fire orange) glows where the
 value is 0 (the twins set `edge: 0.0` or keep a floor); a torus's `v` seam and the UV globe's
 pinch at its poles stay; no GPU test draws a wrapping surface (the core's seam test and the
 uniform's period are tested); `tractor_beam_shader` holds as many particles as its particles
 version (only the haze is shaded); the aurora's rays slant where its band bends.
+
+**SH3 verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 316 of
+316, lint-tests, pages-check; core 719 + 2, adapter 369 with `FL_GPU_TESTS=1` (368 and the
+cross-drive test), editor 298 (297 and the flaky watch test under load, which passes alone).
+Peak live particles over 6 s, particles version against shader version: explosion 221/186,
+sandstorm_dust_devil 3310/982. The GPU case draws a displaced globe at an age where the amount
+(`end`) and the scroll (`pan`) have changed it, inside the core's box (it fails with the
+vertex stage's age inputs swapped). **Review** (independent; each fixed with a test): `pan`
+moved the pattern against its direction (a positive y sank where every text said it rose; now
+`q = local·scale − pan·age`, and the scroll test also checks the other way round fails); the
+GPU case was blind to age (no scroll, `end` 1; now both, with the clock held while the picture
+is taken); the shader drew a non-finite amount where the core leaves the mesh as it is (now
+both leave it); the dust devil's texts claimed a swirl its straight drift does not make;
+`Reach::mesh`'s doc left out the displacement. **Open:** no GPU test checks a displaced
+normal or the rock pattern on a displaced mesh (screenshots only); shapes with hard edges
+(cube, shard, tetrahedron) open at their edges when displaced (documented); the dust devil's
+column stands still where the particles version's wanders; displacement is per vertex, so a
+coarse surface shows its facets (the twins use globes of 64 by 32 and tubes of 64 by 24).
 
 ## Release as open source (2026-11-28)
 

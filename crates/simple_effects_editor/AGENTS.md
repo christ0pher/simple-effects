@@ -321,6 +321,21 @@ the point seen from above (polar coordinates are its angle and radius), the othe
 around (u) and across or up (v). Changing a surface's numbers (`mesh.surface.segments`, `rings`,
 `inner`, `sweep`, `taper`) rebuilds the draws.
 
+### Displaced meshes: fireballs, orbs, a tornado's waist (SH3)
+
+```sh
+sfx set ball.mesh.displace=1                                   # lumps scrolling up (0.15, 3 per unit)
+sfx set ball.mesh.displace.amount=0.2 ball.mesh.displace.scale=2 ball.mesh.displace.octaves=3
+sfx set ball.mesh.displace.end=2                               # twice as lumpy at the end of the life
+sfx set ball.mesh.displace.pan.y=1.4 ball.mesh.displace.seeded=0   # faster; every particle alike
+```
+
+The noise is sampled at each vertex's place in the mesh's own frame (after its scale), so a
+globe has no seam; give the surface enough `segments` and `rings` for the lumps (a globe of
+64 by 32 for a fireball). A vertex moves along its normal by at most `amount` times
+`max(1, end)` (times the particle's size); shapes with hard edges (cube, shard, tetrahedron)
+open at their edges. It works on lit meshes and shaded ones alike.
+
 ### Something moving through the effect (SE4d-a)
 
 ```sh

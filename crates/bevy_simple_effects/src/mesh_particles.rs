@@ -42,6 +42,15 @@ pub struct MeshParams {
     pub rock_scale: f32,
     pub rock_contrast: f32,
     pub rock_bumps: f32,
+    /// SFX-332: `1` with a displacement, its numbers.
+    pub displace: u32,
+    pub displace_amount: f32,
+    pub displace_end: f32,
+    pub displace_scale: f32,
+    pub displace_pan: Vec3,
+    pub displace_octaves: u32,
+    /// `1`: each particle its own pattern.
+    pub displace_seeded: u32,
 }
 
 impl MeshParams {
@@ -65,6 +74,13 @@ impl MeshParams {
             rock_scale: mesh.rock.map_or(0.0, |r| r.scale),
             rock_contrast: mesh.rock.map_or(0.0, |r| r.contrast),
             rock_bumps: mesh.rock.map_or(0.0, |r| r.bumps),
+            displace: u32::from(mesh.displace.is_some()),
+            displace_amount: mesh.displace.map_or(0.0, |d| d.amount),
+            displace_end: mesh.displace.map_or(1.0, |d| d.end),
+            displace_scale: mesh.displace.map_or(0.0, |d| d.scale),
+            displace_pan: Vec3::from_array(mesh.displace.map_or([0.0; 3], |d| d.pan.to_array())),
+            displace_octaves: mesh.displace.map_or(1, |d| d.octaves.clamp(1, 4)),
+            displace_seeded: u32::from(mesh.displace.is_some_and(|d| d.seeded)),
         }
     }
 }

@@ -769,6 +769,54 @@
     "steps": 518
   },
   {
+    "effect": "explosion_shader",
+    "emitters": [
+      {
+        "mean_live": 0.02,
+        "name": "flash",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.13,
+        "name": "fireball",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 20.82,
+        "name": "smoke",
+        "peak_live": 54
+      },
+      {
+        "mean_live": 5.79,
+        "name": "debris",
+        "peak_live": 16
+      },
+      {
+        "mean_live": 10.6,
+        "name": "sparks",
+        "peak_live": 82
+      },
+      {
+        "mean_live": 0.06,
+        "name": "shockwave",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 6.45,
+        "name": "dust_ring",
+        "peak_live": 31
+      },
+      {
+        "mean_live": 0.06,
+        "name": "shock_lens",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": 4.25,
+    "peak_live": 186,
+    "steps": 518
+  },
+  {
     "effect": "falling_leaves",
     "emitters": [
       {
@@ -2272,6 +2320,34 @@
     ],
     "finished_at": null,
     "peak_live": 3310,
+    "steps": 360
+  },
+  {
+    "effect": "sandstorm_dust_devil_shader",
+    "emitters": [
+      {
+        "mean_live": 217.06,
+        "name": "skirt",
+        "peak_live": 227
+      },
+      {
+        "mean_live": 1.0,
+        "name": "column",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 715.56,
+        "name": "grit",
+        "peak_live": 731
+      },
+      {
+        "mean_live": 30.41,
+        "name": "scraps",
+        "peak_live": 34
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 982,
     "steps": 360
   },
   {

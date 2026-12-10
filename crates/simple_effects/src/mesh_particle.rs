@@ -44,6 +44,10 @@ pub struct ParticleMesh {
     /// A procedural rock surface (SFX-198); `None` (the default, left out of files) plain.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub rock: Option<RockSurface>,
+    /// Vertices moved along their normals by a scrolling noise (SFX-332); `None` (the
+    /// default, left out of files) none.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub displace: Option<Displace>,
     /// The numbers of a surface shape (`Disc` … `Torus`, SFX-324); left out of files when they
     /// are the defaults.
     #[cfg_attr(
@@ -85,6 +89,110 @@ impl Default for RockSurface {
 /// The rock surface's noise seed (SFX-198).
 pub const ROCK_SEED: u32 = 0x524f_434b;
 
+/// A mesh's vertices moved along their normals by noise at their place in the mesh's own frame,
+/// scrolling over the particle's age (SFX-332): a boiling fireball from a globe, a wobbling orb,
+/// a tornado's waist. Every field may be left out of a file.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
+pub struct Displace {
+    /// How far a vertex moves at most at birth, in the mesh's own units (after its scale, times
+    /// the particle's size): outward where the noise is positive, inward where it is negative.
+    pub amount: f32,
+    /// The amount at the end of the life as a share of `amount`, linear over the life: `1`
+    /// (the default) steady, `0` settling to none, `2` boiling up to twice.
+    pub end: f32,
+    /// The noise's features per unit of the mesh (a globe is 1 across): larger, finer.
+    pub scale: f32,
+    /// The octaves of noise, `1..=4`, each twice as fine and half as strong as the last.
+    pub octaves: u32,
+    /// How fast the pattern scrolls through the mesh, in noise units a second: `+Y` rises.
+    pub pan: Vec3,
+    /// Each particle its own pattern (from its seed); off, all alike.
+    pub seeded: bool,
+}
+
+impl Default for Displace {
+    fn default() -> Self {
+        Displace {
+            amount: 0.15,
+            end: 1.0,
+            scale: 3.0,
+            octaves: 2,
+            pan: Vec3::new(0.0, 0.6, 0.0),
+            seeded: true,
+        }
+    }
+}
+
+impl Displace {
+    /// How far a vertex can move, per unit of a particle's size (SFX-332).
+    pub fn reach(&self) -> f32 {
+        let (a, e) = (self.amount, self.end);
+        if a.is_finite() && e.is_finite() {
+            a.abs() * e.abs().max(1.0)
+        } else {
+            0.0
+        }
+    }
+}
+
+/// The displacement's noise seed (SFX-332).
+pub const DISPLACE_SEED: u32 = 0x4449_5350;
+
+/// Where a particle's displacement pattern starts (SFX-332): three hashes of its seed in
+/// `[0, 64)`, other than the rock's.
+pub fn displace_offset(seed: u32) -> Vec3 {
+    let h0 = hash_u32(seed ^ 0x7f4a_7c15);
+    let h1 = hash_u32(h0);
+    let h2 = hash_u32(h1);
+    Vec3::new(unit(h0), unit(h1), unit(h2)) * 64.0
+}
+
+/// A point `local` of a particle's mesh (after its scale and variation, before its rotation and
+/// size) with the unit `normal` there, moved along the normal by the displacement's noise at
+/// the particle's `age` (seconds), `age_norm` and `seed`, and the moved surface's normal
+/// (SFX-332, pure).
+pub fn displace(
+    d: &Displace,
+    local: Vec3,
+    normal: Vec3,
+    age: f32,
+    age_norm: f32,
+    seed: u32,
+) -> (Vec3, Vec3) {
+    let a = d.amount * (1.0 + (d.end - 1.0) * age_norm);
+    if a == 0.0 || !a.is_finite() {
+        return (local, normal);
+    }
+    let offset = if d.seeded {
+        displace_offset(seed)
+    } else {
+        Vec3::ZERO
+    };
+    // The pattern moves along `pan`: what was at `local` at birth is at `local + pan·age/scale`.
+    let q = local * d.scale - d.pan * age + offset;
+    let (mut f, mut g, mut weights) = (0.0, Vec3::ZERO, 0.0);
+    let (mut freq, mut weight) = (1.0_f32, 1.0_f32);
+    for _ in 0..d.octaves.clamp(1, 4) {
+        let (n, gn) = crate::noise::gradient_noise(q * freq, DISPLACE_SEED);
+        f += weight * n;
+        g += gn * (weight * freq);
+        weights += weight;
+        freq *= 2.0;
+        weight *= 0.5;
+    }
+    let mut f = f / weights;
+    let mut g = g * (d.scale / weights);
+    if f.abs() >= 1.0 {
+        f = f.clamp(-1.0, 1.0);
+        g = Vec3::ZERO;
+    }
+    let moved = local + normal * (a * f);
+    let tangential = g - normal * g.dot(normal);
+    (moved, (normal - a * tangential).normalize_or_zero())
+}
+
 impl Default for ParticleMesh {
     fn default() -> Self {
         ParticleMesh {
@@ -99,18 +207,24 @@ impl Default for ParticleMesh {
             scale_jitter: 0.0,
             shade_jitter: 0.0,
             rock: None,
+            displace: None,
             surface: crate::surface::Surface::default(),
         }
     }
 }
 
 impl ParticleMesh {
-    /// How far its vertices reach per unit of a particle's size (SFX-194, SFX-197): the
-    /// shape's extent times its largest scale times `1 + scale_jitter`; `None` for an asset.
+    /// How far its vertices reach per unit of a particle's size (SFX-194, SFX-197, SFX-332):
+    /// the shape's extent times its largest scale times `1 + scale_jitter`, plus how far the
+    /// displacement moves a vertex; `None` for an asset.
     pub fn reach(&self) -> Option<f32> {
+        let moved = self.displace.map_or(0.0, |d| d.reach());
         crate::surface::extent(self.shape, &self.surface)
             .or(self.shape.extent())
-            .map(|e| e * self.scale.abs().max_element() * (1.0 + self.scale_jitter.clamp(0.0, 1.0)))
+            .map(|e| {
+                e * self.scale.abs().max_element() * (1.0 + self.scale_jitter.clamp(0.0, 1.0))
+                    + moved
+            })
     }
 }
 
@@ -302,8 +416,14 @@ pub fn mesh_vertex_seen(
     );
     // SFX-197: the particle's own proportions on top of the mesh's scale.
     let scale = mesh.scale * mesh_variation(mesh, row.seed).0;
-    let p = row.position + r * (local * scale) * row.size;
-    let n = (r * (normal / scale)).normalize_or_zero();
+    let (local, normal) = (local * scale, (normal / scale).normalize_or_zero());
+    // SFX-332: moved along the normal by the displacement's noise.
+    let (local, normal) = match &mesh.displace {
+        Some(d) => displace(d, local, normal, row.age, row.age_norm, row.seed),
+        None => (local, normal),
+    };
+    let p = row.position + r * local * row.size;
+    let n = (r * normal).normalize_or_zero();
     (p, n)
 }
 

@@ -77,7 +77,7 @@ fn shipped() -> BTreeMap<String, (String, EffectDef)> {
 #[test]
 fn the_presets_in_the_air_have_their_heights_and_the_others_none() {
     let all = shipped();
-    assert_eq!(all.len(), 99);
+    assert_eq!(all.len(), 101);
     let raised: BTreeMap<&str, f32> = RAISED.iter().copied().collect();
     assert_eq!(raised.len(), RAISED.len(), "a preset twice");
     for name in raised.keys() {

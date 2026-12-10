@@ -25,6 +25,15 @@ struct MeshParams {
     rock_scale: f32,
     rock_contrast: f32,
     rock_bumps: f32,
+    // SFX-332: 1 with a displacement, its numbers.
+    displace: u32,
+    displace_amount: f32,
+    displace_end: f32,
+    displace_scale: f32,
+    displace_pan: vec3<f32>,
+    displace_octaves: u32,
+    // 1: each particle its own pattern.
+    displace_seeded: u32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(92) var<uniform> mesh_params: MeshParams;
@@ -240,6 +249,68 @@ fn rock_surface(local: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec4<f32> {
     return vec4(shade, bumped);
 }
 
+const DISPLACE_SEED: u32 = 0x44495350u;
+
+// simple_effects::mesh_particle::displace_offset.
+fn displace_offset(seed: u32) -> vec3<f32> {
+    let h0 = particle_hash(seed ^ 0x7f4a7c15u);
+    let h1 = particle_hash(h0);
+    let h2 = particle_hash(h1);
+    return vec3(hash_unit(h0), hash_unit(h1), hash_unit(h2)) * 64.0;
+}
+
+struct Displaced {
+    local: vec3<f32>,
+    normal: vec3<f32>,
+}
+
+// simple_effects::mesh_particle::displace (SFX-332): the point moved along its unit normal by
+// the noise, and the moved surface's normal.
+fn displace(local: vec3<f32>, normal: vec3<f32>, age: f32, age_norm: f32, seed: u32) -> Displaced {
+    var out: Displaced;
+    out.local = local;
+    out.normal = normal;
+    let a = mesh_params.displace_amount * (1.0 + (mesh_params.displace_end - 1.0) * age_norm);
+    // None, or not a finite number (the core's `is_finite`).
+    if a == 0.0 || !(abs(a) <= 3.40282347e38) {
+        return out;
+    }
+    var offset = vec3(0.0);
+    if mesh_params.displace_seeded != 0u {
+        offset = displace_offset(seed);
+    }
+    let q = local * mesh_params.displace_scale - mesh_params.displace_pan * age + offset;
+    var f = 0.0;
+    var g = vec3(0.0);
+    var weights = 0.0;
+    var freq = 1.0;
+    var weight = 1.0;
+    for (var k = 0u; k < clamp(mesh_params.displace_octaves, 1u, 4u); k++) {
+        let n = gradient_noise(q * freq, DISPLACE_SEED);
+        f += weight * n.x;
+        g += n.yzw * (weight * freq);
+        weights += weight;
+        freq *= 2.0;
+        weight *= 0.5;
+    }
+    f = f / weights;
+    g = g * (mesh_params.displace_scale / weights);
+    if abs(f) >= 1.0 {
+        f = clamp(f, -1.0, 1.0);
+        g = vec3(0.0);
+    }
+    out.local = local + normal * (a * f);
+    let tangential = g - normal * dot(g, normal);
+    let bent = normal - a * tangential;
+    let l = length(bent);
+    if l > 0.0 {
+        out.normal = bent / l;
+    } else {
+        out.normal = vec3(0.0);
+    }
+    return out;
+}
+
 // A copy past the live count, or of an empty slot: nothing drawn.
 fn nothing() -> MeshParticleOutput {
     var out: MeshParticleOutput;
@@ -267,8 +338,19 @@ fn vertex(in: MeshVertex) -> MeshParticleOutput {
     // SFX-197: the particle's own proportions and shade.
     let variation = mesh_variation(seed);
     let scale = mesh_params.scale * variation.xyz;
-    let local = in.position * scale;
-    let local_normal = in.normal / scale;
+    var local = in.position * scale;
+    var local_normal = in.normal / scale;
+    // SFX-332: moved along the normal by the displacement's noise.
+    if mesh_params.displace != 0u {
+        let len = length(local_normal);
+        var unit = vec3(0.0);
+        if len > 0.0 {
+            unit = local_normal / len;
+        }
+        let d = displace(local, unit, v3.y, v0.w, seed);
+        local = d.local;
+        local_normal = d.normal;
+    }
     let world = v0.xyz + quat_rotate(q, local) * v1.w;
     var out: MeshParticleOutput;
     out.world_position = world;

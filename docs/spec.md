@@ -8212,7 +8212,7 @@ EP22 (2026-12-10) adds eleven presets as files: a shader version (SH4) of each p
 that is a surface in disguise, drawn with the shade stack (SH1) on surface meshes (SH2) or on
 the bands it already had, where the particles version draws hundreds or thousands of points
 and streaks. The particles versions stay as they are. `sandstorm_dust_devil` and `explosion`,
-also in the proposal's first wave, wait for vertex displacement (SH3). Building them showed
+also in the proposal's first wave, waited for vertex displacement and came with SH3. Building them showed
 three defects of SH1 and SH2, fixed with them: a stack's `mask.radial` of 0 was left out of a
 saved file and read back as 1 (SFX-318), noise, cells and ridged layers broke at a wrapping
 surface's seam (SFX-319), and a ribbon draws a stack along its band only with `ribbon_uv`
@@ -8225,8 +8225,9 @@ surface's seam (SFX-319), and a ribbon draws a stack along its band only with `r
 - **Oracle:** derived, property, screenshot
 - **Rule:** `shield_bubble_shader`, `portal_shader`, `vortex_shader`,
   `void_singularity_shader`, `emp_dome_shader`, `area_telegraph_shader`,
-  `heal_levelup_shader`, `warp_tunnel_shader`, `tractor_beam_shader`, `aurora_shader` and
-  `cloak_shimmer_shader` ship as files in the form `io::to_ron` writes, each `NAME_shader` of
+  `heal_levelup_shader`, `warp_tunnel_shader`, `tractor_beam_shader`, `aurora_shader`,
+  `cloak_shimmer_shader` and, with SH3 (SFX-332), `explosion_shader` (its fireball a displaced
+  globe) and `sandstorm_dust_devil_shader` (its column a displaced funnel) ship as files in the form `io::to_ron` writes, each `NAME_shader` of
   style `Shader` and family `NAME`, a shipped particles preset. Each has its description,
   which begins `The shader version of NAME (style Shader, family NAME)` and lists its controls
   in their order (`Controls (the particles version's): a, b, ….`, none for `portal`), its
@@ -8245,3 +8246,56 @@ surface's seam (SFX-319), and a ribbon draws a stack along its band only with `r
   equal:** over 6 s at intensity 1 (seed 1) none holds more live particles at any frame than
   the most its particles version holds.
 - **Tests:** crates/bevy_simple_effects/tests/it/shader_pack.rs, crates/bevy_simple_effects/tests/it/family.rs
+
+## Vertex displacement (SH3)
+
+SH3 (2026-12-10) moves a mesh particle's vertices along their normals by a scrolling noise
+sampled at the vertex's position in the mesh's own frame, not at its UV, so a globe shows no
+seam: a boiling fireball from a globe, a wobbling orb, a tornado's waist from a tube. The
+surfaces of SH2 have their own subdivision (`segments`, `rings`) for the detail it needs.
+
+### SFX-332 A displaced mesh
+
+- **Source:** idea: vertex displacement by noise, a common technique of real-time effects
+  (fireballs and energy orbs from a displaced sphere); built anew on the library's own gradient
+  noise (SFX-198).
+- **Oracle:** derived, property
+- **Rule:** `ParticleMesh::displace: Option<Displace { amount, end, scale, octaves, pan,
+  seeded }>` (`None` by default, left out of files; a new one `amount 0.15, end 1, scale 3,
+  octaves 2, pan (0, 0.6, 0), seeded`; parameters `<e>.mesh.displace` (a toggle),
+  `.displace.amount` (`-1..1`), `.displace.end` (`0..4`), `.displace.scale` (`0.1..20`),
+  `.displace.octaves` (`1..=4`, whole), `.displace.pan.x|y|z` (`-10..10`) and
+  `.displace.seeded`, with docs; codegen) moves each vertex of a particle's mesh:
+  `displace(d, local, normal, age, age_norm, seed) -> (Vec3, Vec3)` (pure) for a point `local`
+  of the mesh (after its scale and variation, before its rotation and size), its unit `normal`
+  there, the particle's age in seconds, its age share and its seed. With `a = amount · (1 +
+  (end − 1) · age_norm)` (the amount at birth, `end` times it at the end of the life) and `q =
+  local · scale − pan · age + (seeded ? displace_offset(seed) : 0)` (the pattern moves along
+  `pan`, in noise units a second) (`displace_offset`: three
+  hashes of the seed in `[0, 64)`, other than the rock's), the octaves `k = 0..octaves` of
+  `noise::gradient_noise` (seed `DISPLACE_SEED`) at `2ᵏ·q`, weighted `½ᵏ`, normalised by the
+  weights' sum: `F` and its gradient `G` in `local` (`Σ ½ᵏ·2ᵏ·scale·gₖ / Σ ½ᵏ`); `F` clamped
+  to `[-1, 1]` (its gradient 0 where it was clamped); the point `local + normal · a · F` and the
+  normal `normalize(normal − a · (G − normal·(G·normal)))`. `a = 0` (or not finite) returns the point
+  and the normal unchanged. So a vertex moves at most `|amount| · max(1, end)` from its place, and
+  vertices at one place with one normal (a seam's two copies, a globe's poles) move alike.
+  `mesh_vertex` applies it (the core's placement of a mesh particle is the displaced one), and
+  `ParticleMesh::reach` grows by `|amount| · max(1, end)` times the size, so culling holds the
+  displaced mesh (SFX-173). A shape with split normals (the cube, the shard, the tetrahedron,
+  an asset with hard edges) opens at its edges: the surfaces and the sphere are what it is for.
+- **Tests:** crates/simple_effects/tests/it/mesh_particles.rs
+
+### SFX-333 Drawing a displaced mesh
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, screenshot
+- **Rule:** the mesh particles' vertex stage (`mesh_particle.wesl`, shared by the lit
+  `MeshParticleMaterial` and the shaded `ShadeMeshMaterial`) repeats `displace` with the
+  displacement's numbers in the mesh's uniform (`MeshParams::displace`, `displace_amount`,
+  `displace_end`, `displace_scale`, `displace_octaves`, `displace_pan`, `displace_seeded`): the
+  displaced point is what is drawn and lit, its normal what the light and the shade stack's
+  fresnel see, and the rock surface (SFX-198) reads the displaced point. A displaced globe is
+  drawn where the core's `mesh_vertex` places its vertices, on the CPU and the GPU, within the
+  tolerance of SFX-194's test, at an age where the amount (`end`) and the scroll (`pan`)
+  have changed it; without `displace` the draw is as before.
+- **Tests:** crates/bevy_simple_effects/tests/it/mesh_particles.rs

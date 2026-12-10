@@ -2412,6 +2412,26 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
                 );
                 w.float(format!("{n}.mesh.rock.bumps"), (0.0, 1.0), &mut r.bumps);
             }
+            // SFX-332: vertices moved along their normals by noise.
+            let mut displace = m.displace.is_some();
+            if w.toggle(format!("{n}.mesh.displace"), true, &mut displace) {
+                m.displace = match (displace, m.displace) {
+                    (true, Some(d)) => Some(d),
+                    (true, None) => Some(crate::Displace::default()),
+                    (false, _) => None,
+                };
+            }
+            if let Some(d) = &mut m.displace {
+                let p = format!("{n}.mesh.displace");
+                w.float(format!("{p}.amount"), (-1.0, 1.0), &mut d.amount);
+                w.float(format!("{p}.end"), (0.0, 4.0), &mut d.end);
+                w.float(format!("{p}.scale"), (0.1, 20.0), &mut d.scale);
+                w.int(format!("{p}.octaves"), 1, 4, true, &mut d.octaves);
+                w.float(format!("{p}.pan.x"), (-10.0, 10.0), &mut d.pan.x);
+                w.float(format!("{p}.pan.y"), (-10.0, 10.0), &mut d.pan.y);
+                w.float(format!("{p}.pan.z"), (-10.0, 10.0), &mut d.pan.z);
+                w.toggle(format!("{p}.seeded"), false, &mut d.seeded);
+            }
             // SFX-324: a surface shape's numbers.
             if crate::surface::is_surface(m.shape) {
                 use crate::surface::{INNER, RINGS, SEGMENTS, SWEEP, TAPER};

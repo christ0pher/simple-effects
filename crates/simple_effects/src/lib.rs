@@ -70,7 +70,7 @@ pub mod lint;
 pub mod look;
 pub mod low_res;
 pub mod mesh_particle;
-pub use mesh_particle::{MeshOrient, MeshShape, ParticleMesh, RockSurface};
+pub use mesh_particle::{Displace, MeshOrient, MeshShape, ParticleMesh, RockSurface};
 pub mod bodies;
 pub mod noise;
 pub use bodies::{BodyParticle, ParticleBodies};

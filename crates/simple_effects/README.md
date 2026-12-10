@@ -178,7 +178,11 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   `sweep` below 1), `Tube` (a cone with `taper` 1), `Dome`, `Globe` and `Torus`, their numbers
   in `ParticleMesh::surface` and their meshes (positions, normals, UVs laid out for panning and
   polar coordinates) from `surface::build`; `MeshOrient::Camera` turns a mesh toward the camera
-  (`mesh_rotation_seen`, `mesh_vertex_seen`, SFX-325).
+  (`mesh_rotation_seen`, `mesh_vertex_seen`, SFX-325). `displace: Some(Displace(..))` moves
+  a mesh's vertices along their normals by a scrolling fBm of gradient noise at their place
+  in the mesh's own frame (`displace`: an amount from birth to the end of the life, a scale,
+  1 to 4 octaves, a scroll, a pattern per seed; the moved normal from the noise's gradient),
+  applied by `mesh_vertex`; the reach grows by the most it moves (SH3, SFX-332).
 - **Sorting** (`Appearance::sort`, module `sort`): `BackToFront` draws an emitter's particles
   the farthest from the camera first, so alpha-blended smoke layers by depth; `sort::order` and
   `sort::sorted` reorder a packed batch for a `SortView` (perspective: by distance from the eye;

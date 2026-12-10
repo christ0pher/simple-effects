@@ -71,6 +71,12 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   torus of a whole sweep) a uv pattern layer neither turned nor twisted repeats along `u` and
   joins across that seam (`shade::pack_on`; EP22, SFX-319; a torus's `v` seam stays). A struct literal naming every field of `ParticleMesh` or `shade::Mask` needs the new
   ones.
+- **Vertex displacement** (SH3, SFX-332): `ParticleMesh::displace` (a `Displace`: amount,
+  end, scale, octaves, pan, seeded) moves a mesh particle's vertices along their normals by a
+  scrolling fBm of gradient noise sampled at their place in the mesh's own frame, so a globe
+  shows no seam, and bends the normal by the noise's gradient (`mesh_particle::displace`,
+  applied by `mesh_vertex`); `ParticleMesh::reach` grows by the most it moves. A struct
+  literal naming every field of `ParticleMesh` needs `displace`.
 - **Two styles of an effect** (SH4, SFX-327, SFX-328): `EffectDef::style` (`Particles` or
   `Shader`) and `EffectDef::family` make a family of an effect's particles version and its
   shader version; `family::contract` checks that either can stand in for the other. A struct
@@ -186,6 +192,11 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   bands), `warp_tunnel_shader` (a tunnel of dashed lines), `tractor_beam_shader` (pulses down
   the beam), `aurora_shader` (curtains of rays) and `cloak_shimmer_shader` (a scanline
   hologram).
+- **Displaced meshes drawn** (SH3, SFX-333): the mesh particles' vertex stage repeats
+  `displace` for lit and shaded meshes (`MeshParams` has the displacement's numbers; a struct
+  literal naming every field needs them); `explosion_shader` (a boiling, eroding fireball
+  globe) and `sandstorm_dust_devil_shader` (a swaying funnel of dust), the shader versions
+  that waited for it.
 - **Playing a style** (SH4, SFX-329): the resource `EffectStyle`, `EffectRegistry::resolve`,
   `ParticleEffect::with_style` and `resolve_styled`; an effect keeps the style of the version
   it first played (`PlayedStyle`), and the effects it spawns ask for their versions in it.

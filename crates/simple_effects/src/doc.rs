@@ -1407,6 +1407,51 @@ pub fn base(key: &str) -> Doc {
              instead of a flat one (0: flat faces).",
             "0..1",
         ),
+        "mesh.displace" => d(
+            "Displacement",
+            "Moves the mesh's points in and out along the surface by a noise sampled where each \
+             point is (not at its texture coordinates, so a globe has no seam), scrolling over \
+             the particle's age: a boiling fireball from a globe, a wobbling orb, a tornado's \
+             waist from a tube. Give a surface enough segments and rings for the detail. Shapes \
+             with hard edges (the cube) open at their edges.",
+            "",
+        ),
+        "mesh.displace.amount" => d(
+            "Amount",
+            "How far a point moves at most at birth, in the mesh's own units (a globe is 1 \
+             across), times the particle's size: out where the noise is high, in where it is \
+             low (negative: the other way round).",
+            "mesh units",
+        ),
+        "mesh.displace.end" => d(
+            "Amount at the end",
+            "The amount at the end of the life as a share of the amount at birth, linear over \
+             the life: 1 steady, 0 settling to a smooth surface, 2 boiling up to twice.",
+            "×",
+        ),
+        "mesh.displace.scale" => d(
+            "Lumps",
+            "The noise's features per unit of the mesh (a globe is 1 across): 1 a few broad \
+             swells, 3 a boil, 10 a fine ripple.",
+            "per unit",
+        ),
+        "mesh.displace.octaves" => d(
+            "Detail",
+            "How many layers of noise, each twice as fine and half as strong: 1 smooth lumps, \
+             3 or 4 a ragged, billowing surface.",
+            "1..4",
+        ),
+        "mesh.displace.pan" => d(
+            "Scroll",
+            "How fast the pattern moves through the mesh along this axis of the mesh's own \
+             frame, in noise units a second (positive y: rising, as a boil or a flame).",
+            "per s",
+        ),
+        "mesh.displace.seeded" => d(
+            "Own pattern",
+            "Each particle its own pattern (from its seed); off, every particle moves alike.",
+            "",
+        ),
         "mesh.surface.segments" => d(
             "Segments",
             "How many columns a surface shape has around its axis: more is rounder (and more \
