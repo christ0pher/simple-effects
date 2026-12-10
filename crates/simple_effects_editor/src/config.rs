@@ -493,6 +493,8 @@ pub const HELP: &str = "simple_effects_editor: tune particle effects live.
 USAGE: simple_effects_editor [FLAGS]
        simple_effects_editor ctl [--addr HOST:PORT] COMMAND …   (see `ctl --help`)
        simple_effects_editor ctl guide                          (the guide for agents)
+       simple_effects_editor kit COMMAND …                       (the library's capabilities,
+                                                                no editor needed: `kit --help`)
 
   --effect NAME            effect to show (default: thruster_flame in the stock binary, else
                            the first by name)

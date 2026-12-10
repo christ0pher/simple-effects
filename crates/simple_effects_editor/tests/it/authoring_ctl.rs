@@ -301,6 +301,7 @@ fn curve_set_and_copy() {
             path: "core.size".into(),
             inner: 0,
             edit: CurveEdit::Set {
+                life: false,
                 keys: vec![
                     KeySpec {
                         t: 0.0,

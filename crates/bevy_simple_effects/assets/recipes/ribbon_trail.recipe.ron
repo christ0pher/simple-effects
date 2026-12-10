@@ -1,0 +1,89 @@
+EmitterDef(
+    name: "ribbon_trail",
+    description: "The trail's bright thread: a band through the path the disc's centre took over the last 0.3 seconds (strip Trail: left in the world, space: World, so it stays where the disc was, around curves and bounces), a joint recorded each frame the disc has moved at least 0.04 units, 0.14 units wide at the disc tapering to nothing at its end (size over the input Strip), white-hot in the owner's colour fading with each joint's age; about a third as bright at intensity 0. (Cut from the preset disc_projectile's emitter trail.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    shape: Point,
+    rate: Const(0.0),
+    bursts: [],
+    capacity: 256,
+    lifetime: Const(1.0),
+    lifetime_jitter: 0.0,
+    speed: Const(0.0),
+    speed_jitter: 0.0,
+    inherit_velocity: 0.0,
+    strip: Trail(
+        length: 0.3,
+        spacing: 0.04,
+    ),
+    size: Curve(
+        input: Strip,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 0.14,
+                interp: Smooth,
+            ),
+            Key(
+                t: 1.0,
+                value: 0.0,
+                interp: Linear,
+            ),
+        ],
+    ),
+    color: Curve2(
+        outer: Intensity,
+        inner: ParticleAgeNorm,
+        curves: [
+            (0.0, [
+                Key(
+                    t: 0.0,
+                    value: Vec4(0.3, 0.84, 1.2, 0.9),
+                    interp: Smooth,
+                ),
+                Key(
+                    t: 0.35,
+                    value: Vec4(0.15, 0.42, 0.6, 0.6),
+                    interp: Smooth,
+                ),
+                Key(
+                    t: 1.0,
+                    value: Vec4(0.05, 0.14, 0.2, 0.0),
+                    interp: Linear,
+                ),
+            ]),
+            (1.0, [
+                Key(
+                    t: 0.0,
+                    value: Vec4(0.875, 2.45, 3.5, 1.0),
+                    interp: Smooth,
+                ),
+                Key(
+                    t: 0.35,
+                    value: Vec4(0.45, 1.26, 1.8, 0.8),
+                    interp: Smooth,
+                ),
+                Key(
+                    t: 1.0,
+                    value: Vec4(0.15, 0.42, 0.6, 0.0),
+                    interp: Linear,
+                ),
+            ]),
+        ],
+    ),
+    rotation: (0.0, 0.0),
+    spin: (0.0, 0.0),
+    fields: [],
+    custom: [],
+    appearance: Appearance(
+        look: "glow",
+        params: {
+            "profile": 0.0,
+            "whiten": 1.0,
+            "width": 0.4,
+        },
+        facing: Ribbon(
+            max_link: 0.0,
+        ),
+        blend: Add,
+    ),
+)

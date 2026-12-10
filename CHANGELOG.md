@@ -49,6 +49,14 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   cache)` makes an instance what a new one of its definition with that seed and those
   control values would be, bit for bit, in the memory its particle pools and batches already
   have.
+- **Tools for agents** (AG1..AG5, SFX-300..SFX-315): a catalogue of the building blocks
+  (`kit`: every look, shape, field, facing, blend, … with what it does and its parameters;
+  `kit::suggest`), headless numbers of a run (`stats`: live particles over time, per emitter
+  peaks, full pools, bounds, a fingerprint of what is drawn; `stats::spread`), lints with a
+  reason and a fix each (`lint`), definitions compared by parameter (`diff`), sweeps and seeded
+  variations within the parameters' ranges (`explore`), colour ramps and curve shapes
+  (`ramp`), whole-effect edits by each number's unit (`intent::rescale`, `retime`,
+  `make_loop`, `make_one_shot`; controls follow), recipes and archetypes (`recipe`).
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
@@ -163,6 +171,18 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   Placing only the field of view (`ctl camera --fov`) no longer nudges the camera by a
   rounding error, and a placement that would put the camera at the point it looks at
   changes nothing (it moved the target before).
+- **`kit`, the library for agents** (AG1..AG5, SFX-300..SFX-315): `simple_effects_editor kit`
+  answers without a running editor, one JSON line a reply: `caps`, `explain`, `examples`,
+  `find`, `effects`, `check` (errors at FILE:LINE), `lint`, `stats`, `diff`, `golden` (the
+  presets' reference numbers, held by a test; `just golden`), `sweep`, `explore`, `render
+  --sheet` (contact sheets of moments and angles with each tile's pixel numbers, on the GPU),
+  `recipes`, `recipe`, `palettes`, `new --archetype`, `rescale`, `retime`, `loop`,
+  `one_shot`, `guide`. 14 recipes ship in the adapter's `assets/recipes` (built into the
+  binary too). `ctl curve PATH preset NAME` sets a curve from a ramp or shape.
+- **Scripts and snapshots** (AG6, SFX-316, SFX-317): `ctl run FILE|-` applies a file of edit
+  lines as one undo step, all or none (`EditorAction::Group`, edits only); `ctl snapshot
+  save|restore|compare|list` keeps the shown effect and compares against it (`--sheet` draws
+  both). Skill `effect-author` for an agent working alone.
 - **`ctl` reads the editor's reply with a limit** (SFX-038 amended): a reply line is at most
   64 MiB (`control::cli::MAX_REPLY_LINE`); a longer one ends `ctl` with an error that names
   the limit and a failure status, and nothing of it is printed. Before, an endless line from

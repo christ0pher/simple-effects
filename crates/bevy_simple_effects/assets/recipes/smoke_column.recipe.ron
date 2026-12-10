@@ -1,0 +1,113 @@
+EmitterDef(
+    name: "smoke_column",
+    description: "Smoke: grey puffs rising above the flames, growing, drifting and fading, lit by the scene's lights and the fire's own (lit, rounded: warm underneath, dark against a dark sky). Simulated on the GPU and drawn at half resolution (its fill rate is the effect's largest cost). (Cut from the preset campfire's emitter smoke.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    simulation: Gpu,
+    shape: Sphere(
+        radius: 0.25,
+        surface: false,
+    ),
+    rate: Curve(
+        input: Intensity,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 10.0,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 30.0,
+                interp: Linear,
+            ),
+        ],
+    ),
+    bursts: [],
+    capacity: 512,
+    lifetime: Const(6.0),
+    lifetime_jitter: 0.25,
+    speed: Const(0.3),
+    speed_jitter: 0.0,
+    inherit_velocity: 0.0,
+    size: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 0.5,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 2.8,
+                interp: Linear,
+            ),
+        ],
+    ),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(0.12, 0.11, 0.1, 0.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 0.15,
+                value: Vec4(0.16, 0.15, 0.14, 0.22),
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(0.3, 0.3, 0.31, 0.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 6.2831855),
+    spin: (-0.3, 0.3),
+    fields: [
+        Noise(
+            strength: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.3,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            frequency: 0.45,
+            scroll: Vec3(0.0, 0.3, 0.0),
+        ),
+        Air(
+            wind: Vec3(0.25, 1.1, 0.0),
+            rate: Const(0.7),
+        ),
+    ],
+    custom: [],
+    appearance: Appearance(
+        look: "soft_glow",
+        facing: Camera,
+        blend: Alpha,
+        resolution: Half,
+        lit: 0.8,
+        rounded: 0.6,
+        self_shadow: Some(SelfShadow(
+            density: 0.6,
+            light: Point(Vec3(0.0, 0.35, 0.0)),
+            cells: 32,
+        )),
+    ),
+    obstacles: Some(ObstacleResponse(
+        push: 1.0,
+        drag: 3.0,
+        reach: 0.5,
+    )),
+)

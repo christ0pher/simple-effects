@@ -116,6 +116,8 @@ In `.claude/skills/` (committed):
 - `effects-unit`: one STATUS.md unit end to end (prepare with spec rules, implement, verify
   with an independent review, fix, record).
 - `effect-live-session`: making or tuning an effect live with the user in the editor.
+- `effect-author`: making or changing an effect alone with `kit` (catalogue, archetypes and
+  recipes, lint, contact sheets, sweeps and variations, snapshots), the user shown the sheets.
 - `bevy-native`: Bevy 0.20 API tables, planning and verification checklists, `src.sh` lookups
   in the pinned sources, `suspects.sh` for a diff.
 - `spec-coverage`: the spec's rule coverage and what pass means.

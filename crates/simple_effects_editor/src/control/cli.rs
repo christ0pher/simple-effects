@@ -96,6 +96,11 @@ USAGE: simple_effects_editor ctl [--addr HOST:PORT] COMMAND [ARGS]
                                       has changes) or removed
   curve PATH [--inner J] set T:V[:INTERP]…
                                       the whole curve (V: components, comma-separated)
+  curve PATH [--inner J] preset NAME [--scale X]
+                                      the whole curve from a named colour ramp (fire_cooling,
+                                      spark, ice, poison, arcane, holy, plasma, smoke; RGB × X)
+                                      or curve shape (pop, swell, fade_out, fade_in_out,
+                                      flicker, pulse; × X) over the life (kit palettes)
   curve copy FROM TO                  a property (constant, curve, curve of curves) onto
                                       another of its value type
   get --ron [effect|EMITTER]          the effect or an emitter as RON
@@ -104,6 +109,15 @@ USAGE: simple_effects_editor ctl [--addr HOST:PORT] COMMAND [ARGS]
                                       (replaced, or added when it has a new name)
   camera [--pos X,Y,Z] [--look-at X,Y,Z] [--fov DEG]
                                       read or place the camera
+  run FILE|-                          edit commands, one a line (# comments), applied in order
+                                      as one undo step, all or none: the first refused one
+                                      refuses the run, by its number
+  snapshot save|restore|compare|list [NAME] [--dir DIR] [--sheet OUT.png …]
+                                      the effect kept as DIR/NAME.effect.ron (DIR: --dir,
+                                      SFX_SNAPSHOTS, else target/simple_effects_editor/
+                                      snapshots), put back (undoable), or compared with it
+                                      now: the changes by path and, with --sheet, a contact
+                                      sheet of both (kit render's options; needs a GPU)
   act '<EditorAction JSON>'           one raw action (see `schema`)
   schema                              the request and action forms
   watch [--source user|agent|file|all] [--count N]
@@ -120,7 +134,7 @@ pub const GUIDE: &str = include_str!("../../AGENTS.md");
 /// Every command of the command line (SFX-250). [`request`] refuses any
 /// other word as unknown, so a command exists only once it is named here; a test holds the
 /// help and the guide to this list.
-pub const COMMANDS: [&str; 44] = [
+pub const COMMANDS: [&str; 46] = [
     "status",
     "lights",
     "seek",
@@ -158,6 +172,8 @@ pub const COMMANDS: [&str; 44] = [
     "revert",
     "screenshot",
     "apply",
+    "run",
+    "snapshot",
     "camera",
     "act",
     "schema",
@@ -305,6 +321,37 @@ fn control_spec(args: &[String]) -> Result<Value, String> {
 }
 
 /// A key of `curve … set`: `T:V[:INTERP]`, V comma-separated components.
+/// The keys of a named colour ramp or curve shape over the particle's life (SFX-312): a
+/// ramp's RGB times `scale` (alpha kept), a shape's values times `scale`.
+pub fn preset_keys(name: &str, scale: f32) -> Result<Value, String> {
+    use bevy_simple_effects::simple_effects::ramp;
+    if let Some(p) = ramp::palette(name) {
+        return Ok(json!(
+            p.keys_scaled(scale)
+                .iter()
+                .map(|(t, v)| json!({"t": t, "value": [v.x, v.y, v.z, v.w], "interp": null}))
+                .collect::<Vec<_>>()
+        ));
+    }
+    if let Some(p) = ramp::profile(name) {
+        return Ok(json!(
+            p.keys_scaled(scale)
+                .iter()
+                .map(|(t, v)| json!({"t": t, "value": [v], "interp": null}))
+                .collect::<Vec<_>>()
+        ));
+    }
+    let names: Vec<&str> = ramp::PALETTES
+        .iter()
+        .map(|p| p.name)
+        .chain(ramp::PROFILES.iter().map(|p| p.name))
+        .collect();
+    Err(format!(
+        "no colour ramp or curve shape `{name}` ({})",
+        names.join(", ")
+    ))
+}
+
 fn key(v: &str) -> Result<Value, String> {
     let mut parts = v.split(':');
     let t = parts.next().unwrap_or_default();
@@ -330,6 +377,72 @@ fn comps(v: &str) -> Result<Vec<f64>, String> {
                 .map_err(|_| format!("not a component list: {v}"))
         })
         .collect()
+}
+
+/// A line's words (SFX-316): split at white space, `'…'` and `"…"` kept together without their
+/// quotes. Pure.
+pub fn words(line: &str) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    let mut word = String::new();
+    let mut quote: Option<char> = None;
+    let mut any = false;
+    for c in line.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => word.push(c),
+            None if c == '\'' || c == '"' => {
+                quote = Some(c);
+                any = true;
+            }
+            None if c.is_whitespace() => {
+                if any || !word.is_empty() {
+                    out.push(std::mem::take(&mut word));
+                }
+                any = false;
+            }
+            None => word.push(c),
+        }
+    }
+    if quote.is_some() {
+        return Err(format!("an unclosed quote: {line}"));
+    }
+    if any || !word.is_empty() {
+        out.push(word);
+    }
+    Ok(out)
+}
+
+/// The `run` request of a script (SFX-316): every line that is not empty or a `#` comment is a
+/// command line (a leading `sfx` or `ctl` left out), turned into its request; `run`,
+/// `snapshot` and the commands that do not edit (`watch`, `step`, `screenshot`, `quit`, …)
+/// are the server's to refuse, by number. A line that does not parse refuses the script with
+/// its line number. Pure.
+pub fn run_request(text: &str) -> Result<Value, String> {
+    let mut requests = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut w = words(line).map_err(|e| format!("line {}: {e}", i + 1))?;
+        if matches!(w.first().map(String::as_str), Some("sfx" | "ctl")) {
+            w.remove(0);
+        }
+        if matches!(w.first().map(String::as_str), Some("run" | "snapshot")) {
+            return Err(format!("line {}: {} inside run", i + 1, w[0]));
+        }
+        if w.first().is_some_and(|c| c == "apply") && w.iter().skip(1).any(|a| a == "-") {
+            return Err(format!(
+                "line {}: apply - inside run (stdin is the script's or taken): name a file or --text",
+                i + 1
+            ));
+        }
+        requests.push(request(&w).map_err(|e| format!("line {}: {e}", i + 1))?);
+    }
+    if requests.is_empty() {
+        return Err("run: no commands".into());
+    }
+    Ok(json!({"cmd": "run", "requests": requests}))
 }
 
 /// Takes `--name VALUE` out of `args`.
@@ -517,6 +630,14 @@ pub fn request(args: &[String]) -> Result<Value, String> {
             _ => return Err("curve copy FROM TO".into()),
         },
         "curve" => {
+            let scale = option(&mut rest, "--scale")?
+                .map(|v| {
+                    v.parse::<f32>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .ok_or(format!("--scale: not a number: {v}"))
+                })
+                .transpose()?;
             let inner = option(&mut rest, "--inner")?
                 .map(|j| {
                     j.parse::<u64>()
@@ -532,6 +653,9 @@ pub fn request(args: &[String]) -> Result<Value, String> {
             };
             let path = rest.first().ok_or("curve PATH OP …")?.clone();
             let op = rest.get(1).map(String::as_str).unwrap_or("get");
+            if scale.is_some() && op != "preset" {
+                return Err("--scale is for curve PATH preset NAME".into());
+            }
             let a = &rest[2.min(rest.len())..];
             let edit = match op {
                 "get" => json!({"op": "get"}),
@@ -581,6 +705,10 @@ pub fn request(args: &[String]) -> Result<Value, String> {
                 "to_inner" => {
                     json!({"op": "to_inner", "key": index("curve to_inner I", a.first())?})
                 }
+                "preset" => {
+                    let name = a.first().ok_or("curve PATH preset NAME [--scale X]")?;
+                    json!({"op": "set", "keys": preset_keys(name, scale.unwrap_or(1.0))?, "life": true})
+                }
                 "set" => {
                     if a.is_empty() {
                         return Err("curve PATH set T:V[:INTERP]…".into());
@@ -591,7 +719,7 @@ pub fn request(args: &[String]) -> Result<Value, String> {
                 other => {
                     return Err(format!(
                         "curve: no operation {other} (get, add, move, remove, interp, tangent, \
-                         auto, loop, recolor, to_inner, set; or curve copy FROM TO)"
+                         auto, loop, recolor, to_inner, set, preset; or curve copy FROM TO)"
                     ));
                 }
             };
@@ -654,6 +782,26 @@ pub fn request(args: &[String]) -> Result<Value, String> {
                 "crop": crop,
             })
         }
+        "run" => {
+            let [file] = rest.as_slice() else {
+                return Err("run FILE|- (edit commands, one a line)".into());
+            };
+            let text = if file == "-" {
+                let mut t = String::new();
+                std::io::Read::read_to_string(&mut std::io::stdin(), &mut t)
+                    .map_err(|e| format!("run: stdin: {e}"))?;
+                t
+            } else {
+                std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?
+            };
+            run_request(&text)?
+        }
+        "snapshot" => {
+            return Err(
+                "snapshot save|restore|compare|list [NAME]: ctl runs it itself (needs --addr)"
+                    .into(),
+            );
+        }
         "act" => {
             let text = rest.first().ok_or("act '<action JSON>'")?;
             let action: Value =
@@ -709,6 +857,140 @@ fn fail(e: impl std::fmt::Display) -> i32 {
     1
 }
 
+/// One request to the editor at `addr` and its reply line.
+fn exchange(addr: &str, req: &Value) -> Result<Value, String> {
+    let stream = TcpStream::connect(addr).map_err(|e| format!("{addr}: {e}"))?;
+    let mut out = stream.try_clone().map_err(|e| e.to_string())?;
+    writeln!(out, "{req}").map_err(|e| e.to_string())?;
+    let mut replies = BufReader::new(stream);
+    match reply_line(&mut replies, MAX_REPLY_LINE).map_err(|e| e.to_string())? {
+        Some(Line::Text(l)) => serde_json::from_str(&l).map_err(|e| format!("not JSON: {e}")),
+        Some(Line::TooLong) => Err(too_long(MAX_REPLY_LINE)),
+        None => Err("the editor closed the connection".into()),
+    }
+}
+
+/// The directory snapshots are kept in (SFX-317): `--dir`, else `SFX_SNAPSHOTS`, else
+/// `target/simple_effects_editor/snapshots`. Pure but for the environment variable passed in.
+pub fn snapshot_dir(dir: Option<String>, env: Option<String>) -> PathBuf {
+    dir.or(env.filter(|e| !e.is_empty()))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("target/simple_effects_editor/snapshots"))
+}
+
+/// A snapshot's name: letters, digits, `_` and `-` only (it names a file).
+pub fn snapshot_name(name: &str) -> Result<&str, String> {
+    if !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        Ok(name)
+    } else {
+        Err(format!(
+            "a snapshot's name: letters, digits, _ and - only, not `{name}`"
+        ))
+    }
+}
+
+/// `ctl snapshot …` (SFX-317): `save NAME` keeps the shown effect (its RON from `get --ron`) as
+/// `DIR/NAME.effect.ron` (over an older one of that name); `restore NAME` applies it (`apply`:
+/// all or none, undoable); `compare NAME` replies with the changes from it to the effect now
+/// (`diff`) and, with `--sheet OUT.png` (and `kit render`'s sheet options), a contact sheet of
+/// the two (the snapshot's run); `list` the names kept.
+fn snapshot(addr: &str, args: &[String]) -> Result<Value, String> {
+    use bevy_simple_effects::simple_effects::{diff, io};
+    let mut args = args.to_vec();
+    let dir = snapshot_dir(
+        option(&mut args, "--dir")?,
+        std::env::var("SFX_SNAPSHOTS").ok(),
+    );
+    let sheet = crate::sheet::SheetOptions::take(&mut args)?;
+    let looks = bevy_simple_effects::effects::builtin_looks();
+    let known: Vec<&str> = looks.iter().map(String::as_str).collect();
+    let parse = |text: &str, what: &str| {
+        io::from_ron_with_looks(text, &known).map_err(|e| io::report(what, text, &e))
+    };
+    let now = || -> Result<String, String> {
+        let v = exchange(addr, &json!({"cmd": "ron", "emitter": null}))?;
+        v["ron"]
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| v["error"].as_str().unwrap_or("no RON").to_string())
+    };
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        ["list"] => {
+            let mut names: Vec<String> = std::fs::read_dir(&dir)
+                .map(|r| {
+                    r.filter_map(|e| e.ok())
+                        .filter_map(|e| {
+                            e.file_name()
+                                .to_string_lossy()
+                                .strip_suffix(".effect.ron")
+                                .map(String::from)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            names.sort();
+            Ok(json!({"ok": true, "dir": dir.display().to_string(), "snapshots": names}))
+        }
+        ["save", name] => {
+            let name = snapshot_name(name)?;
+            let text = now()?;
+            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            let path = dir.join(format!("{name}.effect.ron"));
+            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            Ok(json!({"ok": true, "snapshot": name, "file": path.display().to_string()}))
+        }
+        ["restore", name] => {
+            let path = dir.join(format!("{}.effect.ron", snapshot_name(name)?));
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            exchange(
+                addr,
+                &json!({"cmd": "apply", "text": text, "emitter": null}),
+            )
+        }
+        ["compare", name] => {
+            let name = snapshot_name(name)?;
+            let path = dir.join(format!("{name}.effect.ron"));
+            let old_text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            let old = parse(&old_text, &path.display().to_string())?;
+            let new = parse(&now()?, "the effect now")?;
+            let changes = diff::diff(&old, &new);
+            let mut v = json!({
+                "ok": true,
+                "snapshot": name,
+                "changes": changes.iter().map(|c| json!({"path": c.path, "before": c.before, "after": c.after})).collect::<Vec<_>>(),
+            });
+            if let Some(opts) = sheet {
+                let mut cfg = bevy_simple_effects::simple_effects::stats::RunConfig::of(&old);
+                if let Some(t) =
+                    bevy_simple_effects::simple_effects::stats::run(&old, &cfg).finished_at
+                {
+                    cfg.seconds = t;
+                }
+                let rows = vec![
+                    (format!("{name} (snapshot)"), old),
+                    ("now".to_string(), new),
+                ];
+                v["sheet"] = crate::sheet::render(&rows, &cfg, &opts)?;
+            }
+            Ok(v)
+        }
+        _ => {
+            Err("snapshot save NAME | restore NAME | compare NAME [--sheet OUT.png] | list".into())
+        }
+    }
+}
+
 /// `simple_effects_editor ctl ARGS`: the exit code (0 when the reply is ok).
 pub fn main(args: Vec<String>) -> i32 {
     let mut args = args;
@@ -733,6 +1015,16 @@ pub fn main(args: Vec<String>) -> i32 {
             _ => return fail("no address: --addr HOST:PORT or SFX_CONTROL"),
         },
     };
+    if args.first().map(String::as_str) == Some("snapshot") {
+        return match snapshot(&addr, &args[1..]) {
+            Ok(v) => {
+                println!("{v}");
+                // A reply the editor refused (`restore`'s apply) fails as every command's does.
+                i32::from(v["ok"] == false)
+            }
+            Err(e) => fail(e),
+        };
+    }
     let req = match request(&args) {
         Ok(r) => r,
         Err(e) => return fail(e),

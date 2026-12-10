@@ -44,9 +44,11 @@ pub mod export;
 pub mod floor;
 pub mod fps;
 pub mod gizmos;
+pub mod kit;
 pub mod model;
 pub mod particles;
 pub mod scene;
+pub mod sheet;
 pub mod ui;
 
 pub use config::{

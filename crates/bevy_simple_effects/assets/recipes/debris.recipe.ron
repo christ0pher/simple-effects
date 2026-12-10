@@ -1,0 +1,138 @@
+EmitterDef(
+    name: "debris",
+    description: "Debris: charred chunks (mesh particles with a rough rock surface) thrown up and out, glowing hot at first and cooling to black, tumbling, bouncing on the ground with friction and shrinking away at the end. (Cut from the preset explosion's emitter debris.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    orientation: Vec3(90.0, 0.0, 0.0),
+    shape: Cone(
+        half_angle: 0.95,
+        radius: 0.3,
+    ),
+    rate: Const(0.0),
+    bursts: [
+        Burst(
+            time: 0.0,
+            count: 18,
+            repeat: None,
+            count_jitter: 0.3,
+        ),
+    ],
+    capacity: 96,
+    lifetime: Const(3.2),
+    lifetime_jitter: 0.2,
+    speed: Curve(
+        input: Intensity,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 3.8,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 9.5,
+                interp: Linear,
+            ),
+        ],
+    ),
+    speed_jitter: 0.45,
+    inherit_velocity: 0.0,
+    size: Curve2(
+        outer: Intensity,
+        inner: ParticleAgeNorm,
+        curves: [
+            (0.0, [
+                Key(
+                    t: 0.0,
+                    value: 0.068,
+                    interp: Linear,
+                ),
+                Key(
+                    t: 0.85,
+                    value: 0.068,
+                    interp: EaseIn,
+                ),
+                Key(
+                    t: 1.0,
+                    value: 0.0,
+                    interp: Linear,
+                ),
+            ]),
+            (1.0, [
+                Key(
+                    t: 0.0,
+                    value: 0.17,
+                    interp: Linear,
+                ),
+                Key(
+                    t: 0.85,
+                    value: 0.17,
+                    interp: EaseIn,
+                ),
+                Key(
+                    t: 1.0,
+                    value: 0.0,
+                    interp: Linear,
+                ),
+            ]),
+        ],
+    ),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(1.0, 0.42, 0.1, 1.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 0.08,
+                value: Vec4(0.45, 0.1, 0.02, 1.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 0.2,
+                value: Vec4(0.03, 0.027, 0.025, 1.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(0.03, 0.027, 0.025, 1.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 6.2831855),
+    spin: (-8.0, 8.0),
+    fields: [
+        Gravity(Vec3(0.0, -9.81, 0.0)),
+        LinearDrag(0.12),
+        Plane(
+            point: Vec3(0.0, 0.06, 0.0),
+            normal: Vec3(0.0, 1.0, 0.0),
+            restitution: 0.3,
+            friction: 0.55,
+        ),
+    ],
+    custom: [],
+    appearance: Appearance(
+        look: "soft_glow",
+        facing: Camera,
+        blend: Add,
+        mesh: Some(ParticleMesh(
+            shape: Cube,
+            scale: Vec3(1.0, 0.65, 0.8),
+            orient: Tumble,
+            roughness: 0.9,
+            metallic: 0.0,
+            emissive: 1.6,
+            opaque: true,
+            scale_jitter: 0.5,
+            shade_jitter: 0.3,
+            rock: Some(RockSurface(
+                scale: 3.0,
+                contrast: 0.6,
+                bumps: 0.7,
+            )),
+        )),
+    ),
+)

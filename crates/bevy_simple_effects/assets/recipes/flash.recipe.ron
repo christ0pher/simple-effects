@@ -1,0 +1,81 @@
+EmitterDef(
+    name: "flash",
+    description: "The detonation's flash: one white-hot glow at the centre for a sixth of a second, blooming wide; the first light layer rides on it and lights the surroundings. (Cut from the preset explosion's emitter flash.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    shape: Point,
+    rate: Const(0.0),
+    bursts: [
+        Burst(
+            time: 0.0,
+            count: 1,
+            repeat: None,
+        ),
+    ],
+    capacity: 2,
+    lifetime: Const(0.16),
+    lifetime_jitter: 0.0,
+    speed: Const(0.0),
+    speed_jitter: 0.0,
+    inherit_velocity: 0.0,
+    size: Curve2(
+        outer: Intensity,
+        inner: ParticleAgeNorm,
+        curves: [
+            (0.0, [
+                Key(
+                    t: 0.0,
+                    value: 1.8,
+                    interp: Linear,
+                ),
+                Key(
+                    t: 1.0,
+                    value: 3.2,
+                    interp: Linear,
+                ),
+            ]),
+            (1.0, [
+                Key(
+                    t: 0.0,
+                    value: 4.5,
+                    interp: Linear,
+                ),
+                Key(
+                    t: 1.0,
+                    value: 8.0,
+                    interp: Linear,
+                ),
+            ]),
+        ],
+    ),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(7.0, 5.4, 3.2, 1.0),
+                interp: EaseOut,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(1.6, 0.5, 0.1, 0.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 0.0),
+    spin: (0.0, 0.0),
+    fields: [],
+    custom: [],
+    appearance: Appearance(
+        look: "glow",
+        params: {
+            "core": 1.5,
+            "profile": 1.0,
+            "whiten": 0.8,
+            "width": 0.22,
+        },
+        facing: Camera,
+        blend: Add,
+        soft: 0.8,
+    ),
+)

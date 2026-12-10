@@ -1686,6 +1686,7 @@ fn every_authoring_action_reaches_the_running_effect_and_undo_restores_it() {
             path: "glow.rate".into(),
             inner: 0,
             edit: CurveEdit::Set {
+                life: false,
                 keys: vec![
                     KeySpec {
                         t: 0.0,

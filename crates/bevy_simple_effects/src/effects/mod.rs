@@ -20,6 +20,35 @@ use simple_effects::EffectDef;
 /// manifest directory at build time).
 pub const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/effects");
 
+/// The shipped recipes directory (SFX-314): the crate's `assets/recipes`, one emitter per
+/// `*.recipe.ron` (absolute, from the crate's manifest directory at build time).
+pub const RECIPES_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/recipes");
+
+macro_rules! recipe {
+    ($file:literal) => {
+        ($file, include_str!(concat!("../../assets/recipes/", $file)))
+    };
+}
+
+/// The shipped recipes built into the binary (SFX-314), `(file, text)` in the files' order: what
+/// a tool without [`RECIPES_DIR`] (an installed binary) reads. A test holds it to the directory.
+pub const RECIPES: [(&str, &str); 14] = [
+    recipe!("beam_strand.recipe.ron"),
+    recipe!("core_glow.recipe.ron"),
+    recipe!("debris.recipe.ron"),
+    recipe!("distortion_haze.recipe.ron"),
+    recipe!("embers.recipe.ron"),
+    recipe!("flash.recipe.ron"),
+    recipe!("glint.recipe.ron"),
+    recipe!("ground_dust.recipe.ron"),
+    recipe!("ground_ring.recipe.ron"),
+    recipe!("ribbon_trail.recipe.ron"),
+    recipe!("shockwave_ring.recipe.ron"),
+    recipe!("smoke_column.recipe.ron"),
+    recipe!("smoke_puff.recipe.ron"),
+    recipe!("spark_burst.recipe.ron"),
+];
+
 /// One built-in effect: its name, file and text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Builtin {

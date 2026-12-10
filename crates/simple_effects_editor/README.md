@@ -291,6 +291,15 @@ request that changes the effect is one undo step of its own (two `set`s of one p
 steps). Agents may also edit an effect's RON file directly: the
 editor reloads it (see Effect files).
 
+Without a running editor, `simple_effects_editor kit` answers what the library can do: the
+building blocks with their parameters (`kit caps`, `kit caps field.orbit`), what a parameter
+means (`kit explain capacity`), and which presets use a block, with their emitters as RON
+(`kit examples look.wisp`, `kit find wisp field.radial`). It checks, lints and runs an effect
+headless (`kit check`, `kit lint`, `kit stats`) and compares two by parameter (`kit diff`).
+With a GPU it draws contact sheets (`kit render A.ron B.ron --sheet out.png --frames 8
+--angles front,top`), wedges (`kit sweep`) and variations (`kit explore`), each tile with its
+pixel numbers. `kit --help` lists the commands; AGENTS.md section 9 shows them.
+
 ```text
 simple_effects_editor --scene pbr --control 127.0.0.1:0      # first stdout line: {"event":"listening","addr":"127.0.0.1:PORT"}
 simple_effects_editor --headless --control 127.0.0.1:0       # no rendering (no screenshots)

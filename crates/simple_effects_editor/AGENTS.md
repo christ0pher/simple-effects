@@ -709,6 +709,124 @@ the camera is the usual reason for a drop from 60 to 35 fps) and `cpu_us` (one u
 first copy with only that emitter on, in microseconds). To find a culprit: read `status`, switch
 the emitter off (`sfx emitter NAME off`) and read `fps.measured` again.
 
+## 9. The agent toolkit: `kit`, scripts and snapshots (AG1..AG6)
+
+`simple_effects_editor kit …` needs no running editor and no address: it reads the library's
+catalogue of building blocks and the effect files of a directory (`--effects-dir DIR`, else the
+folder the editor would open, else the built-in effects) and answers with one JSON line. Use it
+before building: to learn what exists, what a parameter means, and how the presets use a block.
+
+```sh
+kit() { target/debug/simple_effects_editor kit "$@"; }
+kit caps                                 # every kind of block (look, shape, field, facing, blend,
+                                         # …, feature) with its names
+kit caps field                           # one kind: each block, where it is set, what it does
+kit caps field.orbit                     # one block in full: its parameters with default,
+                                         # typical range, unit, choices (or a bare name: orbit)
+kit explain capacity                     # a parameter by its key or path (core.shape.radius)
+kit examples look.wisp                   # emitters of the presets that use it, as RON to copy
+kit examples feature.mesh --limit 0      # all of them (3 by default)
+kit find wisp field.radial               # the presets that use every block named
+kit effects                              # the directory's effects, first sentence each
+```
+
+A block's `set` says where it goes (`EMITTER.fields[I].kind=orbit`: `EMITTER` is the emitter's
+name, `I` a list index, `PROP` a property's path). An unknown or misspelt name is refused with
+the nearest known ones: `{"ok":false,"error":"no capability `orbt`","suggestions":["orbit",…]}`.
+An `examples` RON is an `EmitterDef`: `sfx apply FILE --emitter NAME` adds it to the shown
+effect, or take the parts you need into your own.
+
+### Check, lint, stats, diff (AG2, AG3)
+
+```sh
+kit check my_effect ../fx/other.effect.ron   # reads and validates: FILE:LINE errors, exit 1
+kit lint my_effect                       # findings, each with a fix, and the run's stats
+kit lint my_effect --no-controls         # faster: without each control at its ends
+kit stats my_effect                      # headless: live particles every 0.1 s, per emitter peak
+                                         # and mean, full-pool steps, bounds, when it ends,
+                                         # a fingerprint of everything it draws
+kit stats my_effect --seconds 3 --intensity 0.4 --seed 7 --move 0,0,4
+kit diff my_effect my_effect_v2          # by parameter path, before and after
+```
+
+A TARGET is an effect of the directory by its name, its file's name, or a `.ron` path. The
+lints (warnings: `nothing_drawn`, `invisible`, `pool_full`, `never_ends`, `late_burst`,
+`unknown_look_param`, `dead_control`; notes: `needs_motion`, `idle_control`,
+`loop_empties`, `below_floor`, `hot_colour`, `look_param_range`, `missing_text`) try the
+effect at intensities 0, 0.5 and 1 and each control at the ends of its range, and move it at
+0,0,4 units/s when an emitter emits by distance. Lint an effect before you show it; a
+`dead_control` is almost always a control multiplying a value of 0. Two `stats` with the same
+fingerprint draw the same: compare before and after a change you think does nothing.
+
+### Seeing time in one picture: sheets, sweeps, variations (AG4)
+
+```sh
+kit render my_effect --sheet /tmp/s.png                 # 4 moments of its life, from the front
+kit render my_effect --sheet /tmp/s.png --frames 8 --angles front,side,top
+kit render before.ron after.ron --sheet /tmp/cmp.png    # a row each, the same cameras: compare
+kit sweep my_effect core.speed 1..6 --steps 5 --sheet /tmp/w.png   # a row per value (a wedge)
+kit explore my_effect --n 6 --amount 0.2 --sheet /tmp/x.png --out /tmp/variants
+kit explore my_effect --n 6                             # without a GPU: the variations' changes
+                                                        # and numbers only
+```
+
+A sheet needs a GPU (it renders offscreen, a few seconds). Read the PNG, and the reply's
+`sheet.tiles[row][column]`: each tile's `coverage` (share of the tile drawn), `mean` and `peak`
+brightness, `clipped` (blown out), `centroid` and `extent`; `sheet.columns` says each column's
+moment and angle. One-shots are shown until they end; give `--times 0.05,0.2,0.6` for the
+moments you care about. Every row has the same camera (framed on where most particles of all
+rows are), so a comparison shows sizes truthfully. `explore --out DIR` writes the effect as it
+is (`NAME.effect.ron`) and the variations (`NAME_SEED.effect.ron`), all or none, never over a
+file: `kit diff` one against the effect, or open it in the editor (`--load`).
+
+### Composing: recipes, palettes, archetypes, intent verbs (AG5)
+
+```sh
+kit recipes                                   # emitters kept as data, cut from the presets
+kit recipe embers --as motes --size 1.5 --color 0.3,1,0.5 --ron | sfx apply - --emitter motes
+kit palettes                                  # colour ramps and curve shapes over a life
+sfx curve core.color preset fire_cooling      # the whole colour curve from a ramp
+sfx curve core.size preset pop --scale 0.4    # a size that pops to 0.4 and holds
+kit new my_hit --archetype impact --palette arcane --out my_hit.effect.ron
+kit rescale my_effect 2 --out big.effect.ron  # lengths, speeds, sizes ×2 (lumens ×4)
+kit retime my_effect 1.5 --out slow.effect.ron  # times ×1.5, rates ÷1.5
+kit loop my_effect --ron  ;  kit one_shot my_effect 2 --ron
+```
+
+Start a new effect from an archetype (impact, loop, trail, aura, projectile, beam, area: its
+emitters are recipes, its `color`, `size` and `amount` controls already wired) rather than
+from nothing, then open it (`--load FILE`) and tune. A recipe's knobs set its simple panel
+(`quick`), so the editor shows them as such. Recipes live in the adapter's `assets/recipes`
+(`--recipes-dir` for others; an installed binary carries the shipped ones). A ramp or shape
+(`curve … preset`) replaces the whole curve, over the particle's life, linear, clamped.
+`rescale` and `retime` follow each number's unit, controls included (a slider in `units`
+reads twice the numbers after `rescale 2`, and every target lands where it would have).
+
+### Iterating safely: scripts and snapshots (AG6)
+
+```sh
+sfx snapshot save before                  # the effect as it is now (target/…/snapshots)
+cat > edits.sfx <<'SFX'
+# one undo step, all or none
+set core.capacity=200 core.speed_jitter=0.3
+curve core.color preset ice
+emitter add motes --template dust_motes/motes   # another effect's emitter: any shown effect
+SFX
+sfx run edits.sfx                         # or: … | sfx run -
+sfx snapshot compare before               # the changes by path
+sfx snapshot compare before --sheet /tmp/cmp.png --frames 4   # and both side by side
+sfx undo                                  # the whole run back
+sfx snapshot restore before               # or straight back to the snapshot (undoable)
+sfx snapshot list
+```
+
+A run's lines are `ctl` command lines (a leading `sfx` is fine); only edits of the shown
+effect are allowed (not `select`, `load`, `save`, `undo`, `seek`, view settings or queries:
+`request N: not an edit …`), no `apply -` (standard input is the script's: name a file or use
+`--text`), and the first refused line refuses the whole run (`request N: …`), nothing changed.
+A run that changes something and changes it back leaves your undo history as it was. Snapshot before a
+risky change and compare after: it is cheaper than reading the whole RON twice.
+
 ## Rules of thumb
 
 - Simple controls first: `quick`, then `set control.…` / `set quick.…`; keys and curves only
