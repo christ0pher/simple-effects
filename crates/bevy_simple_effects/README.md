@@ -479,6 +479,24 @@ commands.spawn((
   variance off for an entity (a fairness cue, a test). Each variant is one more bake (1 to 10
   ms for a varied arena preset, once; shared by every entity of that variant).
 
+## Two styles: particles and shaders
+
+An effect can come in two versions, its particles and a shader-first one (`style: Shader`,
+`family: "shield_bubble"` in the second file; SFX-327..SFX-329), and a game picks by a
+setting, not in code:
+
+```rust
+app.insert_resource(EffectStyle(Style::Shader));        // the app prefers shader versions
+commands.spawn(ParticleEffect::named("shield_bubble"));  // plays shield_bubble_shader if registered
+commands.spawn(ParticleEffect::named("shield_bubble").with_style(Style::Particles)); // this one not
+```
+
+`EffectRegistry::resolve(name, style)` finds the version (the named effect when the family has
+none in that style). Both versions keep one contract (the same controls, both looping or both
+ending at about the same time: `simple_effects::family::contract`), so the same
+`EffectControls` drive either. An effect keeps the style it was first built with
+(`PlayedStyle`): changing `EffectStyle` affects effects placed afterwards.
+
 ## Moving obstacles
 
 Put `EffectObstacle::sphere(r)` or `EffectObstacle::capsule(half_length, r)` (along the

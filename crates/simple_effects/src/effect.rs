@@ -98,6 +98,58 @@ pub struct EffectDef {
         )
     )]
     pub variants: u32,
+    /// Which version of its family this is (SFX-327): its particles (the default, left out of
+    /// files) or a shader-first one.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Style::is_particles")
+    )]
+    pub style: Style,
+    /// The family's name (SFX-327): the name of the effect's particles version, which a game
+    /// asks for; empty (the default, left out of files) is the effect's own name.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "String::is_empty")
+    )]
+    pub family: String,
+}
+
+/// The two styles an effect can come in (SFX-327): particles, or a shader-first version that
+/// draws the same thing mostly with shaded surfaces (`Appearance::shade`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum Style {
+    #[default]
+    Particles,
+    Shader,
+}
+
+impl Style {
+    /// Its index in [`crate::family::STYLES`].
+    pub fn index(self) -> usize {
+        match self {
+            Style::Particles => 0,
+            Style::Shader => 1,
+        }
+    }
+
+    /// Its name in the parameter tree and over `ctl` (`particles`, `shader`).
+    pub fn name(self) -> &'static str {
+        crate::family::STYLES[self.index()]
+    }
+
+    /// The style of that name.
+    pub fn named(name: &str) -> Option<Style> {
+        crate::family::STYLE_LIST
+            .iter()
+            .copied()
+            .find(|s| s.name() == name)
+    }
+
+    /// The default, left out of files.
+    pub fn is_particles(&self) -> bool {
+        *self == Style::Particles
+    }
 }
 
 #[cfg(feature = "serde")]
@@ -147,6 +199,10 @@ struct EffectDefFile {
     controls: Vec<Control>,
     #[serde(default = "default_variants")]
     variants: u32,
+    #[serde(default)]
+    style: Style,
+    #[serde(default)]
+    family: String,
 }
 
 #[cfg(feature = "serde")]
@@ -167,6 +223,8 @@ impl From<EffectDefFile> for EffectDef {
             quick: f.quick,
             controls: f.controls,
             variants: f.variants,
+            style: f.style,
+            family: f.family,
         }
     }
 }
@@ -186,6 +244,29 @@ impl EffectDef {
             quick: Quick::NEUTRAL,
             controls: Vec::new(),
             variants: crate::quick::DEFAULT_VARIANTS,
+            style: Style::Particles,
+            family: String::new(),
+        }
+    }
+
+    /// Which version of its family this is (SFX-327).
+    pub fn style(mut self, style: Style) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// The family it belongs to: the name of its particles version (SFX-327).
+    pub fn family(mut self, family: impl Into<String>) -> Self {
+        self.family = family.into();
+        self
+    }
+
+    /// Its family's name: `family`, or its own name when that is empty (SFX-327).
+    pub fn family_name(&self) -> &str {
+        if self.family.is_empty() {
+            &self.name
+        } else {
+            &self.family
         }
     }
 

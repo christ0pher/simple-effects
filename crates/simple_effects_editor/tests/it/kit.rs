@@ -779,3 +779,22 @@ fn a_curve_preset_lays_its_keys_over_the_life() {
     assert!(curve.keys().iter().all(|k| k.interp == Interp::Linear));
     assert_eq!((curve.before(), curve.after()), (Loop::Clamp, Loop::Clamp));
 }
+
+// spec: SFX-330
+#[test]
+fn kit_effects_names_a_shader_versions_style() {
+    use bevy_simple_effects::simple_effects::{EffectDef, EmitterDef, Style};
+    let effect = |name: &str| EffectDef::new(name).emitter(EmitterDef::new("e").rate(10.0));
+    let loaded: Vec<Loaded> = vec![
+        ("orb.effect.ron".into(), Ok(effect("orb"))),
+        (
+            "orb_shader.effect.ron".into(),
+            Ok(effect("orb_shader").style(Style::Shader).family("orb")),
+        ),
+    ];
+    let v = run(&["effects"], &loaded);
+    let list = v["effects"].as_array().unwrap();
+    assert!(list[0].get("style").is_none(), "{v}");
+    assert_eq!(list[1]["style"], "shader");
+    assert_eq!(list[1]["family"], "orb");
+}

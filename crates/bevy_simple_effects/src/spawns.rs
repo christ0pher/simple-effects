@@ -3,7 +3,8 @@
 
 use crate::pool::{EffectIdle, EffectPool, FireEffect};
 use crate::{
-    EffectControls, EffectInputs, EffectRegistry, EffectState, EffectTargets, ParticleEffect,
+    EffectControls, EffectInputs, EffectRegistry, EffectState, EffectStyle, EffectTargets,
+    ParticleEffect, PlayedStyle,
 };
 use bevy::prelude::*;
 
@@ -25,12 +26,15 @@ pub struct DespawnWhenFinished;
 #[reflect(Component, Debug, Default, PartialEq)]
 pub struct EffectDepth(pub u8);
 
-/// What a spawning effect hands on: its requests, its depth, its control values and targets.
+/// What a spawning effect hands on: its requests, its depth, its control values and targets,
+/// its style (SFX-329).
 type Spawner = (
+    &'static ParticleEffect,
     &'static EffectState,
     Option<&'static EffectDepth>,
     Option<&'static EffectControls>,
     Option<&'static EffectTargets>,
+    Option<&'static PlayedStyle>,
 );
 
 /// SFX-192: each effect's requests of this update as effect entities; SFX-237: each with its
@@ -42,10 +46,13 @@ pub(crate) fn spawn_requested_effects(
     spawned: Query<&EffectDepth>,
     pools: Query<(Entity, &EffectPool)>,
     registry: Res<EffectRegistry>,
+    app_style: Res<EffectStyle>,
     mut commands: Commands,
 ) {
     let mut alive = spawned.iter().filter(|d| d.0 > 0).count();
-    for (state, depth, controls, targets) in &effects {
+    for (effect, state, depth, controls, targets, played) in &effects {
+        // SFX-329: the spawned effects ask for their families' versions in the spawner's style.
+        let style = crate::style_of(effect, played, &app_style);
         let requests = state.0.effect_spawns();
         if requests.is_empty() {
             continue;
@@ -58,7 +65,7 @@ pub(crate) fn spawn_requested_effects(
             // Only effects that finish (and so are removed), and no more than the cap.
             if alive >= MAX_SPAWNED_EFFECTS
                 || registry
-                    .get(&r.effect)
+                    .resolve(&r.effect, style)
                     .is_none_or(|def| def.duration.is_none())
             {
                 continue;
@@ -82,7 +89,9 @@ pub(crate) fn spawn_requested_effects(
             }
             let at = Transform::from_xyz(p.x, p.y, p.z);
             commands.spawn((
-                ParticleEffect::named(r.effect.clone()).with_seed(u64::from(r.seed)),
+                ParticleEffect::named(r.effect.clone())
+                    .with_seed(u64::from(r.seed))
+                    .with_style(style),
                 at,
                 // Spawned after this frame's propagation: its place now, so the GPU hand-over
                 // (SFX-148) starts it there, not at the origin.

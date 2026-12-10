@@ -155,6 +155,10 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   scene's intersection, a mesh's fresnel rim), steps and a gradient ramp. `pack` lays it out
   for the GPU and `evaluate_packed` is the arithmetic its shader repeats (SFX-318..SFX-323,
   SFX-326).
+- **Two styles** (`EffectDef::style`, `EffectDef::family`, module `family`): an effect's
+  particles version and its shader version form a family named after the first; `versions`
+  groups definitions, `problems` checks the families and `contract` lists how two versions
+  differ in their controls or timing (SFX-327, SFX-328).
 - **Events** (`EmitterDef::events`, `EffectInstance::events`): an emitter can report its
   particles' births and deaths and its bursts' firings each update, in the world, for a game
   to react to; they never change the particles (SFX-189).

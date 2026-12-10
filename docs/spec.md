@@ -8131,3 +8131,63 @@ per instance in the material).
   emitter builds its draws anew. Rendered, a camera-facing disc's pixels match the core's
   prediction at the UV their ray meets the disc.
 - **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+## Two styles of an effect (SH4)
+
+The fourth unit of `docs/shader-effects.md`: an effect can come in two versions, its particles
+and a shader-first one, as a family of two files with one contract, so a game swaps them by a
+setting and no code. Not called "variant" (SE30 uses that word for an instance's spread).
+
+### SFX-327 Style and family
+
+- **Oracle:** derived
+- **Rule:** `EffectDef::style: Style` (`Particles`, the default, or `Shader`; left out of files
+  at the default) and `EffectDef::family: String` (empty, the default, left out of files: the
+  effect is its own family). `EffectDef::family_name()` is `family`, or `name` when it is
+  empty. Parameters: `effect.style` (a choice `particles`, `shader`, with `doc`); the family is
+  a text (`ctl text effect.family NAME`). The Rust export writes both when they are not the
+  defaults. `simple_effects::family::versions(defs)` groups definitions by family name (in
+  name order, each family's versions by style), and `family::problems(defs)` reports a family
+  with two versions of one style (path `NAME.style`) and a family naming an effect that is
+  not its particles version (path `NAME.family`: a shader version's family is the name of the
+  particles version beside it, when there is one, and that effect's own family is itself).
+  `diff` compares the family as a text.
+- **Tests:** crates/simple_effects/tests/it/family.rs
+
+### SFX-328 The family contract
+
+- **Oracle:** derived
+- **Rule:** `family::contract(a, b) -> Vec<String>` (pure) lists how two versions of a family
+  break the contract: different controls (names, in order; kinds; a slider's `min`, `max`,
+  `default` and `whole`; a colour's `default`), one looping (`duration: None`) and the other
+  not, or durations further apart than `max(0.25 s, 10 %)` of the longer. Empty: a game can
+  play either under the same controls. Every family of the shipped presets keeps it.
+- **Tests:** crates/simple_effects/tests/it/family.rs, crates/bevy_simple_effects/tests/it/family.rs
+
+### SFX-329 Playing a style
+
+- **Oracle:** derived
+- **Rule:** The resource `EffectStyle(Style)` (default `Particles`) is the app's preferred
+  style. `EffectRegistry::resolve(name, style)`: a registered effect whose family is not its
+  own name (a shader version asked for by its own name, as the editor shows it) is itself;
+  otherwise `name` is a family's name, and it is that family's registered version in `style`,
+  else `name` itself when registered (the other style, or a lone effect), else the family's
+  version in the other style, else none. A `ParticleEffect::named(name)` plays
+  `resolve(name, style)` with its own `style` when it has one (`ParticleEffect::with_style`),
+  else the style of the version it first played (the component `PlayedStyle`, which its first
+  build inserts), else `EffectStyle`; so neither a change of `EffectStyle` nor a version
+  registered later swaps a running effect (remove `PlayedStyle` to pick again). Effects it
+  spawns (SFX-191) ask for their families' versions in its style, and only those whose
+  version finishes are spawned (SFX-192). An effect placed by name before any version is
+  registered plays one once it is (as SFX-017). An effect file (`ParticleEffect::from_asset`)
+  plays its file, whatever the style.
+- **Tests:** crates/bevy_simple_effects/tests/it/family.rs
+
+### SFX-330 Styles in the editor and over `ctl`
+
+- **Oracle:** derived
+- **Rule:** `ctl style particles|shader` shows the shown effect's family's version in that
+  style (a `SelectEffect`), refused with the styles the family has when it has none in that
+  style; `ctl effects` lists each effect's `style` and `family`. `kit effects` names an
+  effect's style when it is a shader version.
+- **Tests:** crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/kit.rs

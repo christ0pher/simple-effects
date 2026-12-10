@@ -321,6 +321,7 @@ error that names the limit and a non-zero exit, nothing of it printed).
 | `status` | `{"cmd":"status"}` | effect, intensity, lod, scene, `fps.target`/`fps.measured`, particles live/capacity, draws (not hidden), copies, age, frame, paused, `seed`, `variance` and copy 0's `variant` (SE30), `lift` (the node's height above the floor, SE31), dirty, undo/redo depth, emitter, message, `camera`, `viewport`, and per emitter (`emitters`) its `name`, `enabled`, `particles`, `draws`, `overdraw` (screens its quads cover, SFX-110) and `cpu_us` (one update of copy 0 with only it on) |
 | `effects` | `{"cmd":"effects"}` | every effect with its description and its emitters' |
 | `select NAME` | `{"cmd":"select","name":…}` | `changed` |
+| `style particles\|shader` | `{"cmd":"style","style":…}` | the shown effect's family's version in that style (SH4); `changed`, refused with the styles the family has |
 | `quick` | `{"cmd":"quick"}` | **start here**: the named `controls` (name, path, title, description, unit, kind, value, default, range, targets), the effect's modifiers (`quick`, its colour as one entry) and each emitter's (`emitters`) |
 | `reset PATH\|all` | `{"cmd":"reset","path":…}` | a simple control back to its default (`quick.size`, `core.quick.color`, `control.length`) or all; `changed` |
 | `params [--emitter E] [--filter T]` | `{"cmd":"params","emitter":…,"filter":…}` | every parameter: `path`, `title`, `kind`, `value` (`choice`, `allowed`), `range`, `unit`, `description`, `note`, `structural`, `emitter` |

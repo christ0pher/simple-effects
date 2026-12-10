@@ -287,6 +287,22 @@ ridged, 3 stripes, 4 hexagons, 5 gradient, 6 gradient_y, 7 solid; ops: 0 multipl
 threshold per particle instead of `from`/`to`; `mask.intersect` needs the camera's depth
 prepass (`sfx view` has one).
 
+### Two styles of an effect (SH4)
+
+```sh
+sfx effects                                  # each effect's style and family
+sfx style shader                             # the shown effect's shader version
+sfx style particles                          # and back
+sfx set effect.style=1                       # this effect is a shader version (0 particles)
+sfx text effect.family shield_bubble         # of the family named after its particles version
+```
+
+A family is an effect's particles version and its shader version (`effect.style`,
+`effect.family`; empty: the effect's own name). Both keep one contract: the same controls
+(names, order, ranges, defaults) and both loop or both end at about the same time
+(`simple_effects::family::contract`); a game plays the version in its `EffectStyle`. Name a new
+shader version `<name>_shader`.
+
 ### Shaded surfaces: shields, portals, slashes, pillars (SH2)
 
 ```sh

@@ -853,3 +853,95 @@ fn control_add_and_set_give_a_control_its_spread() {
     // Not a number: refused on the command line.
     assert!(cli::request(&args("control set size --vary lots")).is_err());
 }
+
+// spec: SFX-330
+#[test]
+fn style_shows_the_familys_other_version() {
+    use bevy_simple_effects::simple_effects::{EmitterDef, Style};
+    let effect = |name: &str| EffectDef::new(name).emitter(EmitterDef::new("e").rate(10.0));
+    let mut lib = BTreeMap::new();
+    lib.insert("shield".to_string(), effect("shield"));
+    lib.insert(
+        "shield_shader".to_string(),
+        effect("shield_shader")
+            .style(Style::Shader)
+            .family("shield"),
+    );
+    lib.insert("lone".to_string(), effect("lone"));
+    let mut s = EditorState::new(&EditorConfig::default(), lib);
+    let at = |s: &EditorState, n: &str| s.names.iter().position(|m| m == n).unwrap();
+    let i = at(&s, "shield");
+    try_update(&mut s, A::SelectEffect(i)).unwrap();
+    // From the particles version to the shader one, and back from it.
+    let (got, after) = actions(&s, "style shader");
+    assert_eq!(
+        (got, after),
+        (
+            vec![A::SelectEffect(at(&s, "shield_shader"))],
+            After::Changed
+        )
+    );
+    assert_eq!(
+        actions(&s, "style particles").0,
+        [A::SelectEffect(at(&s, "shield"))]
+    );
+    let i = at(&s, "shield_shader");
+    try_update(&mut s, A::SelectEffect(i)).unwrap();
+    assert_eq!(
+        actions(&s, "style particles").0,
+        [A::SelectEffect(at(&s, "shield"))]
+    );
+    // A lone effect has no shader version: refused with what it has.
+    let i = at(&s, "lone");
+    try_update(&mut s, A::SelectEffect(i)).unwrap();
+    let e = error(&s, "style shader");
+    assert!(
+        e.contains("no shader version") && e.contains("particles (lone)"),
+        "{e}"
+    );
+    assert!(error(&s, "style volume").contains("no style `volume`"));
+    // The effects list names each one's style and family.
+    let v = reply(&s, &Stats::default(), "effects");
+    let entry = |n: &str| {
+        v["effects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["name"] == n)
+            .unwrap()
+            .clone()
+    };
+    assert_eq!(entry("shield_shader")["style"], "shader");
+    assert_eq!(entry("shield_shader")["family"], "shield");
+    assert_eq!(entry("lone")["style"], "particles");
+    assert_eq!(entry("lone")["family"], "lone");
+    // The family is a text of the effect, without spaces around it.
+    let (got, _) = actions(&s, "text effect.family shield");
+    assert_eq!(
+        got,
+        [A::SetText {
+            path: "effect.family".into(),
+            text: "shield".into()
+        }]
+    );
+    let mut t = s.clone();
+    assert!(
+        try_update(
+            &mut t,
+            A::SetText {
+                path: "effect.family".into(),
+                text: " shield".into()
+            }
+        )
+        .is_err()
+    );
+    try_update(
+        &mut t,
+        A::SetText {
+            path: "effect.family".into(),
+            text: "shield".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(t.working.family, "shield");
+}

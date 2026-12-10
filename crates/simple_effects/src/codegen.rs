@@ -81,12 +81,21 @@ pub fn to_rust(def: &EffectDef) -> String {
     if !default_variants {
         w.field("variants", &def.variants.to_string());
     }
+    // SFX-327: the style and family when not the defaults.
+    if def.style != crate::effect::Style::Particles {
+        w.field("style", &format!("Style::{:?}", def.style));
+    }
+    if !def.family.is_empty() {
+        w.field("family", &format!("{:?}.into()", def.family));
+    }
     if neutral
         || def.controls.is_empty()
         || def.provenance.is_empty()
         || def.prewarm == 0.0
         || def.preview_height == 0.0
         || default_variants
+        || def.style == crate::effect::Style::Particles
+        || def.family.is_empty()
     {
         w.line("..Default::default()");
     }

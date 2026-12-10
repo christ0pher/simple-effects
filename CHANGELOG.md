@@ -69,6 +69,10 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   toward the camera (`MeshOrient::Camera`); the shade stack's `mask.fresnel` shows a mesh's
   rim. A struct literal naming every field of `ParticleMesh` or `shade::Mask` needs the new
   ones.
+- **Two styles of an effect** (SH4, SFX-327, SFX-328): `EffectDef::style` (`Particles` or
+  `Shader`) and `EffectDef::family` make a family of an effect's particles version and its
+  shader version; `family::contract` checks that either can stand in for the other. A struct
+  literal naming every field of `EffectDef` needs the two.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
@@ -170,6 +174,13 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   a fresnel rim and an intersection glow where the surface meets the scene (with a
   `DepthPrepass`); both shaders repeat `simple_effects::shade`, pinned pixel for pixel by GPU
   tests. Copied meshes carry `UV_0`.
+- **Playing a style** (SH4, SFX-329): the resource `EffectStyle`, `EffectRegistry::resolve`,
+  `ParticleEffect::with_style` and `resolve_styled`; an effect keeps the style of the version
+  it first played (`PlayedStyle`), and the effects it spawns ask for their versions in it.
+  `ParticleEffect` has a new field, `style` (not reflected). `resolve` now finds a family's
+  version (in the effect's own style, else particles) instead of the registry's entry of that
+  name; it does not read `EffectStyle` or `PlayedStyle` (`resolve_styled` with `style_of`'s
+  answer is what an entity plays).
 
 ### simple_effects_editor
 
@@ -188,6 +199,10 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   Placing only the field of view (`ctl camera --fov`) no longer nudges the camera by a
   rounding error, and a placement that would put the camera at the point it looks at
   changes nothing (it moved the target before).
+- **Styles** (SH4, SFX-330): `ctl style particles|shader` shows the shown effect's family's
+  version in that style; `ctl effects` and `kit effects` name each effect's style and family;
+  `effect.style` and the text `effect.family` are edited like any parameter and text (a row
+  in the texts). `cli::COMMANDS` is one longer (`[&str; 47]`).
 - **`kit`, the library for agents** (AG1..AG5, SFX-300..SFX-315): `simple_effects_editor kit`
   answers without a running editor, one JSON line a reply: `caps`, `explain`, `examples`,
   `find`, `effects`, `check` (errors at FILE:LINE), `lint`, `stats`, `diff`, `golden` (the

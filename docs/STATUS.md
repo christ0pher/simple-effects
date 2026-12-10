@@ -144,6 +144,7 @@ user to pick from: presets are not rewritten unasked), SH5.
 |---|---|---|
 | SH1 | The shade stack (`simple_effects::shade`, `Appearance::shade`): uv or polar coordinates, up to four layers (equalised value noise, cells, ridged gradient noise, stripes, hexagons, two gradients, solid) tiled, turned, twisted, panned, flow-distorted, levelled and joined by six ops; an erosion over the life or by an `erode` channel with a glowing edge; radial, edge and intersection masks; posterize steps; a gradient ramp over the value (a curve of curves: it may change over the life). `pack` (82 vec4s) and `evaluate_packed`, which `ShadeMaterial` (`looks/shade.wesl`) repeats; parameters with `doc`, RON, the Rust export, `kit` (`shade`, sources, ops). SFX-318..SFX-323. | done 2026-12-10 |
 | SH2 | Surface shapes for the stack (`simple_effects::surface`): `Disc`, `Ring` (an arc below a full `sweep`), `Tube` (a cone with `taper`), `Dome`, `Globe`, `Torus` with UVs laid out for panning and polar coordinates (`ParticleMesh::surface`); `MeshOrient::Camera`; the stack's fresnel rim (`mask.fresnel`, `fresnel_floor`); `ShadeMeshMaterial` (`shade_mesh.wesl`: the mesh particles' vertex stage, the stack per fragment, unlit, both sides); copied meshes carry `UV_0`. SFX-324..SFX-326. | done 2026-12-10 |
+| SH4 | Two styles of an effect: `EffectDef::style` (`Particles`, `Shader`) and `family` (module `family`: `versions`, `problems`, `contract`: the same controls, both looping or both ending within max(0.25 s, 10 %)); `EffectStyle`, `EffectRegistry::resolve`, `ParticleEffect::with_style`, `PlayedStyle` (an effect keeps the style of the version it first played; what it spawns asks for that style); `effect.style` and the text `effect.family` in the parameter tree, the windows and `diff`; `ctl style particles\|shader`, style and family in `ctl effects` and `kit effects`. A shader version is named `<name>_shader` (one effect a file, as every preset). SFX-327..SFX-330. | done 2026-12-10 |
 
 **Verification** (2026-12-10, Windows, RTX 4090): `cargo fmt`, clippy `-D warnings` (workspace, the
 core alone, the adapter, the editor without Avian), `cargo doc -D warnings`, spec coverage 309 of
@@ -172,7 +173,22 @@ back faces, so a tumbling lit disc vanishes from behind; with an orthographic ca
 meshes turn toward the camera's position and the fresnel reads the view direction; the
 adapter test `files::a_relative_directory_is_the_working_directorys` fails only because the
 build's target directory is on another drive than the checkout (F: is full); the
-`EP22..EP24` packs, SH3, SH4 and SH5 follow.
+`EP22..EP24` packs, SH3 and SH5 follow.
+
+**SH4 verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 313 of
+313, lint-tests; core 712 + 2, adapter 361 with `FL_GPU_TESTS=1` (360 and the cross-drive
+test above), editor 298 (297 and the flaky watch test under load). **Review** (independent;
+each fixed with a test): the editor previewed a shader version as its particles twin (a
+version asked for by its own name is now itself; only a family's name is redirected); a family
+named after another family's particles effect went unreported; `diff` ignored the family; the
+style's doc had lost its line breaks; spawned effects ignored the spawner's style and were
+gated on the wrong version's duration; `PlayedStyle` recorded the style asked for, not the
+version played (a version registered later swapped a running effect); `effect.family` had no
+row in the windows; the API changes were not in the CHANGELOG. **Open:** no shipped family
+has two versions until EP22, so the shipped-contract test runs on one-version families;
+`family::problems` and `contract` are not yet run by `kit check`/`lint`; `ParticleEffect::style`
+is not reflected (the core's `Style` has no `Reflect`); the editor's two-up view of both
+versions and the site's pages showing both (in the proposal) are not built.
 
 ## Release as open source (2026-11-28)
 

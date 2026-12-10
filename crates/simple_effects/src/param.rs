@@ -1430,6 +1430,15 @@ fn walk(def: &mut EffectDef, w: &mut Walker) {
         (0.0, crate::effect::MAX_PREVIEW_HEIGHT),
         &mut def.preview_height,
     );
+    // SFX-327: which version of its family it is (no particle reads it).
+    if let Some(k) = w.choice(
+        "effect.style".into(),
+        crate::family::STYLES,
+        def.style.index(),
+        false,
+    ) {
+        def.style = crate::family::STYLE_LIST[k];
+    }
     // SFX-062: the effect-wide modifiers; SFX-066: the named controls.
     w.group = "quick";
     quick(w, "effect", &mut def.quick);

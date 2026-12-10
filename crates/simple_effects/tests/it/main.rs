@@ -16,6 +16,7 @@ mod distortion;
 mod events;
 mod explain;
 mod explore;
+mod family;
 mod fields;
 mod fx2;
 mod gpu;

@@ -10,6 +10,7 @@ mod disc_pack;
 mod distortion;
 mod elements_pack;
 mod events;
+mod family;
 mod files;
 mod gpu;
 mod gpu_presets;

@@ -58,6 +58,7 @@ pub mod doc;
 pub mod effect;
 pub mod emitter;
 pub mod explore;
+pub mod family;
 pub mod field;
 pub mod gpu;
 pub mod intent;
@@ -110,7 +111,7 @@ pub use curve::{
 };
 pub use effect::{
     EffectDef, EffectInstance, EffectSpawnRequest, Inputs, MAX_PREVIEW_HEIGHT, MAX_PREWARM_STEPS,
-    PREWARM_STEP, ParticleEvent, ParticleEventKind, prewarm_steps,
+    PREWARM_STEP, ParticleEvent, ParticleEventKind, Style, prewarm_steps,
 };
 pub use emitter::{
     Animate, Appearance, Blend, Burst, CustomChannel, DEFAULT_SPEED_RANGE, DISCARD_BELOW,

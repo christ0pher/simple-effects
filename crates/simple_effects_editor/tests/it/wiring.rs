@@ -298,6 +298,11 @@ fn inert(def: &EffectDef, new: &EffectDef, p: &Param) -> Option<&'static str> {
     if path == "effect.preview_height" {
         return Some("a preview's height above the floor; no particle reads it (SFX-279)");
     }
+    // SFX-327: which version of its family the effect is; the app picks by it, no particle
+    // reads it.
+    if path == "effect.style" {
+        return Some("which version of its family; no particle reads it (SFX-327)");
+    }
     if path.ends_with(".obstacles") || path.contains(".obstacles.") {
         return Some(
             "particles react to obstacles only while one is near; these runs have none (SFX-215)",

@@ -120,6 +120,16 @@ pub fn base(key: &str) -> Doc {
              the same at any height. The editor's view setting lift overrides it for a session.",
             "units above the floor",
         ),
+        "style" => d(
+            "Style",
+            "Which version of its family the effect is: particles (0), or shader (1), a version \
+             that draws the same thing mostly with shaded surfaces (the shade stack on quads or \
+             surface meshes). A game asks for the family by its particles version's name and \
+             plays the version in its preferred style (EffectStyle); both versions keep the \
+             same controls, so either can stand in. Set the family's name with the text \
+             effect.family (empty: the effect's own name). Nothing in the particles reads it.",
+            "particles / shader",
+        ),
         "lights" => d(
             "Light layers",
             "How many light layers the effect casts. Each layer is its own set of lights \
