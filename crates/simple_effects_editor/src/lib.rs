@@ -153,21 +153,26 @@ impl Orbit {
     }
 
     /// The camera at `position` looking at `target`, each kept as it is when not given
-    /// (SFX-108); the pitch within [`MAX_PITCH`].
-    pub fn place(&mut self, position: Option<Vec3>, target: Option<Vec3>) {
-        let position = position.unwrap_or_else(|| self.position());
-        if let Some(t) = target {
-            self.target = t;
+    /// (SFX-108); the pitch within [`MAX_PITCH`]. Neither given: the orbit as it is (not one
+    /// rebuilt from its own position, which rounds). `false`, and nothing changed, for a camera
+    /// that would stand at the point it looks at (SFX-318).
+    pub fn place(&mut self, position: Option<Vec3>, target: Option<Vec3>) -> bool {
+        if position.is_none() && target.is_none() {
+            return true;
         }
-        let d = position - self.target;
+        let position = position.unwrap_or_else(|| self.position());
+        let target = target.unwrap_or(self.target);
+        let d = position - target;
         let distance = d.length();
         if !(distance.is_finite() && distance > 0.0) {
-            return;
+            return false;
         }
+        self.target = target;
         let dir = d / distance;
         self.distance = distance;
         self.pitch = dir.y.clamp(-1.0, 1.0).asin().clamp(-MAX_PITCH, MAX_PITCH);
         self.yaw = dir.x.atan2(dir.z);
+        true
     }
 }
 
@@ -302,6 +307,10 @@ impl Plugin for EditorPlugin {
             actions.send(EditorAction::SelectKey(c.key));
         }
         actions.send(EditorAction::Refresh);
+        // SFX-318: the camera last, so nothing the start changes moves it off its place.
+        if c.camera != model::CameraPlace::default() {
+            actions.send(EditorAction::SetCamera(c.camera));
+        }
         // SFX-037: the control server, its first stdout line its address.
         if let Some(addr) = &c.control {
             match control::server::ControlServer::bind(addr) {

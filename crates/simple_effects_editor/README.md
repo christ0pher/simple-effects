@@ -216,7 +216,7 @@ a static one, so particle bodies (`<emitter>.bodies` on, SFX-221) bounce off bot
 `--light on|off`, `--light-scale X`, `--light-debug`, `--shape-debug`, `--bloom on|off`, `--bloom-intensity X`,
 `--bloom-threshold X`, `--bloom-softness X`, `--bloom-composite energy|additive`,
 `--tonemap none|reinhard|reinhard_luminance|aces|agx|boring|tony_mc_mapface|blender_filmic|linear`,
-`--exposure EV100`, `--background R,G,B`, `--aa off|msaa4|msaa8|fxaa|smaa`, `--copies N`,
+`--exposure EV100`, `--camera X,Y,Z`, `--look-at X,Y,Z`, `--fov DEG` (where the camera starts, as `ctl camera` places it), `--background R,G,B`, `--aa off|msaa4|msaa8|fxaa|smaa`, `--copies N`,
 `--fps 30|60|120|uncapped`, `--probe on|off`, `--probe-resolution N`, `--probe-every N`
 (default 3), `--probe-refresh-on-burst on|off` (default on), `--probe-near X`, `--probe-far X`, `--probe-extent X`, `--probe-follow on|off`,
 `--probe-along X`, `--docs`, `--export-dir DIR`, `--effects-dir DIR|none` (the effect files'

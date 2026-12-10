@@ -613,6 +613,10 @@ sfx screenshot /tmp/shot.png --viewport                  # the frame without the
 sfx screenshot /tmp/crop.png --viewport --crop 340,160,600,400   # x,y,w,h in pixels of the frame
 ```
 
+The editor can start there too: `--camera X,Y,Z --look-at X,Y,Z --fov DEG` (what you leave
+out stays), placed after everything else the start does; with `--offscreen --frames N
+--screenshot FILE` that is a shot from a given angle without a control server.
+
 Pause and step before a series of shots (`sfx pause ; sfx step 60`) so they show the same
 moment. The user can still orbit with the mouse from where you put the camera.
 
