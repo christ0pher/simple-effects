@@ -1,0 +1,84 @@
+EmitterDef(
+    name: "beam_strand",
+    description: "One of the tether's two strands: a band from the origin to strip.to (a beam ribbon of 48 segments) that the jitter's wander bends smoothly, up to 0.42 units off the straight line (most of it about a third of that), in bends about 1.5 units long that drift at 0.45 bends a second (strip.jitter.wander, wander_scale, wander_speed); a crackle of 0.012 units chosen anew 11 times a second only makes it shimmer. Both grow from nothing over the first and last fifth of the length (taper), so the ends stay where they are. No branches. One band draws core and glow: the glow look's white-hot middle in a falloff of the tether's colour; its brightness follows the intensity. (Cut from the preset energy_tether's emitter strand_a.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    shape: Point,
+    rate: Const(0.0),
+    bursts: [],
+    capacity: 64,
+    lifetime: Const(1.0),
+    lifetime_jitter: 0.0,
+    speed: Const(0.0),
+    speed_jitter: 0.0,
+    inherit_velocity: 0.0,
+    strip: Beam(
+        to: Vec3(0.0, 0.0, 5.0),
+        segments: 48,
+    ),
+    beam_jitter: Some(BeamJitter(
+        amplitude: 0.012,
+        flicker: 11.0,
+        taper: 0.2,
+        wander: 0.42,
+        wander_scale: 1.5,
+        wander_speed: 0.45,
+        seed: 1,
+        branches: BeamBranches(
+            count: 0,
+            length: 0.3,
+            angle: 30.0,
+            segments: 6,
+            width: 0.5,
+            brightness: 0.5,
+        ),
+    )),
+    size: Const(0.46),
+    color: Curve2(
+        outer: Intensity,
+        inner: Strip,
+        curves: [
+            (0.0, [
+                Key(
+                    t: 0.0,
+                    value: Vec4(0.36, 2.4, 1.728, 0.25),
+                    interp: Smooth,
+                ),
+                Key(
+                    t: 1.0,
+                    value: Vec4(0.36, 2.4, 1.728, 0.25),
+                    interp: Linear,
+                ),
+            ]),
+            (1.0, [
+                Key(
+                    t: 0.0,
+                    value: Vec4(0.36, 2.4, 1.728, 0.7),
+                    interp: Smooth,
+                ),
+                Key(
+                    t: 1.0,
+                    value: Vec4(0.36, 2.4, 1.728, 0.7),
+                    interp: Linear,
+                ),
+            ]),
+        ],
+    ),
+    rotation: (0.0, 0.0),
+    spin: (0.0, 0.0),
+    fields: [],
+    custom: [],
+    appearance: Appearance(
+        look: "glow",
+        params: {
+            "core": 0.9,
+            "profile": 1.0,
+            "rim": 0.0,
+            "whiten": 0.45,
+            "width": 0.1,
+        },
+        facing: Ribbon(
+            max_link: 0.0,
+        ),
+        blend: Add,
+    ),
+)

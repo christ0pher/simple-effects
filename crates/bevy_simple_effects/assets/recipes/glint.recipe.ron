@@ -1,0 +1,55 @@
+EmitterDef(
+    name: "glint",
+    description: "A few glints that linger a moment: 8 twinkling points thrown from a ball of 0.15 units at about 1.6 units a second (jitter 0.5), slowed by a drag of 4 a second, gone within 0.25 to 0.45 seconds. In the effect's space (space: Local). (Cut from the preset crit_hit's emitter glints.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    space: Local,
+    shape: Sphere(
+        radius: 0.15,
+        surface: false,
+    ),
+    rate: Const(0.0),
+    bursts: [
+        Burst(
+            time: 0.02,
+            count: 8,
+            repeat: None,
+        ),
+    ],
+    capacity: 32,
+    lifetime: Const(0.35),
+    lifetime_jitter: 0.3,
+    speed: Const(1.6),
+    speed_jitter: 0.5,
+    inherit_velocity: 0.0,
+    size: Const(0.05),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(2.0, 1.5, 0.4, 1.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(1.0, 0.75, 0.2, 0.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 0.0),
+    spin: (0.0, 0.0),
+    fields: [
+        LinearDrag(4.0),
+    ],
+    custom: [],
+    appearance: Appearance(
+        look: "twinkle",
+        params: {
+            "peak": 3.0,
+            "rate": 6.0,
+        },
+        facing: Camera,
+        blend: Add,
+    ),
+)

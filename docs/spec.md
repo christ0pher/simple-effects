@@ -7561,3 +7561,368 @@ user's request, 2026-12-09: "pre-load effects that need rapid succession".)
   `Transform` (it is spawned after the frame's propagation: so the GPU's hand-over of the frame,
   SFX-148, starts it at its place, not at the origin).
 - **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
+## The capability catalogue and `kit` (AG1)
+
+The first unit of the agents' toolkit (`docs/agent-toolkit.md`; the user, 2026-12-09: "yes
+build all of it"): what the library can do, as data an agent can ask for without a running
+editor. Rules from SFX-300 on (SFX-283..SFX-299 are taken by work on other branches).
+
+### SFX-300 The capability catalogue
+
+- **Oracle:** property
+- **Rule:** `simple_effects::kit::catalogue()` lists every building block as a `Capability`
+  (`kind`, `name`, `description`, `set`: where it is set, `params`). The kinds are `kit::KINDS`
+  in that order: `look`, `shape`, `field`, `facing`, `blend`, `simulation`, `motion`, `space`,
+  `field_space`, `emission`, `strip`, `ribbon_uv`, `trigger`, `sort`, `resolution`,
+  `mesh_shape`, `light_spread`, `light_shape`, `curve`, `input`, `interp`, `loop`, `feature`.
+  For every kind but `feature` the names are exactly `kit::choices(kind)` (the parameter
+  tree's choice lists: `look::NAMES`, `param::SHAPES`, `param::FIELDS`, …) in that order, each
+  once, except `field.custom` (it needs a function in code). The features are the optional
+  parts an emitter or an effect switches on: `bursts`, `per_distance`, `lod_scale`, `max_live`,
+  `animate`, `mesh`, `self_shadow`, `bodies`, `obstacles`, `events`,
+  `spawn_effects`, `near_fade`, `soft`, `lit`, `rounded`, `screen_size`, `prewarm`, `lights`.
+  Every capability has a description that is not empty (a look's is its catalogue entry's, an
+  input's `doc::input`'s, a feature's the parameter tree's explanation of its switch) and a
+  `set` of the form `PATH=VALUE` with `EMITTER`, `PROP` and `[I]` standing for an emitter's
+  name, a property's path and a list index; keys (`kind.name`) are unique. A capability's
+  parameters are the parameter tree's (SFX-023, explained by SFX-032) for a probe emitter with
+  that block chosen or switched on, below the block's prefix, with the explanation's title,
+  description, unit and typical range, the value the block starts with, and a choice's names;
+  a look's are its `LookSpec`'s. Every `EMITTER.…` and `effect.…` switch of a feature is a
+  parameter of the probe it is set on. `kit::find(key)` gives the capability of a key, or of a
+  bare name exactly one kind has.
+- **Tests:** crates/simple_effects/tests/it/kit.rs
+
+### SFX-301 The blocks a definition uses
+
+- **Oracle:** derived, property
+- **Rule:** `kit::uses(def)` lists per owner (the effect, `None`, first; then each emitter by
+  name, in order) the keys of the blocks it uses, sorted, each once: an emitter's look (by its
+  canonical name, an alias resolved), shape, field kinds, facing, blend, simulation, motion,
+  space, field frame, emission, strip, ribbon texture, trigger, sort, resolution and mesh shape
+  as chosen (defaults included), the field kinds of `fields[N].kind` (not a field's
+  properties' kinds), the curve kinds, inputs, interpolations and loops its
+  properties' parameters show, and the features it has on; the effect's own features
+  (`prewarm`, `lights`) and its light layers' spreads and shapes under the effect.
+  `kit::users(def, key)` gives the owners that use a key; `kit::uses_all(def, keys)` whether
+  every key is used somewhere in the definition. A key may be a bare name, which matches the
+  block of any kind of that name.
+- **Tests:** crates/simple_effects/tests/it/kit.rs
+
+### SFX-302 `simple_effects_editor kit`
+
+- **Oracle:** derived
+- **Rule:** `simple_effects_editor kit COMMAND …` answers with one JSON line and needs no
+  running editor (it returns before any Bevy app is made). `kit::run(args, effects)` is the
+  pure part over the effect files read. Commands (`kit::COMMANDS`): `caps` (each kind of
+  `kit::KINDS` with its description and its blocks' names), `caps KIND` (that kind's blocks:
+  key, where set, description, the number of parameters), `caps KEY` (one block with every
+  parameter: name, title, description, unit, default, typical range, choices, a choice's
+  default by name), `explain TERM` (a block, else a parameter by its key or path:
+  `doc::base` of the term with its indices dropped, or of the term without its first part),
+  `examples KEY [--limit N]` (each emitter of the effects that uses the block, with its
+  effect, file, description and RON, which `io::emitter_from_ron` reads back; 3 unless
+  `--limit`, 0 for all; `total` counts them all), `find KEY…` (the effects that use every
+  block named, with the owners that use each), `effects` (the files with each effect's name,
+  number of emitters and first sentence, or the file's error) and `guide` (AGENTS.md, as
+  `ctl guide`). The effects are those of `--effects-dir DIR`, else the directory the editor
+  would open (SFX-083), else the built-in effects. A refusal is `{"ok":false,"error":…}` with
+  `suggestions` (SFX-303) when a name is unknown, and exit code 1; a bare name several kinds
+  have is refused with their keys as the suggestions. `kit --help` lists every command of
+  `kit::COMMANDS`; the editor's `--help` names `kit`.
+- **Tests:** crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-303 Suggestions for a misspelt name
+
+- **Oracle:** derived, property
+- **Rule:** `kit::distance(a, b)` is the edit distance (insertions, deletions,
+  substitutions) by characters. `kit::suggest(term, candidates)` gives the candidates within
+  a distance of 2 of the term (3 when the term has 8 characters or more), or containing the
+  term when it has 3 characters or more, or whose last dotted part is the term's last dotted part, when that part has 3
+  characters or more; nearest first, ties by name, each once, at most
+  `kit::MAX_SUGGESTIONS` (5), never the term itself.
+- **Tests:** crates/simple_effects/tests/it/kit.rs
+
+## Check, lint, diff and headless stats (AG2, AG3)
+
+AG2 and the headless half of AG3 (`docs/agent-toolkit.md`): an effect judged from numbers and
+checked for the mistakes that are easy to make and hard to see, and two versions compared by
+parameter. The pixel half of AG3 (coverage, luminance) needs rendering and comes with AG4.
+
+### SFX-304 A headless run's numbers
+
+- **Oracle:** derived, property
+- **Rule:** `simple_effects::stats::run(def, cfg)` plays a fresh instance of `def`
+  (`EffectInstance::with_controls` with `cfg.seed` and `cfg.controls`) for
+  `round(cfg.seconds / cfg.dt)` steps (at least 1; a step that is not finite and positive is
+  `stats::DT`, 1/60 s) with `cfg.inputs`, the instance placed at `cfg.motion · t` after each step
+  of time `t` (zero: at the origin). `RunConfig::of(def)` is 1/60 s, seed 1, the default inputs
+  and controls, no motion and `stats::default_seconds(def)`: a one-shot's duration plus
+  `stats::longest_life(def)` (each emitter's lifetime peak by its keys times
+  `1 + lifetime_jitter`, the largest) plus 0.5 s, a loop's 6 s, at most 20 s. `Stats` holds the
+  run's length (`steps · dt`), steps and motion; `finished_at`, the first step's time after which
+  `EffectInstance::is_finished`; the most particles alive in all emitters after a step and the
+  most lights; the live particles of all emitters at the step nearest each 0.1 s (the
+  first whose time is past it less half a step; `live_curve`); per emitter its name, whether it is enabled, its capacity, its most and mean
+  live particles over the steps, the steps that ended with its pool full, the first and last
+  step that ended with particles alive, the most quads it drew after a step (`peak_drawn`, the
+  batch's count), the box of its live particles' positions, and the particle-steps below the
+  floor (`y < -preview_height - 0.01`) out of all its particle-steps; and a `fingerprint`, FNV-1a
+  (64 bits) over each emitter's appearance as the instance runs it (controls applied) and every
+  step's batches (emitter, count, every float's bits) and lights (count, each intensity and
+  position). Two runs of one definition and configuration give equal stats; a change to what is
+  drawn (a colour, a look parameter a control sets) changes the fingerprint.
+  `stats::peak(prop)` is a property's largest value by its keys (a constant's value, the largest
+  key of a curve or of any inner curve); `stats::peak4` the same per component of a colour.
+- **Tests:** crates/simple_effects/tests/it/stats.rs
+
+### SFX-305 `kit stats`, `kit check` and `kit diff`
+
+- **Oracle:** derived
+- **Rule:** `kit stats TARGET [--seconds S] [--intensity X] [--seed N] [--move X,Y,Z]` replies
+  with SFX-304's numbers of the target's run (`RunConfig::of`, changed by the options; the
+  fingerprint as 16 hexadecimal digits; seconds to the millisecond). A TARGET is a file named
+  on the line (a `.ron` path, read as it is given), a file of the directory by its name, or an
+  effect of the directory by its name; an unknown one is refused with the nearest effect names.
+  `kit check TARGET…` replies with each target's file and effect, or refuses (exit 1) with
+  `files` holding each target's result and the errors of those that do not read, each a
+  `FILE:LINE[:COL]: message` line (SFX-078). `kit diff A B` replies with `diff::diff` of the two
+  (SFX-307). Options out of range (`--seconds` outside 0..=120, a non-number) are refused.
+- **Tests:** crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-306 Lints
+
+- **Oracle:** derived
+- **Rule:** `simple_effects::lint::lint(def, cfg)` gives `Finding`s (`lint`, `severity`,
+  `path`, `message`, `fix`), warnings before notes, and the main run's stats. The lints
+  (`lint::LINTS`):
+  `nothing_drawn` (warning): an enabled emitter that drew nothing (`peak_drawn` 0) in the main
+  run, in runs at intensities 0, 0.5 and 1, and (with `cfg.controls`) in the runs with each
+  control at its ends; `needs_motion` (note) instead when the emitter emits only by distance
+  (a `per_distance` peak above 0, a rate peak of 0, no bursts) or is a trail ribbon, or is a
+  child of such an emitter (`lint::needs_motion`). `invisible` (warning): an enabled emitter
+  whose size peak is 0 or less, or (unless its look is `distortion`) whose colour's alpha peak
+  is 0 or less, unless it is a parent of a child emitter, spawns effects or reports events.
+  `pool_full` (warning): an enabled emitter of capacity above 1 whose pool ended a step full.
+  `below_floor` (note): more than half of an enabled emitter's particle-steps below the floor.
+  `never_ends` (warning): a one-shot not finished in a run at least `default_seconds` long.
+  `loop_empties` (note): a loop that had particles and has none at its last sample.
+  `late_burst` (warning): a burst timed at or after the duration. `unknown_look_param`
+  (warning): a look parameter its built-in look does not have. `look_param_range` (note): one
+  outside its typical range widened by the range's span on each side. `hot_colour` (note): a
+  colour component peak above 64. `missing_text` (note): an empty effect description or
+  provenance or emitter description. `dead_control` (warning): a control whose every end
+  (`lint::ends`: a slider's min and max that differ from its value, a colour's opposite of green
+  or magenta) gives the fingerprint of the baseline run, all runs with exact controls;
+  `idle_control` (note) instead when every emitter its targets name drew nothing in the
+  baseline. `LintConfig::of(def)` runs `RunConfig::of(def)` with the controls tried, moving at
+  `lint::MOTION` (0, 0, 4 units/s) when an emitter needs motion. `kit lint TARGET [RUN]
+  [--no-controls]` replies with the findings, their counts by severity and the main run's
+  stats.
+- **Tests:** crates/simple_effects/tests/it/lint.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-307 Two definitions compared by parameter
+
+- **Oracle:** derived, property
+- **Rule:** `simple_effects::diff::diff(a, b)` lists the `Change`s (`path`, `before`,
+  `after`; `None` where the path is not on that side), sorted by path: each emitter on one side
+  only (its name, `emitter` on its side), each parameter path (SFX-023) whose value differs or
+  that is on one side only, with values as `diff::value_text` (a choice's name, `on`/`off`, a
+  number as Rust prints an `f32`), and each text that differs (`effect.name`,
+  `effect.description`, `effect.provenance`, each emitter's `description`, `look`, `texture`,
+  `texture2`, a child's `trigger.parent`, its `custom` channels' names, each `animate[i].path`
+  and `spawn_effects[i].effect`, each control's `title`, `description`, `unit`, a slider's
+  `range` (`MIN..MAX, default D`), a colour's `default`, and its `targets` (each `PATH MODE ×
+  SCALE + OFFSET`)). A definition compared with itself has none; setting one parameter gives exactly that path with its two values.
+- **Tests:** crates/simple_effects/tests/it/diff.rs
+
+### SFX-308 The presets' reference numbers
+
+- **Oracle:** derived
+- **Rule:** `kit golden` replies with every effect's reference numbers
+  (`kit::golden_entry`): its own run (`RunConfig::of`): the effect's name, steps, the time it
+  finished (two decimals) or `null`, its peak live particles, and per emitter its name, peak
+  and mean live particles (two decimals); no fingerprint (float bits may differ between
+  platforms). `just golden` writes the presets' entries to
+  `crates/simple_effects_editor/tests/golden/preset_stats.json`. A test holds the shipped
+  presets to that file: an entry per preset in file order, each matching
+  (`kit::golden_matches`): the same effect, steps and emitters by name and order, each peak
+  and mean within 10 % or 2 particles, both finished within 0.2 s of each other or neither. A
+  preset whose run changed more than that fails until `just golden` is run again.
+- **Tests:** crates/simple_effects_editor/tests/it/kit.rs
+
+## Contact sheets, sweeps and variations (AG4)
+
+### SFX-309 Contact sheets
+
+- **Oracle:** derived (the layout, the framing, the moments), screenshot (the picture)
+- **Rule:** `kit render TARGET… --sheet OUT.png`, and `kit sweep` / `kit explore` with
+  `--sheet`, play their rows offscreen (`sheet::render`) and write one PNG: a row per effect,
+  value or variation, a column per moment and angle (moment by moment, each moment's angles in
+  the order given), tiles of `--tile` pixels (256; 32..=1024) with `GAP` (2) black pixels
+  between and around them, the background `BACKGROUND`. The moments are `--times` (1..=16,
+  seconds, none negative, increasing: the run goes forward once) or `--frames N` (1..=16,
+  default 4) in the middle of N equal slices of the run (`seconds · (k + ½) / N`), rounded to
+  the step and at least one step; the run is `RunConfig::of` the (first) effect, until it finishes when it is a one-shot, with the RUN
+  options (`--seconds`, `--intensity`, `--seed`, `--move`). The angles are `--angles`
+  (`front` from +Z, `side` from +X, `top` from +Y with −Z up, `three` from (1, 0.6, 1); default
+  `front`). Every row is drawn with the same cameras: each looks at the centre of the box most
+  particles are in (per axis the middle 90 % of every row's live particles at the moments,
+  `stats::spread`, joined with the effect's place at the start and the last moment) from its
+  side, at the distance where a sphere of half the box's diagonal (at least 0.5) fills the
+  field of view (40°) with a tenth to spare. Every row has the same seed, inputs, controls at
+  their exact defaults and motion. More than `MAX_TILES` (128) tiles is refused; `--frames`,
+  `--times`, `--angles` or `--tile` without `--sheet` is refused, and `render` without it.
+  The reply adds `sheet`: its path, size, tile, the rows' labels, the columns (`t`, `angle`),
+  the cameras, the background as drawn and every tile's pixel numbers (SFX-310).
+- **Tests:** crates/simple_effects_editor/tests/it/sheet.rs, crates/simple_effects/tests/it/stats.rs
+
+### SFX-310 Pixel numbers
+
+- **Oracle:** derived
+- **Rule:** A tile's numbers (`sheet::pixel_stats`) are measured against the background as the
+  renderer drew it (a tile captured before any effect): the pixels whose channel differs from
+  it by more than 8 are the effect's; `coverage` is their share of the tile, `mean` and `peak`
+  their mean and highest brightness (Rec. 709 weights over the sRGB bytes, 0..1), `clipped` the
+  share of them with a channel at 255, `centroid` their centre and `extent` their box
+  (`[left, top, right, bottom]`), both 0..1 from the tile's top left; without any, 0 and
+  `null`. Numbers are rounded to three decimals.
+- **Tests:** crates/simple_effects_editor/tests/it/sheet.rs
+
+### SFX-311 Sweeps and variations
+
+- **Oracle:** property
+- **Rule:** `explore::sweep(def, path, from, to, n)` sets `path` to `n` values evenly from
+  `from` to `to` (both ends; one value: `from`), each validated; an unknown path or a refused
+  value refuses the sweep. `explore::mutate(def, seed, amount, share)` draws, for every
+  `mutable` parameter (a non-structural number with a range: its typical one, else its kind's;
+  not a key's or burst's time, not the effect's own values, not a control's, not the simple
+  panel's) in `param::params` order, two numbers from `Rng::new(seed, 0x5eed)`; it is moved, with probability `share`, by up to `amount` of its range's width
+  either way, kept inside its range (or where it was if it was outside); a change that does
+  not validate is undone. The same definition, seed, amount and share give the same
+  variation. `kit sweep TARGET PATH FROM..TO [--steps N]` (1..=16, default 5) replies with a
+  row per value (its label `PATH=VALUE`, value and run numbers: peak live, when it finished,
+  fingerprint, peak live by emitter); an unknown PATH is refused with the nearest paths.
+  `kit explore TARGET [--n N] [--amount A] [--share S] [--from SEED]` (N 1..=16, default 6; A
+  0.2; S 0.3; SEED 1) replies with the effect as it is and N variations (seeds SEED…SEED+N−1,
+  each named `NAME_SEED`, seeds wrapping past the largest), each with its changes against the
+  effect (`diff`) and its numbers. `--out DIR` writes every row (the effect as it is too) as
+  `DIR/NAME.effect.ron`, all or none: nothing when any name is there already or twice.
+- **Tests:** crates/simple_effects/tests/it/explore.rs, crates/simple_effects_editor/tests/it/sheet.rs
+
+## Recipes, palettes, archetypes and intent verbs (AG5)
+
+### SFX-312 Colour ramps and curve shapes
+
+- **Oracle:** derived
+- **Rule:** `ramp::PALETTES` (fire_cooling, spark, ice, poison, arcane, holy, plasma, smoke) are
+  colour ramps and `ramp::PROFILES` (pop, swell, fade_out, fade_in_out, flicker, pulse) curve
+  shapes over a particle's life: names unique, keys from life 0 to 1 in increasing order, a
+  ramp's keys linear RGBA (alpha 0..1), a shape's values 0..1. `Palette::prop(b)` is a colour
+  curve over `particle_age_norm` with the RGB times `b`, alpha kept; `Profile::prop(s)` a curve
+  over it with the values times `s`. `ctl curve PATH preset NAME [--scale X]` is `curve PATH
+  set` with those keys (no interpolation named); an unknown NAME is refused with every name;
+  `--scale` with any other curve operation is refused. `kit palettes` lists both with their
+  keys.
+- **Tests:** crates/simple_effects/tests/it/recipes.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-313 Intent verbs
+
+- **Oracle:** derived
+- **Rule:** `intent::rescale(def, f)` (f > 0) multiplies every non-zero number parameter by
+  `f` to the power its unit has (`intent::length_power`: `units`, `units/s`, `units/s²`, the
+  preview's height 1; `particles/unit` and `1/unit` −1; a light's `lm` 2; not a noise's scroll
+  (`noise units/s`, in the noise's own units) nor a mesh's `per unit`), and
+  `intent::retime(def, f)` by the power `intent::time_power` gives (seconds 1; any unit per
+  second −1; per second squared −2); a note in brackets is not part of a unit. What a unit
+  alone does not say is resolved: an animated value (`as its number`) has its number's unit; a
+  radial field's strength is `1/s` with an approach above 0 and `units/s²` without; a curve's
+  slope (`A per B`) has A's power less B's; the size of an emitter whose size is in pixels
+  (`screen_size`) is not scaled. Keys over a life fraction stay; keys over seconds (or over a
+  distance) move, the later of an ordered pair first when growing, so no key is held by its
+  neighbour's old place. A slider control's `min`, `max`, `default`, value and spread are
+  scaled by its own unit's power `c`, and each target's mapping so that the target at any
+  place of the slider is the old one at the same place times `f` to the target's power `k`:
+  a `Set` target's `scale` times `f^(k−c)` and `offset` times `f^k`, a `Multiply` or `Divide`
+  target's `scale` over `f^c` (so applying a control after the change is the change applied
+  after the control). Either refuses a factor that is not above 0. `intent::make_loop` removes the duration and makes
+  every burst that fires once repeat every period (the old duration, else the longest life plus
+  the latest burst; at least 0.1 s). `intent::make_one_shot(def, d)` (d > 0) sets the
+  duration. `kit rescale TARGET F`, `kit retime TARGET F`, `kit loop TARGET` and `kit one_shot
+  TARGET SECONDS` reply with the result's RON and its changes against the target (`diff`);
+  `--out FILE` writes the RON there, never over a file that is there; `--ron` prints the RON
+  alone.
+- **Tests:** crates/simple_effects/tests/it/recipes.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-314 Recipes
+
+- **Oracle:** derived
+- **Rule:** A recipe is one emitter kept as data: `*.recipe.ron` (an `EmitterDef`) in the
+  adapter's `assets/recipes` (`effects::RECIPES_DIR`), each cut from a preset's emitter (its
+  description says which). `recipe::instantiate(recipe, name, knobs)` is the emitter renamed,
+  without a trigger, spawned effects or events, with each knob set (a name that is not an
+  emitter's name, ASCII letters, digits, `_` and `-`, not reserved, is refused): `size`, `density`,
+  `lifetime`, `length` and `brightness` multiply its `quick`, `hue` adds to it, `color` sets
+  `quick.color` at strength 1, `at` sets the offset; an unknown knob or a value of the wrong
+  kind is refused. `kit recipes` lists the recipes and the knobs; `kit recipe NAME [--as X]
+  [--KNOB V]… [--ron]` replies with the emitter's RON (`--ron`: the RON alone, for `ctl apply
+  - --emitter X`); an unknown recipe or knob is refused with the nearest names. `kit` reads the
+  recipes from `--recipes-dir`, else the `recipes` beside the effects directory, else the
+  shipped directory, else the recipes built into the binary (`effects::RECIPES`, the shipped
+  files' texts, held to the directory by a test). Every shipped recipe reads, and alone in an effect validates and draws
+  (moving, for one that emits by distance).
+- **Tests:** crates/simple_effects/tests/it/recipes.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-315 Archetypes
+
+- **Oracle:** derived
+- **Rule:** `recipe::ARCHETYPES` (impact, loop, trail, aura, projectile, beam, area) each name
+  their recipes, the emitters' names and offsets, whether they loop and whether they need to
+  move. `recipe::build(arch, name, recipe, scale, duration, color)` makes an effect of those
+  emitters (`instantiate`), a one-shot of `duration` (default 1.5 s) or, looping, that made a
+  loop (`make_loop`), `rescale`d by `scale`, with a description and provenance, three
+  controls: `color` (sets `effect.quick.color`), `size` and `amount` (0.25..4, multiply
+  `effect.quick.size` and `effect.quick.density`), and with `color` given that colour at
+  strength 1; a missing recipe, a name that is not a file's name (ASCII letters, digits, `_`
+  and `-`) and a duration not above 0 are refused. `recipe::paint(def, ramp)` colours every emitter
+  that is not alpha blended with the ramp at its own peak brightness (at least 1). `kit new
+  NAME --archetype A [--scale S] [--duration D] [--color R,G,B] [--palette P] [--out FILE]`
+  replies with the RON (an unknown archetype or ramp refused with the nearest names). Every
+  archetype built from the shipped recipes validates and has no lint warning.
+- **Tests:** crates/simple_effects/tests/it/recipes.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+## Scripts and snapshots (AG6)
+
+### SFX-316 `ctl run`: a script as one undo step
+
+- **Oracle:** derived
+- **Rule:** `ctl run FILE|-` reads command lines, one a line: empty lines and lines starting
+  with `#` are skipped, a leading `sfx` or `ctl` is left out, words split at white space with
+  `'…'` and `"…"` kept together (`cli::words`); each line becomes its request (`cli::request`);
+  a line that does not parse, a `run` or `snapshot` line, or an `apply -` line (standard input
+  is the script's, or taken) refuses the script with its line number, and nothing is sent. The
+  server plans the requests in order, each against the state the ones before it leave (on a
+  copy): every one must be an edit, all its actions edits of the shown effect
+  (`EditorAction::is_edit`: its definition, or which of its parts is selected; not a change of
+  effect, file, undo, view or playback); the first refused one, or one that is not an edit,
+  refuses the run as `request N: …` and nothing changes. The run's actions go as one
+  `EditorAction::Group`, which holds the same rules itself: a group with an action that is not
+  an edit is refused, and the first refused action refuses the group with the state as it was
+  before it (all or none). Applied, a group that changed the definition is one undo step back to
+  the state before it (closed: the next edit is its own step), redo dropped; a group that ends
+  where it started (nothing changed, or changed and changed back) leaves the undo and redo steps
+  as they were.
+- **Tests:** crates/simple_effects_editor/tests/it/scripts.rs
+
+### SFX-317 Snapshots
+
+- **Oracle:** derived
+- **Rule:** `ctl snapshot save NAME` writes the shown effect's RON (`get --ron`) to
+  `DIR/NAME.effect.ron` (over an older snapshot of that name); `restore NAME` applies it
+  (`apply`: all or none, undoable); `compare NAME` replies with the changes from the snapshot
+  to the effect now (`diff`, SFX-307) and, with `--sheet OUT.png` and `kit render`'s sheet
+  options, a contact sheet of the two (rows `NAME (snapshot)` and `now`, the snapshot's run,
+  SFX-309); `list` the names kept, sorted. DIR is `--dir`, else `SFX_SNAPSHOTS` when it is
+  not empty, else `target/simple_effects_editor/snapshots`. A name is letters, digits, `_` and
+  `-` only; any other is refused. `ctl` runs these itself against the editor.
+- **Tests:** crates/simple_effects_editor/tests/it/scripts.rs

@@ -1,6 +1,7 @@
 //! `simple_effects_editor`: the editor over the built-in effects (`--help` for the flags), and
 //! `simple_effects_editor ctl …`, the command line of its control server (`ctl --help`), and
-//! `simple_effects_editor bake …`, the flipbook baker (`bake --help`).
+//! `simple_effects_editor bake …`, the flipbook baker (`bake --help`), and
+//! `simple_effects_editor kit …`, the library's capabilities for agents (`kit --help`).
 
 use simple_effects_editor::{EditorConfig, config::HELP, run};
 
@@ -10,6 +11,10 @@ fn main() -> bevy::app::AppExit {
     // `simple_effects_editor bake …`: a flipbook atlas of an effect file (SFX-129).
     if args.first().map(String::as_str) == Some("bake") {
         std::process::exit(simple_effects_editor::bake::main(args[1..].to_vec()));
+    }
+    // `simple_effects_editor kit …`: the library's capabilities, no editor needed (SFX-302).
+    if args.first().map(String::as_str) == Some("kit") {
+        std::process::exit(simple_effects_editor::kit::main(args[1..].to_vec()));
     }
     if args.first().map(String::as_str) == Some("ctl") {
         std::process::exit(simple_effects_editor::control::cli::main(

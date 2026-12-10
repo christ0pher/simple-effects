@@ -248,9 +248,13 @@ pub enum CurveEdit {
         mode: Loop,
     },
     /// Every key at once (SFX-106), the loops and the table kept; a constant becomes a curve
-    /// over its property's default input first.
+    /// over its property's default input first. With `life` (a named ramp or shape, SFX-312)
+    /// the curve is over the particle's life whatever it was over, its keys without an
+    /// interpolation linear and both its loops `clamp`.
     Set {
         keys: Vec<KeySpec>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        life: bool,
     },
 }
 
@@ -416,6 +420,11 @@ pub enum EditorAction {
     ResetQuick,
     /// Ends the edit being merged (a drag ended): the next edit is its own undo step (SFX-071).
     Commit,
+    /// These actions in order as one undo step (SFX-316), all or none: every one must be an
+    /// edit of the shown effect ([`EditorAction::is_edit`]); the first refused one refuses the
+    /// group and leaves the state as it was. A group that ends where it started leaves the undo
+    /// and redo steps as they were.
+    Group(Vec<EditorAction>),
     /// Writes the shown effect back to its file (SFX-083).
     Save,
     /// Writes the shown effect as a new file `NAME.effect.ron` of the effects directory, as a
@@ -522,6 +531,59 @@ pub enum EditorAction {
     },
     /// The camera placed (SFX-108).
     SetCamera(CameraPlace),
+}
+
+impl EditorAction {
+    /// Whether this is an edit of the shown effect (its definition, or which of its parts is
+    /// selected), the only actions a [`EditorAction::Group`] takes (SFX-316): not a change of
+    /// effect, file, undo, view or playback.
+    pub fn is_edit(&self) -> bool {
+        use EditorAction as A;
+        match self {
+            A::SetParam { .. }
+            | A::AddKey { .. }
+            | A::MoveKey { .. }
+            | A::DeleteKey { .. }
+            | A::SetInterp { .. }
+            | A::PickColor { .. }
+            | A::AddInnerCurve { .. }
+            | A::RemoveInnerCurve
+            | A::MoveInnerCurve { .. }
+            | A::EditCurve { .. }
+            | A::SetParams(_)
+            | A::ResetParam(_)
+            | A::ResetQuick
+            | A::Commit
+            | A::RecolorCurve { .. }
+            | A::KeyToInnerCurves { .. }
+            | A::AddEmitter { .. }
+            | A::RenameEmitter { .. }
+            | A::RemoveEmitter(_)
+            | A::MoveEmitter { .. }
+            | A::SetText { .. }
+            | A::AddControl(_)
+            | A::SetControl { .. }
+            | A::RemoveControl(_)
+            | A::CopyCurve { .. }
+            | A::ApplyRon { .. }
+            | A::SelectEmitter(_)
+            | A::SelectEmitterNamed(_)
+            | A::SelectCurve(_)
+            | A::SelectInner(_)
+            | A::SelectKey(_) => true,
+            A::Group(actions) => actions.iter().all(EditorAction::is_edit),
+            _ => false,
+        }
+    }
+
+    /// The action's name, for a refusal (`SelectEffect`, `Undo`, …).
+    pub fn name(&self) -> String {
+        let d = format!("{self:?}");
+        d.split(|c: char| !c.is_alphanumeric())
+            .next()
+            .unwrap_or("")
+            .to_string()
+    }
 }
 
 impl EditorState {
@@ -1510,12 +1572,29 @@ fn apply(s: &mut EditorState, action: EditorAction) -> Vec<Effect> {
                     CurveEdit::Loop { side, mode } => {
                         curve_op(def, &path, inner, CurveOp::SetLoop(side, mode))?;
                     }
-                    CurveEdit::Set { keys } => {
+                    CurveEdit::Set { mut keys, life } => {
                         let kind = format!("{path}.kind");
                         if param::get(def, &kind) == Some(0.0) {
                             param::set(def, &kind, 1.0).map_err(|e| e.to_string())?;
                         }
+                        if life {
+                            // A plain curve reads the life; a curve of curves' inner curves
+                            // are what the keys set, over their own input.
+                            if param::get(def, &kind) == Some(1.0) {
+                                let input = param::input_index(Input::ParticleAgeNorm) as f32;
+                                param::set(def, &format!("{path}.input"), input)
+                                    .map_err(|e| e.to_string())?;
+                            }
+                            for k in &mut keys {
+                                k.interp.get_or_insert(Interp::Linear);
+                            }
+                        }
                         curve_op(def, &path, inner, CurveOp::SetKeys(&keys))?;
+                        if life {
+                            for side in [LoopSide::Before, LoopSide::After] {
+                                curve_op(def, &path, inner, CurveOp::SetLoop(side, Loop::Clamp))?;
+                            }
+                        }
                     }
                 }
                 Ok(())
@@ -1583,6 +1662,37 @@ fn apply(s: &mut EditorState, action: EditorAction) -> Vec<Effect> {
                 last.0.clear();
             }
             Vec::new()
+        }
+        A::Group(actions) => {
+            if let Some(a) = actions.iter().find(|a| !a.is_edit()) {
+                return s.refuse(format!(
+                    "{} is not an edit (a group takes edits only)",
+                    a.name()
+                ));
+            }
+            let saved = s.clone();
+            let mut out = Vec::new();
+            for a in actions {
+                out.extend(update(s, a));
+                if let Some(why) = s.refused.take() {
+                    // All or none: the state as it was, with the refusal.
+                    *s = saved;
+                    return s.refuse(why);
+                }
+            }
+            if s.working != saved.working {
+                // One step back to where the group started, closed (the next edit is new).
+                s.undo = saved.undo;
+                s.undo.push((String::new(), saved.working));
+                if s.undo.len() > UNDO_DEPTH {
+                    s.undo.remove(0);
+                }
+                s.redo.clear();
+            } else {
+                s.undo = saved.undo;
+                s.redo = saved.redo;
+            }
+            out
         }
         A::SetAdvanced(on) => {
             s.advanced = on;

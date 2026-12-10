@@ -103,9 +103,12 @@ pub enum CurveRequest {
     ToInner {
         key: usize,
     },
-    /// Every key at once (SFX-106): `{t, value, interp?}` each, the interpolation by name.
+    /// Every key at once (SFX-106): `{t, value, interp?}` each, the interpolation by name;
+    /// `life`: over the particle's life, linear, clamped (a named ramp or shape, SFX-312).
     Set {
         keys: Vec<KeyRequest>,
+        #[serde(default)]
+        life: bool,
     },
     Get,
 }
@@ -332,6 +335,10 @@ pub enum Request {
         text: String,
         #[serde(default)]
         emitter: Option<String>,
+    },
+    /// Edit requests applied in order as one undo step, all or none (SFX-316).
+    Run {
+        requests: Vec<Request>,
     },
     /// The camera read, or placed: what is left out stays; `fov` in degrees (SFX-108).
     Camera {
@@ -1806,6 +1813,10 @@ pub const ACTION_FORMS: &[(&str, &str)] = &[
         r#""commit""#,
         "end the edit being merged (a drag ended): the next is its own undo step",
     ),
+    (
+        r#"{"group":["commit",{"set_intensity":0.5}]}"#,
+        "these actions in order as one undo step (ctl run sends its edits so)",
+    ),
     (r#""save""#, "the shown effect back to its file"),
     (
         r#"{"save_as":"NAME"}"#,
@@ -1976,6 +1987,7 @@ pub fn schema() -> Value {
             {"cmd": "curve_copy", "from": "PATH", "to": "PATH"},
             {"cmd": "ron", "emitter": "NAME|null"},
             {"cmd": "apply", "text": "RON", "emitter": "NAME|null"},
+            {"cmd": "run", "requests": ["REQUEST"]},
             {"cmd": "camera", "position": [6.0, 2.0, -1.0], "look_at": [0.0, 0.0, -2.0], "fov": 45.0},
             {"cmd": "act", "action": "ACTION"}, {"cmd": "schema"}, {"cmd": "lights"},
             {"cmd": "seek", "seconds": 1.5},
@@ -2002,6 +2014,45 @@ pub fn plan(s: &EditorState, stats: &Stats, req: Request) -> Plan {
 
 fn apply(actions: Vec<EditorAction>, after: After) -> Result<Plan, String> {
     Ok(Plan::Apply { actions, after })
+}
+
+/// A run's actions (SFX-316): each request planned against the state the ones before it leave
+/// (on a copy), every one an edit; the first that is refused or is not an edit refuses the
+/// run, naming it (1-based). Nothing changes until all of them plan.
+fn plan_run(s: &EditorState, stats: &Stats, requests: Vec<Request>) -> Result<Plan, String> {
+    if requests.is_empty() {
+        return Err("run: no requests".into());
+    }
+    let mut scratch = s.clone();
+    let mut all = Vec::new();
+    for (i, r) in requests.into_iter().enumerate() {
+        let n = i + 1;
+        if matches!(r, Request::Run { .. }) {
+            return Err(format!("request {n}: a run inside a run"));
+        }
+        match plan_inner(&scratch, stats, r).map_err(|e| format!("request {n}: {e}"))? {
+            Plan::Apply { actions, .. } => {
+                if let Some(a) = actions.iter().find(|a| !a.is_edit()) {
+                    return Err(format!(
+                        "request {n}: not an edit ({}; run takes edits only)",
+                        a.name()
+                    ));
+                }
+                for a in &actions {
+                    try_update(&mut scratch, a.clone()).map_err(|e| format!("request {n}: {e}"))?;
+                }
+                all.extend(actions);
+            }
+            Plan::Reply(v) if v["ok"] == false => {
+                return Err(format!(
+                    "request {n}: {}",
+                    v["error"].as_str().unwrap_or("refused")
+                ));
+            }
+            _ => return Err(format!("request {n}: not an edit (run takes edits only)")),
+        }
+    }
+    apply(vec![EditorAction::Group(all)], After::Changed)
 }
 
 /// One action, refused now (nothing changed) when it would be refused.
@@ -2388,7 +2439,8 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
                     try_update(&mut s.clone(), action.clone())?;
                     return apply(vec![action], After::Curve { path, inner });
                 }
-                CurveRequest::Set { keys } => CurveEdit::Set {
+                CurveRequest::Set { keys, life } => CurveEdit::Set {
+                    life,
                     keys: keys
                         .into_iter()
                         .map(|k| {
@@ -2561,6 +2613,7 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
         Request::Apply { text, emitter } => {
             return checked(s, A::ApplyRon { emitter, text }, After::Changed);
         }
+        Request::Run { requests } => return plan_run(s, stats, requests),
         Request::Camera {
             position: None,
             look_at: None,

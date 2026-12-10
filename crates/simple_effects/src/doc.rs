@@ -76,7 +76,8 @@ pub fn input(i: Input) -> Doc {
     }
 }
 
-fn input_named(name: &str) -> Option<Input> {
+/// The input a name of [`INPUTS`] means.
+pub fn input_named(name: &str) -> Option<Input> {
     INPUTS.iter().position(|n| *n == name).map(|i| match i {
         0 => Input::Intensity,
         1 => Input::Lod,

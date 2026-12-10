@@ -57,7 +57,14 @@ sfx emitter flames solo                       # judge one emitter alone; `solo` 
 sfx view motion=line                          # trails need a moving emitter
 ```
 
-Read the PNG yourself, then tell the user what to look at in their window.
+Read the PNG yourself, then tell the user what to look at in their window. To see motion in
+one picture, or to compare with where you started (AGENTS.md §9):
+
+```sh
+sfx snapshot save start                       # before a change you may want to take back
+sfx snapshot compare start --sheet /tmp/cmp.png --frames 4   # changes, and both side by side
+target/debug/simple_effects_editor kit lint FILE   # mistakes with fixes, without a window
+```
 
 ## 4. Change it: simple controls first, then emitters, then keys
 
@@ -83,7 +90,8 @@ python3 -c "import json;print(json.load(open('/tmp/flames.json'))['ron'])" > /tm
 sfx apply /tmp/flames.ron --emitter flames   # all or none, checked like a file
 ```
 
-Every agent change is an undo step in the user's stack (`sfx undo`); `sfx watch --source user`
+Several edits as one undo step: write them to a file and `sfx run FILE` (all or none). Every
+agent change is an undo step in the user's stack (`sfx undo`); `sfx watch --source user`
 shows what the user changes meanwhile — build on their edits, do not overwrite them.
 
 ## 5. Keep it only when the user says so

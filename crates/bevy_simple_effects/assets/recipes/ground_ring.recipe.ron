@@ -1,0 +1,71 @@
+EmitterDef(
+    name: "ground_ring",
+    description: "A ring running out over the ground from the feet: one flat ring (facing Axis, the effect's +Y, 0.03 units up; the glow look's rim is the ring), from 0.7 to 2.8 units across over 0.6 seconds, fading. One particle at any level of detail (lod_scale 1). (Cut from the preset death_poof's emitter ring.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    space: Local,
+    shape: Point,
+    rate: Const(0.0),
+    bursts: [
+        Burst(
+            time: 0.0,
+            count: 1,
+            repeat: None,
+        ),
+    ],
+    capacity: 2,
+    lod_scale: Some(Const(1.0)),
+    lifetime: Const(0.6),
+    lifetime_jitter: 0.0,
+    speed: Const(0.0),
+    speed_jitter: 0.0,
+    inherit_velocity: 0.0,
+    size: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 0.7,
+                interp: EaseOut,
+            ),
+            Key(
+                t: 1.0,
+                value: 2.8,
+                interp: Linear,
+            ),
+        ],
+    ),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(2.0, 0.9, 0.6, 1.0),
+                interp: EaseOut,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(1.0, 0.45, 0.3, 0.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 0.0),
+    spin: (0.0, 0.0),
+    fields: [],
+    custom: [],
+    appearance: Appearance(
+        look: "glow",
+        params: {
+            "profile": 0.0,
+            "rim": 4.0,
+            "rim_power": 8.0,
+            "whiten": 0.3,
+            "width": 0.02,
+        },
+        facing: Axis(
+            normal: Vec3(0.0, 1.0, 0.0),
+            local: true,
+        ),
+        blend: Add,
+    ),
+)

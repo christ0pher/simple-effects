@@ -493,7 +493,7 @@ fn a_whole_curve_is_set_and_a_curve_is_copied() {
     let set = |keys: Vec<KeySpec>| A::EditCurve {
         path: "core.size".into(),
         inner: 0,
-        edit: CurveEdit::Set { keys },
+        edit: CurveEdit::Set { keys, life: false },
     };
     let k = |t: f32, v: f32, interp: Option<Interp>| KeySpec {
         t,
@@ -534,6 +534,7 @@ fn a_whole_curve_is_set_and_a_curve_is_copied() {
             path: "glow.size".into(),
             inner: 0,
             edit: CurveEdit::Set {
+                life: false,
                 keys: vec![k(0.0, 1.0, None), k(1.0, 2.0, None)],
             },
         },
