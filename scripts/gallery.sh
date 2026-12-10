@@ -328,6 +328,7 @@ shot() {
         fire_impact)       echo "0.3  0,1.4,4.2   0,0.6,0     still 12" ;;
         fire_pillar)       echo "0.7  0,3,10      0,2.5,0     still 12" ;;
         fire_line)         echo "2    2,2.2,6.5   2,0.8,0     still 12" ;;
+        fireball)          echo "0.45 0,2.6,9     0,2.2,0     still 12" ;;
         fireflies)         echo "4    0,1.5,7.5   0,1.1,0     still 12" ;;
         fl_particle_burst) echo "0.6  0,1.2,5     0,1,0       still 12" ;;
         force_field_wall)  echo "2    2,1.8,6.5   0,1.2,0     still 12" ;;
@@ -360,6 +361,7 @@ shot() {
         missile_explosion) echo "0.25 0,7.8,10    0,6,0       still 12" ;;
         missile_trail)     echo "2.5  3,2,6       0,1,0       line  12" ;;
         muzzle_flash)      echo "0.04 0,1.3,3     -0.4,1,0    still 12" ;;
+        nebula)            echo "4    0,4,17      0,3.5,0     still 12" ;;
         proximity_mine)    echo "2    0,4,6.5     0,0,0       still 12" ;;
         orbit_discs)       echo "1.3  0,2.6,4.2   0,0.9,0     still 12" ;;
         pickup_sparkle)    echo "0.22 0,1.6,2.6   0,1.45,0    still 12" ;;

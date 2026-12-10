@@ -66,6 +66,9 @@ const RAISED: &[(&str, f32)] = &[
     ("sword_slash_shader", 1.2),
     ("claw_swipe", 1.2),
     ("claw_swipe_shader", 1.2),
+    // The volumes (SH5): a fireball in the air, a nebula's clouds clear of the floor.
+    ("fireball", 2.2),
+    ("nebula", 3.5),
 ];
 
 /// Every shipped preset file's text and definition, by name.
@@ -86,7 +89,7 @@ fn shipped() -> BTreeMap<String, (String, EffectDef)> {
 #[test]
 fn the_presets_in_the_air_have_their_heights_and_the_others_none() {
     let all = shipped();
-    assert_eq!(all.len(), 119);
+    assert_eq!(all.len(), 121);
     let raised: BTreeMap<&str, f32> = RAISED.iter().copied().collect();
     assert_eq!(raised.len(), RAISED.len(), "a preset twice");
     for name in raised.keys() {

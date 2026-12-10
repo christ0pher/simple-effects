@@ -51,6 +51,22 @@ pub struct MeshParams {
     pub displace_octaves: u32,
     /// `1`: each particle its own pattern.
     pub displace_seeded: u32,
+    /// SFX-338: `1` with a volume (drawn by a shaded mesh), its numbers.
+    pub volume: u32,
+    pub volume_steps: u32,
+    pub volume_density: f32,
+    pub volume_scale: f32,
+    pub volume_pan: Vec3,
+    pub volume_octaves: u32,
+    pub volume_coverage: f32,
+    pub volume_end: f32,
+    pub volume_edge: f32,
+    pub volume_lod: f32,
+    /// `1`: each particle its own pattern.
+    pub volume_seeded: u32,
+    /// The share of half the particle's narrowest axis its ball fills
+    /// (`simple_effects::volume::hold`).
+    pub volume_hold: f32,
 }
 
 impl MeshParams {
@@ -81,6 +97,22 @@ impl MeshParams {
             displace_pan: Vec3::from_array(mesh.displace.map_or([0.0; 3], |d| d.pan.to_array())),
             displace_octaves: mesh.displace.map_or(1, |d| d.octaves.clamp(1, 4)),
             displace_seeded: u32::from(mesh.displace.is_some_and(|d| d.seeded)),
+            volume: u32::from(mesh.volume.is_some()),
+            volume_steps: mesh.volume.map_or(1, |v| v.steps.clamp(1, 64)),
+            volume_density: mesh.volume.map_or(0.0, |v| v.density),
+            volume_scale: mesh.volume.map_or(0.0, |v| v.scale),
+            volume_pan: Vec3::from_array(mesh.volume.map_or([0.0; 3], |v| v.pan.to_array())),
+            volume_octaves: mesh.volume.map_or(1, |v| v.octaves.clamp(1, 4)),
+            volume_coverage: mesh.volume.map_or(0.0, |v| v.coverage),
+            volume_end: mesh.volume.map_or(1.0, |v| v.end),
+            volume_edge: mesh.volume.map_or(0.0, |v| v.edge),
+            volume_lod: mesh.volume.map_or(0.0, |v| v.lod),
+            volume_seeded: u32::from(mesh.volume.is_some_and(|v| v.seeded)),
+            volume_hold: if mesh.volume.is_some() {
+                simple_effects::volume::hold(mesh)
+            } else {
+                0.0
+            },
         }
     }
 }

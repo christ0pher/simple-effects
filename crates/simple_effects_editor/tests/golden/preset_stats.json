@@ -1100,6 +1100,29 @@
     "steps": 348
   },
   {
+    "effect": "fireball",
+    "emitters": [
+      {
+        "mean_live": 0.42,
+        "name": "fire",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.05,
+        "name": "flash",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 8.14,
+        "name": "sparks",
+        "peak_live": 50
+      }
+    ],
+    "finished_at": 2.02,
+    "peak_live": 52,
+    "steps": 258
+  },
+  {
     "effect": "fireflies",
     "emitters": [
       {
@@ -2327,6 +2350,24 @@
     ],
     "finished_at": null,
     "peak_live": 9,
+    "steps": 360
+  },
+  {
+    "effect": "nebula",
+    "emitters": [
+      {
+        "mean_live": 5.0,
+        "name": "clouds",
+        "peak_live": 5
+      },
+      {
+        "mean_live": 46.38,
+        "name": "stars",
+        "peak_live": 50
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 55,
     "steps": 360
   },
   {

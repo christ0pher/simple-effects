@@ -50,3 +50,4 @@ mod structure;
 mod surface;
 mod targets;
 mod variance;
+mod volume;

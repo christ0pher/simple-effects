@@ -982,8 +982,9 @@ fn mask(p: &Packed, d: Vec2, facing: f32) -> f32 {
     m
 }
 
-/// The ramp's colour at value `v` and life `age_norm` (bilinear in the packed table).
-fn ramp(p: &Packed, v: f32, age_norm: f32) -> Vec4 {
+/// The ramp's colour at value `v` and life `age_norm` (bilinear in the packed table; a
+/// volume's steps are coloured by it, SFX-337).
+pub fn ramp(p: &Packed, v: f32, age_norm: f32) -> Vec4 {
     let rows = (p[2][3] as usize).clamp(1, RAMP_ROWS);
     let row_at = age_norm.clamp(0.0, 1.0) * (rows - 1) as f32;
     let r0 = (row_at.floor() as usize).min(rows - 1);

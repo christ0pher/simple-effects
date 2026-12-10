@@ -1127,6 +1127,16 @@ surface's hue is its own colour (its ramp only lightness), so the colour control
 | `tornado` | a funnel of dust about 10 units tall circling an orbit whose radius grows with the dust's age, debris, a skirt (loops) | three stacked, displaced, swaying tubes of panned dust; the debris and skirt kept | amount, width, height, dust_color |
 | `fire_pillar` | a roaring column of flame puffs about 5 units tall for two seconds, embers, a glow at its foot | a tube of fire licking up, burning away from its top down over the second half of its 2.6 s; the embers and glow kept | height, radius, color, embers |
 
+Volumes (SH5, SFX-336..SFX-339): a shaded mesh with `ParticleMesh::volume` is drawn as a ball
+of scrolling noise you see into: its fragment (`shade_mesh.wesl`) marches the view ray through
+the ball and colours each step by the shade stack's ramp over the density, as
+`simple_effects::volume::march` does. The dearest thing to draw, so a few large balls:
+
+| Preset | What it is | Controls |
+|---|---|---|
+| `fireball` | one ball of rolling flame swelling out of a flash, burning from white-hot through orange to dark smoke and thinning to wisps within 1.8 s, sparks flung out (2 s; preview height 2.2) | size, billow, sparks |
+| `nebula` | five glowing balls of violet, blue and teal gas drifting slowly through themselves among twinkling stars (loops; preview height 3.5) | color, drift, density |
+
 ## Adding an effect
 
 A file: write `NAME.effect.ron` (by hand, or tune it in the editor and save as), load it with

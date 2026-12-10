@@ -1184,8 +1184,8 @@ fn appearance(w: &mut W, a: &Appearance) {
             &format!(
                 "Some(ParticleMesh {{ shape: MeshShape::{:?}, path: {:?}.into(), scale: {}, \
                  orient: MeshOrient::{:?}, roughness: {}, metallic: {}, emissive: {}, opaque: {}, \
-                 scale_jitter: {}, shade_jitter: {}, rock: {}, displace: {}, surface: Surface {{ \
-                 segments: {}, \
+                 scale_jitter: {}, shade_jitter: {}, rock: {}, displace: {}, volume: {}, \
+                 surface: Surface {{ segments: {}, \
                  rings: {}, inner: {}, sweep: {}, taper: {} }} }})",
                 m.shape,
                 m.path,
@@ -1219,6 +1219,24 @@ fn appearance(w: &mut W, a: &Appearance) {
                         d.octaves,
                         v3(d.pan),
                         d.seeded
+                    ),
+                },
+                // SFX-336.
+                match m.volume {
+                    None => "None".to_string(),
+                    Some(v) => format!(
+                        "Some(Volume {{ steps: {}, density: {}, scale: {}, octaves: {}, pan: {}, \
+                         coverage: {}, end: {}, edge: {}, lod: {}, seeded: {} }})",
+                        v.steps,
+                        f(v.density),
+                        f(v.scale),
+                        v.octaves,
+                        v3(v.pan),
+                        f(v.coverage),
+                        f(v.end),
+                        f(v.edge),
+                        f(v.lod),
+                        v.seeded
                     ),
                 },
                 // SFX-324.

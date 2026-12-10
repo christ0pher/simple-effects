@@ -195,6 +195,14 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 - **Shader-first effects** (EP23a, SFX-334): `black_hole`, `water_ripple`, `ground_crack`,
   `dissolve_out`, `hologram` and `force_field_wall`, style `Shader` and each its own family (no
   particles version), drawn mostly by the shade stack.
+- **Raymarched volumes** (SH5, SFX-336..SFX-339): `ParticleMesh::volume` (a `Volume`: steps,
+  density, scale, octaves, pan, coverage, end, edge, lod, seeded) draws a shaded mesh as a
+  ball of scrolling noise density marched front to back and coloured by the shade stack's ramp
+  (module `volume`: `density`, `chord`, `steps`, `march`, `draws`; `shade::ramp` is public);
+  the shaded mesh particles' fragment repeats it (`MeshParams` has the volume's numbers). Two
+  presets: `fireball` (a ball of flame burning to smoke) and `nebula` (glowing gas among
+  stars). `kit lint` warns of a volume without a shade stack (`volume_unshaded`). A struct
+  literal naming every field of `ParticleMesh` or `MeshParams` needs the new ones.
 - **A velocity-oriented mesh keeps its X level** (SFX-194 amended): `MeshOrient::Velocity`
   turns the mesh's `+Y` onto the velocity with `+X` level (`mesh_particle::velocity_frame`),
   where it was the shortest turn of `+Y`; the same along `+Z`, but now the mesh turns with the

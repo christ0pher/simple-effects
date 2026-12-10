@@ -100,6 +100,8 @@ pub mod target;
 pub use target::{Follow, FollowPoint, MAX_TARGETS, Targets};
 pub mod timeline;
 pub mod tint;
+pub mod volume;
+pub use volume::Volume;
 pub mod wave;
 
 pub use batch::{

@@ -95,7 +95,9 @@ fn the_shaders_turn_toward_the_camera_and_shade_the_mesh() {
     assert!(mesh.contains("view.world_position - v0.xyz"));
     assert!(mesh.contains("@location(3) uv: vec2<f32>,"));
     let frag = include_str!("../../src/shade_mesh.wesl");
-    assert!(frag.contains("import bevy_simple_effects::looks::shade::{shade, shade_evaluate};"));
+    assert!(frag.contains(
+        "import bevy_simple_effects::looks::shade::{shade, shade_evaluate, shade_ramp};"
+    ));
     assert!(frag.contains("let facing = abs(dot(normalize(in.world_normal), v));"));
 }
 

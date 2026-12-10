@@ -183,6 +183,10 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   in the mesh's own frame (`displace`: an amount from birth to the end of the life, a scale,
   1 to 4 octaves, a scroll, a pattern per seed; the moved normal from the noise's gradient),
   applied by `mesh_vertex`; the reach grows by the most it moves (SH3, SFX-332).
+  `volume: Some(Volume(..))` draws a shaded mesh as a raymarched ball of scrolling noise
+  density instead of its surface (module `volume`: `density`, `chord`, `steps` with a distance
+  LOD, `march` front to back coloured by the shade stack's ramp, `draws`; SH5, SFX-336,
+  SFX-337).
 - **Sorting** (`Appearance::sort`, module `sort`): `BackToFront` draws an emitter's particles
   the farthest from the camera first, so alpha-blended smoke layers by depth; `sort::order` and
   `sort::sorted` reorder a packed batch for a `SortView` (perspective: by distance from the eye;

@@ -48,6 +48,10 @@ pub struct ParticleMesh {
     /// default, left out of files) none.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub displace: Option<Displace>,
+    /// Drawn as a raymarched ball of noise density instead of its surface (SFX-336); `None`
+    /// (the default, left out of files) a surface. Only a mesh with a shade stack draws it.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub volume: Option<crate::volume::Volume>,
     /// The numbers of a surface shape (`Disc` … `Torus`, SFX-324); left out of files when they
     /// are the defaults.
     #[cfg_attr(
@@ -208,6 +212,7 @@ impl Default for ParticleMesh {
             shade_jitter: 0.0,
             rock: None,
             displace: None,
+            volume: None,
             surface: crate::surface::Surface::default(),
         }
     }

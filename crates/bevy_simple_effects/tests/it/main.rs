@@ -38,4 +38,5 @@ mod space_pack;
 mod spawns;
 mod status_pack;
 mod surface;
+mod volume;
 mod weather_pack;

@@ -64,6 +64,7 @@ fn the_default_mesh() {
             shade_jitter: 0.0,
             rock: None,
             displace: None,
+            volume: None,
             surface: simple_effects::Surface::default(),
         }
     );
@@ -154,6 +155,7 @@ fn mesh_parameters_files_and_code() {
         shade_jitter: 0.0,
         rock: None,
         displace: None,
+        volume: None,
         surface: simple_effects::Surface::default(),
     };
     assert_eq!(def.emitters[0].appearance.mesh, Some(want.clone()));
@@ -186,8 +188,8 @@ fn mesh_parameters_files_and_code() {
         "mesh: Some(ParticleMesh { shape: MeshShape::Shard, path: \"models/rock.glb#Mesh0\".into(), \
          scale: Vec3::new(1.0, 3.0, 1.0), orient: MeshOrient::Velocity, roughness: 0.25, \
          metallic: 0.5, emissive: 2.0, opaque: false, scale_jitter: 0.0, shade_jitter: 0.0, \
-         rock: None, displace: None, surface: Surface { segments: 48, rings: 16, inner: 0.6, sweep: 1.0, \
-         taper: 0.0 } })"
+         rock: None, displace: None, volume: None, surface: Surface { segments: 48, rings: 16, \
+         inner: 0.6, sweep: 1.0, taper: 0.0 } })"
     ));
     // Off again: gone from the file.
     assert!(param::set(&mut def, "rocks.mesh", 0.0).unwrap());
@@ -732,7 +734,7 @@ fn displacement_is_parameters_files_and_code() {
     );
     assert!(codegen::to_rust(&def).contains(
         "rock: None, displace: Some(Displace { amount: 0.3, end: 0.5, scale: 5.0, octaves: 3, \
-         pan: Vec3::new(0.25, 1.5, -0.5), seeded: false }), surface: Surface {"
+         pan: Vec3::new(0.25, 1.5, -0.5), seeded: false }), volume: None, surface: Surface {"
     ));
     assert!(param::set(&mut def, "rocks.mesh.displace", 0.0).unwrap());
     assert_eq!(
@@ -955,6 +957,7 @@ fn a_displaced_globe_has_no_cracks_and_the_reach_holds_it() {
         let reach = pm.reach().unwrap();
         let without = ParticleMesh {
             displace: None,
+            volume: None,
             ..pm.clone()
         };
         assert!((reach - without.reach().unwrap() - 0.2).abs() < 1e-6);

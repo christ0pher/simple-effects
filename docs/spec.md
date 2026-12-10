@@ -7140,10 +7140,11 @@ shows its origin, the editor stands its node there, and the gallery takes it fro
   | 1.4 | `torch_candle` | a torch's head |
   | 1.5 | `tractor_beam` | the projector |
   | 1.6 | `shield_hit` | a hit on top of a shield whose centre is 1.2 below it |
+  | 2.2 | `fireball` (SH5) | a fireball's centre, its ball (2.1 at its largest) clear of the floor |
   | 2.6 | `dust_motes` | the middle of a ball of dust 2.5 in radius |
   | 3 | `vortex` | the centre of an upright ring 2.6 in radius |
   | 3.4 | `void_singularity`, `black_hole` (EP23) | a singularity in the air, its spirals or its disc clear of the floor |
-  | 3.5 | `portal` | the centre of an upright portal whose rim is about 3.2 out |
+  | 3.5 | `portal`, `nebula` (SH5) | the centre of an upright portal whose rim is about 3.2 out, the middle of a nebula's clouds |
   | 6 | `vacuum_explosion`, `ship_explosion`, `missile_explosion`, `mine_explosion` | a blast in space (the last three amended by EP21, SFX-282) |
   | 9 | `galaxy_vortex` | the core of a whirlpool whose disc reaches 8.5 out |
   | 10 | `warp_tunnel` | a viewer in space |
@@ -7727,7 +7728,9 @@ parameter. The pixel half of AG3 (coverage, luminance) needs rendering and comes
   (`lint::ends`: a slider's min and max that differ from its value, a colour's opposite of green
   or magenta) gives the fingerprint of the baseline run, all runs with exact controls;
   `idle_control` (note) instead when every emitter its targets name drew nothing in the
-  baseline. `LintConfig::of(def)` runs `RunConfig::of(def)` with the controls tried, moving at
+  baseline. `volume_unshaded` (warning; added in SH5, 2026-12-10): a mesh with a volume and
+  no shade stack; `volume_mesh` (warning; SH5): a volume on a shape that holds no ball
+  (SFX-336). `LintConfig::of(def)` runs `RunConfig::of(def)` with the controls tried, moving at
   `lint::MOTION` (0, 0, 4 units/s) when an emitter needs motion. `kit lint TARGET [RUN]
   [--no-controls]` replies with the findings, their counts by severity and the main run's
   stats.
@@ -8380,3 +8383,112 @@ and EP23b, the six that come with one.
   of it for the first half of its life and has eaten its weak parts (0.1) three quarters
   through.
 - **Tests:** crates/bevy_simple_effects/tests/it/shader_first.rs, crates/bevy_simple_effects/tests/it/shader_pack.rs
+
+## A raymarched volume (SH5)
+
+A mesh particle with a shade stack can be drawn as a volume instead of a surface: its fragment
+marches a bounded number of steps through a ball of scrolling noise density and colours each
+step by the stack's ramp. A fireball, a cloud or a nebula with depth from one particle.
+
+### SFX-336 A volume's density
+
+- **Source:** idea: raymarched noise volumes in real-time effects (Inigo Quilez, "dynamic
+  clouds", <https://iquilezles.org/articles/dynclouds>, and the emission-absorption model of
+  volume rendering); built anew on the library's own gradient noise (SFX-198, SFX-332).
+- **Oracle:** derived, property
+- **Rule:** `ParticleMesh::volume: Option<Volume { steps, density, scale, octaves, pan,
+  coverage, end, edge, lod, seeded }>` (`None` by default, left out of files; a new one `steps
+  24, density 6, scale 2, octaves 3, pan (0, 0.4, 0), coverage 0.6, end 1, edge 0.4, lod 0,
+  seeded`; every field may be left out of a file; parameters `<e>.mesh.volume` (a toggle),
+  `.volume.steps` (`1..=64`, whole), `.volume.density` (`0..50`), `.volume.scale` (`0.1..20`),
+  `.volume.octaves` (`1..=4`, whole), `.volume.pan.x|y|z` (`-10..10`), `.volume.coverage`
+  (`0..1`), `.volume.end` (`0..4`), `.volume.edge` (`0..1`), `.volume.lod` (`0..1000`) and
+  `.volume.seeded`, with docs; codegen). The volume fills the ball of radius `R = size ·
+  min(scale ⊙ variation) · hold(mesh) / 2` about the particle's position (`variation` its own
+  proportions, SFX-197), unturned (the noise does not turn with the particle).
+  `volume::hold(mesh) -> f32` (pure): for a `Globe`, the distance from its centre to the plane
+  of its nearest triangle (`surface::build` with the mesh's `surface`; its flat faces lie
+  inside its round sphere of ½) less its displacement's reach (`Displace::reach`), over ½; for
+  a `Cube` 1; for any other shape 0; clamped to `[0, 1]`. So the ball lies inside the mesh
+  of the particle's proportions, which covers it whole, and a volume on another shape draws
+  nothing. `volume::density(v, q, age, age_norm, seed) -> f32` (pure) at `q`, a point
+  in the ball's own units (`|q| = 1` on its sphere): with `p = q · scale − pan · age + (seeded ?
+  volume_offset(seed) : 0)` (`volume_offset`: three hashes of the seed in `[0, 64)`, other than
+  the displacement's and the rock's), `F` the octaves `k = 0..octaves` (clamped to `1..=4`) of
+  `noise::gradient_noise` (seed `VOLUME_SEED`) at `2ᵏ·p`, weighted `½ᵏ`, normalised by the
+  weights' sum and clamped to `[-1, 1]`; `n = ½ + ½F`; the coverage over the life `c =
+  clamp(coverage · (1 + (end − 1) · age_norm), 0, 1)`; `d = clamp((n − (1 − c)) / c, 0, 1)`
+  (`0` for `c = 0`); times the edge `w = smoothstep(0, edge, 1 − |q|)` (`edge = 0`: `1` inside
+  the sphere, `0` outside). So the density is in `[0, 1]`, `0` outside the ball and on its
+  sphere for `edge > 0`, `0` everywhere at coverage `0`, and with `end` 0 the volume thins away
+  to nothing over the life. A volume is drawn only by a mesh with a shade stack (SFX-338); `kit
+  lint` warns of one without (`volume_unshaded`) and of one on a shape that holds no ball
+  (`volume_mesh`, `hold` 0).
+- **Tests:** crates/simple_effects/tests/it/volume.rs
+
+### SFX-337 Marching a volume
+
+- **Source:** as SFX-336
+- **Oracle:** derived, property
+- **Rule:** `volume::chord(origin, dir, centre, r) -> Option<(f32, f32)>` (pure): the distances
+  `t0 ≤ t1` along the unit `dir` from `origin` where the ray meets the sphere, `None` when it
+  misses it or the sphere lies wholly behind (`t1 ≤ 0`). `volume::steps(steps, lod, distance) ->
+  u32` (pure): `n = clamp(steps, 1, 64)`; with `lod > 0` and the camera farther than `lod` from
+  the particle, `max(min(n, 4), ⌊n · lod / distance + ½⌋)` (halves up, on the CPU and the GPU
+  alike); otherwise `n` (fewer steps far away:
+  the quality knob). `volume::march(v, packed, input) -> [f32; 4]` (pure; `input` the ray's
+  `origin` and unit `dir`, the ball's `centre` and `radius`, the particle's age, age share, seed
+  and colour, the camera's `distance`): from `a = max(t0, 0)` to `b = t1` in `n = steps(…)`
+  equal steps of `Δ = (b − a)/n`, at `tₖ = a + (k + ½)Δ`, the density `dₖ` at `qₖ = (origin +
+  tₖ·dir − centre)/radius` and the ramp's colour `cₖ = ramp(dₖ, age_norm)` (the stack's ramp,
+  SFX-322); front to back with the transmittance `T` from 1: `αₖ = (1 − exp(−density · dₖ ·
+  Δ/radius)) · cₖ.a`, `rgb += T · αₖ · cₖ.rgb`, `T ← T · (1 − αₖ)`, stopping once `T < 1/512`.
+  It returns the premultiplied `P = colour.rgb · rgb · colour.a` and `A = (1 − T) · colour.a`
+  (`[0, 0, 0, 0]` for a ray that misses). So a volume of density 0 or a ramp of alpha 0 draws
+  nothing, `A ≤ colour.a`, a denser volume covers more along the same ray, and the march does
+  not depend on where the ray started before the sphere. `volume::draws(normal, dir) -> bool`
+  (pure): a face of the mesh with the outward `normal` draws the volume along `dir` when it is
+  turned away from the camera (`normal · dir > 0`): a closed convex mesh (a globe, a cube)
+  has one such face on every ray through it, the camera inside it or out, so the volume is
+  drawn once a pixel (the meshes wind their triangles counter-clockwise seen from outside,
+  SFX-194, SFX-324, so the shader asks the rasterizer: a back face draws it).
+- **Tests:** crates/simple_effects/tests/it/volume.rs
+
+### SFX-338 Drawing a volume
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, screenshot
+- **Rule:** the shaded mesh particles' fragment (`shade_mesh.wesl`, SFX-326) with the volume's
+  numbers in the mesh's uniform (`MeshParams::volume`, `volume_steps`, `volume_density`,
+  `volume_scale`, `volume_octaves`, `volume_pan`, `volume_coverage`, `volume_end`,
+  `volume_edge`, `volume_lod`, `volume_seeded`) repeats `draws` (a back face) and `march` (the
+  ray from the camera through the fragment, along the view for an orthographic camera; the
+  ball about the particle's position with its size, variation and `hold`, which
+  `MeshParams::volume_hold` carries) and draws `particle_output(P / A, A)` (a front face is
+  discarded, as is a fragment the march leaves clear); the stack's layers, erosion and masks
+  are not used. The march does not stop at opaque scenery inside the ball, and the back face
+  is depth-tested: where scenery lies inside the ball, that pixel's gas is hidden whole (keep a
+  ball clear of the floor). A still volume globe is drawn as the core's `march` predicts it at
+  98% of the pixels whose ray passes within 0.95 of its radius from its centre, within 3/255 a
+  channel, seen from outside it and from inside it; without `volume` the draw is as before.
+- **Tests:** crates/bevy_simple_effects/tests/it/volume.rs
+
+### SFX-339 The volume presets
+
+- **Source:** idea: fireballs and nebulae from raymarched noise volumes, common in real-time
+  effects; built anew (each file's `provenance`).
+- **Oracle:** derived, property, screenshot
+- **Rule:** `fireball` and `nebula` ship as files in the form `io::to_ron` writes, style
+  `Shader`, their own family, linted clean. **The fireball** (a one-shot of 2 s): its `fire`
+  is one alpha-blended globe with a volume and a shade stack whose life (1.8 s) ends within the
+  duration; its coverage ends at most a quarter of where it starts, and its ramp at the
+  density 0.6 is at the end of the life less than a sixth as bright (its brightest channel) as
+  at its start, so the ball burns from fire to thin smoke; along the ray through its centre
+  it covers more than half at its birth and less than a fifth at the end of its life
+  (`volume::march`), and its ball stays clear of the floor (its preview height above its
+  largest radius); `size` at 2 doubles the ball, `billow` at 0 holds its pattern (no pan)
+  and `sparks` at 0 flings none. **The nebula** (a loop, prewarmed): its `clouds` are five
+  additive volume globes whose balls are at least 3 in radius, with fewer steps far away
+  (`lod` above 0); `drift` at 0 holds the gas (no pan), `density` at 0 draws nothing along
+  any ray through a ball (`volume::march`), and `color` recolours the gas (`quick.color`).
+- **Tests:** crates/bevy_simple_effects/tests/it/volume.rs

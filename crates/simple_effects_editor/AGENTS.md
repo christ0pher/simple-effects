@@ -336,6 +336,24 @@ globe has no seam; give the surface enough `segments` and `rings` for the lumps 
 `max(1, end)` (times the particle's size); shapes with hard edges (cube, shard, tetrahedron)
 open at their edges. It works on lit meshes and shaded ones alike.
 
+### Volumes: fireballs, clouds, nebulae (SH5)
+
+```sh
+sfx set ball.mesh.volume=1                                     # a ball of noise you see into (needs a shade stack)
+sfx set ball.mesh.volume.density=10 ball.mesh.volume.coverage=0.8   # thicker, fewer gaps
+sfx set ball.mesh.volume.scale=3 ball.mesh.volume.octaves=4 ball.mesh.volume.edge=0.6   # finer, ragged edge
+sfx set ball.mesh.volume.end=0 ball.mesh.volume.pan.y=1.2      # thins away over the life; billows rise
+sfx set ball.mesh.volume.steps=16 ball.mesh.volume.lod=20      # cheaper; fewer steps beyond 20 units
+```
+
+Each pixel of the mesh steps through the ball (the largest a globe of the particle's
+proportions holds, inside its flat faces) and adds up the density, coloured by the shade
+stack's ramp over the density (its layers, erosion and masks are not used); a ramp over the
+life (`Curve2`) turns fire into smoke. The march does not stop at opaque scenery inside the
+ball: keep a ball clear of the floor. Use a `Globe` (or a `Cube`). The dearest look there is: `steps` per pixel, so
+keep the balls few. `kit lint` warns of a volume without a shade stack (`volume_unshaded`)
+or on a shape that cannot hold its ball (`volume_mesh`).
+
 ### Something moving through the effect (SE4d-a)
 
 ```sh
@@ -820,7 +838,7 @@ kit diff my_effect my_effect_v2          # by parameter path, before and after
 
 A TARGET is an effect of the directory by its name, its file's name, or a `.ron` path. The
 lints (warnings: `nothing_drawn`, `invisible`, `pool_full`, `never_ends`, `late_burst`,
-`unknown_look_param`, `dead_control`; notes: `needs_motion`, `idle_control`,
+`unknown_look_param`, `dead_control`, `volume_unshaded`, `volume_mesh`; notes: `needs_motion`, `idle_control`,
 `loop_empties`, `below_floor`, `hot_colour`, `look_param_range`, `missing_text`) try the
 effect at intensities 0, 0.5 and 1 and each control at the ends of its range, and move it at
 0,0,4 units/s when an emitter emits by distance. Lint an effect before you show it; a

@@ -606,6 +606,18 @@ fn a_mesh_draw_has_its_material_and_copies() {
             displace_pan: Vec3::ZERO,
             displace_octaves: 1,
             displace_seeded: 0,
+            volume: 0,
+            volume_steps: 1,
+            volume_density: 0.0,
+            volume_scale: 0.0,
+            volume_pan: Vec3::ZERO,
+            volume_octaves: 1,
+            volume_coverage: 0.0,
+            volume_end: 1.0,
+            volume_edge: 0.0,
+            volume_lod: 0.0,
+            volume_seeded: 0,
+            volume_hold: 0.0,
         }
     );
     // Another shape builds the draw anew.

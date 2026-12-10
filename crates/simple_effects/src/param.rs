@@ -2432,6 +2432,36 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
                 w.float(format!("{p}.pan.z"), (-10.0, 10.0), &mut d.pan.z);
                 w.toggle(format!("{p}.seeded"), false, &mut d.seeded);
             }
+            // SFX-336: drawn as a raymarched ball of noise density.
+            let mut volume = m.volume.is_some();
+            if w.toggle(format!("{n}.mesh.volume"), true, &mut volume) {
+                m.volume = match (volume, m.volume) {
+                    (true, Some(v)) => Some(v),
+                    (true, None) => Some(crate::Volume::default()),
+                    (false, _) => None,
+                };
+            }
+            if let Some(v) = &mut m.volume {
+                let p = format!("{n}.mesh.volume");
+                w.int(
+                    format!("{p}.steps"),
+                    1,
+                    crate::volume::MAX_STEPS,
+                    true,
+                    &mut v.steps,
+                );
+                w.float(format!("{p}.density"), (0.0, 50.0), &mut v.density);
+                w.float(format!("{p}.scale"), (0.1, 20.0), &mut v.scale);
+                w.int(format!("{p}.octaves"), 1, 4, true, &mut v.octaves);
+                w.float(format!("{p}.pan.x"), (-10.0, 10.0), &mut v.pan.x);
+                w.float(format!("{p}.pan.y"), (-10.0, 10.0), &mut v.pan.y);
+                w.float(format!("{p}.pan.z"), (-10.0, 10.0), &mut v.pan.z);
+                w.float(format!("{p}.coverage"), (0.0, 1.0), &mut v.coverage);
+                w.float(format!("{p}.end"), (0.0, 4.0), &mut v.end);
+                w.float(format!("{p}.edge"), (0.0, 1.0), &mut v.edge);
+                w.float(format!("{p}.lod"), (0.0, 1000.0), &mut v.lod);
+                w.toggle(format!("{p}.seeded"), false, &mut v.seeded);
+            }
             // SFX-324: a surface shape's numbers.
             if crate::surface::is_surface(m.shape) {
                 use crate::surface::{INNER, RINGS, SEGMENTS, SWEEP, TAPER};

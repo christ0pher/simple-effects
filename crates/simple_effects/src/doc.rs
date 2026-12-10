@@ -1453,6 +1453,75 @@ pub fn base(key: &str) -> Doc {
             "Each particle its own pattern (from its seed); off, every particle moves alike.",
             "",
         ),
+        "mesh.volume" => d(
+            "Volume",
+            "Draws the particle as a ball of scrolling noise you see into, instead of its \
+             surface: each pixel steps through the ball and adds up the density, coloured by \
+             the shade stack's gradient over the density (a fireball, a cloud, a nebula with \
+             depth). The ball is the largest a globe of the particle's proportions holds (its \
+             narrowest axis); use a globe (or a cube) so it is drawn whole. Needs a shade stack (its layers, erosion and \
+             masks are not used, only its gradient). The dearest look: one ball per particle.",
+            "",
+        ),
+        "mesh.volume.steps" => d(
+            "Steps",
+            "How many samples each pixel takes through the ball: more is smoother and dearer \
+             (16 to 32 is usual).",
+            "1..64",
+        ),
+        "mesh.volume.density" => d(
+            "Density",
+            "How much light the densest part takes per radius of the ball: 1 a thin haze, 6 a \
+             cloud, 30 nearly solid.",
+            "per radius",
+        ),
+        "mesh.volume.scale" => d(
+            "Lumps",
+            "The noise's features per radius of the ball: 1 a few broad billows, 2 a cloud, 6 \
+             fine wisps.",
+            "per radius",
+        ),
+        "mesh.volume.octaves" => d(
+            "Detail",
+            "How many layers of noise, each twice as fine and half as strong: 1 smooth blobs, \
+             3 or 4 ragged, billowing ones.",
+            "1..4",
+        ),
+        "mesh.volume.pan" => d(
+            "Scroll",
+            "How fast the pattern moves through the ball along this axis, in noise units a \
+             second (positive y: rising, as smoke or a flame).",
+            "per s",
+        ),
+        "mesh.volume.coverage" => d(
+            "Coverage",
+            "How much of the ball the noise fills: 1 all of it (thin where the noise is low), \
+             0.5 broken clouds with clear gaps, 0 nothing.",
+            "0..1",
+        ),
+        "mesh.volume.end" => d(
+            "Coverage at the end",
+            "The coverage at the end of the life as a share of the coverage at birth, linear \
+             over the life: 1 steady, 0 thinning away to nothing (a fireball burning out).",
+            "×",
+        ),
+        "mesh.volume.edge" => d(
+            "Soft edge",
+            "How far in from the ball's sphere the density fades in, as a share of its radius: \
+             0 a hard round edge, 0.5 a soft, ragged one.",
+            "0..1",
+        ),
+        "mesh.volume.lod" => d(
+            "Detail distance",
+            "Beyond this distance from the camera the steps fall as this distance over the \
+             camera's (to at least 4), so far balls cost less; 0 always all the steps.",
+            "units",
+        ),
+        "mesh.volume.seeded" => d(
+            "Own pattern",
+            "Each particle its own pattern (from its seed); off, every ball looks alike.",
+            "",
+        ),
         "mesh.surface.segments" => d(
             "Segments",
             "How many columns a surface shape has around its axis: more is rounder (and more \

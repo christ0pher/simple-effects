@@ -34,6 +34,21 @@ struct MeshParams {
     displace_octaves: u32,
     // 1: each particle its own pattern.
     displace_seeded: u32,
+    // SFX-338: 1 with a volume (drawn by a shaded mesh), its numbers.
+    volume: u32,
+    volume_steps: u32,
+    volume_density: f32,
+    volume_scale: f32,
+    volume_pan: vec3<f32>,
+    volume_octaves: u32,
+    volume_coverage: f32,
+    volume_end: f32,
+    volume_edge: f32,
+    volume_lod: f32,
+    // 1: each particle its own pattern.
+    volume_seeded: u32,
+    // simple_effects::volume::hold: the share of half the narrowest axis the ball fills.
+    volume_hold: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(92) var<uniform> mesh_params: MeshParams;

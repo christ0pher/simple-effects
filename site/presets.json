@@ -2662,6 +2662,65 @@
    }
   },
   {
+   "name": "fireball",
+   "description": "A fireball from one raymarched volume: a ball of rolling flame swells out of a flash, burns from white-hot through orange to dark smoke and thins to wisps within 1.8 seconds, flinging sparks. Shader-first (a volume, SH5). Its origin is the ball's centre, in the air (previewed 2.2 units up, its ball clear of the floor). Controls: size, billow, sparks.",
+   "duration": 2,
+   "prewarm": 0,
+   "controls": [
+    {
+     "name": "size",
+     "title": "Size",
+     "kind": "slider",
+     "unit": "×",
+     "description": "The fireball's size: its ball, flash and sparks (effect.quick.size).",
+     "range": [
+      0.25,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "billow",
+     "title": "Billow",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the flames roll up through the ball (fire.mesh.volume.pan.y); 0 holds the pattern still.",
+     "range": [
+      0,
+      3
+     ],
+     "default": 1
+    },
+    {
+     "name": "sparks",
+     "title": "Sparks",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How many sparks are flung out (sparks.quick.density); 0 flings none.",
+     "range": [
+      0,
+      2
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 0.45,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 48,
+    "capacity": 122,
+    "draws": 3,
+    "lights": 0
+   }
+  },
+  {
    "name": "fireflies",
    "description": "Fireflies over a patch of ground at night, looping until it is despawned: a few slow wandering points of light, each flashing on and dying away in its own rhythm. The effect's origin is the middle of the patch on the ground, its +Y up; the patch is a square 3 units to each side by default (the `area` control) and the flies are born between 0.7 and 1.7 units up (`height`). They wander: in its life a fly strays up to about 2.5 units from where it was born, also out of the patch and over the layer, never under the plane 0.12 units over the effect's origin. It starts full, with flies of every age (a prewarm of 7.5 s). EffectInputs::intensity is how many are out (0..1): about 7 (0) to 20 (1) over the default patch. The `flies` are in the world (space: World): they belong to the place, not to the entity; if the entity moves, those in the air stay where they are and new ones are born where it now is (the ground plane alone is the entity's). Two of them carry a small point light without shadows (8000 lumens each at the top of a flash, 240 between flashes, 3.5 units far): two lights an instance at any area, so twenty patches are about 400 particles, 20 draws and 40 lights. The lights sit on the two oldest flies (a per-particle light takes the pool's first), so they flash as those do: at the defaults a light is at a flash's top about a tenth of the time, and the more flies there are (a larger `area` or `amount`) the nearer their end the two oldest are and the darker the lights stay (next to never lit at `area` 8): the lights are for small patches. `light` at 0, or EffectLightSettings, makes them dark, but their entities stay and are still lights for the renderer; use a copy of the file without the light layer where they are too many. Additive, unlit: made for the dark. A despawn takes all flies at once. Controls: `area`, `height`, `amount`, `color`, `size`, `light`.",
    "duration": null,
@@ -5381,6 +5440,65 @@
     "capacity": 68,
     "draws": 2,
     "lights": 1
+   }
+  },
+  {
+   "name": "nebula",
+   "description": "A nebula from raymarched volumes: five glowing balls of gas, violet, blue and teal, drifting slowly through themselves among twinkling stars; a loop. Shader-first (a volume, SH5). Its origin is the clouds' middle, in the air (previewed 3.5 units up). Controls: color, drift, density.",
+   "duration": null,
+   "prewarm": 6,
+   "controls": [
+    {
+     "name": "color",
+     "title": "Colour",
+     "kind": "color",
+     "unit": "",
+     "description": "The colour of the gas and the stars, white for the default violet and teal (effect.quick.color).",
+     "default": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "drift",
+     "title": "Drift",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How fast the gas drifts through itself (clouds.mesh.volume.pan.x, clouds.mesh.volume.pan.y, clouds.mesh.volume.pan.z); 0 holds it still.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    },
+    {
+     "name": "density",
+     "title": "Density",
+     "kind": "slider",
+     "unit": "×",
+     "description": "How thick the gas is (clouds.mesh.volume.density): less a faint haze, more solid billows.",
+     "range": [
+      0,
+      4
+     ],
+     "default": 1
+    }
+   ],
+   "cost": {
+    "at": 4,
+    "motion": "still",
+    "intensity": 1,
+    "lod": 1,
+    "copies": 1,
+    "viewport": [
+     960,
+     540
+    ],
+    "particles": 52,
+    "capacity": 70,
+    "draws": 2,
+    "lights": 0
    }
   },
   {
