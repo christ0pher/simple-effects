@@ -778,6 +778,10 @@ fn emitter(w: &mut W, e: &EmitterDef) {
     if let Some(p) = &e.lod_scale {
         opt_prop(w, "lod_scale", p);
     }
+    // SFX-347: written when it pauses.
+    if e.lod_mode == crate::emitter::LodMode::Pause {
+        w.field("lod_mode", "LodMode::Pause");
+    }
     if let Some(p) = &e.max_live {
         opt_prop(w, "max_live", p);
     }
@@ -986,6 +990,7 @@ fn emitter(w: &mut W, e: &EmitterDef) {
         || e.obstacles.is_none()
         || e.bodies.is_none()
         || e.lod_scale.is_none()
+        || e.lod_mode.is_scale()
         || e.animate.is_empty()
         || e.follow.is_empty()
         || e.max_live.is_none()

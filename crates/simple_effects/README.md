@@ -29,8 +29,10 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   outward). A continuous rate that carries its fraction, emission by distance travelled
   (`per_distance`: trails as dense at any speed, evenly along the path), bursts (once or
   repeating), a capacity, lifetime and speed with jitter, optionally a LOD curve on the counts
-  (`lod_scale`, a property over the LOD input) and a live cap that can change over time
-  (`max_live`, SFX-163, SFX-164), and animations driving any number of its shape and fields
+  (`lod_scale`, a property over the LOD input), counts taken all or nothing with the emitter
+  paused at a LOD of 0 (`lod_mode: Pause`, SFX-347: a surface that lives as long as its
+  effect) and a live cap that can change over time (`max_live`, SFX-163, SFX-164), and
+  animations driving any number of its shape and fields
   over time (`animate: [(path: "shape.radius", value: Curve(…))]`, SFX-165), a shape's
   orientation (`orientation`, degrees, SFX-167) and fields pointing in the effect's frame
   (`field_space: Effect`: gravity and wind turn with it, SFX-168), and alchemy's emission

@@ -796,3 +796,76 @@ fn spawned_effects_hand_on_controls_and_targets_and_a_skipping_pool_drops_them()
         .count();
     assert_eq!(loose, 0);
 }
+
+// spec: SFX-296, SFX-329
+#[test]
+fn a_pool_serves_the_requests_for_the_version_it_plays() {
+    use bevy_simple_effects::Style;
+    // A pop that asks for a puff in the shader style, the puff's two versions, and three pools:
+    // one playing particles, one of the shader version's own name, one asking for the style.
+    let fired = |pool: EffectPool| {
+        let mut app = app();
+        let mut parent = pop("parent", 1, 0.05, Some(0.2));
+        parent.emitters[0].spawn_effects = vec![EffectSpawn {
+            on: SpawnOn::Death,
+            effect: "puff".into(),
+            ..EffectSpawn::default()
+        }];
+        register(&mut app, parent);
+        register(&mut app, pop("puff", 1, 0.1, Some(0.1)));
+        register(
+            &mut app,
+            pop("puff_shader", 1, 0.1, Some(0.1))
+                .style(Style::Shader)
+                .family("puff"),
+        );
+        let pool = app.world_mut().spawn(pool).id();
+        app.update();
+        // The app now prefers the shader style; the members built before play particles.
+        app.world_mut()
+            .insert_resource(bevy_simple_effects::EffectStyle(Style::Shader));
+        app.world_mut()
+            .spawn(ParticleEffect::named("parent").with_style(Style::Shader));
+        let (mut from_pool, mut loose) = (Vec::new(), Vec::new());
+        for _ in 0..20 {
+            app.update();
+            for m in members(&app, pool).into_iter().filter(|&m| !idle(&app, m)) {
+                let name = app
+                    .world()
+                    .get::<EffectState>(m)
+                    .unwrap()
+                    .0
+                    .def()
+                    .name
+                    .clone();
+                from_pool.push(name);
+            }
+            let mut q = app
+                .world_mut()
+                .query_filtered::<&EffectState, With<DespawnWhenFinished>>();
+            loose.extend(q.iter(app.world()).map(|s| s.0.def().name.clone()));
+        }
+        (from_pool, loose)
+    };
+    // Particles (its members built before the app's style changed, which they keep, as the
+    // pool's check reads): not the version asked for, so the request is spawned in the shader
+    // style (SFX-329: spawned effects ask for their families' versions in the spawner's style).
+    let (from_pool, loose) = fired(EffectPool::named("puff", 1));
+    assert!(from_pool.is_empty(), "{from_pool:?}");
+    assert!(
+        !loose.is_empty() && loose.iter().all(|n| n == "puff_shader"),
+        "{loose:?}"
+    );
+    // The shader version by its own name, or the family's name in the shader style: fired.
+    for pool in [
+        EffectPool::named("puff_shader", 1),
+        EffectPool::new(ParticleEffect::named("puff").with_style(Style::Shader), 1),
+    ] {
+        let (from_pool, loose) = fired(pool);
+        assert!(loose.is_empty(), "{loose:?}");
+        assert!(
+            !from_pool.is_empty() && from_pool.iter().all(|n| n == "puff_shader"),
+            "{from_pool:?}"
+        );
+    }
+}

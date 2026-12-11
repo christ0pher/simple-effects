@@ -1,7 +1,7 @@
 //! Effects spawned at particle events (spec docs/spec.md SFX-192): each request of an effect's
 //! update (SFX-191) becomes an effect entity that removes itself once finished.
 
-use crate::pool::{EffectIdle, EffectPool, FireEffect};
+use crate::pool::{EffectIdle, EffectPool, FireEffect, PoolMembers};
 use crate::{
     EffectControls, EffectInputs, EffectRegistry, EffectState, EffectStyle, EffectTargets,
     ParticleEffect, PlayedStyle,
@@ -39,12 +39,13 @@ type Spawner = (
 
 /// SFX-192: each effect's requests of this update as effect entities; SFX-237: each with its
 /// spawner's control values (by name, for the controls its own definition has) and targets;
-/// SFX-296: fired from a pool of the effect's name when there is one; SFX-293: not an idle
-/// effect's.
+/// SFX-296: fired from a pool that plays the version asked for when there is one; SFX-293: not
+/// an idle effect's.
 pub(crate) fn spawn_requested_effects(
     effects: Query<Spawner, Without<EffectIdle>>,
     spawned: Query<&EffectDepth>,
-    pools: Query<(Entity, &EffectPool)>,
+    pools: Query<(Entity, &EffectPool, Option<&PoolMembers>)>,
+    played_by: Query<&PlayedStyle>,
     registry: Res<EffectRegistry>,
     app_style: Res<EffectStyle>,
     mut commands: Commands,
@@ -72,10 +73,20 @@ pub(crate) fn spawn_requested_effects(
             }
             alive += 1;
             let p = r.position;
-            let pool = pools
-                .iter()
-                .find(|(_, pool)| pool.effect.asset.is_none() && pool.effect.name == r.effect);
-            if let Some((pool, _)) = pool {
+            // SFX-296: a pool that plays the version the request asks for (SFX-329).
+            let wanted = registry.resolve(&r.effect, style).map(|d| d.name.as_str());
+            let pool = pools.iter().find(|(_, pool, members)| {
+                if pool.effect.asset.is_some() {
+                    return false;
+                }
+                let member = members.and_then(|m| m.iter().find_map(|m| played_by.get(m).ok()));
+                let plays = crate::style_of(&pool.effect, member, &app_style);
+                registry
+                    .resolve(&pool.effect.name, plays)
+                    .map(|d| d.name.as_str())
+                    == wanted
+            });
+            if let Some((pool, _, _)) = pool {
                 commands.trigger(FireEffect {
                     entity: pool,
                     transform: Transform::from_xyz(p.x, p.y, p.z),

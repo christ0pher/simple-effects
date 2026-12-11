@@ -722,6 +722,7 @@ pub fn choices(kind: &str) -> &'static [&'static str] {
         "facing" => param::FACINGS,
         "blend" => param::BLENDS,
         "simulation" => param::SIMULATIONS,
+        "lod_mode" => param::LOD_MODES,
         "motion" => param::MOTIONS,
         "space" => param::SPACES,
         "field_space" => param::FIELD_SPACES,

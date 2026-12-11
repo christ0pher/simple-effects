@@ -189,6 +189,8 @@ pub const FOLLOWS: &[&str] = &["off", "target0", "target1", "target2", "target3"
 
 /// Where an emitter's particles are simulated (SFX-146).
 pub const SIMULATIONS: &[&str] = &["cpu", "gpu"];
+/// How an emitter takes the level of detail (SFX-347).
+pub const LOD_MODES: &[&str] = &["scale", "pause"];
 
 /// What a child emitter spawns at (SFX-141): none (an ordinary emitter), or its parent's
 /// particles' births, deaths or intervals.
@@ -1820,6 +1822,14 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
             &[(0.0, 1.0)],
             Input::Lod,
         );
+    }
+    // SFX-347: all or nothing, paused at 0.
+    let mode = usize::from(e.lod_mode == crate::emitter::LodMode::Pause);
+    if let Some(k) = w.choice(format!("{n}.lod_mode"), LOD_MODES, mode, false) {
+        e.lod_mode = [
+            crate::emitter::LodMode::Scale,
+            crate::emitter::LodMode::Pause,
+        ][k];
     }
     // SFX-164: a cap on the live particles (on: the capacity).
     let mut on = e.max_live.is_some();

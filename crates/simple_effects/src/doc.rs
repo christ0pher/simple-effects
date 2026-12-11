@@ -455,6 +455,15 @@ pub fn base(key: &str) -> Doc {
             "The factor on this emitter's counts: a curve over the LOD input (0 none, 1 all).",
             "×",
         ),
+        "lod_mode" => d(
+            "LOD mode",
+            "scale: the level of detail (or the LOD curve) scales this emitter's counts, and its \
+             particles live out as they would. pause: all or nothing: above 0 it emits as at \
+             full detail, and at 0 its particles stop where they are and are not drawn (the \
+             effect can sleep), going on when the level rises. For a surface that lives as long \
+             as its effect (a shader-first effect's mesh), which a lower count never removes.",
+            "",
+        ),
         "max_live" => d(
             "Live cap",
             "On: the emitter holds at most this many live particles, a property that can change \

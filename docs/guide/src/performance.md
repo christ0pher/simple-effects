@@ -99,6 +99,12 @@ The adapter does not set it: your game does, by whatever measure suits it (dista
 size, a quality setting). An effect that looks wrong at a low LOD can shape the factor with
 an emitter's `lod_scale` curve, for example to keep one particle per event at any level.
 
+A particle that lives as long as its effect (the surface of a shader-first effect) would never
+die out. Its emitter takes the level of detail as all or nothing (`lod_mode: Pause`, as the
+shipped shader-first effects do): at any level above 0 it is whole, and at 0 it pauses: its
+particles stop where they are and are not drawn, so the effect can sleep, and they go on from
+there once the level rises.
+
 At a level of detail of 0 an effect emits nothing and its particles die out; then it costs
 almost nothing. Its draws sleep (no draw call, no upload), the drawing systems skip it (it
 carries `EffectAsleep`), a GPU emitter runs no compute pass, and its update is a short step.

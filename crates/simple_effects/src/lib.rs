@@ -117,11 +117,11 @@ pub use effect::{
 };
 pub use emitter::{
     Animate, Appearance, Blend, Burst, CustomChannel, DEFAULT_SPEED_RANGE, DISCARD_BELOW,
-    EffectSpawn, Emission, EmitterDef, EmitterEvents, EndOnFade, Facing, FieldSpace, Motion,
-    NearFade, Resolution, Simulation, Space, SpawnOn, Strip, Trigger, TriggerEvent, VELOCITY_TINY,
-    VelocityAnchor, VelocityAxis, VelocityQuad, axis_basis, color_over_life, facing_normal,
-    fragment_adds, lit_factor, lit_normals, near_fade, perp_axis, perp_basis, perp_normal,
-    pixel_world_size, quad_reach, soft_fade, velocity_quad, viewing_fade,
+    EffectSpawn, Emission, EmitterDef, EmitterEvents, EndOnFade, Facing, FieldSpace, LodMode,
+    Motion, NearFade, Resolution, Simulation, Space, SpawnOn, Strip, Trigger, TriggerEvent,
+    VELOCITY_TINY, VelocityAnchor, VelocityAxis, VelocityQuad, axis_basis, color_over_life,
+    facing_normal, fragment_adds, lit_factor, lit_normals, near_fade, perp_axis, perp_basis,
+    perp_normal, pixel_world_size, quad_reach, soft_fade, velocity_quad, viewing_fade,
 };
 pub use field::{Bounds, CustomField, Field, FieldParticle};
 pub use glam;

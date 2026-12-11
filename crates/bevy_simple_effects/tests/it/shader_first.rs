@@ -614,3 +614,68 @@ fn the_pillar_burns_from_its_top_down_in_its_second_half() {
     }
     assert!(at(0.75, 0.1) < 0.5, "it does not burn in its second half");
 }
+
+// spec: SFX-347
+#[test]
+fn the_surfaces_pause_at_a_level_of_detail_of_zero_and_show_whole_above_it() {
+    let at = |lod: f32| Inputs {
+        lod,
+        ..Inputs::default()
+    };
+    let mut checked = 0;
+    for def in shipped().into_iter().filter(|d| d.style == Style::Shader) {
+        let name = def.name.clone();
+        let surfaces: Vec<usize> = (0..def.emitters.len())
+            .filter(|&e| {
+                matches!(def.emitters[e].lifetime,
+                    bevy_simple_effects::simple_effects::Prop::Const(l) if l >= 1.0e5)
+            })
+            .collect();
+        for &e in &surfaces {
+            let mode = def.emitters[e].lod_mode;
+            assert_eq!(
+                mode,
+                bevy_simple_effects::simple_effects::LodMode::Pause,
+                "{name}: {}",
+                def.emitters[e].name
+            );
+        }
+        if surfaces.is_empty() {
+            continue;
+        }
+        checked += 1;
+        let def = Arc::new(def);
+        // Started at half the detail: every surface shows, as at full detail.
+        let mut full = EffectInstance::new(def.clone(), 3);
+        full.update(DT, &at(1.0), Affine3A::IDENTITY);
+        let mut fx = EffectInstance::new(def.clone(), 3);
+        fx.update(DT, &at(0.5), Affine3A::IDENTITY);
+        let held: u32 = surfaces.iter().map(|&e| full.batches()[e].count).sum();
+        for &e in &surfaces {
+            let shown = fx.batches()[e].count;
+            assert!(shown > 0, "{name}: surface {e}");
+            assert_eq!(shown, full.batches()[e].count, "{name}: surface {e}");
+        }
+        // Down to 0: within ten seconds it draws nothing and sleeps (with lights it stays
+        // awake, SFX-287), its surfaces held.
+        let lit = !def.lights.is_empty();
+        let mut done = false;
+        for _ in 0..600 {
+            let slept = fx.update_slept(DT, &at(0.0), Affine3A::IDENTITY);
+            let dark = fx.batches().iter().all(|b| b.count == 0);
+            assert!(!slept || dark, "{name}");
+            if if lit { dark } else { slept } {
+                done = true;
+                break;
+            }
+        }
+        assert!(done, "{name} draws nothing and sleeps at 0 (lit: {lit})");
+        assert_eq!(fx.live(), held as usize, "{name}: its surfaces are held");
+        // Up again: they show where they were.
+        fx.update(DT, &at(1.0), Affine3A::IDENTITY);
+        let shown: u32 = surfaces.iter().map(|&e| fx.batches()[e].count).sum();
+        assert_eq!(shown, held, "{name}: its surfaces again");
+    }
+    // Every looping shader-first effect and the shader versions with a surface for ever.
+    assert!(checked >= 14, "{checked}");
+}

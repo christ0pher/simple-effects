@@ -7,7 +7,7 @@ use bevy::ecs::entity_disabling::Disabled;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy_simple_effects::compat::PointLight;
-use bevy_simple_effects::simple_effects::{Burst, EffectDef, EmitterDef, LightDef, Prop};
+use bevy_simple_effects::simple_effects::{Burst, EffectDef, EmitterDef, LightDef, LodMode, Prop};
 use bevy_simple_effects::{
     EffectAsleep, EffectInputs, EffectLightSettings, EffectLights, EffectRegistry, EffectState,
     EmitterDraws, ParticleEffect, SimpleEffectsPlugin,
@@ -393,4 +393,40 @@ fn a_finished_effect_s_light_is_hidden() {
         app.world().get::<Visibility>(light),
         Some(&Visibility::Hidden)
     );
+}
+
+// spec: SFX-347, SFX-283
+#[test]
+fn a_paused_surface_s_draw_sleeps_and_wakes_where_it_was() {
+    let surface = EmitterDef::new("surface")
+        .rate(Prop::Const(0.0))
+        .lifetime(Prop::Const(1.0e6), 0.0)
+        .burst(Burst {
+            time: 0.0,
+            count: 1,
+            ..Burst::default()
+        })
+        .capacity(1)
+        .lod_mode(LodMode::Pause);
+    let mut app = visible_app(EffectDef::new("wall").emitter(surface));
+    let fx = app.world_mut().spawn(ParticleEffect::named("wall")).id();
+    for _ in 0..3 {
+        app.update();
+    }
+    let draw = draws_of(&app, fx)[0];
+    assert_eq!(shown(&app, draw), (true, true));
+    // At 0 the surface is held, not drawn: the draw and the effect sleep.
+    set_lod(&mut app, fx, 0.0);
+    for _ in 0..5 {
+        app.update();
+    }
+    let state = &app.world().get::<EffectState>(fx).unwrap().0;
+    assert_eq!((state.live_of(0), state.batches()[0].count), (1, 0));
+    assert_eq!(shown(&app, draw), (false, false));
+    assert!(asleep(&app, fx));
+    // Back up: drawn in the very update.
+    set_lod(&mut app, fx, 1.0);
+    app.update();
+    assert_eq!(shown(&app, draw), (true, true));
+    assert!(!asleep(&app, fx));
 }

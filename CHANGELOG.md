@@ -81,6 +81,12 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   `Shader`) and `EffectDef::family` make a family of an effect's particles version and its
   shader version; `family::contract` checks that either can stand in for the other. A struct
   literal naming every field of `EffectDef` needs the two.
+- **An emitter that pauses at a level of detail of 0** (SH6, SFX-347): `EmitterDef::lod_mode`
+  (`LodMode::Scale`, the default, or `Pause`): all or nothing, any factor above 0 counting as
+  1, and at 0 a CPU emitter's particles held where they are, not drawn, not lit, the effect
+  free to sleep (SFX-287 amended). The shader-first presets' surfaces pause, so they no longer
+  stay drawn at 0 nor vanish below 1. A struct literal naming every field of `EmitterDef`
+  needs `lod_mode`.
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
@@ -91,8 +97,9 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   `FireEffect` restarts one in place at a transform with a seed, inputs, controls and targets
   (its draws, buffers and materials kept), with the particles a new entity would have; a
   finished member goes back to its pool (`EffectIdle`); a full pool grows, restarts its
-  oldest or skips (`PoolFull`). Effects spawned at particle events are fired from a pool of
-  their name when there is one.
+  oldest or skips (`PoolFull`). Effects spawned at particle events are fired from a pool that
+  plays the version they ask for (their family's in the spawner's style, SH6) when there is
+  one.
 
 - **Idle effects cost nothing** (SE32, SFX-283..SFX-286): a draw with no particles, a
   switched-off emitter or an effect that is hidden or `Disabled` is not drawn, and its buffer

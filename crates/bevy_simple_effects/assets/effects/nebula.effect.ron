@@ -20,6 +20,7 @@ EffectDef(
                 ),
             ],
             capacity: 6,
+            lod_mode: Pause,
             lifetime: Const(1000000.0),
             lifetime_jitter: 0.0,
             speed: Const(0.0),

@@ -7338,7 +7338,8 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
 - **Rule:** `EffectInstance::update` of a started instance (no prewarm step in it), not just
   redefined, without lights, none of whose emitters keeps slots or would take them (a GPU
   emitter with a backend, switched off or not), whose emitters each are either switched off or
-  hold no particle, are no alchemy emitter, no ribbon drawn from joints (a trail or a beam),
+  hold no particle or are paused at the update's inputs (SFX-347: their particles are left as
+  they are), are no alchemy emitter, no ribbon drawn from joints (a trail or a beam),
   gather no burst events and, in a step (`dt` above 0) before the duration's end, have a count
   factor of exactly 0 at the update's inputs (`count_factor(lod, ctx)`: `lod_scale`'s value,
   else the level of detail; a zero step or a duration over emits nothing at any factor, a NaN
@@ -7355,9 +7356,9 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
   empty, then 1 again, with and without the short path (`#[doc(hidden)]
   EffectInstance::update_full`; `update_slept` says which path an update took, and it is taken
   exactly when `sleeps` says it may be), and a looping burst and a repeating effect wake in
-  phase. An effect whose particles outlive the level of detail's fall (a shader-first effect's
-  surfaces, one particle each that lives for ever: SH2, EP22, EP23) holds them at 0 and never
-  sleeps; it is compared bit for bit all the same.
+  phase. An effect whose particles outlive the level of detail's fall holds them at 0 and
+  sleeps only when the emitters holding them pause (SFX-347: the shader-first surfaces, one
+  particle each that lives for ever); it is compared bit for bit all the same.
   `is_finished` and `DespawnWhenFinished` are unchanged.
 - **Tests:** crates/simple_effects/tests/it/asleep.rs
 
@@ -7565,10 +7566,15 @@ user's request, 2026-12-09: "pre-load effects that need rapid succession".)
 
 - **Source:** none (a library addition)
 - **Oracle:** property
-- **Rule:** (Amends SFX-192.) A request whose effect has a pool (an entity with an `EffectPool`
-  whose `effect` names it, without a file; with several such pools, one of them) is fired from
-  that pool (SFX-294) instead
-  of spawned: at the request's position, with its seed, the spawner's controls and targets,
+- **Rule:** (Amends SFX-192.) A request whose effect has a pool that plays the version it asks
+  for is fired from that pool (SFX-294) instead of spawned (with several such pools, one of
+  them). The request asks for its family's version in the spawner's style (SFX-329:
+  `resolve(effect, style)`); a pool (an entity with an `EffectPool` whose `effect` names no
+  file) plays `resolve(name, style)` of its effect's name in the style its members play (a
+  member's `PlayedStyle`; before any is built, its effect's own style, else `EffectStyle`), so
+  a pool of a shader version's own name serves its family's requests in the shader style, and
+  a pool playing particles serves none of them. A request no pool plays is spawned as before,
+  in the spawner's style. Fired: at the request's position, with its seed, the spawner's controls and targets,
   default inputs, and `EffectDepth(depth + 1)` on the member fired or grown. The depth limit, the
   effect's `duration`, and the cap of `MAX_SPAWNED_EFFECTS` (running members with `EffectDepth`
   above 0 count; idle ones carry none) apply as before; a pool's `PoolFull::Skip` drops a request
@@ -8213,7 +8219,8 @@ setting and no code. Not called "variant" (SE30 uses that word for an instance's
   version finishes are spawned (SFX-192). An effect placed by name before any version is
   registered plays one once it is (as SFX-017). An effect file (`ParticleEffect::from_asset`)
   plays its file, whatever the style.
-- **Tests:** crates/bevy_simple_effects/tests/it/family.rs
+- **Tests:** crates/bevy_simple_effects/tests/it/family.rs,
+  crates/bevy_simple_effects/tests/it/pool.rs (the spawned effects' style)
 
 ### SFX-330 Styles in the editor and over `ctl`
 
@@ -8500,6 +8507,43 @@ step by the stack's ramp. A fireball, a cloud or a nebula with depth from one pa
   (`lod` above 0); `drift` at 0 holds the gas (no pan), `density` at 0 draws nothing along
   any ray through a ball (`volume::march`), and `color` recolours the gas (`quick.color`).
 - **Tests:** crates/bevy_simple_effects/tests/it/volume.rs
+
+## A surface follows the level of detail (SH6)
+
+A shader-first effect is mostly surfaces: one particle each that lives for ever. The level of
+detail scales how many particles are emitted (SFX-007, SFX-163), which leaves such a surface
+drawn at 0 and its effect awake, and drops it at a level below 1 (`floor(1 · 0.5)` is 0). An
+emitter can take the level of detail as all or nothing instead.
+
+### SFX-347 An emitter that pauses at a level of detail of 0
+
+- **Source:** none (a library addition: the open item of SH4 and EP23, a shader-first surface
+  drawn at a level of detail of 0, its effect never asleep)
+- **Oracle:** derived, property
+- **Rule:** `EmitterDef::lod_mode: LodMode`: `Scale` (the default, left out of files), whose
+  counts are scaled by the factor as SFX-007 and SFX-163 say, or `Pause`, all or nothing:
+  `count_factor` is 1 for any factor above 0 (`lod_scale`'s value, else the level of detail),
+  and at a factor of exactly 0 an emitter simulated on the CPU (no slots, SFX-146) is paused for
+  that update: it emits nothing (its owed fractions follow the arithmetic of a factor of 0), its
+  particles are not stepped (they neither move, age nor die: no field, drag or frame moves
+  them), they give no death or child events, its batch is empty as packing an empty pool leaves
+  it, and no light samples them; particles the caller moves (SFX-219) are not handed to it
+  (`bodies` is empty and `move_bodies` sets none, so an adapter's bodies go and are made anew
+  where the particles are once it runs) nor moved into a moved frame, and the adapter's draw
+  sleeps (SFX-283: a paused draw's count is its batch's, 0; `EffectInstance::paused(e)`). Once
+  the factor is above 0 they go on from where they were, as though the paused updates had not
+  been (the same particles as a run without them, bit for bit, for an emitter of which nothing
+  reads the effect's age or time: no property over it, no field or glow wave that changes with
+  it). An emitter on the GPU
+  takes the all-or-nothing counts only (its particles are the GPU's). A paused emitter's
+  particles are still held: they count as live (`live_of`, the statistics, the editor's counts)
+  and a one-shot paused at 0 does not finish (SFX-019) until it runs again. Parameter `<e>.lod_mode` (a choice `scale`, `pause`, with `doc`), RON `lod_mode:
+  Pause`, Rust `.lod_mode(LodMode::Pause)`. Every emitter of a shader-first preset (style
+  `Shader`) whose particles live for ever pauses: at a level of detail of 0 the effect draws
+  nothing once its other particles are gone, and sleeps unless it has lights (SFX-287), and
+  started at 0.5 it shows each of its surfaces as at full detail.
+- **Tests:** crates/simple_effects/tests/it/lod_pause.rs, crates/simple_effects/tests/it/asleep.rs,
+  crates/bevy_simple_effects/tests/it/shader_first.rs, crates/bevy_simple_effects/tests/it/culling.rs
 
 ## Shaded puffs (EP24)
 

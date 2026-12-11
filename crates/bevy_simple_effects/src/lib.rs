@@ -1263,13 +1263,19 @@ pub(crate) fn sleep_effects(
             let Ok((draw, mut visibility)) = draws.get_mut(draw) else {
                 continue;
             };
-            // A CPU emitter's batch (a ribbon's joints), a GPU emitter's held slots (SFX-151).
+            // A CPU emitter's batch (a ribbon's joints), a GPU emitter's held slots (SFX-151);
+            // a paused emitter's particles are held but not drawn (SFX-347).
+            let held = if state.0.paused(draw.emitter) {
+                0
+            } else {
+                state.0.live_of(draw.emitter)
+            };
             let count = state
                 .0
                 .batches()
                 .get(draw.emitter)
                 .map_or(0, |b| b.count as usize)
-                .max(state.0.live_of(draw.emitter));
+                .max(held);
             let on = def.emitters.get(draw.emitter).is_none_or(|e| e.enabled);
             // SFX-290: a warming effect's draws are drawn, empty or not.
             let awake = warming || (shown && on && count > 0);

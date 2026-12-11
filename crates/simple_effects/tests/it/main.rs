@@ -25,6 +25,7 @@ mod kit;
 mod light_edges;
 mod lights;
 mod lint;
+mod lod_pause;
 mod looks;
 mod low_res;
 mod mesh_particles;
