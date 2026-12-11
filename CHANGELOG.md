@@ -134,6 +134,14 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ### simple_effects_editor
 
+- **Nothing typed is lost** (ED1, SFX-288; SFX-104 amended): a text field's edit (a name, a
+  description, an animation's path, a control's texts and target paths) is sent when its
+  field loses the focus as before, and now also when the field goes (its tab or header
+  closed, the windows hidden) and before a file's change or an agent's request that changes
+  the state, as an undo step of its own; such a request waits a frame and is planned with
+  what was typed. An agent's undo or redo leaves the typing as it is; a name refused stays in
+  the field. Before, a text typed in a field that then closed was lost, and an agent's `save`
+  missed it.
 - **`ctl` reads the editor's reply with a limit** (SFX-038 amended): a reply line is at most
   64 MiB (`control::cli::MAX_REPLY_LINE`); a longer one ends `ctl` with an error that names
   the limit and a failure status, and nothing of it is printed. Before, an endless line from

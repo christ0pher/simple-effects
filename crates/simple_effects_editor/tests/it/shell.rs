@@ -526,6 +526,74 @@ fn a_renamed_effect_moves_in_the_registry_and_on_the_copies() {
     assert!(copies(&mut app).iter().all(|(_, n, _)| n == "puff"));
 }
 
+// spec: SFX-288
+#[test]
+fn a_draft_is_applied_before_a_files_change_and_an_agents_action() {
+    use simple_effects_editor::Source;
+    use simple_effects_editor::ui::UiScratch;
+    let mut app = editor_app(EditorConfig {
+        effect: Some(thruster_flame::NAME.into()),
+        ..EditorConfig::default()
+    });
+    app.init_resource::<UiScratch>();
+    let depth = app.world().resource::<Model>().0.undo_depth();
+    let typed = |app: &mut App, text: &str| {
+        app.world_mut().resource_mut::<UiScratch>().drafts().field(
+            "effect.provenance",
+            true,
+            text.into(),
+            "",
+            |text| A::SetText {
+                path: "effect.provenance".into(),
+                text,
+            },
+        );
+    };
+    // Before an agent's action: the draft first, its own undo step.
+    typed(&mut app, "first");
+    app.world_mut().resource_mut::<Actions>().send_from(
+        A::SetParam {
+            path: "core.speed_jitter".into(),
+            value: 0.4,
+        },
+        Source::Agent,
+    );
+    app.update();
+    let s = &app.world().resource::<Model>().0;
+    assert_eq!(s.working.provenance, "first");
+    assert_eq!(s.working.emitters[0].speed_jitter, 0.4);
+    assert_eq!(s.undo_depth(), depth + 2);
+    send(&mut app, A::Undo);
+    let s = &app.world().resource::<Model>().0;
+    assert_eq!(s.working.provenance, "first", "undo takes the agent's edit");
+    // The user's own actions do not send it: only the field does.
+    typed(&mut app, "second");
+    send(&mut app, A::SetCopies(2));
+    assert_eq!(
+        app.world().resource::<Model>().0.working.provenance,
+        "first"
+    );
+    // Before a file's change.
+    let def = app.world().resource::<Model>().0.working.clone();
+    app.world_mut().resource_mut::<Actions>().send_from(
+        A::FileFailed {
+            path: "elsewhere.effect.ron".into(),
+            error: "unreadable".into(),
+        },
+        Source::File,
+    );
+    app.update();
+    let s = &app.world().resource::<Model>().0;
+    assert_eq!(s.working.provenance, "second");
+    assert_eq!(s.working.name, def.name);
+    assert!(
+        app.world_mut()
+            .resource_mut::<UiScratch>()
+            .drafts()
+            .is_empty()
+    );
+}
+
 // spec: SFX-108
 #[test]
 fn the_camera_is_placed_and_read() {

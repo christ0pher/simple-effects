@@ -477,6 +477,27 @@ pub enum Plan {
     Quit,
 }
 
+/// SFX-288: whether a planned request waits a frame for the windows' drafts: one that changes
+/// or acts on the state (not an undo or a redo alone, which leave the drafts as they are)
+/// while a draft waits, and every one after it in the frame (`deferring`), so the order
+/// holds. A request already held once is planned now.
+pub fn defers(plan: &Plan, drafts_waiting: bool, deferring: bool, held: bool) -> bool {
+    if held {
+        return false;
+    }
+    match plan {
+        Plan::Apply { actions, .. } => {
+            deferring
+                || (drafts_waiting
+                    && !actions
+                        .iter()
+                        .all(|a| matches!(a, EditorAction::Undo | EditorAction::Redo)))
+        }
+        Plan::Step { .. } => deferring,
+        _ => false,
+    }
+}
+
 /// An `f32` as JSON with its shortest decimal (`0.3`, not `0.30000001192092896`).
 pub fn num(x: f32) -> Value {
     if x.is_finite() {

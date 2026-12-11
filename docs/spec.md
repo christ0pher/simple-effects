@@ -1819,7 +1819,7 @@ session missed.
   `EffectRegistry::remove`); its undo moves it back the same way. `ctl text PATH` reads a text,
   `ctl text PATH TEXT…` sets it; the Advanced tree's `texts` (name, description, provenance) and
   each emitter's description are fields whose edit is sent once they lose the focus (one edit,
-  one action). `EditorAction::NewEffect(NAME)` (`ctl new NAME`, the header's `new effect`) makes
+  one action), or sooner when the field goes or another source acts (SFX-288, amended by ED1). `EditorAction::NewEffect(NAME)` (`ctl new NAME`, the header's `new effect`) makes
   an effect `NAME` with one default emitter `core`, shown, its file `NAME.effect.ron` created in
   the effects directory when there is one (never over a file); a taken name is refused. A
   reply's and a watch event's `changed` lists the texts as `text.<path>` and each control's
@@ -7336,3 +7336,42 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
   phase.
   `is_finished` and `DespawnWhenFinished` are unchanged.
 - **Tests:** crates/simple_effects/tests/it/asleep.rs
+
+## The editor's follow-ups (ED1..)
+
+Units from the editor's open items in STATUS.md, made one at a time (the user, 2026-12-06).
+
+### SFX-288 What is typed in a field is not lost
+
+- **Source:** none (an editor addition; the open item of SE2d: a description typed and the
+  window closed without leaving the field was lost)
+- **Oracle:** derived
+- **Rule:** A window's text field (the effect's name, description and provenance, an emitter's
+  name and description, an animation's path, a control's name, title, unit, description and
+  target paths) keeps what is typed in it as a draft (`model::Drafts`, pure): the action its
+  edit sends (`SetText`, `RenameEmitter`, `SetControl`), made anew each frame from the state
+  the field shows. A draft exists only while its field has the focus and holds a text other
+  than the value it edits; while it exists the field shows it. It is sent once, as the user's
+  action:
+  - when its field is drawn without the focus (Enter, Escape, a click elsewhere, the focus
+    gone while the windows were hidden for a screenshot);
+  - at the end of a frame of the windows in which its field was not drawn (its tab, header or
+    window closed, the windows hidden by the `ui` view setting, its emitter no longer shown);
+  - before an action of another source: a file's change (SFX-084) is applied after the drafts;
+    an agent's request that changes or acts on the state (one planned as actions) while a
+    draft waits is held to the next frame, the drafts sent in this one, closed as an undo step
+    of their own (`Commit`), and it is planned then against the state with what was typed
+    (`control::protocol::defers`, pure), so an agent's `control set`, `save`, `export` or
+    `open` keeps what was typed; the requests after it in the frame wait with it, in order.
+  A request of undo or redo alone is not held and sends no draft: it changes the state under
+  the drafts. A draft refused when sent this way (a name taken, an empty name), or under which
+  an agent's request changed the state without sending it, is stale: its field still shows
+  it, it is not sent before another request, it is made anew (and fresh) when its field is
+  drawn again, and it is dropped, not sent, when its field goes. A draft equal to the value
+  sends nothing. The fields of a button's input (a new effect's or emitter's name, a file
+  name, a template) are not drafts: they send nothing until their button. A frame in which
+  the windows are not run (a viewport screenshot, SFX-109) sends nothing; a pass of theirs
+  that egui discards sends no draft of a field it did not draw (the pass after it draws the
+  fields again), but an edit sent by a field drawn without the focus in it is sent. Reads,
+  `watch`, screenshots and `step` send no draft.
+- **Tests:** crates/simple_effects_editor/tests/it/drafts.rs, crates/simple_effects_editor/tests/it/ui_authoring.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs

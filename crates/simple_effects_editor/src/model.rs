@@ -21,6 +21,7 @@ use std::path::PathBuf;
 
 mod authoring;
 pub mod body;
+pub mod drafts;
 pub mod floor;
 pub use authoring::{
     CameraPlace, FOV_RANGE, KeySpec, MeshKey, TEXTS, control_index, emitter_name_problem, ron, text,
