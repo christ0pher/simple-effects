@@ -156,6 +156,13 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   what was typed. An agent's undo or redo leaves the typing as it is; a name refused stays in
   the field. Before, a text typed in a field that then closed was lost, and an agent's `save`
   missed it.
+- **The camera from the command line** (ED2, SFX-318; SFX-030 amended): `--camera X,Y,Z`,
+  `--look-at X,Y,Z` and `--fov DEG` (the names `bake` uses) start the editor's camera where
+  `ctl camera` would put it, after everything else the start does, so an offscreen
+  `--screenshot` can show an effect from a given angle without a control server.
+  Placing only the field of view (`ctl camera --fov`) no longer nudges the camera by a
+  rounding error, and a placement that would put the camera at the point it looks at
+  changes nothing (it moved the target before).
 - **`ctl` reads the editor's reply with a limit** (SFX-038 amended): a reply line is at most
   64 MiB (`control::cli::MAX_REPLY_LINE`); a longer one ends `ctl` with an error that names
   the limit and a failure status, and nothing of it is printed. Before, an endless line from

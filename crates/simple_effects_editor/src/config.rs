@@ -433,6 +433,9 @@ pub struct EditorConfig {
     pub textures_dir: PathBuf,
     /// No rendering at all (the core, the effects' simulation and the control server).
     pub headless: bool,
+    /// Where the camera starts (`--camera`, `--look-at`, `--fov`; SFX-318): what is left out
+    /// stays as the editor starts it.
+    pub camera: crate::model::CameraPlace,
 }
 
 impl Default for EditorConfig {
@@ -479,6 +482,7 @@ impl Default for EditorConfig {
             body: BodyConfig::default(),
             textures_dir: PathBuf::from(TEXTURES_DIR),
             headless: false,
+            camera: crate::model::CameraPlace::default(),
         }
     }
 }
@@ -514,6 +518,11 @@ USAGE: simple_effects_editor [FLAGS]
   --bloom-composite energy|additive
   --tonemap NAME           none|reinhard|reinhard_luminance|aces|agx|boring|tony_mc_mapface|blender_filmic|linear
   --exposure EV100         camera exposure (default 9.7)
+  --camera X,Y,Z           where the camera starts (a world point: the effect's origin is
+                           `ctl status`'s lift above the scene's floor, which is at 0, or
+                           -1.2 in the pbr scene)
+  --look-at X,Y,Z          the point it looks at
+  --fov DEG                its vertical field of view in degrees (1..170, default 45)
   --background R,G,B       clear colour, sRGB 0..1
   --aa off|msaa4|msaa8|fxaa|smaa
   --fps 30|60|120|uncapped frame-rate cap of the window (default 60; vsync off)
@@ -578,6 +587,19 @@ fn finite(flag: &str, v: &str) -> Result<f32, String> {
     } else {
         Err(format!("{flag} {v}: not a finite number"))
     }
+}
+
+/// A point: three finite numbers separated by commas.
+fn point(flag: &str, v: &str) -> Result<[f32; 3], String> {
+    let parts: Vec<&str> = v.split(',').collect();
+    if parts.len() != 3 {
+        return Err(format!("{flag} X,Y,Z, not {v}"));
+    }
+    let mut p = [0.0; 3];
+    for (c, part) in p.iter_mut().zip(&parts) {
+        *c = finite(flag, part.trim())?;
+    }
+    Ok(p)
 }
 
 /// The folder of a project's effect files, looked for in the working directory (SFX-083): a
@@ -708,6 +730,9 @@ impl EditorConfig {
                         .ok_or(format!("unknown tonemapping {v}"))?
                 }
                 "--exposure" => c.render.exposure = num(f, &v)?,
+                "--camera" => c.camera.position = Some(point(f, &v)?),
+                "--look-at" => c.camera.look_at = Some(point(f, &v)?),
+                "--fov" => c.camera.fov = Some(finite(f, &v)?),
                 "--background" => {
                     let parts: Vec<&str> = v.split(',').collect();
                     if parts.len() != 3 {
@@ -797,6 +822,9 @@ impl EditorConfig {
         }
         if let Some(problem) = c.body.problem(PHYSICS) {
             return Err(format!("--{problem}"));
+        }
+        if let Some(problem) = crate::model::camera_problem(&c.camera) {
+            return Err(format!("--camera, --look-at, --fov: {problem}"));
         }
         if c.headless && (c.offscreen || c.screenshot.is_some()) {
             return Err("--headless renders nothing: no --offscreen or --screenshot".into());

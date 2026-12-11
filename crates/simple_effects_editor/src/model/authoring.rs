@@ -601,16 +601,17 @@ pub(super) fn apply_ron(s: &mut EditorState, emitter: Option<&str>, text: &str) 
     }
 }
 
-/// SFX-108: the camera placed: finite numbers, a field of view in [`FOV_RANGE`].
-pub(super) fn camera(s: &mut EditorState, place: CameraPlace) -> Vec<Effect> {
+/// What is wrong with a camera placement (SFX-108, SFX-318): a point not finite, a field of
+/// view outside [`FOV_RANGE`], a camera looking at its own position; none for one to take.
+pub fn camera_problem(place: &CameraPlace) -> Option<String> {
     let finite = |v: Option<[f32; 3]>| v.is_none_or(|v| v.iter().all(|c| c.is_finite()));
     if !finite(place.position) || !finite(place.look_at) {
-        return s.refuse("the camera's position and target must be finite".into());
+        return Some("the camera's position and target must be finite".into());
     }
     if let Some(f) = place.fov
         && !FOV_RANGE.contains(&f)
     {
-        return s.refuse(format!(
+        return Some(format!(
             "a field of view of {}..={} degrees, not {f}",
             FOV_RANGE.start(),
             FOV_RANGE.end()
@@ -619,7 +620,15 @@ pub(super) fn camera(s: &mut EditorState, place: CameraPlace) -> Vec<Effect> {
     if let (Some(p), Some(t)) = (place.position, place.look_at)
         && p == t
     {
-        return s.refuse("the camera cannot look at its own position".into());
+        return Some("the camera cannot look at its own position".into());
+    }
+    None
+}
+
+/// SFX-108: the camera placed, unless [`camera_problem`] refuses it.
+pub(super) fn camera(s: &mut EditorState, place: CameraPlace) -> Vec<Effect> {
+    if let Some(problem) = camera_problem(&place) {
+        return s.refuse(problem);
     }
     vec![Effect::PlaceCamera(place)]
 }

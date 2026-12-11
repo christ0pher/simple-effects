@@ -1095,3 +1095,163 @@ fn the_copies_stand_at_the_node_height_and_the_camera_moves_with_them() {
     // From 3 − 1.2 down to 1.2 − 1.2: the placed camera's target 1.8 lower again.
     assert!((target(&app).y - 0.2).abs() < 1e-5, "{}", target(&app));
 }
+
+// spec: SFX-318
+#[test]
+fn the_camera_starts_where_the_flags_place_it_after_what_the_start_changes() {
+    use simple_effects_editor::Orbit;
+    use simple_effects_editor::model::CameraPlace;
+    let target = |app: &App| app.world().resource::<Orbit>().target;
+    let fov = |app: &mut App| {
+        let mut q = app
+            .world_mut()
+            .query_filtered::<&Projection, With<MainCamera>>();
+        match q.single(app.world()).unwrap() {
+            Projection::Perspective(p) => p.fov.to_degrees(),
+            p => panic!("{p:?}"),
+        }
+    };
+    // The start raises the node (the flame's preview height edited from 1.2 to 3): the camera,
+    // placed last, is where the flags put it all the same.
+    let mut app = editor_app(EditorConfig {
+        effect: Some(thruster_flame::NAME.into()),
+        set: vec![("effect.preview_height".into(), 3.0)],
+        camera: CameraPlace {
+            position: Some([5.0, 4.0, 6.0]),
+            look_at: Some([0.0, 1.0, 0.0]),
+            fov: Some(30.0),
+        },
+        ..EditorConfig::default()
+    });
+    assert_eq!(
+        app.world().resource::<Model>().0.working.preview_height,
+        3.0
+    );
+    assert_eq!(target(&app), Vec3::new(0.0, 1.0, 0.0));
+    let position = app.world().resource::<Orbit>().position();
+    assert!(
+        (position - Vec3::new(5.0, 4.0, 6.0)).length() < 1e-4,
+        "{position}"
+    );
+    assert!((fov(&mut app) - 30.0).abs() < 1e-4);
+    let mut q = app
+        .world_mut()
+        .query_filtered::<&Transform, With<MainCamera>>();
+    let t = q.single(app.world()).unwrap();
+    assert!((t.translation - Vec3::new(5.0, 4.0, 6.0)).length() < 1e-4);
+    // From there it moves with the node's height, as a placed camera does (SFX-280).
+    send(&mut app, A::SetLift(Some(4.0)));
+    assert!((target(&app) - Vec3::new(0.0, 2.0, 0.0)).length() < 1e-5);
+    // One flag alone: the field of view; the orbit starts as it does without flags.
+    let plain = editor_app(EditorConfig {
+        effect: Some(thruster_flame::NAME.into()),
+        ..EditorConfig::default()
+    });
+    let mut app = editor_app(EditorConfig {
+        effect: Some(thruster_flame::NAME.into()),
+        camera: CameraPlace {
+            fov: Some(60.0),
+            ..CameraPlace::default()
+        },
+        ..EditorConfig::default()
+    });
+    assert!((fov(&mut app) - 60.0).abs() < 1e-4);
+    let (a, b) = (
+        app.world().resource::<Orbit>(),
+        plain.world().resource::<Orbit>(),
+    );
+    assert_eq!(
+        (a.target, a.distance, a.yaw, a.pitch),
+        (b.target, b.distance, b.yaw, b.pitch)
+    );
+}
+
+// spec: SFX-318, SFX-108
+#[test]
+fn one_camera_flag_alone_keeps_the_other_and_one_at_the_others_place_places_nothing() {
+    use simple_effects_editor::Orbit;
+    use simple_effects_editor::config::SceneView;
+    use simple_effects_editor::model::CameraPlace;
+    use simple_effects_editor::scene::camera_view;
+    let start = |camera: CameraPlace, scene: SceneView, load: Vec<std::path::PathBuf>| {
+        editor_app(EditorConfig {
+            effect: Some(thruster_flame::NAME.into()),
+            scene,
+            load,
+            camera,
+            ..EditorConfig::default()
+        })
+    };
+    let orbit = |app: &App| {
+        let o = app.world().resource::<Orbit>();
+        (o.target, o.distance, o.yaw, o.pitch)
+    };
+    let plain = start(CameraPlace::default(), SceneView::Pbr, vec![]);
+    let (target, ..) = orbit(&plain);
+    let from = plain.world().resource::<Orbit>().position();
+    // `--camera` alone in the PBR scene: there, still looking at the start's target.
+    let mut app = start(
+        CameraPlace {
+            position: Some([2.0, 0.5, 3.0]),
+            ..CameraPlace::default()
+        },
+        SceneView::Pbr,
+        vec![],
+    );
+    assert_eq!(orbit(&app).0, target);
+    let mut q = app
+        .world_mut()
+        .query_filtered::<&Projection, With<MainCamera>>();
+    let view = camera_view(app.world().resource::<Orbit>(), q.single(app.world()).ok());
+    assert!((view.position - Vec3::new(2.0, 0.5, 3.0)).length() < 1e-4);
+    assert_eq!(view.look_at, target, "what `ctl camera` reads");
+    // `--look-at` alone: from where the camera starts, turned to the point.
+    let app = start(
+        CameraPlace {
+            look_at: Some([1.0, 0.0, -1.0]),
+            ..CameraPlace::default()
+        },
+        SceneView::Pbr,
+        vec![],
+    );
+    assert_eq!(orbit(&app).0, Vec3::new(1.0, 0.0, -1.0));
+    let at = app.world().resource::<Orbit>().position();
+    assert!((at - from).length() < 1e-4, "{at} {from}");
+    // One at the other's place: nothing placed, the camera as it starts.
+    for camera in [
+        CameraPlace {
+            position: Some(target.to_array()),
+            ..CameraPlace::default()
+        },
+        CameraPlace {
+            look_at: Some(from.to_array()),
+            ..CameraPlace::default()
+        },
+    ] {
+        let app = start(camera, SceneView::Pbr, vec![]);
+        assert_eq!(orbit(&app), orbit(&plain), "{camera:?}");
+    }
+    // After a load that raises the node (a preview height of 3): where the flags put it.
+    let dir = std::env::temp_dir().join(format!("se_editor_camera_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut def = thruster_flame::def();
+    def.name = "flame_high".into();
+    def.preview_height = 3.0;
+    let (ron, _) = simple_effects_editor::model::render_export(&def).unwrap();
+    let file = dir.join("flame_high.ron");
+    std::fs::write(&file, ron).unwrap();
+    let app = start(
+        CameraPlace {
+            position: Some([4.0, 2.0, 4.0]),
+            look_at: Some([0.0, 0.5, 0.0]),
+            fov: None,
+        },
+        SceneView::Wire,
+        vec![file],
+    );
+    assert_eq!(app.world().resource::<Model>().0.working.name, "flame_high");
+    assert_eq!(orbit(&app).0, Vec3::new(0.0, 0.5, 0.0));
+    let at = app.world().resource::<Orbit>().position();
+    assert!((at - Vec3::new(4.0, 2.0, 4.0)).length() < 1e-4, "{at}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
