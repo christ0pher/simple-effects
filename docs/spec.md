@@ -497,7 +497,8 @@ analytic).
   effects) takes the flags of `config::HELP`: the effect, loads, `--set PATH=VALUE` edits, the
   selected emitter, curve and key, inputs, seed, motion, `--scene wire|pbr`, the light and its
   scale, bloom (on, intensity, threshold, softness, composite), tonemapping, exposure,
-  background, anti-aliasing, copies, export directory and `--export`, and the fixed-frame
+  background, anti-aliasing, copies, export directory and `--export`, the camera
+  (`--camera`, `--look-at`, `--fov`: SFX-318, amended by ED2), and the fixed-frame
   offscreen screenshots of SE0. `--emitter` names an emitter of the shown effect after the
   loads (the loaded one's with `--load`; `EditorAction::SelectEmitterNamed`). Refused: `--frames
   0`, a `--size` side outside `1..=16384`, a non-finite `--intensity`, `--lod`, `--param` or
@@ -1887,7 +1888,10 @@ session missed.
   yaw and pitch (within ±1.55 rad) of the position, the camera's perspective projection the field
   of view; no undo step. `ctl camera` reads it (position, target, field of view in degrees),
   `ctl camera --pos X,Y,Z --look-at X,Y,Z --fov DEG` places it and replies the camera as placed;
-  `status` lists it too. The mouse orbits from there.
+  `status` lists it too. The mouse orbits from there. A placement naming neither position nor
+  target (the field of view alone) leaves the orbit as it is, not rebuilt from its own
+  position; one whose position would be the point it looks at (one point given where the
+  other already is) changes nothing, and the shell says so (SFX-318, amended by ED2).
 - **Tests:** crates/simple_effects_editor/tests/it/authoring.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ### SFX-109 A screenshot of the viewport alone, and of a crop
@@ -7375,3 +7379,30 @@ Units from the editor's open items in STATUS.md, made one at a time (the user, 2
   fields again), but an edit sent by a field drawn without the focus in it is sent. Reads,
   `watch`, screenshots and `step` send no draft.
 - **Tests:** crates/simple_effects_editor/tests/it/drafts.rs, crates/simple_effects_editor/tests/it/ui_authoring.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
+
+### SFX-318 The camera placed from the command line
+
+- **Source:** none (a library addition; the flags are named as `bake`'s, the placement is
+  SFX-108's)
+- **Oracle:** derived
+- **Rule:** `--camera X,Y,Z` (the camera's position), `--look-at X,Y,Z` (the point it looks
+  at) and `--fov DEG` (the vertical field of view in degrees) place the editor's camera at the
+  start, with the names `bake` uses and SFX-108's placement: each flag left out stays as the
+  editor starts it, and no flag leaves the start as it was; `--fov` alone changes the
+  projection and leaves the orbit exactly as it starts. A point is three finite numbers
+  separated by commas (spaces around each allowed); the field of view lies in `FOV_RANGE`
+  (`1..=170`); a `--camera` equal to the `--look-at` is refused. A refused value fails the
+  command line, as any flag's does (SFX-030), and the editor does not start. Given, they are
+  `EditorConfig::camera` (`model::CameraPlace`) and the start's last action is
+  `EditorAction::SetCamera` with it, after the loads, the `--set` edits, the selections and
+  the refresh, so what those change in the node's height (SFX-280) does not move the camera
+  off its place; the camera then is where the flags put it (within SFX-108's pitch limit: a
+  camera straight above or below its target is turned off the vertical by at most
+  `π/2 − MAX_PITCH`), and moves with the node's height from there as a placed camera does. One
+  flag of the two given where the other already is (a `--camera` alone at the point the
+  editor starts looking at, or a `--look-at` alone at its starting position) places nothing,
+  the camera as it starts, and says so on stderr. The world points are SFX-280's: the
+  effect's origin stands at the node's height (`ctl status`'s `lift` above the scene's floor).
+  `ctl camera` and `status` read the camera so placed (`scene::camera_view`). Without
+  rendering (`--headless`) the camera draws nothing; it is placed and read all the same.
+- **Tests:** crates/simple_effects_editor/tests/it/config.rs, crates/simple_effects_editor/tests/it/shell.rs

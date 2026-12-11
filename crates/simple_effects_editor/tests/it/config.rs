@@ -338,3 +338,73 @@ fn the_default_effects_directory_is_a_checkouts_presets_a_projects_folder_or_non
     );
     assert_eq!(pick("/assets/effects", "/x", &["/assets/effects"]), None);
 }
+
+// spec: SFX-318, SFX-030
+#[test]
+fn the_camera_flags_place_the_start_and_bad_ones_fail_the_command_line() {
+    use simple_effects_editor::model::CameraPlace;
+    let c = parse(&[
+        "--camera",
+        "1,2.5,-3",
+        "--look-at",
+        " 0, 1 ,0",
+        "--fov",
+        "35",
+    ])
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        c.camera,
+        CameraPlace {
+            position: Some([1.0, 2.5, -3.0]),
+            look_at: Some([0.0, 1.0, 0.0]),
+            fov: Some(35.0),
+        }
+    );
+    // None given: the start as it was; one alone: only it.
+    assert_eq!(parse(&[]).unwrap().unwrap().camera, CameraPlace::default());
+    assert_eq!(
+        parse(&["--fov", "60"]).unwrap().unwrap().camera,
+        CameraPlace {
+            fov: Some(60.0),
+            ..CameraPlace::default()
+        }
+    );
+    assert_eq!(
+        parse(&["--camera", "-1,+2,1e1"]).unwrap().unwrap().camera,
+        CameraPlace {
+            position: Some([-1.0, 2.0, 10.0]),
+            ..CameraPlace::default()
+        },
+        "a value starting with a sign is the flag's value"
+    );
+    // The bounds are the field of view's of SFX-108.
+    for fov in ["1", "170"] {
+        assert!(parse(&["--fov", fov]).is_ok(), "{fov}");
+    }
+    let refused: [(&[&str], &str); 10] = [
+        (&["--camera", "1,2"], "--camera X,Y,Z"),
+        (&["--camera", "1,2,3,4"], "--camera X,Y,Z"),
+        (&["--camera", "1,x,3"], "--camera"),
+        (&["--camera", "1,nan,3"], "not a finite number"),
+        (&["--look-at", "inf,0,0"], "not a finite number"),
+        (&["--look-at"], "--look-at needs a value"),
+        (&["--fov", "0.5"], "field of view"),
+        (&["--fov", "171"], "field of view"),
+        (&["--fov", "NaN"], "not a finite number"),
+        (
+            &["--camera", "1,2,3", "--look-at", "1,2,3"],
+            "cannot look at its own position",
+        ),
+    ];
+    for (args, says) in refused {
+        let e = parse(args)
+            .err()
+            .unwrap_or_else(|| panic!("{args:?} taken"));
+        assert!(e.contains(says), "{args:?}: {e}");
+    }
+    let help = simple_effects_editor::config::HELP;
+    for flag in ["--camera X,Y,Z", "--look-at X,Y,Z", "--fov DEG"] {
+        assert!(help.contains(flag), "{flag}");
+    }
+}
