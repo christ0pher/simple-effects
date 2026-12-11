@@ -92,7 +92,8 @@ lowest and the newest Bevy patch release the manifests allow. The editor also fo
   size, colour, rotation, fields, custom channels, facing and blend, each property's kind and
   input, and its keys. A `curve:` button opens a property in the curve editor. Above them
   (SE2d, SE2e): `texts` (the effect's name, description and provenance: an edit is sent when
-  its field loses the focus, a new name renames the effect and its copies, its file stays),
+  its field loses the focus, its tab or header closes, or an agent or a file acts first, so
+  nothing typed is lost, SFX-288; a new name renames the effect and its copies, its file stays),
   `emitters` (each with `solo`, `up`, `down`, `duplicate`, `remove`; a new emitter by name from
   the defaults or a copy of any effect's emitter; the light layers, control targets and
   selection follow every change, SFX-103) and `edit controls` (each named control's name,

@@ -452,7 +452,11 @@ one line:
 (Keys come sorted.) `source` is `user` (the windows, keys, command line), `agent` (the
 control server) or `file` (a file of the effects directory loaded or edited outside). Run a
 watch in the background and read its output to follow what the user tunes; a dragged slider
-sends one action per frame.
+sends one action per frame. A text the user is typing (a name, a description) is sent when its
+field loses the focus, and before any request of yours that changes or acts on the state: it
+comes as a `user` action, its own undo step, and your request waits a frame and is then made
+against what was typed (a name refused stays in the field), so your `control set`, `save` or
+`export` keeps it. Your `undo` or `redo` leaves the typing alone.
 
 ## 6. Run, step, screenshot, save
 

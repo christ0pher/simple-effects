@@ -5,6 +5,7 @@ use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy_simple_effects::SimpleEffectsPlugin;
 use bevy_simple_effects::effects::thruster_flame;
+use bevy_simple_effects::simple_effects::ControlKind;
 use serde_json::{Value, json};
 use simple_effects_editor::config::EditorConfig;
 use simple_effects_editor::control::server::ControlServer;
@@ -502,6 +503,164 @@ fn a_plan_the_frames_user_actions_outdated_changes_nothing() {
         s.working.emitters[0].speed_jitter, before,
         "a refused set applies none of its pairs"
     );
+}
+
+/// The control `name` of thruster_flame with its title `title`: the edit its field sends.
+fn titled(app: &App, name: &str, title: &str) -> A {
+    let s = &app.world().resource::<Model>().0;
+    let mut c = s.working.controls[s
+        .working
+        .controls
+        .iter()
+        .position(|c| c.name == name)
+        .unwrap()]
+    .clone();
+    c.title = title.into();
+    A::SetControl {
+        name: name.into(),
+        control: c,
+    }
+}
+
+/// The user typing `typed` in the field `key` (its value `current`), as the windows record it.
+fn typing(app: &mut App, key: &str, typed: &str, current: &str, action: A) {
+    use simple_effects_editor::ui::UiScratch;
+    app.world_mut().resource_mut::<UiScratch>().drafts().field(
+        key,
+        true,
+        typed.into(),
+        current,
+        |_| action,
+    );
+}
+
+fn draft(app: &mut App, key: &str) -> Option<String> {
+    use simple_effects_editor::ui::UiScratch;
+    app.world_mut()
+        .resource_mut::<UiScratch>()
+        .drafts()
+        .text(key)
+        .map(str::to_string)
+}
+
+// spec: SFX-288
+#[test]
+fn what_the_user_is_typing_is_applied_before_an_agents_request() {
+    use simple_effects_editor::ui::UiScratch;
+    let (mut app, addr) = control_app(EditorConfig::default());
+    app.init_resource::<UiScratch>();
+    let depth = app.world().resource::<Model>().0.undo_depth();
+    let old_title = {
+        let s = &app.world().resource::<Model>().0;
+        s.working
+            .controls
+            .iter()
+            .find(|c| c.name == "length")
+            .unwrap()
+            .title
+            .clone()
+    };
+    // The user types the title of `length` and, for another emitter, a name taken.
+    let action = titled(&app, "length", "Plume");
+    typing(
+        &mut app,
+        "control/length/title",
+        "Plume",
+        &old_title,
+        action,
+    );
+    let rename = A::RenameEmitter {
+        from: "core".into(),
+        to: "glow".into(),
+    };
+    typing(&mut app, "emitter/core/name", "glow", "core", rename);
+    // The agent changes the same control's range: planned against the typed title.
+    let reply = drive(&mut app, addr, |addr, _| {
+        let mut c = Client::connect(addr);
+        c.req(json!({"cmd": "control", "op": "set", "name": "length",
+                     "spec": {"range": [0.0, 5.0]}}))
+    });
+    assert_eq!(reply["ok"], true, "{reply}");
+    let s = &app.world().resource::<Model>().0;
+    let length = s
+        .working
+        .controls
+        .iter()
+        .find(|c| c.name == "length")
+        .unwrap();
+    assert_eq!(length.title, "Plume", "what was typed is kept");
+    assert!(
+        matches!(
+            length.kind,
+            ControlKind::Slider {
+                min: 0.0,
+                max: 5.0,
+                ..
+            }
+        ),
+        "{:?}",
+        length.kind
+    );
+    assert_eq!(s.working.emitters[0].name, "core", "the taken name refused");
+    // The draft and the request: two undo steps.
+    assert_eq!(s.undo_depth(), depth + 2);
+    // The refused name is still in its field; sent, the title's draft is gone.
+    assert_eq!(
+        draft(&mut app, "emitter/core/name").as_deref(),
+        Some("glow")
+    );
+    assert_eq!(draft(&mut app, "control/length/title"), None);
+    // Stale now: not sent before the next request, dropped when its field goes.
+    let reply = drive(&mut app, addr, |addr, _| {
+        Client::connect(addr).req(json!({"cmd": "set", "values": [["core.speed_jitter", 0.3]]}))
+    });
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(app.world().resource::<Model>().0.undo_depth(), depth + 3);
+    let mut scratch = app.world_mut().resource_mut::<UiScratch>();
+    scratch.drafts().end_frame(); // the frame it was typed in drew it
+    assert_eq!(
+        scratch.drafts().end_frame(),
+        vec![],
+        "not drawn: dropped, not sent"
+    );
+    assert_eq!(draft(&mut app, "emitter/core/name"), None);
+}
+
+// spec: SFX-288
+#[test]
+fn an_agents_undo_leaves_the_users_typing_as_it_is() {
+    use simple_effects_editor::ui::UiScratch;
+    let (mut app, addr) = control_app(EditorConfig::default());
+    app.init_resource::<UiScratch>();
+    let jitter = app.world().resource::<Model>().0.working.emitters[0].speed_jitter;
+    let reply = drive(&mut app, addr, |addr, _| {
+        Client::connect(addr).req(json!({"cmd": "set", "values": [["core.speed_jitter", 0.3]]}))
+    });
+    assert_eq!(reply["ok"], true, "{reply}");
+    let set = A::SetText {
+        path: "effect.description".into(),
+        text: "Typed.".into(),
+    };
+    typing(&mut app, "effect.description", "Typed.", "", set);
+    let (undo, redo) = drive(&mut app, addr, |addr, _| {
+        let mut c = Client::connect(addr);
+        (c.req(json!({"cmd": "undo"})), c.req(json!({"cmd": "redo"})))
+    });
+    assert_eq!(undo["ok"], true, "{undo}");
+    assert_eq!(redo["ok"], true, "{redo}");
+    let s = &app.world().resource::<Model>().0;
+    assert_eq!(
+        s.working.emitters[0].speed_jitter, 0.3,
+        "undone, then redone"
+    );
+    assert_ne!(s.working.description, "Typed.", "not sent");
+    assert_ne!(jitter, 0.3);
+    // Still in its field; stale until the field is drawn again (then made anew).
+    assert_eq!(
+        draft(&mut app, "effect.description").as_deref(),
+        Some("Typed.")
+    );
+    assert!(!app.world_mut().resource_mut::<UiScratch>().drafts_waiting());
 }
 
 // spec: SFX-037

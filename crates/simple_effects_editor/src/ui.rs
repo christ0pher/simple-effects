@@ -8,6 +8,7 @@
 
 use crate::config::{Aa, FpsCap, SceneView, TONEMAPS};
 use crate::curve_editor::{self, CurveView, Live};
+use crate::model::drafts::Drafts;
 use crate::model::{self, DockTab, EditorAction as A, EditorState};
 use crate::scene::EffectCopy;
 use crate::{Actions, EguiFocus, Model};
@@ -21,14 +22,15 @@ use bevy_simple_effects::simple_effects::{ControlKind, Input};
 use bevy_simple_effects::{EffectState, EmitterDraw};
 use std::collections::BTreeMap;
 
-/// The windows' own state between frames.
-#[derive(Default)]
+/// The windows' own state between frames (a resource: the shell sends the drafts before
+/// another source acts, SFX-288).
+#[derive(Default, Resource)]
 pub struct UiScratch {
     curve: CurveView,
     /// The Particles window's order (the window's own, not the effect's: SFX-138).
     particle_sort: crate::particles::Sort,
-    /// The texts being typed, by field: a name or path for a button (`save_as`, `new_effect`,
-    /// `add_emitter`, …), or an edit not sent yet (sent when its field loses the focus).
+    /// The texts being typed: a name or path for a button (`save_as`, `new_effect`,
+    /// `add_emitter`, …), and the fields' drafts (SFX-288).
     texts: Texts,
     /// What the panels leave of the window for the 3D view (SFX-161), none without them.
     pub free: Option<egui::Rect>,
@@ -40,8 +42,25 @@ pub struct UiScratch {
     shown_at: Option<f64>,
 }
 
-/// The windows' texts being typed, by field.
-type Texts = BTreeMap<String, String>;
+/// The windows' texts being typed: the buttons' inputs by field, and the fields' edits not
+/// sent yet.
+#[derive(Default)]
+struct Texts {
+    inputs: BTreeMap<String, String>,
+    drafts: Drafts,
+}
+
+impl UiScratch {
+    /// The fields' edits not sent yet (SFX-288).
+    pub fn drafts(&mut self) -> &mut Drafts {
+        &mut self.texts.drafts
+    }
+
+    /// A field's edit waits to be sent before another source acts (SFX-288).
+    pub fn drafts_waiting(&self) -> bool {
+        self.texts.drafts.waiting()
+    }
+}
 
 /// What the panels show of the running app: frame statistics and the effects' draws.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -125,6 +144,13 @@ pub fn windows(
             }
         }
     }
+    // SFX-288: the drafts of fields this frame did not draw are sent (not from a pass egui
+    // discards: the pass after it draws the fields again).
+    if ctx.will_discard() {
+        scratch.texts.drafts.forget_frame();
+    } else {
+        out.extend(scratch.texts.drafts.end_frame());
+    }
     // SFX-071: a drag (or a click) that ended closes its undo step.
     if ctx.input(|i| i.pointer.any_released()) && (s.merging() || !out.is_empty()) {
         out.push(A::Commit);
@@ -138,7 +164,7 @@ pub fn panels(
     model: Res<Model>,
     mut actions: ResMut<Actions>,
     mut focus: ResMut<EguiFocus>,
-    mut scratch: Local<UiScratch>,
+    mut scratch: ResMut<UiScratch>,
     diagnostics: Res<DiagnosticsStore>,
     draws: Query<(&EmitterDraw, Option<&Visibility>)>,
     copies: Query<(&EffectCopy, &EffectState, &GlobalTransform)>,
@@ -344,38 +370,34 @@ fn file_list(ui: &mut egui::Ui, s: &EditorState, dir: &std::path::Path, out: &mu
         });
 }
 
-/// A text field whose edit is sent when it loses the focus (Enter, Escape, a click elsewhere):
-/// one edit, one action (SFX-104). `None` while typing or unchanged.
+/// A text field whose edit `send` makes is sent when it loses the focus (Enter, Escape, a
+/// click elsewhere): one edit, one action (SFX-104); what is typed meanwhile is its draft,
+/// sent sooner when the field goes or another source acts (SFX-288). `None` while typing or
+/// unchanged.
 fn text_field(
     ui: &mut egui::Ui,
     texts: &mut Texts,
     key: &str,
     current: &str,
     multiline: bool,
-) -> Option<String> {
+    send: impl FnOnce(String) -> A,
+) -> Option<A> {
     let mut buf = texts
-        .get(key)
-        .cloned()
-        .unwrap_or_else(|| current.to_string());
+        .drafts
+        .text(key)
+        .map_or_else(|| current.to_string(), str::to_string);
     let edit = if multiline {
         egui::TextEdit::multiline(&mut buf).desired_rows(2)
     } else {
         egui::TextEdit::singleline(&mut buf)
     };
     let r = ui.add(edit.desired_width(ui.available_width().min(260.0)));
-    if r.lost_focus() {
-        texts.remove(key);
-        return (buf != current).then_some(buf);
-    }
-    if r.has_focus() {
-        texts.insert(key.to_string(), buf);
-    }
-    None
+    texts.drafts.field(key, r.has_focus(), buf, current, send)
 }
 
 /// A text field for a button's input (a new name, a path): what is typed so far.
 fn input_field(ui: &mut egui::Ui, texts: &mut Texts, key: &str, hint: &str, width: f32) -> String {
-    let buf = texts.entry(key.to_string()).or_default();
+    let buf = texts.inputs.entry(key.to_string()).or_default();
     ui.add(
         egui::TextEdit::singleline(buf)
             .hint_text(hint)
@@ -396,12 +418,11 @@ fn text_row(
 ) {
     ui.horizontal(|ui| {
         ui.label(label);
-        if let Some(text) = text_field(ui, texts, path, current, multiline) {
-            out.push(A::SetText {
-                path: path.to_string(),
-                text,
-            });
-        }
+        let send = |text| A::SetText {
+            path: path.to_string(),
+            text,
+        };
+        out.extend(text_field(ui, texts, path, current, multiline, send));
     });
 }
 
@@ -660,7 +681,7 @@ fn effect_tab(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &mut V
                         .clicked()
                     {
                         out.push(A::SaveAs(name));
-                        texts.remove("save_as");
+                        texts.inputs.remove("save_as");
                     }
                 }
             });
@@ -676,7 +697,7 @@ fn effect_tab(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &mut V
                     .clicked()
                 {
                     out.push(A::NewEffect(name));
-                    texts.remove("new_effect");
+                    texts.inputs.remove("new_effect");
                 }
             });
             ui.horizontal_wrapped(|ui| {
@@ -1238,7 +1259,11 @@ fn emitter_rows(
     ui.horizontal(|ui| {
         ui.label("new");
         let name = input_field(ui, texts, "add_emitter", "emitter name", 80.0);
-        let mut template = texts.get("add_emitter_from").cloned().unwrap_or_default();
+        let mut template = texts
+            .inputs
+            .get("add_emitter_from")
+            .cloned()
+            .unwrap_or_default();
         egui::ComboBox::from_id_salt("add_emitter_from")
             .selected_text(if template.is_empty() {
                 "defaults"
@@ -1257,7 +1282,9 @@ fn emitter_rows(
                     }
                 }
             });
-        texts.insert("add_emitter_from".into(), template.clone());
+        texts
+            .inputs
+            .insert("add_emitter_from".into(), template.clone());
         let problem = model::emitter_name_problem(s, &name);
         if ui
             .add_enabled(
@@ -1274,7 +1301,7 @@ fn emitter_rows(
                 template: (!template.is_empty()).then_some(template),
                 at: None,
             });
-            texts.remove("add_emitter");
+            texts.inputs.remove("add_emitter");
         }
     });
 }
@@ -1315,7 +1342,7 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                     "unit" => &c.unit,
                                     _ => &c.description,
                                 };
-                                if let Some(t) = text_field(ui, texts, &key(f), current, multi) {
+                                let send = |t| {
                                     let mut n = c.clone();
                                     *match f {
                                         "name" => &mut n.name,
@@ -1323,8 +1350,12 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                         "unit" => &mut n.unit,
                                         _ => &mut n.description,
                                     } = t;
-                                    set(out, n);
-                                }
+                                    A::SetControl {
+                                        name: c.name.clone(),
+                                        control: n,
+                                    }
+                                };
+                                out.extend(text_field(ui, texts, &key(f), current, multi, send));
                             });
                         }
                         match c.kind {
@@ -1455,15 +1486,22 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                     f(&mut n.targets[k]);
                                     set(out, n);
                                 };
-                                if let Some(p) = text_field(
+                                let send = |p: String| {
+                                    let mut n = c.clone();
+                                    n.targets[k].path = model::alias(&p);
+                                    A::SetControl {
+                                        name: c.name.clone(),
+                                        control: n,
+                                    }
+                                };
+                                out.extend(text_field(
                                     ui,
                                     texts,
                                     &key(&format!("target{k}")),
                                     &t.path,
                                     false,
-                                ) {
-                                    edit(out, &|t| t.path = model::alias(&p));
-                                }
+                                    send,
+                                ));
                                 let modes = [
                                     (MapMode::Multiply, "multiply"),
                                     (MapMode::Divide, "divide"),
@@ -1533,7 +1571,7 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                                 let mut n = c.clone();
                                 n.targets.push(ControlTarget::multiply(model::alias(&path)));
                                 set(out, n);
-                                texts.remove(&key("new_target"));
+                                texts.inputs.remove(&key("new_target"));
                             }
                         });
                         if ui.button("remove control").clicked() {
@@ -1565,7 +1603,7 @@ fn control_editor(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &m
                         .clicked()
                     {
                         out.push(A::AddControl(control));
-                        texts.remove("add_control");
+                        texts.inputs.remove("add_control");
                     }
                 }
             });
@@ -1674,24 +1712,20 @@ fn emitter_settings(
     // SFX-103, SFX-104: its name and description side by side.
     ui.horizontal(|ui| {
         ui.label("name");
-        if let Some(to) = text_field(
-            ui,
-            texts,
-            &format!("emitter/{}/name", e.name),
-            &e.name,
-            false,
-        ) {
-            out.push(A::RenameEmitter {
-                from: e.name.clone(),
-                to,
-            });
-        }
+        let send = |to| A::RenameEmitter {
+            from: e.name.clone(),
+            to,
+        };
+        let key = format!("emitter/{}/name", e.name);
+        out.extend(text_field(ui, texts, &key, &e.name, false, send));
         ui.horizontal(|ui| {
             let path = format!("{}.description", e.name);
             ui.label("description").on_hover_text(&e.description);
-            if let Some(text) = text_field(ui, texts, &path, &e.description, true) {
-                out.push(A::SetText { path, text });
-            }
+            let send = |text| A::SetText {
+                path: path.clone(),
+                text,
+            };
+            out.extend(text_field(ui, texts, &path, &e.description, true, send));
         });
     });
     if s.show_docs && !e.description.is_empty() {
