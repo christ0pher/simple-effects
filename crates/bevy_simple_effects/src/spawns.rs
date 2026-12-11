@@ -1,7 +1,10 @@
 //! Effects spawned at particle events (spec docs/spec.md SFX-192): each request of an effect's
 //! update (SFX-191) becomes an effect entity that removes itself once finished.
 
-use crate::{EffectControls, EffectRegistry, EffectState, EffectTargets, ParticleEffect};
+use crate::pool::{EffectIdle, EffectPool, FireEffect};
+use crate::{
+    EffectControls, EffectInputs, EffectRegistry, EffectState, EffectTargets, ParticleEffect,
+};
 use bevy::prelude::*;
 
 /// The deepest chain of effects spawned by effects (SFX-192): an effect spawned at depth
@@ -31,10 +34,13 @@ type Spawner = (
 );
 
 /// SFX-192: each effect's requests of this update as effect entities; SFX-237: each with its
-/// spawner's control values (by name, for the controls its own definition has) and targets.
+/// spawner's control values (by name, for the controls its own definition has) and targets;
+/// SFX-296: fired from a pool of the effect's name when there is one; SFX-293: not an idle
+/// effect's.
 pub(crate) fn spawn_requested_effects(
-    effects: Query<Spawner>,
+    effects: Query<Spawner, Without<EffectIdle>>,
     spawned: Query<&EffectDepth>,
+    pools: Query<(Entity, &EffectPool)>,
     registry: Res<EffectRegistry>,
     mut commands: Commands,
 ) {
@@ -59,9 +65,28 @@ pub(crate) fn spawn_requested_effects(
             }
             alive += 1;
             let p = r.position;
+            let pool = pools
+                .iter()
+                .find(|(_, pool)| pool.effect.asset.is_none() && pool.effect.name == r.effect);
+            if let Some((pool, _)) = pool {
+                commands.trigger(FireEffect {
+                    entity: pool,
+                    transform: Transform::from_xyz(p.x, p.y, p.z),
+                    seed: u64::from(r.seed),
+                    inputs: EffectInputs::default(),
+                    controls: controls.cloned().unwrap_or_default(),
+                    targets: targets.copied().unwrap_or_default(),
+                    depth,
+                });
+                continue;
+            }
+            let at = Transform::from_xyz(p.x, p.y, p.z);
             commands.spawn((
                 ParticleEffect::named(r.effect.clone()).with_seed(u64::from(r.seed)),
-                Transform::from_xyz(p.x, p.y, p.z),
+                at,
+                // Spawned after this frame's propagation: its place now, so the GPU hand-over
+                // (SFX-148) starts it there, not at the origin.
+                GlobalTransform::from(at),
                 DespawnWhenFinished,
                 EffectDepth(depth),
                 controls.cloned().unwrap_or_default(),

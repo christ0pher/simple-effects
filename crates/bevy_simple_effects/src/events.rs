@@ -18,9 +18,9 @@ pub struct ParticleEventMessage {
     pub event: ParticleEvent,
 }
 
-/// SFX-190: each effect's events of this update, in order.
+/// SFX-190: each effect's events of this update, in order; SFX-293: not an idle one's.
 pub(crate) fn send_particle_events(
-    effects: Query<(Entity, &EffectState)>,
+    effects: Query<(Entity, &EffectState), Without<crate::EffectIdle>>,
     mut out: MessageWriter<ParticleEventMessage>,
 ) {
     for (entity, state) in &effects {

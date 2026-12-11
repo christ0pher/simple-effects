@@ -570,13 +570,46 @@ impl EffectInstance {
         controls: ControlValues,
         varied: ControlValues,
     ) -> Self {
+        EffectInstance::fresh_in(
+            def,
+            run,
+            burst_scale,
+            seed,
+            controls,
+            varied,
+            Vec::new(),
+            Vec::new(),
+        )
+    }
+
+    /// [`Self::fresh`], emitter `e`'s pool and batch data in `pools[e]` and `data[e]`'s memory
+    /// where they are given (SFX-289).
+    #[allow(clippy::too_many_arguments)]
+    fn fresh_in(
+        def: Arc<EffectDef>,
+        run: Arc<EffectDef>,
+        burst_scale: Vec<f32>,
+        seed: u64,
+        controls: ControlValues,
+        varied: ControlValues,
+        pools: Vec<ParticlePool>,
+        data: Vec<Vec<f32>>,
+    ) -> Self {
+        let mut pools = pools.into_iter();
+        let mut data = data.into_iter();
         let variant = crate::quick::variant(&def, seed, &controls);
         let emitters = def
             .emitters
             .iter()
             .enumerate()
             .map(|(e, d)| EmitterState {
-                pool: ParticlePool::new(d.capacity as usize),
+                pool: match pools.next() {
+                    Some(mut pool) => {
+                        pool.reset(d.capacity as usize);
+                        pool
+                    }
+                    None => ParticlePool::new(d.capacity as usize),
+                },
                 rng: Rng::new(seed, e as u64),
                 owed: 0.0,
                 owed_distance: 0.0,
@@ -604,14 +637,22 @@ impl EffectInstance {
                 axis: d.appearance.facing.has_extra(),
                 capacity: d.capacity,
                 count: 0,
-                data: Vec::with_capacity(
-                    d.capacity as usize
+                data: {
+                    let floats = d.capacity as usize
                         * crate::batch::BatchLayout {
                             custom: d.custom.len(),
                             axis: d.appearance.facing.has_extra(),
                         }
-                        .stride_floats(),
-                ),
+                        .stride_floats();
+                    match data.next() {
+                        Some(mut kept) => {
+                            kept.clear();
+                            kept.reserve_exact(floats);
+                            kept
+                        }
+                        None => Vec::with_capacity(floats),
+                    }
+                },
                 bounds: None,
                 unbounded: false,
             })
@@ -668,6 +709,26 @@ impl EffectInstance {
         let (def, run) = (self.def.clone(), self.run.clone());
         let burst_scale = std::mem::take(&mut self.burst_scale);
         self.start_afresh(def, run, burst_scale);
+    }
+
+    /// Starts again as [`Self::with_controls_in`] makes an instance of its definition with
+    /// `seed` and `values` (SFX-289): its variant rolled from the new seed, the bake of the
+    /// values through `cache`; keeping what [`Self::restart`] keeps (its backend, obstacles,
+    /// bodies and targets; the next epoch) and its particle pools' and batches' memory.
+    pub fn restart_with(&mut self, seed: u64, values: ControlValues, cache: &mut BakeCache) {
+        let def = self.def.clone();
+        let varied = crate::quick::varied(&def, seed, &values);
+        let (run, burst_scale) = cache.get(&def, &varied);
+        let (gpu, bodies, epoch, targets) = (self.gpu, self.bodies, self.epoch, self.targets);
+        let obstacles = std::mem::take(&mut self.obstacles);
+        let pools = self.emitters.drain(..).map(|e| e.pool).collect();
+        let data = self.batches.drain(..).map(|b| b.data).collect();
+        *self = EffectInstance::fresh_in(def, run, burst_scale, seed, values, varied, pools, data);
+        self.gpu = gpu;
+        self.obstacles = obstacles;
+        self.bodies = bodies;
+        self.epoch = epoch + 1;
+        self.targets = targets;
     }
 
     /// Its own values for the definition's controls (SFX-232).

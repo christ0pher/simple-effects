@@ -38,11 +38,13 @@ pub mod material;
 pub mod mesh_particles;
 pub mod meshes;
 pub mod obstacles;
+pub mod pool;
 pub mod probe;
 mod render;
 pub mod shadow;
 pub mod sorting;
 pub mod spawns;
+pub mod warm;
 
 /// Avian, with the `avian` feature (SFX-216): the copy this crate is built with.
 #[cfg(feature = "avian")]
@@ -61,6 +63,7 @@ pub use material::{
 };
 pub use meshes::{EmitterMeshes, FilledMeshes};
 pub use obstacles::{EffectObstacle, OBSTACLE_REACH, ObstacleShape3d, ObstacleTrack};
+pub use pool::{EffectIdle, EffectPool, FireEffect, PoolFull, PoolMembers, PooledIn};
 pub use probe::{
     ALL_FACES, EffectProbe, EffectProbeCamera, EffectReflectionProbe, ProbeAnchor, ProbeSystems,
     ReflectionProbeOf, ReflectionProbeParts, face_schedule,
@@ -69,6 +72,7 @@ pub use render::{DrawnQuads, ParticleBuffer};
 pub use simple_effects;
 pub use sorting::{DrawSorted, ParticleSortCamera, ParticleSortView};
 pub use spawns::{DespawnWhenFinished, EffectDepth, MAX_SPAWN_DEPTH, MAX_SPAWNED_EFFECTS};
+pub use warm::{DrawWarmUp, EffectWarmUp, EffectWarmed, effects_warm};
 
 use bevy::asset::AssetPath;
 use bevy::prelude::*;
@@ -217,6 +221,9 @@ impl Plugin for SimpleEffectsPlugin {
         shadow::build(app, self.render);
         // SFX-216: moving obstacles.
         obstacles::build(app);
+        // SFX-290..SFX-296: warm-ups and pools.
+        warm::build(app);
+        pool::build(app);
         // SFX-220: particles as Avian bodies.
         #[cfg(feature = "avian")]
         bodies::build(app);
@@ -233,6 +240,7 @@ impl Plugin for SimpleEffectsPlugin {
     fn finish(&self, app: &mut App) {
         gpu::finish(app);
         shadow::finish(app);
+        warm::finish(app);
     }
 }
 
@@ -1050,16 +1058,20 @@ fn any_up(dir: Vec3) -> Vec3 {
 
 /// SFX-018: every instance by the frame's delta, its inputs and its global transform, on the
 /// task pool (no instance reads another); SFX-151: each with the app's backend; SFX-237: each
-/// with its targets, a followed entity's place read from its (propagated) transform.
+/// with its targets, a followed entity's place read from its (propagated) transform. SFX-293: not
+/// an idle one.
 pub(crate) fn update_effects(
     time: Res<Time>,
     gpu: Res<EffectsGpu>,
-    mut effects: Query<(
-        &mut EffectState,
-        &EffectInputs,
-        Option<&EffectTargets>,
-        &GlobalTransform,
-    )>,
+    mut effects: Query<
+        (
+            &mut EffectState,
+            &EffectInputs,
+            Option<&EffectTargets>,
+            &GlobalTransform,
+        ),
+        Without<EffectIdle>,
+    >,
     places: Query<&GlobalTransform>,
 ) {
     let dt = time.delta_secs();
@@ -1119,6 +1131,8 @@ type SleepParts = (
     Option<&'static ChildOf>,
     Has<bevy::ecs::entity_disabling::Disabled>,
     Has<EffectAsleep>,
+    Has<EffectIdle>,
+    Has<EffectWarmUp>,
 );
 
 /// What [`sleep_effects`] reads of a light.
@@ -1151,9 +1165,10 @@ pub(crate) fn sleep_effects(
     mut lights: Query<SleepLight, (With<EffectLightOf>, Without<EmitterDraw>)>,
     mut commands: Commands,
 ) {
-    for (entity, state, list, lit, own, child_of, disabled, asleep) in &effects {
+    for (entity, state, list, lit, own, child_of, disabled, asleep, idle, warming) in &effects {
         let parent = child_of.and_then(|c| parents.get(c.parent()).ok().map(|v| v.get()));
-        let shown = effect_shown(disabled, own, parent);
+        // SFX-293: an idle effect is not shown.
+        let shown = !idle && effect_shown(disabled, own, parent);
         let def = state.0.running();
         let mut sleeps = true;
         for draw in list.iter().flat_map(|l| l.iter()) {
@@ -1168,7 +1183,8 @@ pub(crate) fn sleep_effects(
                 .map_or(0, |b| b.count as usize)
                 .max(state.0.live_of(draw.emitter));
             let on = def.emitters.get(draw.emitter).is_none_or(|e| e.enabled);
-            let awake = shown && on && count > 0;
+            // SFX-290: a warming effect's draws are drawn, empty or not.
+            let awake = warming || (shown && on && count > 0);
             sleeps &= !awake;
             visibility.set_if_neq(if awake {
                 Visibility::Inherited

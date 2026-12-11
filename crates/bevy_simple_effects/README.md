@@ -358,6 +358,39 @@ control `shimmer`), `ship_explosion`, `missile_explosion` and `mine_explosion` (
   adapter owns the draws' and lights' `Visibility`: set the effect's, not theirs.
 - `SimpleEffectsPlugin::headless()` simulates without rendering (tests, tools).
 
+## Effects fired in rapid succession: warm-ups and pools
+
+Muzzle flashes, hits and sparks are fired many times a second. Spawning a `ParticleEffect`
+for each costs a whole effect (an instance, an entity, a GPU buffer and a material per
+emitter, freed again when it finishes), and the first of its kind waits for Bevy to compile
+its pipelines, so it is drawn late. Two components help (SE33, SFX-289..SFX-296):
+
+```rust
+// While loading: a pool of 16 warmed-up impacts (an entity of your own).
+let impacts = commands.spawn(EffectPool::named("crit_hit", 16)).id();
+// The loading screen waits until every warm-up is done.
+app.add_systems(Update, start_game.run_if(effects_warm));
+// In play: fire one.
+commands.trigger(FireEffect::new(impacts, Transform::from_translation(hit)).with_seed(n));
+```
+
+- `EffectWarmUp` on any effect entity draws its draws, empty, until every camera that sees
+  them (by their render layers) has compiled their pipelines; then it is removed and
+  `EffectWarmed` is triggered on the entity. `effects_warm` is a run condition, true while
+  no entity has `EffectWarmUp`. It needs a camera that sees the effect: without one it
+  waits. In an app without rendering an effect is warm once it is built.
+- `EffectPool { effect, size, when_full }` makes `size` members (`PooledIn` the pool, listed
+  in `PoolMembers`; despawned with it): idle (`EffectIdle`: not updated, not drawn) and
+  warming up, with the pool's `RenderLayers`. `FireEffect { entity: pool, transform, seed,
+  inputs, controls, targets, .. }` restarts the first idle member in place, keeping its draws,
+  buffers and materials; it gives the particles of an entity spawned with the same
+  components that frame. A member that finishes goes back to the pool; inserting
+  `EffectIdle` sends one back early (a looping effect needs this). With no member idle,
+  `PoolFull::Grow` (the default) adds one, `Oldest` restarts the oldest running one, `Skip`
+  does nothing. Members are root entities: fire them where they should stand.
+- An effect spawned at a particle event (`EffectSpawn`, SFX-192) is fired from the first pool
+  of its name when there is one, so a projectile's impacts reuse their effects too.
+
 ## Per entity: controls and targets
 
 A definition is shared by every entity that plays it; what differs per entity goes on the
