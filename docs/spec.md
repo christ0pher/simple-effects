@@ -8626,3 +8626,104 @@ where a stack lifts them most (2026-12-10); the others of STATUS.md's list stay 
   rest is prose, descriptions and RON, which no layout shortens; the structured replies such
   as `stats`, `lint`, `caps KIND` and `diff` are 59 to 74 %). SFX-302 is amended: the kit answers in this text, one JSON line with `--json`.
 - **Tests:** crates/simple_effects_editor/tests/it/kit_text.rs
+
+## Tests that duplicate other tests (TO1)
+
+The workspace has about 1,500 tests; a unit adds dozens. Two tests that check the same
+function under the same rules cost time on every run and say one thing twice, and a test of a
+helper that a test of its caller already covers adds nothing either. `cargo xtask
+test-overlap` finds both from the real call graph, ported from the tool of the same name in
+christ0pher/flx (the user, 2026-12-11: "a check that we dont build multiple tests or touch
+the same tested thing tested multiple times", locally and in CI). The tool sees what a test
+reaches, not what it asserts: of its first findings (333 strong candidates, 147 merge groups
+of 554 tests), the ones read were nearly all tests that check other things through the same
+functions (the packs' tests check different presets through the same loader). The user
+chose a ratchet (2026-12-11): the findings of that day are listed as a baseline, and only a
+new one fails.
+
+### SFX-343 Which test covers which, from the call graph
+
+- **Source:** christ0pher/flx `xtask/src/test_overlap` (the same author's tool, adapted: no
+  C++ oracle, retail data, slow tier or behaviour cases here)
+- **Oracle:** derived
+- **Rule:** `rust-analyzer scip` indexes the workspace as on a unix host wherever it runs
+  (its configuration adds `unix` to its default `cfg`s: the tests a `cfg(unix)` gates are
+  indexed on Windows too, so every platform finds what CI finds, and a path rust-analyzer
+  writes with `\` reads with `/`); its definitions and references make a
+  graph of the workspace's functions (an edge per place a function names another; a type's
+  implementations of outside traits, such as `Plugin::build`, and a workspace trait's
+  implementations are **implied** edges, followed for what a test reaches and never for its
+  subjects). A test is a `#[test]` function (each function of a `proptest!` block too). Its
+  **subjects** are the first functions outside test code (below `tests/` or in a
+  `#[cfg(test)]` item) on each path from it through its helpers; a subject of more tests than
+  the hub limit (`--hub`, 25) is **setup**, the others are **distinctive**. Its **rules** are
+  the `// spec:` ids in or right above it and on the helpers it calls; it **needs a GPU** when
+  it or a helper reads `FL_GPU_TESTS`. Test B **covers** test A when B names every rule A
+  names, B needs a GPU only if A does, and either B reaches every distinctive subject of A
+  (`called`, at the depth of the deepest), or A has none, names a rule, and B lies in A's
+  package (`more rules`) or in a package built on it (`higher level`). Tests with the same
+  distinctive subjects and rules, or (without subjects) the same package and rules, are a
+  **merge group** and do not count as covering each other. A **candidate** is a test another
+  test covers that is not **kept**: property tests, determinism tests (named so:
+  `bit_for_bit`, `bit_identical`, `determinis`, `replay`, `twice`, `identical`, …) and the
+  last test naming one of its rules are kept. A candidate is **strong** when its best cover
+  is `called` at most two calls deep, one way (A does not cover B too), and A names a rule.
+  The **plan** drops the slowest candidates first, each for its best cover still kept, and
+  never drops a test another was dropped for.
+- **Tests:** xtask/src/test_overlap/analyze.rs, xtask/src/test_overlap/graph.rs,
+  xtask/src/test_overlap/scip.rs
+
+### SFX-344 The report, its cache and its times
+
+- **Oracle:** derived
+- **Rule:** `cargo xtask test-overlap` writes `candidates.md` (the numbers; candidates by
+  suite; candidates and strong candidates, slowest first; merge groups; the test files by
+  their seconds; the setup functions) and `report.json` (every test with its subjects,
+  rules, covers and verdict) into `--out` (`test-overlap` in cargo's target directory:
+  `CARGO_TARGET_DIR`, a relative one from where cargo was run, else the repository's
+  `target/`), prints the numbers, and deletes no test. The graph is kept there under a hash
+  (blake3) of every `.rs` file and manifest of `crates/` and `xtask/`, the lock file,
+  `rust-toolchain.toml` (rust-analyzer's version) and the settings rust-analyzer is given:
+  unchanged, a run reads it again in seconds; `--refresh` indexes again, `--index FILE`
+  reads a given index whatever the cache holds (and keeps it), and the tool's own index is
+  removed once read unless `--keep-index`. A test's time comes from nextest's JUnit report
+  (`.config/nextest.toml` writes `nextest/default/junit.xml` in the target directory;
+  `--junit FILE`), by its binary id and name; without the report the tool says so and ranks
+  without times. A test's id is its binary's (`PKG::it` below `tests/`; `PKG::bin/PKG` in a
+  package without a library or in its `src/main.rs`; else `PKG`) and its path in it, from
+  the package's targets alone: the same with a report and without.
+  `--explain TEXT` prints, for each test whose id contains TEXT, its rules, subjects (setup
+  marked), covers, siblings and what the plan drops it for, and writes nothing.
+- **Tests:** xtask/src/test_overlap/mod.rs
+
+### SFX-345 The check: no new duplicate
+
+- **Oracle:** derived
+- **Rule:** `cargo xtask test-overlap --check` fails (exit 1) on each strong candidate whose
+  id (`SUITE NAME`) `xtask/test-overlap-accepted.toml` does not accept (`[[candidate]] test =
+  ID, reason = TEXT`), on each merge group whose members it does not accept as exactly that
+  set (`[[group]] tests = [ID, …], reason = TEXT`; a group that holds an accepted group whole
+  is that group grown, and the finding names the tests that joined it), and on each entry
+  there that no longer matches (not a strong candidate, or no group of exactly those members
+  and none grown from it); an entry without a reason, a key the file does not define, a
+  test or a group accepted twice, or a group naming a test twice is refused, and so is a file
+  that exists but cannot be read (a missing file accepts nothing). Each finding is one line
+  naming the tests (for a candidate, the test covering it). Otherwise it prints `ok`. A new
+  duplicate is merged into the test that covers it (or into one test with cases), or
+  accepted with the reason its own assertions matter; a test is never kept by loosening
+  this check. The entries the check started with (the user's ratchet, 2026-12-11) carry the
+  reason `baseline: …`: they were there before it and are reviewed over time.
+- **Tests:** xtask/src/test_overlap/check.rs
+
+### SFX-346 It runs locally and in CI
+
+- **Oracle:** derived
+- **Rule:** `just test-overlap *ARGS` runs `cargo xtask test-overlap --check ARGS`
+  (`cargo xtask` is an alias in `.cargo/config.toml`; the crate `xtask` is a workspace
+  member with `publish = false`, and every package of the lock file but xtask is one the
+  other members reach: it brings none of its own), and `just check` runs it right after the
+  tests (whose JUnit report gives the times). `ci.yml` has a job `test-overlap` ("duplicate
+  tests", a required check of both rulesets) whose last step runs `cargo run --locked -q -p
+  xtask -- test-overlap --check`; rust-analyzer comes with the toolchain, a component
+  `rust-toolchain.toml` names, which rustup installs.
+- **Tests:** xtask/src/main.rs

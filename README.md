@@ -129,7 +129,7 @@ Each crate's README is its reference. Built on Bevy 0.20.1.
 ## Develop
 
 ```sh
-just check      # everything a pull request must pass: formatting, lints, spec coverage, the guide, the site's pages, all tests
+just check      # everything a pull request must pass: formatting, lints, spec coverage, the guide, the site's pages, all tests, no new duplicate test
 just test-gpu   # offscreen rendering tests (needs a GPU)
 just guide      # the guide (docs/guide, an mdBook) into target/guide
 just gallery    # the site's stills, clips and data (needs a GPU), then its pages

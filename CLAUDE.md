@@ -24,6 +24,7 @@ library, its shape, route (b) drawing).
 | `crates/simple_effects` | the core, plain Rust (`glam`, `serde`/`ron` behind features), no engine: curves (eases, Hermite/Bézier, loops, baked tables), properties (constant, curve over an input, curve of curves), emitters (shapes, rate/per-distance/bursts, capacity), fields, the stable-order SoA pool with PCG32, packed render batches and their WESL layout, what a GPU-simulated emitter keeps and hands the GPU (`gpu`: slots, spawns, tables, the step; SFX-146..SFX-150), the parameter tree (`param`, `doc`), RON io and Rust code generation, light definitions, looks (incl. the `shape` marks, SE23), controls with per-instance values and spreads (`quick`: SE22, SE29 whole-number sliders, SE30 variance) |
 | `crates/bevy_simple_effects` | the Bevy adapter: `SimpleEffectsPlugin` (`headless()` without rendering), `ParticleEffect` by name/file, `EffectInputs`, the `EffectRegistry` and built-in presets, effect files as assets with hot reload (`EffectFilesPlugin`), one draw entity per emitter from a storage buffer, `ParticleBase` + `LookMaterial` (`src/looks/*.wesl`) and custom extension shaders, the compute pass that simulates `simulation: Gpu` emitters (`src/gpu.rs`, `src/compat/simulate.rs`, `src/simulate.wesl`; SFX-151), effect lights, the reflection probe; the presets in `assets/effects/*.effect.ron` |
 | `crates/simple_effects_editor` | the editor (the only crate with egui, `bevy_egui` 0.43.1): functional core `model` (`EditorState`, `EditorAction` → `update` → `Effect`s) and shell (egui windows, keys, `apply_actions`); the control server for agents (`--control ADDR`, `simple_effects_editor ctl …`, JSON lines over TCP); [AGENTS.md](crates/simple_effects_editor/AGENTS.md) is its command reference |
+| `xtask` | the repository's tools, not published: `cargo xtask test-overlap` (tests another test already covers, from rust-analyzer's index and the `// spec:` rules; ported from flx; `--check` against `xtask/test-overlap-accepted.toml`) |
 
 ## Rules
 
@@ -87,6 +88,7 @@ just gallery [NAMES…]   # the site's stills, clips and site/presets.json, then
 just pages              # the site's pages again from site/presets.json (no GPU); pages-check: fails when they differ
 just test-gpu           # offscreen rendering tests (FL_GPU_TESTS=1, needs a GPU)
 just spec [SFX-NNN…]    # the spec's rule coverage
+just test-overlap       # no new duplicate test (cargo xtask test-overlap --check; SFX-343..SFX-346)
 just editor [FLAGS]     # the editor, windowed (e.g. --effect missile_trail --scene pbr)
 just editor-ctl [ADDR]  # the editor with its control server
 just examples           # build the examples

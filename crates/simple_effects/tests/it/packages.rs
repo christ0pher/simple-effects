@@ -3502,7 +3502,7 @@ fn contributing_says_how_a_change_is_made_with_commands_that_exist() {
         ]
     );
 
-    // Every command it shows is a recipe; the checks' block shows these five.
+    // Every command it shows is a recipe; the checks' block shows these six.
     let just = read(&root().join("justfile"));
     let recipes = recipes(&just);
     for known in ["check", "test-gpu", "editor-ctl", "gallery", "guide-serve"] {
@@ -3526,7 +3526,17 @@ fn contributing_says_how_a_change_is_made_with_commands_that_exist() {
         .filter_map(|l| l.strip_prefix("just "))
         .map(|l| l.split(' ').next().unwrap())
         .collect();
-    assert_eq!(shown, ["check", "test-gpu", "spec", "guide", "pages"]);
+    assert_eq!(
+        shown,
+        [
+            "check",
+            "test-gpu",
+            "test-overlap",
+            "spec",
+            "guide",
+            "pages"
+        ]
+    );
 
     // The environment: devenv, or the pinned toolchain and the tools devenv provides, the
     // guide's mdBook at the justfile's version.
@@ -4160,7 +4170,7 @@ fn every_job_runs_on_a_fixed_image_within_a_time_limit() {
             assert!(!line.contains("-latest"), "{name}: {line}");
         }
     }
-    assert_eq!(seen, 16, "the jobs of the five workflows");
+    assert_eq!(seen, 17, "the jobs of the five workflows");
     for (name, text) in workflows() {
         // A job that fails must fail: a required check is not let through.
         assert!(!text.contains("continue-on-error"), "{name}");
@@ -5195,6 +5205,7 @@ fn the_rulesets_require_exactly_the_jobs_the_workflows_report() {
             "packages as crates.io gets them",
             "cargo-deny",
             "workflow linters",
+            "duplicate tests",
             "main receives releases only",
             "analyze (actions)",
             "analyze (rust)",
@@ -6127,7 +6138,7 @@ fn the_workflows_scripts_install_and_fetch_only_what_the_rule_names() {
             count("pages.yml"),
             count("release.yml")
         ],
-        [1, 5, 0, 1, 1]
+        [1, 6, 0, 1, 1]
     );
     // Everything else: the two toolchains, actionlint's archive, crates.io's index.
     let others: Vec<(&str, &str)> = found

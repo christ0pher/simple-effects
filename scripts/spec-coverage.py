@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Coverage of docs/spec.md: every rule (### SFX-NNN), the `// spec:` comments naming it under
-crates/, the files its **Tests:** line names (must exist), and unknown ids in comments.
+crates/ and xtask/, the files its **Tests:** line names (must exist), and unknown ids in comments.
 
     scripts/spec-coverage.py            summary + untested rules + problems
     scripts/spec-coverage.py SFX-012    one rule: title, tests naming it
@@ -23,12 +23,12 @@ for line in open(SPEC, encoding="utf-8"):
         order.append(cur)
         continue
     if cur and line.startswith("- **Tests:**"):
-        rules[cur]["listed"] += re.findall(r"crates/[\w./-]+", line)
+        rules[cur]["listed"] += re.findall(r"(?:crates|xtask)/[\w./-]+", line)
     if cur and "withdrawn" in line.lower() and line.startswith("- **"):
         rules[cur]["withdrawn"] = True
 
 unknown = []
-for d, _, files in os.walk(os.path.join(ROOT, "crates")):
+for d, _, files in (w for top in ("crates", "xtask") for w in os.walk(os.path.join(ROOT, top))):
     for f in files:
         if not f.endswith((".rs", ".wesl")):
             continue
