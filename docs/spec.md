@@ -706,7 +706,9 @@ analytic).
   "changed":{…}}`, `changed` the difference of the state's snapshots around the action (every
   parameter by path, `view.<key>` for the view, the effect, inputs, pause, seed, emitter, dirty;
   new or changed keys with their new values, removed ones `null`); numbers with their shortest
-  decimals. With a count the stream ends after it; a stream whose connection ended is dropped.
+  decimals. With a count the stream ends after it (the server closes its writing side, so
+  the client reads the end of the stream on every platform, not a reset; amended by EP24); a
+  stream whose connection ended is dropped.
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ## Light layers (SE0e)
@@ -7973,7 +7975,10 @@ surface primitives (SH2: the fresnel mask, SFX-326).
   edge or mask width are refused; a ramp's curves read `particle_age` (its value, and the life
   for a curve of curves), so a ramp's input set to anything else is refused, as is a curve
   copied onto it (`curve copy`) that reads another input; other edits leave a ramp read from a
-  file as it is. `param::validate` reports a stack with no
+  file as it is. Its inputs (`ramp.input`, `ramp.outer`, `ramp.inner`) are not listed among the
+  parameters (they have no other value to pick; amended by EP24, when the built-in
+  `smoke_trail` gained a stack and the editor's every-parameter test found them), though `get`
+  reads them and `set` takes `particle_age`. `param::validate` reports a stack with no
   layers or more than 4, one step or more than 16, and a ramp reading another input.
   `codegen` writes the stack (`shade: Some(shade::Shade { … })`) and the written Rust builds
   the same definition.
@@ -8492,3 +8497,33 @@ step by the stack's ramp. A fireball, a cloud or a nebula with depth from one pa
   (`lod` above 0); `drift` at 0 holds the gas (no pan), `density` at 0 draws nothing along
   any ray through a ball (`volume::march`), and `color` recolours the gas (`quick.color`).
 - **Tests:** crates/bevy_simple_effects/tests/it/volume.rs
+
+## Shaded puffs (EP24)
+
+The enhance path of docs/shader-effects.md: presets whose puffs were plain round glows draw
+them with a shade stack instead, the rest of the preset as it was. A first wave of five, picked
+where a stack lifts them most (2026-12-10); the others of STATUS.md's list stay as they are.
+
+### SFX-340 Shaded puffs
+
+- **Source:** idea: smoke and dust sprites as panned noise eroded over the particle's life, a
+  greyscale gradient map tinting a coloured particle (realtimevfx.com erosion workflows; Simon
+  Trümpler's gradient-map articles); built anew on the library's stack (SFX-320..SFX-323).
+- **Oracle:** derived, property, screenshot
+- **Rule:** `smoke_trail`'s `smoke`, `dust_puff`'s `puff`, `toxic_cloud`'s `cloud`,
+  `steam_vent`'s `puffs` and `death_poof`'s `puff` draw their puffs with a shade stack; nothing
+  else in those presets changes but the texts (each emitter's description and the preset's
+  provenance gain a sentence), so their particles are as before (`kit golden`'s stats).
+  **Colour:** every key of each stack's ramp holds lightness only (its red, green and blue
+  equal), so a puff keeps its particle's hue and the colour controls recolour it as before; the
+  erosion has no glowing band (`edge` 0). **Born whole:** the erosion's threshold is 0 at the
+  particle's birth (a born puff keeps its whole stack), and the emitter has no custom channel
+  `erode` (which would set the threshold instead). Over the seeds 0..7 (each particle's
+  own patch of the noise; the age in seconds at the emitter's lifetime): **Textured:** a tenth
+  into its life, the span of a puff's alpha (`shade::evaluate` with a white colour) over its
+  inner circle (the points within half its radius of its centre) is at least 0.3 on average
+  and at least 0.1 for every seed: it is not a flat disc, nor an empty one. **Wisps:** of the
+  points of the quad where a puff's alpha is above 0.05 a fifth into its life (some for every
+  seed), at least a third and at most nine tenths (over all the seeds) are below 0.01 at nine
+  tenths of it: it breaks into wisps as it fades, and wisps are left.
+- **Tests:** crates/bevy_simple_effects/tests/it/shaded_puffs.rs

@@ -537,7 +537,18 @@ encode() {
         -loop 0 -map_metadata -1 "$stage/clips/$name.webp"
 }
 
-ask effects >"$work/data/effects.json"
+# The editor reads the effect files as assets, after it starts listening: wait until it lists
+# every preset asked for (an earlier reply can miss the ones still loading; 200 tries, a second
+# each).
+want=$(printf '%s\n' "${names[@]}" | jq -R . | jq -s -c .)
+missing() { jq -r --argjson want "$want" '$want - [.effects[].name] | join(" ")' "$work/data/effects.json" | tr -d '\r'; }
+tries=0
+until ask effects >"$work/data/effects.json" && [ -z "$(missing)" ]; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 200 ] ||
+        { echo "gallery: the editor does not list $(missing)" >&2; exit 1; }
+    sleep 1
+done
 for name in "${names[@]}"; do
     read -r at pos look motion exposure <<<"$(shot "$name")"
     sfx open "$name"

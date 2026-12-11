@@ -135,6 +135,12 @@ fn serve(stream: TcpStream, tx: mpsc::Sender<Incoming>, written: mpsc::Sender<()
                     return;
                 }
             }
+            // The stream ends: close the writing side first and read until the client leaves,
+            // so the client reads the end of the stream (on Windows a socket dropped at once
+            // can reach it as a reset instead).
+            let _ = out.flush();
+            let _ = out.shutdown(std::net::Shutdown::Write);
+            while let Ok(Some(_)) = read_line(&mut read, MAX_LINE) {}
             return;
         }
         match replies.recv() {

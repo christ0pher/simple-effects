@@ -824,6 +824,23 @@ fn every_number_of_a_stack_is_a_described_parameter() {
     // A ramp made a curve of curves reads the life and the value; no other input.
     param::set(&mut def, "e.shade.ramp.kind", 2.0).unwrap();
     assert!(param::set(&mut def, "e.shade.ramp.outer", 0.0).is_err());
+    // Its inputs have no other value, so they are not listed; get and set still reach them.
+    let age = param::input_index(Input::ParticleAgeNorm) as f32;
+    let listed = |d: &EffectDef| -> Vec<String> {
+        param::params(d)
+            .into_iter()
+            .map(|p| p.path)
+            .filter(|p| {
+                p.starts_with("e.shade.ramp.")
+                    && [".input", ".outer", ".inner"]
+                        .iter()
+                        .any(|s| p.ends_with(s))
+            })
+            .collect()
+    };
+    assert_eq!(listed(&def), Vec::<String>::new());
+    assert_eq!(param::get(&def, "e.shade.ramp.outer"), Some(age));
+    param::set(&mut def, "e.shade.ramp.inner", age).unwrap();
     param::validate(&def).unwrap();
     let s = get(&def);
     assert_eq!(s.coords, Coords::Polar);

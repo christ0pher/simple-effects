@@ -853,6 +853,9 @@ struct Walker<'p> {
     /// The path prefix the labels drop (`core.`, `effect.`, `light.`).
     prefix: String,
     group: &'static str,
+    /// Leaves the properties' inputs out of the list (a shade stack's ramp, SFX-318: its inputs
+    /// have one value; `get` and `set` still reach them).
+    fixed_inputs: bool,
 }
 
 impl<'p> Walker<'p> {
@@ -863,6 +866,7 @@ impl<'p> Walker<'p> {
             emitter: None,
             prefix: String::new(),
             group: "effect",
+            fixed_inputs: false,
         }
     }
 
@@ -1106,6 +1110,9 @@ pub fn input_range(input: Input) -> (f32, f32) {
 }
 
 fn input(w: &mut Walker, path: String, x: &mut Input) {
+    if w.fixed_inputs && matches!(w.mode, Mode::List(_)) {
+        return;
+    }
     if let Some(i) = w.choice(path, INPUTS, input_index(*x), false) {
         *x = input_of(i);
     }
@@ -2659,7 +2666,9 @@ fn shade_params(w: &mut Walker, at: &str, s: &mut crate::shade::Shade) {
     let picks_input = [".input", ".outer", ".inner"]
         .iter()
         .any(|x| w.targets(&format!("{ramp}{x}")));
+    w.fixed_inputs = true;
     prop(w, &ramp, &mut s.ramp, COLOR, Input::ParticleAgeNorm);
+    w.fixed_inputs = false;
     // A ramp made another kind reads the life on every axis; picking another input is refused;
     // a ramp read from a file with one is left as it is (validation reports it).
     let age = Input::ParticleAgeNorm;

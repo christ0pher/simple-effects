@@ -201,7 +201,9 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   (module `volume`: `density`, `chord`, `steps`, `march`, `draws`; `shade::ramp` is public);
   the shaded mesh particles' fragment repeats it (`MeshParams` has the volume's numbers). Two
   presets: `fireball` (a ball of flame burning to smoke) and `nebula` (glowing gas among
-  stars). `kit lint` warns of a volume without a shade stack (`volume_unshaded`). A struct
+  stars). `kit lint` warns of a volume without a shade stack (`volume_unshaded`) or on a
+  shape that holds no ball (`volume_mesh`; `volume::hold` sizes the ball inside the mesh,
+  `volume::draws` is the face turned away from the camera). A struct
   literal naming every field of `ParticleMesh` or `MeshParams` needs the new ones.
 - **A velocity-oriented mesh keeps its X level** (SFX-194 amended): `MeshOrient::Velocity`
   turns the mesh's `+Y` onto the velocity with `+X` level (`mesh_particle::velocity_frame`),
@@ -216,6 +218,9 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   swings are ribbons through
   particles an orbit field sweeps round a circle; their shader versions arcs of rings that
   burn away).
+- **Shaded puffs** (EP24, SFX-340): `smoke_trail`, `dust_puff`, `toxic_cloud`, `steam_vent`
+  and `death_poof` draw their puffs with a shade stack (panned noise eroded into wisps over the
+  life, a lightness-only ramp that keeps the particle's hue); their particles are as before.
 - **Contact sheets frame shaded surfaces by their reach** (SFX-309): `kit render` (and
   `stats::spread`) joins the whole box of every shaded mesh emitter's particles, so one large
   surface is seen whole, not from inside it; a local emitter's particles are framed where they
@@ -288,6 +293,12 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   with it: a target's preview point (`view target0=X,Y,Z`) is given relative to the lifted
   origin's height. The gallery takes each preset's height from its file instead of raising
   emitters by hand; the stills the floor cut are made again.
+- **A stack's ramp shows no input to pick** (SFX-318 amended): its inputs (always
+  `particle_age`) are no longer listed as parameters that refuse every other value; `get` and
+  `set` still reach them.
+- **A finished `watch` ends cleanly** (SFX-039 amended): the server closes its writing side and
+  waits for the client, so on Windows the client reads the end of the stream instead of a
+  connection reset.
 
 ## [0.1.0] - 2026-11-29
 

@@ -1,11 +1,11 @@
 EffectDef(
     name: "smoke_trail",
     description: "An exhaust trail: a hot glow at the nozzle and grey smoke left behind as the emitter moves, as dense however fast it flies (emission by distance), drifting, slowed by the air and rising, stirred more and more by curl-noise turbulence as it ages. Intensity 0..1 is the throttle. Move the emitter (the editor's motion, M) to see the trail. Test preset: an original effect, no external data.",
-    provenance: "original (SE2), inspired by engine exhaust and smoke trails behind moving vehicles; no data or numbers copied from anywhere.",
+    provenance: "original (SE2), inspired by engine exhaust and smoke trails behind moving vehicles; no data or numbers copied from anywhere. EP24 drew its puffs with a shade stack (noise layers eroded over the life; the technique is common knowledge of the craft).",
     emitters: [
         EmitterDef(
             name: "smoke",
-            description: "The smoke: puffs from a small ball, three per unit at idle up to ten per unit at full throttle along the emitter's path (plus a few per second when it stands still), growing from 0.2 to 1.6 units and fading over about 3 s; alpha-blended. Field 0 is the turbulence (curl noise, growing with the smoke's age), field 1 the air (drag toward a slow upward wind).",
+            description: "The smoke: puffs from a small ball, three per unit at idle up to ten per unit at full throttle along the emitter's path (plus a few per second when it stands still), growing from 0.2 to 1.6 units and fading over about 3 s; alpha-blended. Field 0 is the turbulence (curl noise, growing with the smoke's age), field 1 the air (drag toward a slow upward wind). Each puff is drawn by a shade stack (EP24): a coarse panned noise times a finer one that flows (its coordinates bent by a noise of its own), its thin parts eroded away over its life, so the trail frays into wisps as it fades.",
             offset: Vec3(0.0, 0.0, 0.0),
             shape: Sphere(
                 radius: 0.12,
@@ -106,6 +106,51 @@ EffectDef(
                 look: "soft_glow",
                 facing: Camera,
                 blend: Alpha,
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(1.8, 1.8),
+                            pan: Vec2(0.0, 0.12),
+                            high: 0.42,
+                        ),
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(4.5, 4.5),
+                            pan: Vec2(0.08, 0.25),
+                            flow: 0.25,
+                            low: -1.5,
+                        ),
+                    ],
+                    erosion: Some(Erosion(
+                        from: 0.0,
+                        to: 0.85,
+                        ease: EaseIn,
+                        softness: 0.3,
+                        edge: 0.0,
+                        edge_color: Vec4(4.0, 1.6, 0.4, 1.0),
+                    )),
+                    ramp: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.7, 0.7, 0.7, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.35,
+                                value: Vec4(0.85, 0.85, 0.85, 0.75),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(1.1, 1.1, 1.1, 1.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                )),
             ),
         ),
         EmitterDef(

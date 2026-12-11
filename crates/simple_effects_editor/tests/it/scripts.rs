@@ -192,20 +192,22 @@ fn ctl(addr: &str, args: &[&str]) -> Value {
 // spec: SFX-316, SFX-317
 #[test]
 fn a_script_and_snapshots_against_the_editor() {
-    let mut child = Command::new(BIN)
-        .args([
-            "--headless",
-            "--effect",
-            "thruster_flame",
-            "--control",
-            "127.0.0.1:0",
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let mut child = crate::control_tcp::Editor(
+        Command::new(BIN)
+            .args([
+                "--headless",
+                "--effect",
+                "thruster_flame",
+                "--control",
+                "127.0.0.1:0",
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
     let mut first = String::new();
-    BufReader::new(child.stdout.as_mut().unwrap())
+    BufReader::new(child.0.stdout.as_mut().unwrap())
         .read_line(&mut first)
         .unwrap();
     let addr = serde_json::from_str::<Value>(&first).unwrap()["addr"]
@@ -245,7 +247,9 @@ fn a_script_and_snapshots_against_the_editor() {
     let r = ctl(&addr, &["run", script.to_str().unwrap()]);
     assert_eq!(r["ok"], false);
     assert!(
-        r["error"].as_str().unwrap().starts_with("request 2:"),
+        r["error"]
+            .as_str()
+            .is_some_and(|e| e.starts_with("request 2:")),
         "{r}"
     );
     // Not edits of the shown effect: a request with no actions, a change of effect, an undo, a
@@ -255,7 +259,9 @@ fn a_script_and_snapshots_against_the_editor() {
         std::fs::write(&script, format!("set core.capacity=50\n{line}\n")).unwrap();
         let r = ctl(&addr, &["run", script.to_str().unwrap()]);
         assert!(
-            r["error"].as_str().unwrap().contains("not an edit"),
+            r["error"]
+                .as_str()
+                .is_some_and(|e| e.contains("not an edit")),
             "{line}: {r}"
         );
     }
@@ -295,6 +301,6 @@ fn a_script_and_snapshots_against_the_editor() {
     let v: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
     assert_eq!(v["ok"], false);
     ctl(&addr, &["quit"]);
-    let _ = child.wait();
+    let _ = child.0.wait();
     let _ = std::fs::remove_dir_all(&dir);
 }
