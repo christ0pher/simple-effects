@@ -57,7 +57,7 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   variations within the parameters' ranges (`explore`), colour ramps and curve shapes
   (`ramp`), whole-effect edits by each number's unit (`intent::rescale`, `retime`,
   `make_loop`, `make_one_shot`; controls follow), recipes and archetypes (`recipe`).
-- **The shade stack** (SH1, SFX-318..SFX-323): `Appearance::shade` draws an emitter with a
+- **The shade stack** (SH1, SFX-342, SFX-319..SFX-323): `Appearance::shade` draws an emitter with a
   surface shader described as data instead of its look: uv or polar coordinates, up to four
   layers of patterns (equalised noise, cells, ridged noise, stripes, hexagons, gradients),
   each tiled, turned, twisted, panned and flow-distorted, levelled and joined by an op;
@@ -293,7 +293,7 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   with it: a target's preview point (`view target0=X,Y,Z`) is given relative to the lifted
   origin's height. The gallery takes each preset's height from its file instead of raising
   emitters by hand; the stills the floor cut are made again.
-- **A stack's ramp shows no input to pick** (SFX-318 amended): its inputs (always
+- **A stack's ramp shows no input to pick** (SFX-342 amended): its inputs (always
   `particle_age`) are no longer listed as parameters that refuse every other value; `get` and
   `set` still reach them.
 - **A finished `watch` ends cleanly** (SFX-039 amended): the server closes its writing side and

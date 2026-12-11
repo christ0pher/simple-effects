@@ -575,7 +575,7 @@ fn a_whole_curve_is_set_and_a_curve_is_copied() {
             },
         );
     }
-    // SFX-318: a shade ramp takes a curve over the life only; a copy reading another input is
+    // SFX-342: a shade ramp takes a curve over the life only; a copy reading another input is
     // refused, one over the life is taken.
     {
         use bevy_simple_effects::simple_effects::glam::Vec4;

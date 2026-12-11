@@ -471,7 +471,7 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
     }
     for (i, e) in def.emitters.iter().enumerate() {
         let at = format!("emitters[{i}]");
-        // SFX-318: the shade stack's lists and steps.
+        // SFX-342: the shade stack's lists and steps.
         if let Some(sh) = &e.appearance.shade {
             for p in crate::shade::problems(sh, &format!("{}.shade", e.name)) {
                 err(p.path, p.message);
@@ -853,7 +853,7 @@ struct Walker<'p> {
     /// The path prefix the labels drop (`core.`, `effect.`, `light.`).
     prefix: String,
     group: &'static str,
-    /// Leaves the properties' inputs out of the list (a shade stack's ramp, SFX-318: its inputs
+    /// Leaves the properties' inputs out of the list (a shade stack's ramp, SFX-342: its inputs
     /// have one value; `get` and `set` still reach them).
     fixed_inputs: bool,
 }
@@ -2539,7 +2539,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
         }
     }
 
-    // SFX-318: the shade stack, which replaces the look.
+    // SFX-342: the shade stack, which replaces the look.
     {
         let mut on = e.appearance.shade.is_some();
         if w.toggle(format!("{n}.shade"), true, &mut on) {
@@ -2559,7 +2559,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
     quick(w, n, &mut e.quick);
 }
 
-/// The shade stack's numbers (SFX-318..SFX-322) at `at` (`<emitter>.shade`).
+/// The shade stack's numbers (SFX-342, SFX-319..SFX-322) at `at` (`<emitter>.shade`).
 fn shade_params(w: &mut Walker, at: &str, s: &mut crate::shade::Shade) {
     use crate::shade::{self, MAX_LAYERS, MAX_STEPS};
     let coords = shade::coords_index_of(s.coords);
@@ -3404,7 +3404,7 @@ pub fn props_mut<'a>(def: &'a mut EffectDef) -> Vec<PropEntry<'a>> {
                 );
             }
         }
-        // SFX-318: the shade stack's ramp.
+        // SFX-342: the shade stack's ramp.
         if let Some(sh) = &mut appearance.shade {
             out.push(PropEntry {
                 path: format!("{n}.shade.ramp"),

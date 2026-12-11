@@ -542,7 +542,7 @@ pub(super) fn copy_curve(s: &mut EditorState, from: &str, to: &str) -> Vec<Effec
                 ));
             }
         }
-        // SFX-318: a copy the target cannot take (a shade ramp reading another input) is
+        // SFX-342: a copy the target cannot take (a shade ramp reading another input) is
         // refused.
         if let Err(errors) = param::validate(def)
             && let Some(e) = errors.iter().find(|e| e.path == to)

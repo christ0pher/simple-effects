@@ -1,4 +1,4 @@
-//! The shade stack (spec docs/spec.md SFX-318..SFX-323).
+//! The shade stack (spec docs/spec.md SFX-342, SFX-319..SFX-323).
 
 use proptest::prelude::*;
 use simple_effects::curve::Curve;
@@ -669,7 +669,7 @@ fn rich() -> EffectDef {
     EffectDef::new("shaded").emitter(EmitterDef::new("puff").rate(10.0).shade(stack))
 }
 
-// spec: SFX-318
+// spec: SFX-342
 #[test]
 fn a_stack_is_data_in_files() {
     let def = rich();
@@ -718,7 +718,7 @@ mod snippet {
     include!("snippets/shade.rs.txt");
 }
 
-// spec: SFX-318
+// spec: SFX-342
 #[test]
 fn a_stack_round_trips_through_the_rust_snippet() {
     let text = codegen::to_rust(&rich());
@@ -737,7 +737,7 @@ fn a_stack_round_trips_through_the_rust_snippet() {
     assert_eq!(snippet::def(), rich());
 }
 
-// spec: SFX-318
+// spec: SFX-342
 #[test]
 fn a_stack_is_checked() {
     let with = |f: &dyn Fn(&mut Shade)| {
@@ -796,7 +796,7 @@ fn a_stack_is_checked() {
     );
 }
 
-// spec: SFX-318
+// spec: SFX-342
 #[test]
 fn every_number_of_a_stack_is_a_described_parameter() {
     let mut def = EffectDef::new("p").emitter(EmitterDef::new("e").rate(1.0));

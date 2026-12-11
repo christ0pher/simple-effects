@@ -1,4 +1,4 @@
-// The shade stack (spec docs/spec.md SFX-318..SFX-323): a surface shader described as data.
+// The shade stack (spec docs/spec.md SFX-342, SFX-319..SFX-323): a surface shader described as data.
 // Binding 0 holds the stack as simple_effects::shade::pack lays it out (82 vec4s); every
 // function repeats simple_effects::shade's of the same name, so the CPU predicts what is drawn.
 // Module `bevy_simple_effects::looks::shade`.

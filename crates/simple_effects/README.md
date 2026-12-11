@@ -153,7 +153,7 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   cells, ridged, stripes, hexagons, gradients) tiled, turned, twisted, panned, flow-distorted,
   levelled and joined, an erosion over the life with a glowing edge, masks (radial, edge, the
   scene's intersection, a mesh's fresnel rim), steps and a gradient ramp. `pack` lays it out
-  for the GPU and `evaluate_packed` is the arithmetic its shader repeats (SFX-318..SFX-323,
+  for the GPU and `evaluate_packed` is the arithmetic its shader repeats (SFX-342, SFX-319..SFX-323,
   SFX-326).
 - **Two styles** (`EffectDef::style`, `EffectDef::family`, module `family`): an effect's
   particles version and its shader version form a family named after the first; `versions`

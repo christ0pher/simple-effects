@@ -7955,7 +7955,10 @@ maps) on its quads instead of a round glow. Hit points (rings rippling from targ
 surface) and the fresnel mask need a surface position and a normal, so they come with the
 surface primitives (SH2: the fresnel mask, SFX-326).
 
-### SFX-318 The shade stack is data
+### SFX-342 The shade stack is data
+
+(Numbered SFX-318 until the stack met `develop`, whose ED2 had taken that number; it keeps its
+place among SFX-319..SFX-326.)
 
 - **Source:** idea: the "bread and butter" techniques of realtimevfx.com and the master shaders
   driven by per-particle data (Alisavakis; Niagara's dynamic parameters); built anew.
@@ -8229,7 +8232,7 @@ the bands it already had, where the particles version draws hundreds or thousand
 and streaks. The particles versions stay as they are. `sandstorm_dust_devil` and `explosion`,
 also in the proposal's first wave, waited for vertex displacement and came with SH3. Building them showed
 three defects of SH1 and SH2, fixed with them: a stack's `mask.radial` of 0 was left out of a
-saved file and read back as 1 (SFX-318), noise, cells and ridged layers broke at a wrapping
+saved file and read back as 1 (SFX-342), noise, cells and ridged layers broke at a wrapping
 surface's seam (SFX-319), and a ribbon draws a stack along its band only with `ribbon_uv`
 `Stretch` or `Tile` (SFX-185, recorded here: a stack across a `Profile` band sees one `v`).
 

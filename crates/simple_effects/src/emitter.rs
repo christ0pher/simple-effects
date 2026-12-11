@@ -447,7 +447,7 @@ pub struct Appearance {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub self_shadow: Option<crate::self_shadow::SelfShadow>,
-    /// The shade stack (SFX-318): a surface shader described as data that replaces the look
+    /// The shade stack (SFX-342): a surface shader described as data that replaces the look
     /// (`None`, the default, left out of files: the look draws). A mesh emitter keeps its
     /// mesh material.
     #[cfg_attr(
@@ -1432,7 +1432,7 @@ impl EmitterDef {
         self.appearance.facing = facing;
         self
     }
-    /// Draws with the shade stack instead of the look (SFX-318).
+    /// Draws with the shade stack instead of the look (SFX-342).
     pub fn shade(mut self, shade: crate::shade::Shade) -> Self {
         self.appearance.shade = Some(shade);
         self

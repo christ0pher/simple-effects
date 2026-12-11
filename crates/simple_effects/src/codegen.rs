@@ -1126,7 +1126,7 @@ fn appearance(w: &mut W, a: &Appearance) {
             ),
         );
     }
-    // SFX-318: written when on, each field.
+    // SFX-342: written when on, each field.
     if let Some(sh) = &a.shade {
         w.open("shade: Some(shade::Shade {");
         w.field("coords", &format!("shade::Coords::{:?}", sh.coords));

@@ -1,4 +1,4 @@
-//! The shade stack (spec `docs/spec.md` SFX-318..SFX-323): a surface shader described as data.
+//! The shade stack (spec `docs/spec.md` SFX-342, SFX-319..SFX-323): a surface shader described as data.
 //! An emitter's [`Appearance::shade`](crate::emitter::Appearance::shade) replaces its look with
 //! a fixed-shape stack one shader interprets: [`Coords`] for the quad (its UV or polar
 //! coordinates), up to [`MAX_LAYERS`] [`Layer`]s (a [`Source`] pattern each, tiled, turned,
@@ -292,7 +292,7 @@ impl Default for Mask {
     }
 }
 
-/// The shade stack (SFX-318).
+/// The shade stack (SFX-342).
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(default, deny_unknown_fields))]
@@ -401,7 +401,7 @@ fn is_white(p: &Prop<Vec4>) -> bool {
 /// The highest fresnel power (SFX-326).
 pub const MAX_FRESNEL: f32 = 64.0;
 
-/// What is wrong with `shade` (at `path`, e.g. `core.shade`), SFX-318: no layers or more than
+/// What is wrong with `shade` (at `path`, e.g. `core.shade`), SFX-342: no layers or more than
 /// [`MAX_LAYERS`], one step or more than [`MAX_STEPS`], a ramp reading another input than the
 /// particle's age; SFX-326: a fresnel power outside `0..=MAX_FRESNEL` or a floor outside
 /// `0..=1`.

@@ -212,7 +212,7 @@ in particle sizes of view depth: big smoke flown through dissolves instead of fi
 and a particle faded out draws nothing), and be lit by the scene's lights (`lit`, 0..1: as a matte
 sheet seen from both sides; `rounded`, 0..1: as balls, bright on the side facing the light),
 be shaded by a stack of patterns instead of their look (`shade: Some((layers: [(source: Noise,
-scale: (3, 3), pan: (0, 0.4))], erosion: Some(…), ramp: …))`, SFX-318..SFX-323: drawn by
+scale: (3, 3), pan: (0, 0.4))], erosion: Some(…), ramp: …))`, SFX-342, SFX-319..SFX-323: drawn by
 `ShadeMaterial`, whose shader `looks/shade.wesl` repeats `simple_effects::shade`; the
 intersection glow wants a `DepthPrepass`; a mesh emitter with a stack draws its meshes with
 `ShadeMeshMaterial`, unlit, both sides, with a fresnel rim from `mask.fresnel`, SFX-326), shadow each other (`self_shadow: Some(SelfShadow(density, light: Direction(v) | Point(p),
