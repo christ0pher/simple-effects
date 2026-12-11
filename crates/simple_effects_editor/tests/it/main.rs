@@ -18,6 +18,7 @@ mod gizmos;
 mod gpu;
 mod harness;
 mod kit;
+mod kit_text;
 mod model;
 mod scripts;
 mod sheet;

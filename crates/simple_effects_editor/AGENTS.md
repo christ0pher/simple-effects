@@ -796,12 +796,26 @@ the camera is the usual reason for a drop from 60 to 35 fps) and `cpu_us` (one u
 first copy with only that emitter on, in microseconds). To find a culprit: read `status`, switch
 the emitter off (`sfx emitter NAME off`) and read `fps.measured` again.
 
-## 9. The agent toolkit: `kit`, scripts and snapshots (AG1..AG6)
+## 9. The agent toolkit: `kit`, scripts and snapshots (AG1..AG7)
 
 `simple_effects_editor kit …` needs no running editor and no address: it reads the library's
 catalogue of building blocks and the effect files of a directory (`--effects-dir DIR`, else the
-folder the editor would open, else the built-in effects) and answers with one JSON line. Use it
-before building: to learn what exists, what a parameter means, and how the presets use a block.
+folder the editor would open, else the built-in effects) and answers in compact text that costs
+fewer tokens than JSON (SFX-341): `key: value` lines, `key[N]: a,b` for a list of values,
+`key[N]{col,…}:` and a row each for a list of records, `key: |` and an indented block for text
+with line breaks; a string is quoted only where it could be misread. `--json` gives one JSON
+line instead (for `jq` and scripts); `--ron` gives RON. Use it before building: to learn what
+exists, what a parameter means, and how the presets use a block. A reply looks like:
+
+```text
+effect: smoke_trail
+ok: true
+stats:
+  emitters[2]{below_floor,bounds.max,bounds.min,capacity,…,name,peak_drawn,peak_live}:
+    0,[1.5000077 1.4347087 1.2635648],[-2.8184042 -0.4602789 -2.8569279],2048,…,smoke,12,12
+    0,[0.0874854 0.11137639 0],[-0.10789782 -0.10019138 -0.68776363],512,…,exhaust,47,47
+  live_every_0.1s[60]: 12,24,36,42,…
+```
 
 ```sh
 kit() { target/debug/simple_effects_editor kit "$@"; }
@@ -819,7 +833,14 @@ kit effects                              # the directory's effects, first senten
 
 A block's `set` says where it goes (`EMITTER.fields[I].kind=orbit`: `EMITTER` is the emitter's
 name, `I` a list index, `PROP` a property's path). An unknown or misspelt name is refused with
-the nearest known ones: `{"ok":false,"error":"no capability `orbt`","suggestions":["orbit",…]}`.
+the nearest known ones (exit code 1):
+
+```text
+error: no capability `orbt`
+ok: false
+suggestions[2]: orbit,sort
+```
+
 An `examples` RON is an `EmitterDef`: `sfx apply FILE --emitter NAME` adds it to the shown
 effect, or take the parts you need into your own.
 

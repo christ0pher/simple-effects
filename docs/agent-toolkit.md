@@ -50,7 +50,8 @@ What other tools and agent setups do (techniques only, rule 6):
 ## The proposal: `kit`, a library CLI that needs no running editor
 
 `simple_effects_editor kit …` (the stateless commands also as a small binary of the core,
-`simple_effects`, behind a `cli` feature: no Bevy, it builds in seconds), JSON out like `ctl`.
+`simple_effects`, behind a `cli` feature: no Bevy, it builds in seconds), JSON out like `ctl`
+(since AG7, 2026-12-11: compact text that costs fewer tokens, JSON with `--json`; SFX-341).
 Everything that is pure lives in the core (rule 4); rendering uses the editor offscreen, one
 shot, no TCP. The `ctl` session gets the same verbs where they make sense live.
 
@@ -111,7 +112,7 @@ kit explore FILE --n 9 --amount 0.2               # nine mutations within the pa
                                                   # a 3 × 3 grid with each mutation's diff
 ```
 
-Each picture comes with its stats (AG3) in the JSON reply. A sheet costs one call where today it
+Each picture comes with its stats (AG3) in the reply. A sheet costs one call where today it
 costs eight seeks and eight screenshots, and the agent sees motion.
 
 ### AG5 Compose: recipes, palettes, archetypes

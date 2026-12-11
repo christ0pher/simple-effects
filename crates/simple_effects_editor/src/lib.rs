@@ -45,6 +45,7 @@ pub mod floor;
 pub mod fps;
 pub mod gizmos;
 pub mod kit;
+pub mod kit_text;
 pub mod model;
 pub mod particles;
 pub mod scene;
