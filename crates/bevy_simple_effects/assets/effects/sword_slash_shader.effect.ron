@@ -24,7 +24,7 @@ EffectDef(
             capacity: 1,
             lifetime: Const(0.34),
             lifetime_jitter: 0.0,
-            speed: Const(0.00001),
+            speed: Const(1e-5),
             speed_jitter: 0.0,
             inherit_velocity: 0.0,
             size: Const(2.2),
