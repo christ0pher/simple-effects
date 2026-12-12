@@ -224,6 +224,27 @@ jobs:
       - name: actionlint over the workflows
         run: actionlint -shellcheck= -pyflakes=
 
+  # Tests that duplicate other tests (SFX-343..SFX-346): rust-analyzer (a component
+  # rust-toolchain.toml names, so rustup installs it with the toolchain) indexes the
+  # workspace, and a strong candidate or a merge group that xtask/test-overlap-accepted.toml
+  # does not accept fails the job (`just test-overlap` runs the same). Bevy's libraries:
+  # rust-analyzer runs the build scripts.
+  test-overlap:
+    name: duplicate tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bevy's system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # A failed or cancelled run still keeps what it compiled.
+          cache-on-failure: true
+      - run: cargo run --locked -q -p xtask -- test-overlap --check
+
   # main receives releases only (SFX-253): a pull request into main comes from this
   # repository's develop, or from one of its branches named release/... or hotfix/....
   # The head's names are text the pull request's author chooses, so they reach the script

@@ -3,7 +3,7 @@
 default:
     @just --list
 
-# fmt + clippy + the test layout and workflow lints + the guide + the site's pages + all tests (= devenv test)
+# fmt + clippy + the test layout and workflow lints + the guide + the site's pages + all tests + duplicate tests (= devenv test)
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -20,6 +20,7 @@ check:
     just guide
     just pages-check
     cargo nextest run --workspace
+    just test-overlap
 
 # the API docs, every warning an error (SFX-199)
 doc:
@@ -84,6 +85,13 @@ spec *ARGS:
 # all tests
 test *ARGS:
     cargo nextest run --workspace {{ARGS}}
+
+# Tests another test already covers, from the call graph (SFX-343..SFX-346): fails on a
+# duplicate xtask/test-overlap-accepted.toml does not accept; the report is in
+# target/test-overlap/candidates.md. `just test-overlap --explain NAME` for one test.
+# tests that duplicate other tests (rust-analyzer's index; cached while no source changes)
+test-overlap *ARGS:
+    cargo xtask test-overlap --check {{ARGS}}
 
 # offscreen rendering tests and screenshots (needs a GPU)
 test-gpu:

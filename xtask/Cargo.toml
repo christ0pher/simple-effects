@@ -1,0 +1,20 @@
+[package]
+name = "xtask"
+description = "Development tools of the repository (not published): `cargo xtask test-overlap`"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+# All four are in the lock file already (Bevy's tree): the tool adds no crate.
+blake3 = "1.8"
+quick-xml = "0.41"
+serde.workspace = true
+serde_json.workspace = true
+toml = "1.1"
+walkdir = "2.5"
+
+[lints]
+workspace = true

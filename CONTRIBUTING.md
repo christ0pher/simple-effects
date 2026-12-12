@@ -40,12 +40,23 @@ builds with sccache: [the core's](crates/simple_effects/CONTRIBUTING.md),
 ```sh
 just check      # what a pull request must pass: fmt, clippy -D warnings, the test layout,
                 # the workflows' lint, spec coverage, the API docs, the guide, the site's
-                # pages, all tests
+                # pages, all tests, and no new duplicate test
 just test-gpu   # the offscreen rendering tests (needs a GPU)
+just test-overlap  # tests another test already covers (`--explain NAME` for one test)
 just spec       # the spec's rule coverage; `just spec SFX-012` shows one rule and its tests
 just guide      # the guide (docs/guide, an mdBook) into target/guide
 just pages      # the site's pages again from site/presets.json
 ```
+
+**Duplicate tests** (spec SFX-343..SFX-346). `just test-overlap` (`cargo xtask test-overlap
+--check`) builds the workspace's call graph with rust-analyzer and fails on a test that
+another test already covers (the same rules, its functions reached at most two calls away)
+and on tests that check the same functions under the same rules. Merge such a test into the
+one covering it, or make the group one test with its cases; when its own assertions matter,
+accept it in `xtask/test-overlap-accepted.toml` with the reason. The tool cannot see what a
+test asserts, only what it reaches, so read both tests before you merge;
+`target/test-overlap/candidates.md` is the whole report. The file's entries marked
+`baseline` were there before the check and are not reviewed yet.
 
 CI runs what `just check` runs, with plain cargo. Its runners have no GPU, so the rendering
 tests are skipped there: when your change touches what is drawn (the adapter's rendering, a

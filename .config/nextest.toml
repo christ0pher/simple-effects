@@ -1,0 +1,4 @@
+# nextest's settings (https://nexte.st). The JUnit report gives `cargo xtask test-overlap`
+# each test's time (spec docs/spec.md SFX-344): target/nextest/default/junit.xml.
+[profile.default.junit]
+path = "junit.xml"

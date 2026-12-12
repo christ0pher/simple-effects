@@ -57,7 +57,7 @@ this file.
    ```
 
    Once they are, `main` takes no push: open a pull request from `develop` into `main`,
-   named after the version. Every check must pass: all 13 are required, and nobody bypasses
+   named after the version. Every check must pass: all 14 are required, and nobody bypasses
    them on `main`. `main` takes merge commits only. Merge it.
 5. **The tag**, signed ("Signing a tag" below), on the commit `main` is at:
 
@@ -157,7 +157,7 @@ stays where it is, and what the next section says holds.
 
 ## What the rules mean for the work
 
-- **A red `develop` freezes `main`.** `main` takes a pull request only when all 13 required
+- **A red `develop` freezes `main`.** `main` takes a pull request only when all 14 required
   checks have passed, and its ruleset has no bypass. While a job fails on `develop`, nothing
   can be released, and a fix for a released version waits too if the same job fails on its
   branch. The owner's only way around is to edit the ruleset, which is the thing the ruleset
