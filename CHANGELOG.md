@@ -10,6 +10,8 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ### simple_effects (the core, no engine)
 
+- **`ron` 0.12.3 or newer:** saved effect files write very small and very large numbers with an
+  exponent (`1e-5`, before `0.00001`); files written either way read the same.
 - **An orbit field** (SE24, SFX-264..SFX-266): it holds particles circling an axis at a
   radius and speed, drawn onto the circle with a time constant and optionally into a height
   band, exact at any step rate, on the CPU and the GPU.
