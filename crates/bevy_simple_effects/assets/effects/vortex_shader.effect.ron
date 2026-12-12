@@ -24,7 +24,7 @@ EffectDef(
             lod_mode: Pause,
             lifetime: Const(1000000.0),
             lifetime_jitter: 0.0,
-            speed: Const(0.00001),
+            speed: Const(1e-5),
             speed_jitter: 0.0,
             inherit_velocity: 0.0,
             size: Const(5.2),
