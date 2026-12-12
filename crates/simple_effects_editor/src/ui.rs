@@ -1098,6 +1098,8 @@ fn effect_texts(ui: &mut egui::Ui, s: &EditorState, texts: &mut Texts, out: &mut
                 true,
                 out,
             );
+            // SFX-327: the family (the name of its particles version; empty: its own).
+            text_row(ui, texts, "family", "effect.family", &d.family, false, out);
         });
 }
 

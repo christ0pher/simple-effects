@@ -5,11 +5,11 @@ pub fn def() -> EffectDef {
     EffectDef {
         name: "smoke_trail".into(),
         description: "An exhaust trail: a hot glow at the nozzle and grey smoke left behind as the emitter moves, as dense however fast it flies (emission by distance), drifting, slowed by the air and rising, stirred more and more by curl-noise turbulence as it ages. Intensity 0..1 is the throttle. Move the emitter (the editor's motion, M) to see the trail. Test preset: an original effect, no external data.".into(),
-        provenance: "original (SE2), inspired by engine exhaust and smoke trails behind moving vehicles; no data or numbers copied from anywhere.".into(),
+        provenance: "original (SE2), inspired by engine exhaust and smoke trails behind moving vehicles; no data or numbers copied from anywhere. EP24 drew its puffs with a shade stack (noise layers eroded over the life; the technique is common knowledge of the craft).".into(),
         emitters: vec![
             EmitterDef {
                 name: "smoke".into(),
-                description: "The smoke: puffs from a small ball, three per unit at idle up to ten per unit at full throttle along the emitter's path (plus a few per second when it stands still), growing from 0.2 to 1.6 units and fading over about 3 s; alpha-blended. Field 0 is the turbulence (curl noise, growing with the smoke's age), field 1 the air (drag toward a slow upward wind).".into(),
+                description: "The smoke: puffs from a small ball, three per unit at idle up to ten per unit at full throttle along the emitter's path (plus a few per second when it stands still), growing from 0.2 to 1.6 units and fading over about 3 s; alpha-blended. Field 0 is the turbulence (curl noise, growing with the smoke's age), field 1 the air (drag toward a slow upward wind). Each puff is drawn by a shade stack (EP24): a coarse panned noise times a finer one that flows (its coordinates bent by a noise of its own), its thin parts eroded away over its life, so the trail frays into wisps as it fades.".into(),
                 offset: Vec3::new(0.0, 0.0, 0.0),
                 shape: Shape::sphere(0.12, false),
                 rate: Prop::Const(3.0),
@@ -69,6 +69,25 @@ pub fn def() -> EffectDef {
                     look: "soft_glow".into(),
                     facing: Facing::Camera,
                     blend: Blend::Alpha,
+                    shade: Some(shade::Shade {
+                        coords: shade::Coords::Uv,
+                        layers: vec![
+                            shade::Layer { source: shade::Source::Noise, op: shade::Op::Multiply, scale: simple_effects::glam::Vec2::new(1.8, 1.8),                  rotate: 0.0, twist: 0.0, pan: simple_effects::glam::Vec2::new(0.0, 0.12), flow: 0.0, low: 0.0, high: 0.42 },
+                            shade::Layer { source: shade::Source::Noise, op: shade::Op::Multiply, scale: simple_effects::glam::Vec2::new(4.5, 4.5),                  rotate: 0.0, twist: 0.0, pan: simple_effects::glam::Vec2::new(0.08, 0.25), flow: 0.25, low: -1.5, high: 1.0 },
+                        ],
+                        seeded: true,
+                        erosion: Some(shade::Erosion { from: 0.0, to: 0.85, ease: shade::Ease::EaseIn, softness: 0.3,                  edge: 0.0, edge_color: Vec4::new(4.0, 1.6, 0.4, 1.0), solid: false }),
+                        mask: shade::Mask { radial: 1.0, edge: 0.0, intersect: 0.0, fresnel: 0.0, fresnel_floor: 0.0 },
+                        steps: 0,
+                        ramp: Prop::Curve {
+                            input: Input::ParticleAgeNorm,
+                            curve: Curve::new(vec![
+                                Key::with(0.0, Vec4::new(0.7, 0.7, 0.7, 0.0), Interp::Linear),
+                                Key::with(0.35, Vec4::new(0.85, 0.85, 0.85, 0.75), Interp::Linear),
+                                Key::with(1.0, Vec4::new(1.1, 1.1, 1.1, 1.0), Interp::Linear),
+                            ]),
+                        },
+                    }),
                     ..Default::default()
                 },
                 ..Default::default()

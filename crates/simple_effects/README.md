@@ -29,8 +29,10 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   outward). A continuous rate that carries its fraction, emission by distance travelled
   (`per_distance`: trails as dense at any speed, evenly along the path), bursts (once or
   repeating), a capacity, lifetime and speed with jitter, optionally a LOD curve on the counts
-  (`lod_scale`, a property over the LOD input) and a live cap that can change over time
-  (`max_live`, SFX-163, SFX-164), and animations driving any number of its shape and fields
+  (`lod_scale`, a property over the LOD input), counts taken all or nothing with the emitter
+  paused at a LOD of 0 (`lod_mode: Pause`, SFX-347: a surface that lives as long as its
+  effect) and a live cap that can change over time (`max_live`, SFX-163, SFX-164), and
+  animations driving any number of its shape and fields
   over time (`animate: [(path: "shape.radius", value: Curve(…))]`, SFX-165), a shape's
   orientation (`orientation`, degrees, SFX-167) and fields pointing in the effect's frame
   (`field_space: Effect`: gravity and wind turn with it, SFX-168), and alchemy's emission
@@ -148,6 +150,17 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   each other toward one light (a direction or a point in the effect's space); `grid_of`,
   `splat`, `march` and `transmittance` are the arithmetic of the adapter's compute pass
   (SFX-209, SFX-210).
+- **The shade stack** (`Appearance::shade`, module `shade`): a surface shader described as
+  data that replaces the look: uv or polar coordinates, up to four layers of patterns (noise,
+  cells, ridged, stripes, hexagons, gradients) tiled, turned, twisted, panned, flow-distorted,
+  levelled and joined, an erosion over the life with a glowing edge, masks (radial, edge, the
+  scene's intersection, a mesh's fresnel rim), steps and a gradient ramp. `pack` lays it out
+  for the GPU and `evaluate_packed` is the arithmetic its shader repeats (SFX-342, SFX-319..SFX-323,
+  SFX-326).
+- **Two styles** (`EffectDef::style`, `EffectDef::family`, module `family`): an effect's
+  particles version and its shader version form a family named after the first; `versions`
+  groups definitions, `problems` checks the families and `contract` lists how two versions
+  differ in their controls or timing (SFX-327, SFX-328).
 - **Events** (`EmitterDef::events`, `EffectInstance::events`): an emitter can report its
   particles' births and deaths and its bursts' firings each update, in the world, for a game
   to react to; they never change the particles (SFX-189).
@@ -163,6 +176,19 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   (`rock_surface`: gradient noise in the mesh's own frame mottles the colour and bumps the
   normals, SFX-198); `mesh_rotation` and `mesh_vertex` place a vertex as the adapter's shader does, and the
   emitter's box grows by the mesh's extent (an asset mesh's emitter is unbounded) (SFX-194).
+  Surfaces made for the shade stack (module `surface`, SFX-324): `Disc`, `Ring` (an arc with a
+  `sweep` below 1), `Tube` (a cone with `taper` 1), `Dome`, `Globe` and `Torus`, their numbers
+  in `ParticleMesh::surface` and their meshes (positions, normals, UVs laid out for panning and
+  polar coordinates) from `surface::build`; `MeshOrient::Camera` turns a mesh toward the camera
+  (`mesh_rotation_seen`, `mesh_vertex_seen`, SFX-325). `displace: Some(Displace(..))` moves
+  a mesh's vertices along their normals by a scrolling fBm of gradient noise at their place
+  in the mesh's own frame (`displace`: an amount from birth to the end of the life, a scale,
+  1 to 4 octaves, a scroll, a pattern per seed; the moved normal from the noise's gradient),
+  applied by `mesh_vertex`; the reach grows by the most it moves (SH3, SFX-332).
+  `volume: Some(Volume(..))` draws a shaded mesh as a raymarched ball of scrolling noise
+  density instead of its surface (module `volume`: `density`, `chord`, `steps` with a distance
+  LOD, `march` front to back coloured by the shade stack's ramp, `draws`; SH5, SFX-336,
+  SFX-337).
 - **Sorting** (`Appearance::sort`, module `sort`): `BackToFront` draws an emitter's particles
   the farthest from the camera first, so alpha-blended smoke layers by depth; `sort::order` and
   `sort::sorted` reorder a packed batch for a `SortView` (perspective: by distance from the eye;

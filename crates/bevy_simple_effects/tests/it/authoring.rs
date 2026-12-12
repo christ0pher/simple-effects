@@ -102,6 +102,44 @@ fn a_changed_definition_reaches_running_effects() {
     let glow = look::index("soft_glow").unwrap() as f32;
     param::set(&mut def, "glow.look", glow).unwrap();
     assert!(!draws_fit(&same, &def));
+    // SFX-323: a renamed custom channel (a shade stack finds its `erode` by name) remakes the
+    // emitter's material.
+    let mut def = (**app
+        .world()
+        .resource::<EffectRegistry>()
+        .get(thruster_flame::NAME)
+        .unwrap())
+    .clone();
+    def.emitters[0]
+        .custom
+        .push(bevy_simple_effects::simple_effects::CustomChannel {
+            name: "heat".into(),
+            value: Prop::Const(bevy_simple_effects::simple_effects::glam::Vec4::ONE),
+            description: String::new(),
+        });
+    app.world_mut()
+        .resource_mut::<EffectRegistry>()
+        .insert(def.clone());
+    app.update();
+    app.update();
+    let built = draws(&app, fx);
+    app.world_mut()
+        .entity_mut(built[0])
+        .remove::<RemakeMaterial>();
+    // Its value alone reaches the shader with the particles: the material stays.
+    def.emitters[0].custom[0].value =
+        Prop::Const(bevy_simple_effects::simple_effects::glam::Vec4::splat(0.5));
+    app.world_mut()
+        .resource_mut::<EffectRegistry>()
+        .insert(def.clone());
+    app.update();
+    assert_eq!(draws(&app, fx), built);
+    assert!(app.world().get::<RemakeMaterial>(built[0]).is_none());
+    def.emitters[0].custom[0].name = "erode".into();
+    app.world_mut().resource_mut::<EffectRegistry>().insert(def);
+    app.update();
+    assert_eq!(draws(&app, fx), built);
+    assert!(app.world().get::<RemakeMaterial>(built[0]).is_some());
 }
 
 /// The SE0c flame's light: four lights along the plume, `0.4 + 3.6·intensity` long, 240 000 lm

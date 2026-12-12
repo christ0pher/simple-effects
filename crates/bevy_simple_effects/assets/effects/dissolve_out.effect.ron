@@ -1,0 +1,235 @@
+EffectDef(
+    name: "dissolve_out",
+    description: "Something dissolving away, one shot of 2 seconds: a solid grey-blue globe 1.6 units across (a stand-in for your own mesh: set body.mesh.shape) eaten away in drifting blotches within 1.8 seconds, with a glowing cyan edge where it burns, and glowing ashes torn off it drifting up. For a death, a teleport out or, played backward, a spawn-in. Shader-first: the dissolve is one shaded surface; the ashes are particles. Its origin is on the ground under the globe, its +Y up. Controls: color, embers, size. A cousin of death_poof, which bursts where this one burns away.",
+    provenance: "original: made for EP23 (shader-first effects) from shaded surfaces (SH1, SH2, SH3) and a few particles, tuned by eye from contact sheets; the techniques (erosion through noise with a glowing edge) are common knowledge of the craft; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "body",
+            description: "The thing dissolving: a globe 1.6 units across standing a unit above the ground (a stand-in: set body.mesh.shape to your own mesh), grey-blue and solid, eaten away over its life of 1.8 seconds in drifting blotches (an erosion rising over the life through drifting noise, drawn solid) with a glowing edge where it burns (its colour body.shade.erosion.edge_color).",
+            offset: Vec3(0.0, 1.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 1,
+            lifetime: Const(1.8),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(1.6),
+            color: Const(Vec4(1.0, 1.0, 1.0, 1.0)),
+            rotation: (0.0, 6.2831855),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Camera,
+                blend: Alpha,
+                mesh: Some(ParticleMesh(
+                    shape: Globe,
+                    scale: Vec3(1.0, 1.0, 1.0),
+                    orient: Upright,
+                    roughness: 0.6,
+                    metallic: 0.0,
+                    emissive: 0.0,
+                    opaque: false,
+                    surface: Surface(
+                        segments: 64,
+                        rings: 32,
+                        inner: 0.6,
+                        sweep: 1.0,
+                        taper: 0.0,
+                    ),
+                )),
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(6.0, 3.0),
+                            pan: Vec2(0.0, 0.15),
+                        ),
+                    ],
+                    erosion: Some(Erosion(
+                        from: 0.0,
+                        to: 1.0,
+                        ease: Smooth,
+                        softness: 0.02,
+                        edge: 0.07,
+                        edge_color: Vec4(1.2, 3.0, 4.0, 1.0),
+                        solid: true,
+                    )),
+                    mask: Mask(
+                        radial: 0.0,
+                        fresnel: 2.0,
+                        fresnel_floor: 0.75,
+                    ),
+                    ramp: Const(Vec4(0.35, 0.42, 0.5, 1.0)),
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "embers",
+            description: "The ashes: glowing motes torn off the surface as it burns (300 a second from a sphere of radius 0.8 at the globe's centre, for 1.6 s), drifting up and away and going out within about a second. The control `embers` scales how many.",
+            offset: Vec3(0.0, 1.0, 0.0),
+            shape: Sphere(
+                radius: 0.8,
+                surface: true,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 60.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: 300.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.4,
+                        value: 300.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.6,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 400,
+            lifetime: Const(0.9),
+            lifetime_jitter: 0.35,
+            speed: Const(0.5),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.07,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.02,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.5, 3.0, 4.0, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.3, 0.6, 1.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Gravity(Vec3(0.0, 1.4, 0.0)),
+                LinearDrag(1.2),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "twinkle",
+                params: {
+                    "rate": 1.5,
+                },
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(2.0),
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The body's and the ashes' colour, white for the grey-blue body and cyan ashes of the default, orange for embers of fire (body.quick.color, embers.quick.color). The burning edge keeps its own colour, bright cyan (body.shade.erosion.edge_color: change it in the file or the editor).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 1.0, 1.0),
+                value: Vec3(1.0, 1.0, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "body.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "embers.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "embers",
+            title: "Embers",
+            description: "How many ashes are torn off it (embers.quick.density); 0 burns it away clean.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "embers.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The globe's size, times its 1.6 units across, and the ashes with it (effect.quick.size).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+    style: Shader,
+)

@@ -1,0 +1,314 @@
+EffectDef(
+    name: "vortex_shader",
+    description: "The shader version of vortex (style Shader, family vortex): the same swirl, looping, drawn as one shaded disc instead of thousands of sparks. Spiral arms of noise turn around the effect's -Z axis and flow in toward the bright core, which stays (core). Intensity 0..1 brightens it. Controls (the particles version's): swirl, pull, density, color.",
+    provenance: "original: made for EP22 (the shader versions) from vortex's own emitters and a shaded surface (SH1, SH2), tuned by eye from contact sheets; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "swirl",
+            description: "The swirl itself: one disc mesh 5.2 units across in the effect's XY plane (around its -Z axis, as the particles version's ring of sparks), shaded in polar coordinates: ridged noise twisted into spiral arms turns around the centre (the first layer's pan x, the control swirl) and flows in toward it (its pan y, the control pull), fading out toward the edge and into the core (the second and third layers: the distance from the centre, levelled both ways), through a ramp from blue where it is faint to pink where it is bright. Brighter with the intensity.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Cone(
+                half_angle: 0.0,
+                radius: 0.0,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 1,
+            lod_mode: Pause,
+            lifetime: Const(1000000.0),
+            lifetime_jitter: 0.0,
+            speed: Const(1e-5),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(5.2),
+            color: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.3),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.0, 1.0, 1.0, 0.8),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Camera,
+                blend: Add,
+                mesh: Some(ParticleMesh(
+                    shape: Disc,
+                    scale: Vec3(1.0, 1.0, 1.0),
+                    orient: Velocity,
+                    roughness: 0.6,
+                    metallic: 0.0,
+                    emissive: 0.0,
+                    opaque: false,
+                    surface: Surface(
+                        segments: 96,
+                        rings: 24,
+                        inner: 0.6,
+                        sweep: 1.0,
+                        taper: 0.0,
+                    ),
+                )),
+                shade: Some(Shade(
+                    coords: Polar,
+                    layers: [
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(3.0, 0.8),
+                            twist: 2.2,
+                            pan: Vec2(0.12, 0.3),
+                            low: 0.3,
+                            high: 0.85,
+                        ),
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(7.0, 2.0),
+                            twist: 2.2,
+                            pan: Vec2(0.2, 0.5),
+                            low: -0.6,
+                            high: 0.9,
+                        ),
+                        Layer(
+                            source: GradientY,
+                            scale: Vec2(1.0, 1.0),
+                            low: 0.05,
+                            high: 0.35,
+                        ),
+                        Layer(
+                            source: GradientY,
+                            scale: Vec2(1.0, 1.0),
+                            low: 1.0,
+                            high: 0.6,
+                        ),
+                    ],
+                    mask: Mask(
+                        radial: 0.0,
+                    ),
+                    ramp: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.2, 0.4, 1.4, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.5, 0.6, 1.8, 0.7),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(1.6, 0.8, 1.8, 1.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "core",
+            description: "The glowing core the swirl drains into: soft, slowly pulsing puffs.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            shape: Sphere(
+                radius: 0.15,
+                surface: false,
+            ),
+            rate: Const(40.0),
+            bursts: [],
+            capacity: 128,
+            lifetime: Const(0.6),
+            lifetime_jitter: 0.2,
+            speed: Const(0.1),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.5,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 0.9,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(2.0, 1.4, 2.6, 0.6),
+                        interp: Smooth,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.8, 0.4, 1.6, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: None,
+    preview_height: 3.0,
+    lights: [
+        LightDef(
+            offset: Vec3(0.0, 0.0, 0.0),
+            color: Const(Vec3(0.6, 0.45, 1.0)),
+            intensity: Curve(
+                input: Intensity,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 4000.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 20000.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            range: Const(8.0),
+            count: 1,
+            spread: Point,
+            radius: Const(0.0),
+            smoothing: 0.0,
+        ),
+    ],
+    light_budget: 8,
+    controls: [
+        Control(
+            name: "swirl",
+            title: "Swirl",
+            description: "How fast the arms turn around the centre: both patterns' turn (swirl.shade.layers[0].pan.x, swirl.shade.layers[1].pan.x); at 0 they stand.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "swirl.shade.layers[0].pan.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "swirl.shade.layers[1].pan.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "pull",
+            title: "Pull",
+            description: "How fast the swirl flows in toward the core: both patterns' inward drift (swirl.shade.layers[0].pan.y, swirl.shade.layers[1].pan.y).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "swirl.shade.layers[0].pan.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "swirl.shade.layers[1].pan.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "density",
+            title: "Density",
+            description: "How bright the swirl is and how thick the core (swirl.quick.brightness, core.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "swirl.quick.brightness",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "core.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The swirl's colour, keeping each key's brightness and fade (swirl.quick.color); the core and the light follow the effect's colour, not this one.",
+            unit: "",
+            kind: Color(
+                default: Vec3(0.3, 0.6, 1.0),
+                value: Vec3(0.3, 0.6, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "swirl.quick.color",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+    style: Shader,
+    family: "vortex",
+)

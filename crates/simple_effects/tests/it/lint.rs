@@ -60,6 +60,8 @@ fn every_lint_is_listed_once_with_its_severity() {
             "late_burst",
             "unknown_look_param",
             "dead_control",
+            "volume_unshaded",
+            "volume_mesh",
         ]
         .contains(name);
         assert_eq!(*sev == Severity::Warning, warn, "{name}");

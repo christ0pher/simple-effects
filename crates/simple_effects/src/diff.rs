@@ -31,6 +31,8 @@ fn texts(def: &EffectDef) -> BTreeMap<String, String> {
     t.insert("effect.name".to_string(), def.name.clone());
     t.insert("effect.description".to_string(), def.description.clone());
     t.insert("effect.provenance".to_string(), def.provenance.clone());
+    // SFX-327: the family a version belongs to.
+    t.insert("effect.family".to_string(), def.family.clone());
     for e in &def.emitters {
         t.insert(format!("{}.description", e.name), e.description.clone());
         t.insert(format!("{}.look", e.name), e.appearance.look.clone());

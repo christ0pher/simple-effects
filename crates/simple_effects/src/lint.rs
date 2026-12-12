@@ -107,12 +107,22 @@ pub const LINTS: &[(&str, Severity, &str)] = &[
     (
         "needs_motion",
         Severity::Note,
-        "An emitter that draws only when the effect moves (it emits by distance, or is a          trail): it drew nothing standing still.",
+        "An emitter that draws only when the effect moves (it emits by distance, or is a trail): it drew nothing standing still.",
+    ),
+    (
+        "volume_unshaded",
+        Severity::Warning,
+        "A mesh with a volume but no shade stack: the volume is not drawn (SFX-336).",
+    ),
+    (
+        "volume_mesh",
+        Severity::Warning,
+        "A volume on a mesh that cannot hold its ball (not a globe or a cube): it draws nothing (SFX-336).",
     ),
     (
         "idle_control",
         Severity::Note,
-        "A control whose targets' emitters drew nothing in the baseline run: it may act once          they draw.",
+        "A control whose targets' emitters drew nothing in the baseline run: it may act once they draw.",
     ),
 ];
 
@@ -244,6 +254,33 @@ pub fn static_lints(def: &EffectDef) -> Vec<Finding> {
                     ));
                 }
             }
+        }
+        if let Some(m) = &e.appearance.mesh
+            && m.volume.is_some()
+            && e.appearance.shade.is_none()
+        {
+            out.push(find(
+                "volume_unshaded",
+                format!("{n}.mesh.volume"),
+                format!(
+                    "emitter `{n}`: its mesh has a volume but no shade stack, so it is drawn as a lit surface"
+                ),
+                format!("give {n} a shade stack (its gradient colours the volume), or turn {n}.mesh.volume off"),
+            ));
+        }
+        if let Some(m) = &e.appearance.mesh
+            && m.volume.is_some()
+            && crate::volume::hold(m) <= 0.0
+        {
+            out.push(find(
+                "volume_mesh",
+                format!("{n}.mesh.shape"),
+                format!(
+                    "emitter `{n}`: a volume on a {:?} mesh holds no ball, so it draws nothing",
+                    m.shape
+                ),
+                format!("set {n}.mesh.shape to Globe (or Cube), or turn {n}.mesh.volume off"),
+            ));
         }
         if let Some(spec) = crate::look::find(&e.appearance.look) {
             for (k, v) in &e.appearance.params {

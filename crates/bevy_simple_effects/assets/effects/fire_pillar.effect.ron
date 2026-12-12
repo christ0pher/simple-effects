@@ -1,0 +1,350 @@
+EffectDef(
+    name: "fire_pillar",
+    description: "A pillar of fire, one shot: a column of flames about 5 units tall roaring up from a disc 1.4 units across on the ground for two seconds (the last flames gone by 3 s, the last embers by about 3.7 s), embers thrown up out of it and a glow on the ground at its foot. Its origin is on the ground at its foot, its +Y up. Controls: height, radius, color, embers.",
+    provenance: "original: made for EP23 (shader-first effects, the particles version) from flame puffs, embers and a glow, tuned by eye from contact sheets; the techniques are common knowledge of the craft; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "base",
+            description: "The base: a glow on the ground where the pillar stands, 2.6 units across, flaring up at the start and dying with the fire.",
+            offset: Vec3(0.0, 0.04, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 1,
+            lifetime: Const(2.8),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(2.6),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 1.4, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.08,
+                        value: Vec4(3.0, 1.4, 0.4, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: Vec4(1.6, 0.5, 0.1, 0.7),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.6, 0.1, 0.02, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Axis(
+                    normal: Vec3(0.0, 1.0, 0.0),
+                    local: true,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "flames",
+            description: "The flames: flame puffs born on a disc 1.4 units across, 260 a second from 0.1 s to 2 s, rising fast (5 to 7 units a second, held by drag and lifted) into a column about 5 units tall, growing and cooling from yellow through orange to dark red. The control `height` scales how fast they rise, `radius` the disc.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.7,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.099,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: 260.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 2.0,
+                        value: 260.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 2.001,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 3.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 320,
+            lifetime: Const(0.8),
+            lifetime_jitter: 0.25,
+            speed: Const(6.0),
+            speed_jitter: 0.2,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.5,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.3,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(1.0, 0.9, 0.7, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(3.0, 1.6, 0.5, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.5,
+                        value: Vec4(1.8, 0.6, 0.12, 0.8),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.4, 0.06, 0.02, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(1.2),
+                Gravity(Vec3(0.0, 3.0, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "flame",
+                params: {
+                    "core": 4.0,
+                    "flicker": 0.3,
+                    "noise": 0.3,
+                    "white": 0.4,
+                },
+                facing: Velocity(
+                    stretch: 0.15,
+                ),
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "embers",
+            description: "The embers: sparks thrown up out of the pillar, 60 a second while it burns, rising fast and going out within 1.7 s. The control `embers` scales how many.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            shape: Disc(
+                radius: 0.7,
+            ),
+            rate: Curve(
+                input: NodeAge,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.149,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: 60.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 2.0,
+                        value: 60.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 2.001,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 3.0,
+                        value: 0.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            bursts: [],
+            capacity: 230,
+            lifetime: Const(1.3),
+            lifetime_jitter: 0.3,
+            speed: Const(5.0),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Const(0.05),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 1.8, 0.6, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.2, 0.3, 0.05, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Noise(
+                    strength: Const(3.0),
+                    frequency: 0.6,
+                    scroll: Vec3(0.0, 1.0, 0.0),
+                    seed: 5,
+                ),
+                LinearDrag(0.6),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(2.5),
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "height",
+            title: "Height",
+            description: "How tall the pillar is: how fast the flames rise (flames.speed).",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flames.speed",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "radius",
+            title: "Radius",
+            description: "How wide the pillar is: the disc the flames are born on (flames.shape.radius) and the base's glow (base.quick.size).",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 2.5,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "flames.shape.radius",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "base.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The fire's colour, white for the default orange, blue for a holy fire, green for a fel one (effect.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 1.0, 1.0),
+                value: Vec3(1.0, 1.0, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "embers",
+            title: "Embers",
+            description: "How many embers are thrown up (embers.quick.density); 0 throws none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "embers.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

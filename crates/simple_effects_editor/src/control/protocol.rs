@@ -209,6 +209,10 @@ pub enum Request {
     Select {
         name: String,
     },
+    /// SFX-330: the shown effect's family's version in a style (`particles`, `shader`).
+    Style {
+        style: String,
+    },
     Params {
         #[serde(default)]
         emitter: Option<String>,
@@ -1873,7 +1877,8 @@ pub const ACTION_FORMS: &[(&str, &str)] = &[
     ),
     (
         r#"{"set_text":{"path":"effect.description","text":"…"}}"#,
-        "a text: effect.name (renames), effect.description, effect.provenance, EMITTER.description",
+        "a text: effect.name (renames), effect.description, effect.provenance, effect.family, \
+         EMITTER.description",
     ),
     (
         r#"{"new_effect":"my_effect"}"#,
@@ -1960,6 +1965,7 @@ pub fn schema() -> Value {
         "ok": true,
         "requests": [
             {"cmd": "status"}, {"cmd": "effects"}, {"cmd": "select", "name": "NAME"},
+            {"cmd": "style", "style": "particles|shader"},
             {"cmd": "params", "emitter": "E|null", "filter": "TEXT|null"},
             {"cmd": "get", "paths": ["PATH"]},
             {"cmd": "set", "values": [["PATH", "VALUE"]]},
@@ -1980,7 +1986,7 @@ pub fn schema() -> Value {
             {"cmd": "quick"}, {"cmd": "reset", "path": "PATH|all"},
             {"cmd": "screenshot", "path": "OUT.png", "viewport": true, "crop": [0, 0, 320, 180]},
             {"cmd": "emitter", "op": "on|off|solo|add|duplicate|rename|remove|move", "name": "NAME", "to": "NEW|INDEX|up|down|null", "template": "EMITTER|EFFECT/EMITTER|null", "at": "I|null"},
-            {"cmd": "text", "path": "effect.name|effect.description|effect.provenance|EMITTER.description", "text": "TEXT|null"},
+            {"cmd": "text", "path": "effect.name|effect.description|effect.provenance|effect.family|EMITTER.description", "text": "TEXT|null"},
             {"cmd": "new", "name": "NAME"},
             {"cmd": "control", "op": "add|set|remove", "name": "NAME", "spec": {"rename": null, "title": "T", "description": "D", "unit": "U", "kind": "slider|color", "range": [0.0, 2.0], "default": [1.0], "whole": false, "vary": 0.0, "vary_hue": 0.0, "vary_saturation": 0.0, "targets": [{"path": "PATH", "map": "multiply|divide|set", "scale": 1.0, "offset": 0.0}], "remove_targets": ["PATH"]}},
             {"cmd": "curve", "path": "PATH", "inner": 0, "edit": {"op": "set", "keys": [{"t": 0.0, "value": [1.0], "interp": "linear|null"}]}},
@@ -2294,6 +2300,9 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
                 "name": n,
                 "description": s.library.get(n).map(|d| d.description.clone()).unwrap_or_default(),
                 "provenance": s.library.get(n).map(|d| d.provenance.clone()).unwrap_or_default(),
+                // SFX-330: which version of which family.
+                "style": s.library.get(n).map(|d| d.style.name()).unwrap_or("particles"),
+                "family": s.library.get(n).map(|d| d.family_name().to_string()).unwrap_or_else(|| n.clone()),
                 "file": s.files.get(n).map(|p| p.display().to_string()),
                 "emitters": s.library.get(n).map(|d| d.emitters.iter().map(|e| json!({
                     "name": e.name, "description": e.description,
@@ -2301,6 +2310,40 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
             })).collect::<Vec<_>>(),
             "selected": s.working.name,
         })),
+        Request::Style { style } => {
+            use bevy_simple_effects::simple_effects::Style;
+            let want = Style::named(&style)
+                .ok_or_else(|| format!("no style `{style}` (particles, shader)"))?;
+            let family = s.working.family_name().to_string();
+            // The shown effect as it is now, the others as the library holds them.
+            let def_of = |n: &str| {
+                if *n == s.working.name {
+                    Some(&s.working)
+                } else {
+                    s.library.get(n)
+                }
+            };
+            let mut has = Vec::new();
+            let mut found = None;
+            for (i, n) in s.names.iter().enumerate() {
+                if let Some(d) = def_of(n)
+                    && d.family_name() == family
+                {
+                    has.push(format!("{} ({})", d.style.name(), n));
+                    if d.style == want && found.is_none() {
+                        found = Some(i);
+                    }
+                }
+            }
+            let i = found.ok_or_else(|| {
+                format!(
+                    "the family `{family}` has no {} version (it has: {})",
+                    want.name(),
+                    has.join(", ")
+                )
+            })?;
+            return apply(vec![A::SelectEffect(i)], After::Changed);
+        }
         Request::Select { name } => {
             let i =
                 s.names.iter().position(|n| *n == name).ok_or_else(|| {

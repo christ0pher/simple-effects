@@ -31,6 +31,7 @@ USAGE: simple_effects_editor ctl [--addr HOST:PORT] COMMAND [ARGS]
                                       rotation or seed (pause and step to follow them)
   effects                             the effects with their descriptions
   select NAME                         show an effect
+  style particles|shader              show the shown effect's family's version in that style
   quick                               the simple controls first: the effect's named controls,
                                       its modifiers (quick.*) and each emitter's, with values,
                                       ranges and descriptions
@@ -85,7 +86,7 @@ USAGE: simple_effects_editor ctl [--addr HOST:PORT] COMMAND [ARGS]
   emitter rename NAME NEW | remove NAME | move NAME INDEX|up|down
   text PATH [TEXT…]                   read or set effect.name (renames the effect),
                                       effect.description, effect.provenance,
-                                      EMITTER.description
+                                      effect.family, EMITTER.description
   new NAME                            a new effect with one emitter (and its file)
   control add|set NAME [--title T] [--description D] [--unit U] [--kind slider|color]
           [--range MIN,MAX] [--default V|R,G,B] [--whole true|false] [--rename NEW]
@@ -134,13 +135,14 @@ pub const GUIDE: &str = include_str!("../../AGENTS.md");
 /// Every command of the command line (SFX-250). [`request`] refuses any
 /// other word as unknown, so a command exists only once it is named here; a test holds the
 /// help and the guide to this list.
-pub const COMMANDS: [&str; 46] = [
+pub const COMMANDS: [&str; 47] = [
     "status",
     "lights",
     "seek",
     "particles",
     "effects",
     "select",
+    "style",
     "quick",
     "reset",
     "params",
@@ -497,6 +499,10 @@ pub fn request(args: &[String]) -> Result<Value, String> {
             json!({"cmd": c})
         }
         "select" => json!({"cmd": "select", "name": rest.first().ok_or("select NAME")?}),
+        "style" => json!({
+            "cmd": "style",
+            "style": rest.first().ok_or("style particles|shader")?,
+        }),
         "particles" => {
             let sort = option(&mut rest, "--sort")?;
             let count = |v: Option<String>, name: &str| -> Result<Option<usize>, String> {

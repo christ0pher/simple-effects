@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fireball · simple-effects</title>
+  <meta name="description" content="A fireball from one raymarched volume: a ball of rolling flame swells out of a flash, burns from white-hot through orange to dark smoke and thins to wisps within 1.8 seconds, flinging sparks.">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main class="preset">
+  <nav class="pager">
+    <a href="../index.html#fireball">All presets</a>
+    <a rel="prev" href="fire_pillar_shader.html">← <code>fire_pillar_shader</code></a>
+    <a rel="next" href="fireflies.html"><code>fireflies</code> →</a>
+  </nav>
+  <header>
+    <h1><code>fireball</code></h1>
+    <p>One shot: it emits for 2 s and is finished once its last particle is gone.</p>
+  </header>
+  <figure class="shot">
+        <img src="../gallery/fireball.webp" alt="A fireball from one raymarched volume" width="960" height="540">
+  </figure>
+  <p class="description">A fireball from one raymarched volume: a ball of rolling flame swells out of a flash, burns from white-hot through orange to dark smoke and thins to wisps within 1.8 seconds, flinging sparks. Shader-first (a volume, SH5). Its origin is the ball's centre, in the air (previewed 2.2 units up, its ball clear of the floor). Controls: size, billow, sparks.</p>
+
+  <h2>Controls</h2>
+  <div class="scroll" tabindex="0" role="region" aria-label="The controls of fireball">
+    <table class="controls">
+      <thead>
+        <tr><th>Control</th><th>Kind</th><th>Range</th><th>Default</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>size</code></td><td>slider</td><td>0.25 to 3 ×</td><td>1</td><td>The fireball's size: its ball, flash and sparks (effect.quick.size).</td></tr>
+        <tr><td><code>billow</code></td><td>slider</td><td>0 to 3 ×</td><td>1</td><td>How fast the flames roll up through the ball (fire.mesh.volume.pan.y); 0 holds the pattern still.</td></tr>
+        <tr><td><code>sparks</code></td><td>slider</td><td>0 to 2 ×</td><td>1</td><td>How many sparks are flung out (sparks.quick.density); 0 flings none.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Spawn it</h2>
+<pre tabindex="0" role="region" aria-label="Rust that spawns fireball"><code>use bevy::prelude::*;
+use bevy_simple_effects::{DespawnWhenFinished, EffectControls, EffectInputs, ParticleEffect};
+
+fn spawn_fireball(mut commands: Commands) {
+    commands.spawn((
+        ParticleEffect::named("fireball"),
+        // 0 to 1; what it means is the effect's choice (its description says).
+        EffectInputs::intensity(1.0),
+        // Its controls at their defaults: keep the ones you change.
+        EffectControls::new()
+            .slider("size", 1.0)
+            .slider("billow", 1.0)
+            .slider("sparks", 1.0),
+        // It finishes by itself; this then removes the entity.
+        DespawnWhenFinished,
+        Transform::default(),
+    ));
+}</code></pre>
+  <p>Some presets are built into the plugin; all of them are files of the shipped directory,
+  which an app loads once (<a href="../guide/presets.html">Using the presets</a> in the guide):</p>
+<pre tabindex="0" role="region" aria-label="Rust that loads the shipped presets"><code>use bevy_simple_effects::{EffectFilesPlugin, effects};
+
+// Once, before DefaultPlugins: the shipped presets, each registered under its name.
+app.add_plugins(EffectFilesPlugin::new(effects::DIR));</code></pre>
+  <p class="api">In the API docs:
+    <a href="../api/bevy_simple_effects/struct.ParticleEffect.html"><code>ParticleEffect</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectInputs.html"><code>EffectInputs</code></a>,
+    <a href="../api/bevy_simple_effects/struct.EffectControls.html"><code>EffectControls</code></a>,
+    <a href="../api/bevy_simple_effects/spawns/struct.DespawnWhenFinished.html"><code>DespawnWhenFinished</code></a>,
+    <a href="../api/bevy_simple_effects/files/struct.EffectFilesPlugin.html"><code>EffectFilesPlugin</code></a>.</p>
+
+  <h2>Cost</h2>
+  <dl class="cost">
+    <div><dt>Live particles</dt><dd>48 <span>of 122 at most</span></dd></div>
+    <div><dt>Draws</dt><dd>3</dd></div>
+    <div><dt>Lights</dt><dd>0</dd></div>
+  </dl>
+  <p class="conditions">Measured in the editor 0.45 s after the effect's start, at
+  intensity 1 and level of detail 1, with every control at its default: one effect,
+  standing still, in a view of 960 × 540. The numbers change over an effect's life, with its
+  intensity and its controls; <a href="../guide/performance.html">Performance</a> in the guide
+  says how to measure your own scene.</p>
+
+  <nav class="pager">
+    <a href="../index.html#fireball">All presets</a>
+    <a rel="prev" href="fire_pillar_shader.html">← <code>fire_pillar_shader</code></a>
+    <a rel="next" href="fireflies.html"><code>fireflies</code> →</a>
+  </nav>
+</main>
+</body>
+</html>

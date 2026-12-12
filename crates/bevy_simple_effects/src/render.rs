@@ -32,8 +32,11 @@ pub(crate) fn build(app: &mut App) {
     crate::compat::distortion::build(app, distortion);
     // SFX-195: mesh particles.
     bevy::shader::load_shader_library!(app, "mesh_particle.wesl");
+    // SFX-326: shaded mesh particles.
+    bevy::shader::load_shader_library!(app, "shade_mesh.wesl");
     app.add_plugins(MaterialPlugin::<ParticleBase>::default())
         .add_plugins(MaterialPlugin::<MeshParticleMaterial>::default())
+        .add_plugins(MaterialPlugin::<crate::mesh_particles::ShadeMeshMaterial>::default())
         .register_type::<MeshSource>()
         .init_resource::<QuadMeshes>()
         .init_resource::<ParticleMeshes>()
@@ -124,6 +127,26 @@ fn make_material(
     emitter: &EmitterDef,
     base: ParticleBase,
 ) {
+    // SFX-326: a mesh emitter with a shade stack draws its meshes with the stack, unlit.
+    if let (Some(mesh), Some(stack)) = (&emitter.appearance.mesh, &emitter.appearance.shade) {
+        let material = crate::mesh_particles::ShadeMeshMaterial {
+            shade: crate::looks::ShadeUniform::new(stack, emitter),
+            particles: base.particles,
+            params: base.params,
+            mesh: MeshParams::of(mesh),
+            alpha_mode: base.alpha_mode,
+            order: base.order,
+        };
+        commands.entity(entity).queue(move |mut e: EntityWorldMut| {
+            let handle = e.world_scope(|world| {
+                world
+                    .resource_mut::<Assets<crate::mesh_particles::ShadeMeshMaterial>>()
+                    .add(material)
+            });
+            e.insert(compat::MeshMaterial3d(handle));
+        });
+        return;
+    }
     // SFX-195: a mesh emitter draws with the mesh particles' material, not its look.
     if let Some(mesh) = &emitter.appearance.mesh {
         let material = MeshParticleMaterial {
@@ -144,6 +167,14 @@ fn make_material(
                     .add(material)
             });
             e.insert(compat::MeshMaterial3d(handle));
+        });
+        return;
+    }
+    // SFX-323: a shade stack replaces the look.
+    if let Some(stack) = emitter.appearance.shade.clone() {
+        let emitter = emitter.clone();
+        commands.entity(entity).queue(move |mut e: EntityWorldMut| {
+            crate::looks::make_shade(base, &stack, &emitter, &mut e)
         });
         return;
     }

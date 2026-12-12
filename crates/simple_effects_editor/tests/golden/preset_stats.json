@@ -28,6 +28,29 @@
     "steps": 360
   },
   {
+    "effect": "area_telegraph_shader",
+    "emitters": [
+      {
+        "mean_live": 3.6,
+        "name": "ring",
+        "peak_live": 4
+      },
+      {
+        "mean_live": 0.9,
+        "name": "pulse",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 3.6,
+        "name": "fill",
+        "peak_live": 4
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 9,
+    "steps": 360
+  },
+  {
     "effect": "aurora",
     "emitters": [
       {
@@ -58,6 +81,52 @@
     ],
     "finished_at": null,
     "peak_live": 2217,
+    "steps": 360
+  },
+  {
+    "effect": "aurora_shader",
+    "emitters": [
+      {
+        "mean_live": 23.58,
+        "name": "curtain",
+        "peak_live": 26
+      },
+      {
+        "mean_live": 22.76,
+        "name": "far_curtain",
+        "peak_live": 26
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 51,
+    "steps": 360
+  },
+  {
+    "effect": "black_hole",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "core",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "disc",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "photon_ring",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "lens",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 4,
     "steps": 360
   },
   {
@@ -203,6 +272,52 @@
     "steps": 360
   },
   {
+    "effect": "claw_swipe",
+    "emitters": [
+      {
+        "mean_live": 7.81,
+        "name": "claw1",
+        "peak_live": 40
+      },
+      {
+        "mean_live": 7.81,
+        "name": "claw2",
+        "peak_live": 40
+      },
+      {
+        "mean_live": 7.81,
+        "name": "claw3",
+        "peak_live": 40
+      }
+    ],
+    "finished_at": 0.5,
+    "peak_live": 120,
+    "steps": 74
+  },
+  {
+    "effect": "claw_swipe_shader",
+    "emitters": [
+      {
+        "mean_live": 0.25,
+        "name": "claw1",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.25,
+        "name": "claw2",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.26,
+        "name": "claw3",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": 0.5,
+    "peak_live": 3,
+    "steps": 80
+  },
+  {
     "effect": "cloak_shimmer",
     "emitters": [
       {
@@ -228,6 +343,34 @@
     ],
     "finished_at": null,
     "peak_live": 397,
+    "steps": 360
+  },
+  {
+    "effect": "cloak_shimmer_shader",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "shell",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 4.19,
+        "name": "rings",
+        "peak_live": 5
+      },
+      {
+        "mean_live": 5.71,
+        "name": "glints",
+        "peak_live": 8
+      },
+      {
+        "mean_live": 12.11,
+        "name": "bend",
+        "peak_live": 14
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 27,
     "steps": 360
   },
   {
@@ -492,6 +635,24 @@
     "steps": 67
   },
   {
+    "effect": "dissolve_out",
+    "emitters": [
+      {
+        "mean_live": 0.42,
+        "name": "body",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 80.8,
+        "name": "embers",
+        "peak_live": 268
+      }
+    ],
+    "finished_at": 2.7,
+    "peak_live": 269,
+    "steps": 258
+  },
+  {
     "effect": "dust_motes",
     "emitters": [
       {
@@ -569,6 +730,95 @@
     "finished_at": 1.2,
     "peak_live": 148,
     "steps": 145
+  },
+  {
+    "effect": "emp_dome_shader",
+    "emitters": [
+      {
+        "mean_live": 0.06,
+        "name": "flash",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.45,
+        "name": "dome",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.0,
+        "name": "arcs",
+        "peak_live": 0
+      },
+      {
+        "mean_live": 0.0,
+        "name": "arcs_low",
+        "peak_live": 0
+      },
+      {
+        "mean_live": 0.2,
+        "name": "ring",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 8.02,
+        "name": "sparks",
+        "peak_live": 30
+      }
+    ],
+    "finished_at": 1.02,
+    "peak_live": 33,
+    "steps": 133
+  },
+  {
+    "effect": "energy_orb",
+    "emitters": [
+      {
+        "mean_live": 6.0,
+        "name": "halo",
+        "peak_live": 6
+      },
+      {
+        "mean_live": 5.06,
+        "name": "core",
+        "peak_live": 7
+      },
+      {
+        "mean_live": 2.5,
+        "name": "glint",
+        "peak_live": 4
+      },
+      {
+        "mean_live": 107.05,
+        "name": "motes",
+        "peak_live": 114
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 128,
+    "steps": 360
+  },
+  {
+    "effect": "energy_orb_shader",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "orb",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 2.35,
+        "name": "glint",
+        "peak_live": 4
+      },
+      {
+        "mean_live": 107.76,
+        "name": "motes",
+        "peak_live": 117
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 120,
+    "steps": 360
   },
   {
     "effect": "energy_tether",
@@ -659,6 +909,54 @@
     ],
     "finished_at": 4.25,
     "peak_live": 221,
+    "steps": 518
+  },
+  {
+    "effect": "explosion_shader",
+    "emitters": [
+      {
+        "mean_live": 0.02,
+        "name": "flash",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.13,
+        "name": "fireball",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 20.82,
+        "name": "smoke",
+        "peak_live": 54
+      },
+      {
+        "mean_live": 5.79,
+        "name": "debris",
+        "peak_live": 16
+      },
+      {
+        "mean_live": 10.6,
+        "name": "sparks",
+        "peak_live": 82
+      },
+      {
+        "mean_live": 0.06,
+        "name": "shockwave",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 6.45,
+        "name": "dust_ring",
+        "peak_live": 31
+      },
+      {
+        "mean_live": 0.06,
+        "name": "shock_lens",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": 4.25,
+    "peak_live": 186,
     "steps": 518
   },
   {
@@ -756,6 +1054,75 @@
     "steps": 360
   },
   {
+    "effect": "fire_pillar",
+    "emitters": [
+      {
+        "mean_live": 0.48,
+        "name": "base",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 68.69,
+        "name": "flames",
+        "peak_live": 218
+      },
+      {
+        "mean_live": 25.28,
+        "name": "embers",
+        "peak_live": 83
+      }
+    ],
+    "finished_at": 3.67,
+    "peak_live": 291,
+    "steps": 348
+  },
+  {
+    "effect": "fire_pillar_shader",
+    "emitters": [
+      {
+        "mean_live": 0.48,
+        "name": "base",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.45,
+        "name": "pillar",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 25.28,
+        "name": "embers",
+        "peak_live": 83
+      }
+    ],
+    "finished_at": 3.67,
+    "peak_live": 85,
+    "steps": 348
+  },
+  {
+    "effect": "fireball",
+    "emitters": [
+      {
+        "mean_live": 0.42,
+        "name": "fire",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.05,
+        "name": "flash",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 8.14,
+        "name": "sparks",
+        "peak_live": 50
+      }
+    ],
+    "finished_at": 2.02,
+    "peak_live": 52,
+    "steps": 258
+  },
+  {
     "effect": "fireflies",
     "emitters": [
       {
@@ -807,6 +1174,19 @@
     ],
     "finished_at": null,
     "peak_live": 17,
+    "steps": 360
+  },
+  {
+    "effect": "force_field_wall",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "wall",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 1,
     "steps": 360
   },
   {
@@ -1020,6 +1400,29 @@
     "steps": 360
   },
   {
+    "effect": "ground_crack",
+    "emitters": [
+      {
+        "mean_live": 0.44,
+        "name": "crack",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 3.57,
+        "name": "chunks",
+        "peak_live": 9
+      },
+      {
+        "mean_live": 7.87,
+        "name": "dust",
+        "peak_live": 20
+      }
+    ],
+    "finished_at": 3.17,
+    "peak_live": 30,
+    "steps": 405
+  },
+  {
     "effect": "ground_slam",
     "emitters": [
       {
@@ -1137,6 +1540,67 @@
     "finished_at": 3.22,
     "peak_live": 225,
     "steps": 342
+  },
+  {
+    "effect": "heal_levelup_shader",
+    "emitters": [
+      {
+        "mean_live": 0.53,
+        "name": "ground_glow",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.26,
+        "name": "ground_ring",
+        "peak_live": 2
+      },
+      {
+        "mean_live": 0.51,
+        "name": "pillar",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 20.42,
+        "name": "helix_a",
+        "peak_live": 72
+      },
+      {
+        "mean_live": 20.42,
+        "name": "helix_b",
+        "peak_live": 72
+      },
+      {
+        "mean_live": 15.5,
+        "name": "motes",
+        "peak_live": 53
+      }
+    ],
+    "finished_at": 3.52,
+    "peak_live": 199,
+    "steps": 342
+  },
+  {
+    "effect": "hologram",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "beam",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "base",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "figure",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 3,
+    "steps": 360
   },
   {
     "effect": "ice_shatter",
@@ -1439,6 +1903,47 @@
     "finished_at": 2.62,
     "peak_live": 87,
     "steps": 246
+  },
+  {
+    "effect": "magic_circle",
+    "emitters": [
+      {
+        "mean_live": 181.0,
+        "name": "outer",
+        "peak_live": 181
+      },
+      {
+        "mean_live": 90.75,
+        "name": "inner",
+        "peak_live": 91
+      },
+      {
+        "mean_live": 79.8,
+        "name": "motes",
+        "peak_live": 86
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 358,
+    "steps": 360
+  },
+  {
+    "effect": "magic_circle_shader",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "circle",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 79.67,
+        "name": "motes",
+        "peak_live": 86
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 87,
+    "steps": 360
   },
   {
     "effect": "magic_impact",
@@ -1848,6 +2353,24 @@
     "steps": 360
   },
   {
+    "effect": "nebula",
+    "emitters": [
+      {
+        "mean_live": 5.0,
+        "name": "clouds",
+        "peak_live": 5
+      },
+      {
+        "mean_live": 46.38,
+        "name": "stars",
+        "peak_live": 50
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 55,
+    "steps": 360
+  },
+  {
     "effect": "orbit_discs",
     "emitters": [
       {
@@ -1985,6 +2508,29 @@
     "steps": 360
   },
   {
+    "effect": "portal_shader",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "swirl",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "rim",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 22.39,
+        "name": "core",
+        "peak_live": 27
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 29,
+    "steps": 360
+  },
+  {
     "effect": "proximity_mine",
     "emitters": [
       {
@@ -2107,6 +2653,34 @@
     "steps": 360
   },
   {
+    "effect": "sandstorm_dust_devil_shader",
+    "emitters": [
+      {
+        "mean_live": 217.06,
+        "name": "skirt",
+        "peak_live": 227
+      },
+      {
+        "mean_live": 1.0,
+        "name": "column",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 715.56,
+        "name": "grit",
+        "peak_live": 731
+      },
+      {
+        "mean_live": 30.41,
+        "name": "scraps",
+        "peak_live": 34
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 982,
+    "steps": 360
+  },
+  {
     "effect": "shield_bubble",
     "emitters": [
       {
@@ -2137,6 +2711,34 @@
     ],
     "finished_at": null,
     "peak_live": 1086,
+    "steps": 360
+  },
+  {
+    "effect": "shield_bubble_shader",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "bubble",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 133.79,
+        "name": "shell",
+        "peak_live": 178
+      },
+      {
+        "mean_live": 0.47,
+        "name": "ripple",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.22,
+        "name": "ripple_flash",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 180,
     "steps": 360
   },
   {
@@ -2615,6 +3217,42 @@
     "steps": 360
   },
   {
+    "effect": "sword_slash",
+    "emitters": [
+      {
+        "mean_live": 5.9,
+        "name": "arc",
+        "peak_live": 40
+      },
+      {
+        "mean_live": 10.53,
+        "name": "sparks",
+        "peak_live": 40
+      }
+    ],
+    "finished_at": 0.72,
+    "peak_live": 80,
+    "steps": 98
+  },
+  {
+    "effect": "sword_slash_shader",
+    "emitters": [
+      {
+        "mean_live": 0.2,
+        "name": "arc",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 10.53,
+        "name": "sparks",
+        "peak_live": 40
+      }
+    ],
+    "finished_at": 0.72,
+    "peak_live": 41,
+    "steps": 98
+  },
+  {
     "effect": "teleporter_pad",
     "emitters": [
       {
@@ -2737,6 +3375,62 @@
     "steps": 360
   },
   {
+    "effect": "tornado",
+    "emitters": [
+      {
+        "mean_live": 1202.54,
+        "name": "funnel",
+        "peak_live": 1225
+      },
+      {
+        "mean_live": 75.39,
+        "name": "debris",
+        "peak_live": 81
+      },
+      {
+        "mean_live": 120.18,
+        "name": "skirt",
+        "peak_live": 131
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 1423,
+    "steps": 360
+  },
+  {
+    "effect": "tornado_shader",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "funnel_low",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "funnel_middle",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "funnel_top",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 73.35,
+        "name": "debris",
+        "peak_live": 80
+      },
+      {
+        "mean_live": 120.97,
+        "name": "skirt",
+        "peak_live": 126
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 207,
+    "steps": 360
+  },
+  {
     "effect": "toxic_cloud",
     "emitters": [
       {
@@ -2771,6 +3465,49 @@
   },
   {
     "effect": "tractor_beam",
+    "emitters": [
+      {
+        "mean_live": 0.0,
+        "name": "haze",
+        "peak_live": 0
+      },
+      {
+        "mean_live": 0.0,
+        "name": "core",
+        "peak_live": 0
+      },
+      {
+        "mean_live": 4.49,
+        "name": "rings",
+        "peak_live": 6
+      },
+      {
+        "mean_live": 65.94,
+        "name": "stream",
+        "peak_live": 86
+      },
+      {
+        "mean_live": 63.75,
+        "name": "motes",
+        "peak_live": 80
+      },
+      {
+        "mean_live": 3.06,
+        "name": "grip",
+        "peak_live": 5
+      },
+      {
+        "mean_live": 2.58,
+        "name": "source",
+        "peak_live": 4
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 177,
+    "steps": 360
+  },
+  {
+    "effect": "tractor_beam_shader",
     "emitters": [
       {
         "mean_live": 0.0,
@@ -2942,6 +3679,54 @@
     "steps": 298
   },
   {
+    "effect": "void_singularity_shader",
+    "emitters": [
+      {
+        "mean_live": 0.45,
+        "name": "swirl",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.45,
+        "name": "core",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.45,
+        "name": "rim",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.64,
+        "name": "rings",
+        "peak_live": 2
+      },
+      {
+        "mean_live": 0.04,
+        "name": "flash",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 3.97,
+        "name": "burst",
+        "peak_live": 40
+      },
+      {
+        "mean_live": 0.08,
+        "name": "shock",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 0.45,
+        "name": "lens",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": 2.85,
+    "peak_live": 46,
+    "steps": 298
+  },
+  {
     "effect": "vortex",
     "emitters": [
       {
@@ -2957,6 +3742,24 @@
     ],
     "finished_at": null,
     "peak_live": 958,
+    "steps": 360
+  },
+  {
+    "effect": "vortex_shader",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "swirl",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 23.13,
+        "name": "core",
+        "peak_live": 28
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 29,
     "steps": 360
   },
   {
@@ -2990,6 +3793,57 @@
     ],
     "finished_at": null,
     "peak_live": 931,
+    "steps": 360
+  },
+  {
+    "effect": "warp_tunnel_shader",
+    "emitters": [
+      {
+        "mean_live": 265.81,
+        "name": "streaks",
+        "peak_live": 274
+      },
+      {
+        "mean_live": 1.0,
+        "name": "tunnel",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.44,
+        "name": "rings",
+        "peak_live": 2
+      },
+      {
+        "mean_live": 4.11,
+        "name": "glow",
+        "peak_live": 5
+      },
+      {
+        "mean_live": 2.92,
+        "name": "core",
+        "peak_live": 4
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 284,
+    "steps": 360
+  },
+  {
+    "effect": "water_ripple",
+    "emitters": [
+      {
+        "mean_live": 1.0,
+        "name": "caustics",
+        "peak_live": 1
+      },
+      {
+        "mean_live": 1.0,
+        "name": "ripples",
+        "peak_live": 1
+      }
+    ],
+    "finished_at": null,
+    "peak_live": 2,
     "steps": 360
   },
   {

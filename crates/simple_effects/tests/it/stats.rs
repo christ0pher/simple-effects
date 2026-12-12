@@ -186,3 +186,62 @@ fn spread_frames_most_particles_and_skips_strays() {
     assert!(stats::spread(&off, &c, &[1.0], 0.9).is_none());
     assert!(stats::spread(&def, &c, &[], 0.9).is_none());
 }
+
+// spec: SFX-309
+#[test]
+fn spread_frames_a_shaded_surface_whole_and_in_the_world() {
+    use simple_effects::emitter::Space;
+    use simple_effects::{MeshShape, ParticleMesh, Shade};
+    // One still shaded globe 6 units across at the origin: its centre is a point, its drawing
+    // a ball of radius 3, and the box is the drawing's.
+    let mut e = EmitterDef::new("globe");
+    e.rate = Prop::Const(0.0);
+    e.bursts = vec![Burst {
+        time: 0.0,
+        count: 1,
+        ..Default::default()
+    }];
+    e.speed = Prop::Const(0.0);
+    e.lifetime = Prop::Const(100.0);
+    e.size = Prop::Const(6.0);
+    e.appearance.mesh = Some(ParticleMesh {
+        shape: MeshShape::Globe,
+        ..Default::default()
+    });
+    e.appearance.shade = Some(Shade::default());
+    let def = one(e);
+    let c = cfg(&def, 2.0);
+    let (lo, hi) = stats::spread(&def, &c, &[1.0], 0.9).unwrap();
+    let mesh = def.emitters[0].appearance.mesh.as_ref().unwrap();
+    let reach = mesh.reach().unwrap() * 6.0;
+    assert!(reach >= 3.0);
+    assert!(
+        (hi - Vec3::splat(reach)).abs().max_element() < 1e-4,
+        "{lo} {hi}"
+    );
+    assert!(
+        (lo + Vec3::splat(reach)).abs().max_element() < 1e-4,
+        "{lo} {hi}"
+    );
+    // Lit (unshaded), the same mesh is a point among points, as a quad is: a stray piece of
+    // debris does not set the box.
+    for unshaded in [true, false] {
+        let mut d = def.clone();
+        d.emitters[0].appearance.shade = None;
+        if !unshaded {
+            d.emitters[0].appearance.mesh = None;
+        }
+        let (plo, phi) = stats::spread(&d, &c, &[1.0], 0.9).unwrap();
+        assert!((phi - plo).length() < 1e-4, "{plo} {phi}");
+    }
+    // Moving at 2 units/s along x, a local emitter's particle is drawn where the instance is
+    // (2 units on at 1 s), and its box is there, in the world.
+    let mut moving = def.clone();
+    moving.emitters[0].appearance.shade = None;
+    moving.emitters[0].space = Space::Local;
+    let mut mc = c.clone();
+    mc.motion = Vec3::new(2.0, 0.0, 0.0);
+    let (mlo, mhi) = stats::spread(&moving, &mc, &[1.0], 0.9).unwrap();
+    assert!((mlo - Vec3::new(2.0, 0.0, 0.0)).length() < 0.05, "{mlo}");
+    assert!((mhi - mlo).length() < 1e-4, "{mlo} {mhi}");
+}

@@ -162,6 +162,10 @@ clip() {
 # The arena pack (EP20): `area_telegraph` is shown at a countdown's progress of 0.6 (its
 # intensity; every other preset at 1) with its rim dashed (SE23: `dashes` 16; solid by default),
 # `kill_zone_wall` at a radius of 6 so the scene holds it.
+# The shader versions (EP22) are seen as their particles versions are (`shot` reads the family's
+# name), with their particles versions' changes for the picture (their own emitters' names).
+# The shader-first pack (EP23): the swings (`sword_slash`, `claw_swipe`) lie in the effect's
+# XY plane, so they are seen from its +Z, the world's +X.
 stand_in=$work/stand_in.ron
 stick=$work/stick.ron
 cat >"$stick" <<'RON'
@@ -261,17 +265,24 @@ lift() {
             sfx apply "$stick" --emitter stand_in
             sfx view lamp=0 ;;
         fireflies|lava_embers|marker_column|underwater_bubbles) sfx view lamp=0 ;;
-        area_telegraph) sfx intensity 0.6
+        area_telegraph|area_telegraph_shader) sfx intensity 0.6
             sfx set control.dashes=16 ;;
         kill_zone_wall) sfx set control.radius=6 ;;
         disc_projectile) sfx set control.trail_length=3 ;;
         warp_tunnel) sfx set streaks.offset.x=-8 fine.offset.x=-8 rings.offset.x=-8 \
             glow.offset.x=-8 core.offset.x=-8 ;;
-        tractor_beam) sfx view target0=5.5,1.5,0 lamp=0 ;;
+        tractor_beam|tractor_beam_shader) sfx view target0=5.5,1.5,0 lamp=0 ;;
+        warp_tunnel_shader) sfx set streaks.offset.x=-8 tunnel.offset.x=-8 rings.offset.x=-8 \
+            glow.offset.x=-8 core.offset.x=-8 ;;
         cloak_shimmer) sfx set sheen.offset.x=-1.25 rings.offset.x=-1.25 glints.offset.x=-1.25 \
             bend.offset.x=-1.25 sheen.offset.z=-0.9 rings.offset.z=-0.9 glints.offset.z=-0.9 \
             bend.offset.z=-0.9 sheen.offset.y=0.2 rings.offset.y=-0.7 glints.offset.y=0.2 \
             bend.offset.y=0.2 sheen.wave.center.y=-29.8
+            sfx view scene=pbr lift=1.2 ;;
+        cloak_shimmer_shader) sfx set shell.offset.x=-1.25 rings.offset.x=-1.25 \
+            glints.offset.x=-1.25 bend.offset.x=-1.25 shell.offset.z=-0.9 rings.offset.z=-0.9 \
+            glints.offset.z=-0.9 bend.offset.z=-0.9 shell.offset.y=0.2 rings.offset.y=-0.7 \
+            glints.offset.y=0.2 bend.offset.y=0.2
             sfx view scene=pbr lift=1.2 ;;
     esac
 }
@@ -288,14 +299,17 @@ follow() {
 }
 
 shot() {
-    case "$1" in
+    # A shader version (SH4, EP22: `NAME_shader`) is seen as its particles version is.
+    case "${1%_shader}" in
         area_telegraph)    echo "2    0,5,10      0,0,0       still 12" ;;
         aurora)            echo "6    0,1.6,24    0,8.5,0     still 12" ;;
+        black_hole)        echo "2    0,4.6,10.5  0,3.4,0     still 12" ;;
         buff_aura)         echo "1    0,2.6,4.2   0,0.85,0    still 11" ;;
         bullet_impact)     echo "0.04 0,0.55,1.9  0,0.3,0     still 12" ;;
         burning)           echo "2.5  0,1.5,4.8   0,1.15,0    still 11" ;;
         campfire)          echo "8    0,1.6,3.9   0,1.4,0     still 11" ;;
         crit_hit)          echo "0.05 0,1.3,3     0,1,0       still 12" ;;
+        claw_swipe)        echo "0.12 4.2,1.4,0   0,1.2,0     still 12" ;;
         cloak_shimmer)     echo "3    0.6,0.6,4.2 -2,0.1,-1.2 still 11" ;;
         dash_blink)        echo "0.12 2,1.6,5.5   2,1,0       still 12" ;;
         debuff_aura)       echo "1    0,2.6,4.2   0,0.85,0    still 10" ;;
@@ -303,24 +317,31 @@ shot() {
         disc_projectile)   echo "1.5  -1.6,1.5,4.2 -1.6,1,0   line  12" ;;
         disc_ricochet)     echo "0.06 1.2,1.1,3.2 0.8,0.2,0   still 12" ;;
         disc_split)        echo "0.05 0.3,1.6,2.8 0.6,1,0     still 12" ;;
+        dissolve_out)      echo "0.75 0,1.4,4.2   0,1,0       still 12" ;;
         dust_motes)        echo "3    0,4,3.5     0,3.6,0     still 12" ;;
         dust_puff)         echo "0.3  0,1.1,3     0,0.3,0     still 10.5" ;;
         emp_dome)          echo "0.4  0,3,11      0,1.5,0     still 12" ;;
+        energy_orb)        echo "1    0,1.2,3.6   0,1,0       still 12" ;;
         energy_tether)     echo "4.2  2.5,1.5,5.4 2.5,1,0     still 12" ;;
         explosion)         echo "0.4  0,2.2,10    0,1.8,0     still 11" ;;
         falling_leaves)    echo "9    3.2,1,2.2   0,1,0       still 10.5" ;;
         fire_impact)       echo "0.3  0,1.4,4.2   0,0.6,0     still 12" ;;
+        fire_pillar)       echo "0.7  0,3,10      0,2.5,0     still 12" ;;
         fire_line)         echo "2    2,2.2,6.5   2,0.8,0     still 12" ;;
+        fireball)          echo "0.45 0,2.6,9     0,2.2,0     still 12" ;;
         fireflies)         echo "4    0,1.5,7.5   0,1.1,0     still 12" ;;
         fl_particle_burst) echo "0.6  0,1.2,5     0,1,0       still 12" ;;
+        force_field_wall)  echo "2    2,1.8,6.5   0,1.2,0     still 12" ;;
         fountain)          echo "5    0,1.4,4.6   0,1.15,0    still 10.5" ;;
         frost_impact)      echo "0.35 0,1.3,3.5   0,0.4,0     still 12" ;;
         frozen)            echo "3    0,1.4,3.6   0,0.95,0    still 11" ;;
         galaxy_vortex)     echo "4    19,11,15    0,8.5,0     still 12" ;;
+        ground_crack)      echo "0.9  0,3.6,6.2   0,0,0       still 12" ;;
         ground_slam)       echo "0.12 0,2.6,7     0,0.4,0     still 11" ;;
         grinding_sparks)   echo "2    1.3,1.2,3.4 1,0.3,0     still 12" ;;
         hail)              echo "3    2.6,0.9,3.8 0,0.45,0    still 10.5" ;;
         heal_levelup)      echo "1.4  0,1.8,6     0,1.3,0     still 11" ;;
+        hologram)          echo "2    0,1.9,5     0,1.3,0     still 12" ;;
         ice_shatter)       echo "0.5  0,1.6,5.5   0,0.8,0     still 12" ;;
         laser_beam)        echo "1.05 -1,1.6,4    -2.5,1,0    still 12" ;;
         item_pedestal)     echo "3    0,1.6,5     0,1.1,0     still 12" ;;
@@ -331,6 +352,7 @@ shot() {
         lightning_arc)     echo "2.3  2,1.5,4.6   2,1,0       still 12" ;;
         lightning_strike)  echo "0.125 0,3,21     0,6.6,0     still 12" ;;
         magic_impact)      echo "0.12 0,1.5,4.4   0,1,0       still 12" ;;
+        magic_circle)      echo "2    0,3.4,6     0,0.3,0     still 12" ;;
         magic_projectile)  echo "1.5  -1.7,1.6,5  -1.7,1,0    line  12" ;;
         marker_column)     echo "3    0,1.5,5.2   0,1.55,0    still 12" ;;
         marker_ping)       echo "3    0,1.7,5     0,0.9,0     still 11" ;;
@@ -339,6 +361,7 @@ shot() {
         missile_explosion) echo "0.25 0,7.8,10    0,6,0       still 12" ;;
         missile_trail)     echo "2.5  3,2,6       0,1,0       line  12" ;;
         muzzle_flash)      echo "0.04 0,1.3,3     -0.4,1,0    still 12" ;;
+        nebula)            echo "4    0,4,17      0,3.5,0     still 12" ;;
         proximity_mine)    echo "2    0,4,6.5     0,0,0       still 12" ;;
         orbit_discs)       echo "1.3  0,2.6,4.2   0,0.9,0     still 12" ;;
         pickup_sparkle)    echo "0.22 0,1.6,2.6   0,1.45,0    still 12" ;;
@@ -363,10 +386,12 @@ shot() {
         steam_screen)      echo "1.5  0,1.8,9     0,1.2,0     still 10.5" ;;
         steam_vent)        echo "0    1.8,1.5,5   0,1.6,0     still 10" ;;
         storm_cloud)       echo "5    0,4,12      0,3,0       still 10.5" ;;
+        sword_slash)       echo "0.1  4.6,1.4,0   0,1.2,0     still 12" ;;
         tesla_coil)        echo "3.1  0,2,4.6     0,2,0       still 12" ;;
         teleporter_pad)    echo "3    0,2,6.5     0,1.1,0     still 12" ;;
         thruster_flame)    echo "2    0,1.5,4     -1,1,0      still 12" ;;
         torch_candle)      echo "1    1.5,1.7,-2.4 0,1.35,-5.6 still 11" ;;
+        tornado)           echo "4    0,5,22      0,5,0       still 12" ;;
         toxic_cloud)       echo "3    0,2.5,8     0,0.8,0     still 11" ;;
         tractor_beam)      echo "4    2.7,2.4,7.5 2.7,2.2,0   still 12" ;;
         underwater_bubbles) echo "2   0,1.7,4.2   0,1.6,0     still 12" ;;
@@ -374,6 +399,7 @@ shot() {
         void_singularity)  echo "1.2  0,3.4,9.5   0,3.4,0     still 12" ;;
         vortex)            echo "3    6.2,3.6,2.5 0,3,0       still 12" ;;
         warp_tunnel)       echo "2    0,10,8      -44,10,8    still 12" ;;
+        water_ripple)      echo "2    0,2.6,4.6   0,0,0       still 12" ;;
         water_spray)       echo "5    2.4,1.5,6.2 2.4,0.7,0   still 10.5" ;;
         wind_gust_debris)  echo "1.4  5.5,1,3     0,0.45,0    still 10.5" ;;
         *)                 echo "2    0,1.5,4.5   0,0.9,0     still 12" ;;
@@ -511,7 +537,18 @@ encode() {
         -loop 0 -map_metadata -1 "$stage/clips/$name.webp"
 }
 
-ask effects >"$work/data/effects.json"
+# The editor reads the effect files as assets, after it starts listening: wait until it lists
+# every preset asked for (an earlier reply can miss the ones still loading; 200 tries, a second
+# each).
+want=$(printf '%s\n' "${names[@]}" | jq -R . | jq -s -c .)
+missing() { jq -r --argjson want "$want" '$want - [.effects[].name] | join(" ")' "$work/data/effects.json" | tr -d '\r'; }
+tries=0
+until ask effects >"$work/data/effects.json" && [ -z "$(missing)" ]; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 200 ] ||
+        { echo "gallery: the editor does not list $(missing)" >&2; exit 1; }
+    sleep 1
+done
 for name in "${names[@]}"; do
     read -r at pos look motion exposure <<<"$(shot "$name")"
     sfx open "$name"

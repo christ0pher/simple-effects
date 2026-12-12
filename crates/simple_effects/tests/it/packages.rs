@@ -1705,10 +1705,24 @@ fn tagline(text: &str) -> &str {
 }
 
 /// A table of the gallery script: the `case` lines of its function `name`, each one's
-/// pattern (a preset's name, or `*` for the others) and the words it echoes.
+/// pattern (a preset's name, or `*` for the others) and the words it echoes. The function
+/// picks by its argument, or by its argument without `_shader` (a shader version is seen as
+/// its family's particles version: `shot`, SFX-281); comments may stand before the `case`.
 fn script_table(script: &str, name: &str) -> Vec<(String, Vec<String>)> {
-    let open = format!("\n{name}() {{\n    case \"$1\" in\n");
-    between(script, &open, "    esac\n}\n")
+    let body = between(script, &format!("\n{name}() {{\n"), "    esac\n}\n");
+    let cases = ["    case \"$1\" in\n", "    case \"${1%_shader}\" in\n"];
+    let from = cases
+        .iter()
+        .find_map(|case| body.find(case).map(|at| at + case.len()))
+        .unwrap_or_else(|| panic!("{name}: no case on its argument"));
+    let before = &body[..from];
+    assert!(
+        before
+            .lines()
+            .all(|l| l.trim_start().starts_with('#') || l.trim_start().starts_with("case ")),
+        "{name}: {before}"
+    );
+    body[from..]
         .lines()
         .map(|line| {
             let (pattern, echo) = line
@@ -2951,9 +2965,20 @@ fn the_data_file_holds_what_the_effect_files_and_the_script_say() {
         assert_eq!(whole("capacity"), capacity, "{name}");
         assert!(whole("particles") <= capacity, "{name}");
         assert!(whole("lights") <= def.light_budget, "{name}");
+        // A shader version is seen as its family's particles version (SFX-281, SFX-331); a
+        // shader-first effect with no family (SFX-334) as itself.
+        let seen = match def.style {
+            simple_effects::Style::Shader if def.family.is_empty() => name,
+            simple_effects::Style::Shader => {
+                assert!(script.contains("case \"${1%_shader}\" in"), "{name}");
+                assert_eq!(name, format!("{}_shader", def.family), "{name}");
+                def.family.as_str()
+            }
+            simple_effects::Style::Particles => name,
+        };
         let (_, shot) = shots
             .iter()
-            .find(|(pattern, _)| pattern == name || pattern == "*")
+            .find(|(pattern, _)| pattern == seen || pattern == "*")
             .unwrap();
         let [at, _, _, motion, _] = shot.as_slice() else {
             panic!("{name}: {shot:?}");

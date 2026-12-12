@@ -298,6 +298,11 @@ fn inert(def: &EffectDef, new: &EffectDef, p: &Param) -> Option<&'static str> {
     if path == "effect.preview_height" {
         return Some("a preview's height above the floor; no particle reads it (SFX-279)");
     }
+    // SFX-327: which version of its family the effect is; the app picks by it, no particle
+    // reads it.
+    if path == "effect.style" {
+        return Some("which version of its family; no particle reads it (SFX-327)");
+    }
     if path.ends_with(".obstacles") || path.contains(".obstacles.") {
         return Some(
             "particles react to obstacles only while one is near; these runs have none (SFX-215)",
@@ -459,6 +464,20 @@ fn inert(def: &EffectDef, new: &EffectDef, p: &Param) -> Option<&'static str> {
             ))
     {
         return Some("a live cap switched on starts at the capacity (SFX-164)");
+    }
+    // SFX-323: an emitter with a shade stack draws with the stack, not its look; the stack's
+    // ramp is sampled from its curve (16 samples a row), never from a baked table.
+    if let Some(name) = path.strip_suffix(".look")
+        && [def, new].iter().all(|d| {
+            d.emitters
+                .iter()
+                .any(|e| e.name == name && e.appearance.shade.is_some())
+        })
+    {
+        return Some("a shade stack draws the emitter instead of its look (SFX-323)");
+    }
+    if path.ends_with(".shade.ramp.bake") {
+        return Some("a stack's ramp is sampled from its curve, not from a table (SFX-323)");
     }
     if path.ends_with(".rate.bake") || path.ends_with(".per_distance.bake") {
         return Some("a table's error on an emission rate rounds to the same counts (SFX-055)");
@@ -714,7 +733,11 @@ fn check_param(
             || p.path.ends_with(".simulation")
             // SFX-195: a mesh switched on or off, or another shape, builds the draws anew.
             || p.path.ends_with(".mesh")
-            || p.path.ends_with(".mesh.shape"))
+            || p.path.ends_with(".mesh.shape")
+            // SFX-324: a surface's numbers make its mesh anew.
+            || p.path.contains(".mesh.surface.")
+            // SFX-323: a shade stack switched on or off draws with another material.
+            || p.path.ends_with(".shade"))
     {
         Seen::Draws
     } else if observe(&authored, 7, true) != base.long() {
@@ -1465,8 +1488,8 @@ fn every_simple_control_moves_its_targets_by_its_mapping() {
 #[test]
 fn every_appearance_value_reaches_the_gpu_material() {
     use bevy_simple_effects::compat::offscreen;
-    use bevy_simple_effects::looks::LookMaterial;
-    use bevy_simple_effects::mesh_particles::MeshParticleMaterial;
+    use bevy_simple_effects::looks::{LookMaterial, ShadeMaterial};
+    use bevy_simple_effects::mesh_particles::{MeshParticleMaterial, ShadeMeshMaterial};
     use bevy_simple_effects::{DistortionMaterial, EmitterDrawOf, ParticleBase, ParticleMaterial};
     if std::env::var_os("FL_GPU_TESTS").is_none() {
         eprintln!("skipped: set FL_GPU_TESTS=1");
@@ -1487,6 +1510,8 @@ fn every_appearance_value_reaches_the_gpu_material() {
             Option<&MeshMaterial3d<MeshParticleMaterial>>,
             Option<&bevy_simple_effects::shadow::ShadowBuffer>,
             Option<&MeshMaterial3d<ParticleMaterial<DistortionMaterial>>>,
+            Option<&MeshMaterial3d<ParticleMaterial<ShadeMaterial>>>,
+            Option<&MeshMaterial3d<ShadeMeshMaterial>>,
         )>();
         let c0 = copy0(app);
         let w = app.world();
@@ -1494,9 +1519,21 @@ fn every_appearance_value_reaches_the_gpu_material() {
             .resource::<bevy_simple_effects::compat::self_shadow::ShadowFrames>()
             .0;
         q.iter(w)
-            .filter(|(_, of, _, _, _, _, _, _, _)| of.0 == c0)
+            .filter(|(_, of, _, _, _, _, _, _, _, _, _)| of.0 == c0)
             .map(
-                |(d, _, base, look, resolution, sorted, mesh, shadow, distortion)| {
+                |(
+                    d,
+                    _,
+                    base,
+                    look,
+                    resolution,
+                    sorted,
+                    mesh,
+                    shadow,
+                    distortion,
+                    shade,
+                    shade_mesh,
+                )| {
                     let shadow = shadow.and_then(|s| {
                         frames
                             .iter()
@@ -1511,6 +1548,27 @@ fn every_appearance_value_reaches_the_gpu_material() {
                                 .get(&m.0)
                                 .map(|m| {
                                     format!("mesh {:?} {:?} {:?}", m.params, m.mesh, m.alpha_mode)
+                                })
+                        }),
+                        // SFX-323: a shade stack's material, on a quad or on a mesh (SFX-326).
+                        _ if shade.is_some() => shade.and_then(|m| {
+                            w.resource::<Assets<ParticleMaterial<ShadeMaterial>>>()
+                                .get(&m.0)
+                                .map(|m| {
+                                    format!(
+                                        "shade {:?} {:?} {:?}",
+                                        m.base.params, m.base.alpha_mode, m.extension.shade
+                                    )
+                                })
+                        }),
+                        _ if shade_mesh.is_some() => shade_mesh.and_then(|m| {
+                            w.resource::<Assets<ShadeMeshMaterial>>()
+                                .get(&m.0)
+                                .map(|m| {
+                                    format!(
+                                        "shade mesh {:?} {:?} {:?} {:?}",
+                                        m.shade, m.params, m.mesh, m.alpha_mode
+                                    )
                                 })
                         }),
                         // SFX-243: the distortion look's material.
@@ -1597,6 +1655,12 @@ fn every_appearance_value_reaches_the_gpu_material() {
             let Some((value, _)) = pick(&def, p) else {
                 continue;
             };
+            // What changes nothing for a documented reason (a loop mode outside the keys'
+            // span, a stack's ramp's table, …) is the every-parameter test's to report.
+            let mut new = def.clone();
+            if param::set(&mut new, &p.path, value).is_ok() && inert(&def, &new, p).is_some() {
+                continue;
+            }
             app.world_mut().resource_mut::<Actions>().send(A::SetParam {
                 path: p.path.clone(),
                 value,

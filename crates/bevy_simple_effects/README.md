@@ -211,7 +211,11 @@ camera that has a `DepthPrepass`), fade out near the camera (`near_fade: (start,
 in particle sizes of view depth: big smoke flown through dissolves instead of filling the screen,
 and a particle faded out draws nothing), and be lit by the scene's lights (`lit`, 0..1: as a matte
 sheet seen from both sides; `rounded`, 0..1: as balls, bright on the side facing the light),
-shadow each other (`self_shadow: Some(SelfShadow(density, light: Direction(v) | Point(p),
+be shaded by a stack of patterns instead of their look (`shade: Some((layers: [(source: Noise,
+scale: (3, 3), pan: (0, 0.4))], erosion: Some(…), ramp: …))`, SFX-342, SFX-319..SFX-323: drawn by
+`ShadeMaterial`, whose shader `looks/shade.wesl` repeats `simple_effects::shade`; the
+intersection glow wants a `DepthPrepass`; a mesh emitter with a stack draws its meshes with
+`ShadeMeshMaterial`, unlit, both sides, with a fresnel rim from `mask.fresnel`, SFX-326), shadow each other (`self_shadow: Some(SelfShadow(density, light: Direction(v) | Point(p),
 cells))`, SFX-209..SFX-211: lit particles deep in the cloud or on its far side from the light
 receive less of its direct light; a compute pass per frame gathers the particles' opacity in a
 grid of `cells`³ around them and marches it toward the light, for CPU and GPU emitters; without
@@ -248,7 +252,9 @@ quad draw would have) and draws with `MeshParticleMaterial`: Bevy's PBR lighting
 particle's colour, with the mesh's roughness, metallic and glow (each particle its own
 proportions and tone with `scale_jitter` and `shade_jitter`, and with `rock` a procedural rock
 surface: mottled and bumpy, a different pattern on every particle, no image files), opaque (writing depth) or
-blended as the emitter's `blend`. CPU and GPU emitters draw alike; mesh particles cast no
+blended as the emitter's `blend`. The surface shapes (`Disc`, `Ring`, `Tube`, `Dome`, `Globe`,
+`Torus`, SFX-324) are built from `simple_effects::surface::build` with UVs
+(`mesh_particles::surface_mesh`), and every copied mesh carries `UV_0`. CPU and GPU emitters draw alike; mesh particles cast no
 shadows and are not in the depth prepass, and an asset mesh's emitter is never culled. Per emitter, independent of the look, the core can tint each
 particle from a cosine `palette` or a `blackbody` temperature and sweep `wave`s of brightness
 through it (outward, around, spiral).
@@ -473,6 +479,24 @@ commands.spawn((
   variance off for an entity (a fairness cue, a test). Each variant is one more bake (1 to 10
   ms for a varied arena preset, once; shared by every entity of that variant).
 
+## Two styles: particles and shaders
+
+An effect can come in two versions, its particles and a shader-first one (`style: Shader`,
+`family: "shield_bubble"` in the second file; SFX-327..SFX-329), and a game picks by a
+setting, not in code:
+
+```rust
+app.insert_resource(EffectStyle(Style::Shader));        // the app prefers shader versions
+commands.spawn(ParticleEffect::named("shield_bubble"));  // plays shield_bubble_shader if registered
+commands.spawn(ParticleEffect::named("shield_bubble").with_style(Style::Particles)); // this one not
+```
+
+`EffectRegistry::resolve(name, style)` finds the version (the named effect when the family has
+none in that style). Both versions keep one contract (the same controls, both looping or both
+ending at about the same time: `simple_effects::family::contract`), so the same
+`EffectControls` drive either. An effect keeps the style it was first built with
+(`PlayedStyle`): changing `EffectStyle` affects effects placed afterwards.
+
 ## Moving obstacles
 
 Put `EffectObstacle::sphere(r)` or `EffectObstacle::capsule(half_length, r)` (along the
@@ -576,7 +600,7 @@ quad: `sdf_circle`, `sdf_capsule`, `sdf_star` (after Inigo Quilez, MIT: see `THI
 | `muzzle_flash` | a flash every 0.5 s with embers along `-Z` | `star` flare; `soft_glow` embers; a light pulse |
 | `laser_beam` | bolts at a fire rate (intensity: 0 holds fire, 1 = 6 shots/s) along `-Z` | `beam` bolts with an HDR core, a glow and a growing tail; a `soft_glow` muzzle flare; a light on each bolt |
 | `dust_motes` | faint motes drifting in a ball (intensity thickens it) | alpha-blended `soft_glow` sprites |
-| `smoke_trail` | exhaust glow and grey smoke left along a moving emitter's path (intensity = throttle): emission by distance, curl-noise turbulence growing with age, air drag toward a slow upward wind | alpha-blended `soft_glow` smoke; additive `soft_glow` exhaust |
+| `smoke_trail` | exhaust glow and grey smoke left along a moving emitter's path (intensity = throttle): emission by distance, curl-noise turbulence growing with age, air drag toward a slow upward wind; its puffs shaded with panned noise that frays into wisps as they fade (EP24) | alpha-blended smoke drawn by a shade stack (EP24); additive `soft_glow` exhaust |
 | `vortex` | streaks born on a ring spiralling into a glowing core around `-Z`: a vortex field, drag, a little noise, a kill region at the core (intensity thickens it) | velocity-stretched `streak`s; a `soft_glow` core; a light |
 
 Each declares named controls (SE1c, `EffectDef::controls`), the simple way to change it:
@@ -625,7 +649,7 @@ its `+Y` up:
 | `pickup_sparkle` | an item or a coin collected, one shot of about a second, its origin at the item: a four-pointed glint (`spikes`), a ring of light facing the camera, star glints bursting out and rising, twinkling sparks; with the `idle` control at 1 an endless shimmer of glints around an item waiting instead | colour, size, amount, idle |
 | `heal_levelup` | a heal or a level-up, one shot of about 3.5 s, its origin on the ground under the character and its particles in the effect's own frame (it stays on a character that walks): a pillar of light (a beam ribbon) with streaks rushing up, two ribbons winding up as a double helix and motes spiralling with them (a vortex field), rings and a glow on the ground (`facing: Axis`), a light | colour (green heal, gold level-up), height, amount |
 | `marker_ping` | a ground marker that loops, its origin on the ground: rings pulsing outward along the ground from a glowing spot (`facing: Axis`), a thin steady circle at their radius, a soft beacon column (a beam ribbon) with sparks climbing it | colour, radius, pulse rate, beacon |
-| `dust_puff` | a puff of dust for footsteps, landings and slides, one shot of under a second, its origin on the ground (intensity = how hard the foot came down): a low ring of soft dust thrown outward and stopped by drag, a billow in the middle, hopping grit; alpha-blended and lit | size, amount, dust colour |
+| `dust_puff` | a puff of dust for footsteps, landings and slides, one shot of under a second, its origin on the ground (intensity = how hard the foot came down): a low ring of soft dust thrown outward and stopped by drag, a billow in the middle, hopping grit; alpha-blended and lit, the puffs shaded into grains whose thin parts erode away (EP24) | size, amount, dust colour |
 
 `pickup_sparkle`, `heal_levelup` and `dust_puff` are one-shots: give them `DespawnWhenFinished`.
 For the idle shimmer give the entity `EffectControls::new().slider("idle", 1.0)` (it never
@@ -806,7 +830,7 @@ commands.spawn((
 |---|---|---|---|---|
 | `torch_candle` | a small steady flame (intensity = how high it burns), a white-hot heart, a faint halo, a rare ember, one warm light that flickers; the origin is the wick; prewarm 1.6 s | the heart, the halo and the light | the flame (it takes all of the torch's velocity and is held back by a drag of 1.2 a second: it starts on the wick and its tip is up to 0.17 units behind at a walk of 1.5 units a second, 0.68 at a run of 6) and the embers (they stay where they were shed) | size (0.2 a candle, 1 a wall torch, 2.5 a brazier: every length, the light's place, range and brightness), color, embers, light |
 | `fireflies` | a few slow wandering points over a patch of ground (intensity = how many are out), each flashing four times in its 4.5 to 7.5 s; two of them carry a small light; the origin is the patch's middle on the ground; prewarm 7.5 s | nothing (the ground plane is the entity's) | the flies: born around where the entity is, they stay where they are | area (the patch's half width; their number follows its square), height, amount, color, size, light |
-| `steam_vent` | lit steam in pulses (intensity = the pressure: 0 only the hiss): a burst of puffs and a spray of droplets every `interval`, a thin hiss between; alpha blended, lit, sorted; the origin is the vent's mouth, `+Y` the way it blows; prewarm one interval and 1.2 s (it starts in mid-burst); no light | nothing | all of it: the steam takes the vent's velocity as it leaves and the air holds it (a puff is up to 3.2 units behind at a walk, 13 at a run) | interval (2 to 8 s), size (every length), power (the speed), amount, color, drift_x, drift_z (the wind, along the world's axes) |
+| `steam_vent` | lit steam in pulses (intensity = the pressure: 0 only the hiss): a burst of puffs and a spray of droplets every `interval`, a thin hiss between; alpha blended, lit, sorted; the origin is the vent's mouth, `+Y` the way it blows; prewarm one interval and 1.2 s (it starts in mid-burst); no light; its puffs shaded with streaky noise that frays (EP24) | nothing | all of it: the steam takes the vent's velocity as it leaves and the air holds it (a puff is up to 3.2 units behind at a walk, 13 at a run) | interval (2 to 8 s), size (every length), power (the speed), amount, color, drift_x, drift_z (the wind, along the world's axes) |
 | `lava_embers` | embers that flicker and cool as they rise and fine ash over a patch of hot ground (intensity = how hot), a shifting glow on the ground, one light, a low `distortion` heat haze; the embers and the ash on the GPU; the origin is the patch's middle on the ground; prewarm 6.5 s | the ground's glow and the light | the embers, the ash and the haze | area (the patch's half width; the numbers follow its square, the light its size), amount, ash, height, color, light, haze (0: none) |
 | `marker_column` | a slim marker that shows a place, the quiet one beside `marker_ping` (no pulse, no ring; intensity is not used): a see-through tube of soft light 3 units tall and 0.25 wide (a beam ribbon), a little brighter at its foot and fading out toward its top, small motes rising in it at 0.3 units a second; the origin is its foot; prewarm 2.75 s; no light | all of it: it rides on what it is attached to and turns and tilts with it | nothing | height (the tube's top, where the motes are born, their number), width (the tube and the motes' spread), color, amount (the motes), brightness (the tube) |
 | `underwater_bubbles` | bubbles of many sizes wobbling up from a point or a small patch (intensity = how hard it bubbles), the large ones faster, a fizz of tiny ones at the source, a ring where each reaches the surface; the origin is the source; prewarm 4 s (it follows the depth); no light | nothing (the surface is a plane of the entity's) | all of it: a source that moves leaves a trail of bubbles rising where it was | depth (how far up the surface is; also the lifetime and the prewarm), spread (the source's radius), amount, size, color, rings |
@@ -870,7 +894,7 @@ commands.spawn((
 | `ground_slam` | a flash, a hot spot on the ground, two shockwave rings flat on the ground, lit dust running out with them, chips of the ground (mesh particles) thrown up to bounce and rest, a light, the front bending the ground under it (`shock_lens`, the `distortion` look) (intensity = the slam's strength) | the point of impact on the ground, `+Y` up | 2 s | about 50 particles, 7 draws, one light | color (the energy; the dust and the chips keep theirs), radius (the shockwave's reach), dust, chips, light, distortion |
 | `crit_hit` | small and very readable: a white-hot flash, a four-pointed star that pops, bold streaks thrown out every way, a thin ring, a few glints, a short light; all of it faces the camera and stays within a unit (intensity = how hard the hit was) | the hit point; its turn does not matter | 0.5 s | about 25 particles, 5 draws, one light | color, size (the whole hit, 0.25 to 4), streaks, light |
 | `spawn_in` | a ring of light closing in on the feet, a column narrowing where the body will stand, motes gathering in from a box around it, and at 0.8 s the body resolving in a flash with sparkles and a light: show the model from then (intensity = how grand the arrival is) | the character's feet, `+Y` up | 1.6 s | about 90 particles and a band, 5 draws, one light | height, radius (the body), color, amount, light |
-| `death_poof` | the body's outline bursting into light, a flash, a puff, streaks, a ring over the ground and the body coming apart into motes that drift out, rise and fade: hide the model as it starts (intensity = how violent the end is) | the character's feet, `+Y` up | 2.1 s | about 115 particles and a band, 6 draws, one light | height, radius (the body), color, amount, light |
+| `death_poof` | the body's outline bursting into light, a flash, a puff, streaks, a ring over the ground and the body coming apart into motes that drift out, rise and fade: hide the model as it starts (intensity = how violent the end is); its puff shaded with swirling smoke that burns away (EP24) | the character's feet, `+Y` up | 2.1 s | about 115 particles and a band, 6 draws, one light | height, radius (the body), color, amount, light |
 
 The lights are short point lights without shadows; where many players dash and hit at once,
 `light` at 0 on the small ones (`crit_hit`) keeps their count down. A burst's count cannot
@@ -962,7 +986,7 @@ commands.spawn((
 | `frost_impact` | a cold flash, sharp shard mesh particles pointing along their flight that skitter on the surface, a frost puff, a thin ring and a six-pointed frost crystal on the surface, glints, a cold light (intensity = the hit's strength) | the hit, `+Y` the surface's normal | 1.5 s | about 45 particles, 6 draws, one light | color, amount, light |
 | `ice_shatter` | a frozen body bursting: a cold flash, tumbling ice shards and chunks (mesh particles) that fall and come to rest, a lit frost mist, glints, a ring racing out, a cold light; hide the body (intensity = how violent the break) | the character's feet, `+Y` up | 2.75 s | about 95 particles, 6 draws, one light | color, height, radius (the body), amount, light |
 | `shock_impact` | a flash, a star of short jagged arcs (SE20 beams' branches) nearly level and steeper, chosen anew twenty times a second or more, sparks, zigzag crackles, a hot mark, a light that flickers out; a chain to the next target is `lightning_arc` (intensity = the hit's strength) | the hit, `+Y` the surface's normal | 0.65 s | about 40 particles and two bands, 6 draws, one light | color, amount, light |
-| `toxic_cloud` | a lingering cloud of round, lit, sorted, soft puffs over an area, a faint glow of the poison inside, bubbles popping into droplets, a low mist, a dim light (intensity = the cloud's thickness: at 0 it shows nothing, so fade it by the intensity) | the area's middle on the ground, `+Y` up; every emitter in the world | loops (prewarm 4.5 s) | about 130 particles at a radius of 2.5, 5 draws, one light | color, radius (per entity), light |
+| `toxic_cloud` | a lingering cloud of lit, sorted, soft puffs shaded with drifting noise and cells (EP24) over an area, a faint glow of the poison inside, bubbles popping into droplets, a low mist, a dim light (intensity = the cloud's thickness: at 0 it shows nothing, so fade it by the intensity) | the area's middle on the ground, `+Y` up; every emitter in the world | loops (prewarm 4.5 s) | about 130 particles at a radius of 2.5, 5 draws, one light | color, radius (per entity), light |
 | `void_singularity` | a dark core with a glowing rim, motes and streaks drawn in along spirals, rings collapsing onto it, the picture bent inward (`lens`, the `distortion` look), then at 2.2 s a pop: a flash, a burst, a ring, the light flaring (intensity = its strength) | its centre, in the air or on the ground | 2.95 s | about 120 particles at the most, 9 draws, one light | color, radius, light, distortion |
 | `steam_screen` | a dense white billow with a hiss of jets and hot spray, kept thick for three seconds, then thinning: a lit cloud that hides what is behind it, where fire meets frost (no intensity, no light) | its middle on the ground, `+Y` up; every emitter in the world | 6.7 s | about 70 particles, 4 draws, no light | color, radius, amount |
 | `emp_dome` | a flash, a dome of flickering light thrown out to its radius and stopping there, points crackling on it, jagged arcs from the centre up into it, a ground ring racing out, sparks, a flickering light (intensity = the pulse's strength) | the centre on the ground, `+Y` up | 1.25 s | about 150 particles and two bands, 7 draws, one light | color, radius, light |
@@ -1052,6 +1076,66 @@ too, and its spread still turns the hue a little per explosion. `size` scales si
 (1 suits a ship of radius 3; raise the slider's `max` in a copy for capital ships). The
 spreads are the variety: a game that wants two explosions alike gives them one seed, or
 `exact()`. The shimmer shows only over something with detail (stars, a planet, ships).
+
+And the shader versions (EP22, SH3, SFX-331): thirteen presets `NAME_shader`, each the shader version
+(style `Shader`, family `NAME`; see [Two styles](#two-styles-particles-and-shaders)) of a
+particles preset that is a surface in disguise. Each draws its surfaces with the shade stack on
+surface meshes, or on the bands its particles version already had, holds no more particles
+than that version, and keeps its controls, so the same `EffectControls` drive either:
+
+| Effect | What it draws instead | Controls |
+|---|---|---|
+| `shield_bubble_shader` | a net of hexagon edges on a globe over a faint film, with a fresnel rim; the twinkles and ripples kept | color, radius, flow, ripples |
+| `portal_shader` | a polar swirl on a disc and a striped rim | none |
+| `vortex_shader` | a twisted polar swirl of two noises, blue to pink | swirl, pull, density, color |
+| `void_singularity_shader` | an accretion disc turned to the camera, shrinking and eroding | color, radius, light, distortion |
+| `emp_dome_shader` | a crackling dome growing in a quarter second, burning away from the top | color, radius, light |
+| `area_telegraph_shader` | a disc filling in steps toward its rim | color, radius, brightness, dashes, spin |
+| `heal_levelup_shader` | a tapered tube of rays and rising bands | color, height, amount |
+| `warp_tunnel_shader` | a tube of dashed lines rushing past | color, speed, length, amount, radius, glow, rings, light |
+| `tractor_beam_shader` | pulses running down the beam's haze | color, length, width, pull, rings, motes, light |
+| `aurora_shader` | curtains of rays on its two bands | brightness, hue, rays, ray_length, folds, height |
+| `cloak_shimmer_shader` | a scanline hologram globe; the bending kept | bend, color, size, glints, sheen |
+| `explosion_shader` | a fireball globe boiling with displaced lumps and burning away through a fire ramp; the flash, smoke, debris, sparks, shockwave and lens kept | size, fire_color, smoke, debris, sparks, shockwave, light, distortion |
+| `sandstorm_dust_devil_shader` | a swaying, displaced funnel of panned dust; the skirt, grit and scraps kept | amount, height, width, grit, dust_color |
+
+Each file's description lists its controls. With `EffectStyle(Style::Shader)` the app plays these
+for their families' names.
+
+And shader-first effects with no particles version (EP23, SFX-334): style `Shader`, each its
+own family, so either style plays them. Most of what they draw is the shade stack:
+
+| Effect | What it draws | Controls |
+|---|---|---|
+| `black_hole` | a black shadow, a flickering photon ring, a tipped accretion disc of streaming gas and a lens bending the picture behind; floats (preview height 3.4) | color, size, spin, distortion |
+| `water_ripple` | rings of light running out over a disc on the water, over drifting cellular caustics | color, size, speed, rings |
+| `ground_crack` | cracks opening out over the ground in under a second, white-hot cooling to a dull red, rock chunks and dust thrown up (3 s) | size, heat_color, debris, dust |
+| `dissolve_out` | a solid globe (a stand-in for your mesh) burning away with a glowing edge, ashes drifting off (2 s) | color, embers, size |
+| `hologram` | a scanline globe (a stand-in for your mesh), flickering, in a projector's cone of light | color, size, flicker, scanlines |
+| `force_field_wall` | a wall of glowing hexagon edges that breathes, glowing where it cuts the ground | color, width, height, pulse |
+
+And shader-first effects that come in both styles (EP23b, SFX-335): a particles preset `NAME`
+and its shader version `NAME_shader` (family `NAME`), with the same controls. A shaded
+surface's hue is its own colour (its ramp only lightness), so the colour controls recolour it:
+
+| Family | Particles version | Shader version | Controls |
+|---|---|---|---|
+| `sword_slash` | a ribbon through particles swept clockwise round a circle in the effect's XY plane by an orbit field, sparks from where the blade's head passes (under a second; preview height 1.2) | an arc of a ring in the same plane, brightest at its clockwise end, burning away from its tail; the sparks kept | color, size, sparks |
+| `claw_swipe` | three thin ribbons swept round three circles about one centre, side by side, 0.04 s apart (under half a second; preview height 1.2) | three thin eroding arcs of rings | color, size |
+| `magic_circle` | two rings of twinkles on the ground turning opposite ways, glints rising (loops) | a disc of thin rings of light and a turning band of hexagon marks; the glints kept | color, size, motes, spin |
+| `energy_orb` | `magic_projectile`'s core, halo and glint with `spell_charge`'s motes drawn in (loops; preview height 1) | a heaving globe of bright veins with a fresnel rim; the glint and motes kept | color, size, sparkles |
+| `tornado` | a funnel of dust about 10 units tall circling an orbit whose radius grows with the dust's age, debris, a skirt (loops) | three stacked, displaced, swaying tubes of panned dust; the debris and skirt kept | amount, width, height, dust_color |
+| `fire_pillar` | a roaring column of flame puffs about 5 units tall for two seconds, embers, a glow at its foot | a tube of fire licking up, burning away from its top down over the second half of its 2.6 s; the embers and glow kept | height, radius, color, embers |
+
+Volumes (SH5, SFX-336..SFX-339): a shaded mesh with `ParticleMesh::volume` is drawn as a ball
+of scrolling noise you see into: its fragment (`shade_mesh.wesl`) marches the view ray through
+the ball and colours each step by the shade stack's ramp over the density, as
+`simple_effects::volume::march` does. The dearest thing to draw, so a few large balls:
+
+| Preset | What it is | Controls |
+|---|---|---|
+| `fireball` | one ball of rolling flame swelling out of a flash, burning from white-hot through orange to dark smoke and thinning to wisps within 1.8 s, sparks flung out (2 s; preview height 2.2) | size, billow, sparks |
+| `nebula` | five glowing balls of violet, blue and teal gas drifting slowly through themselves among twinkling stars (loops; preview height 3.5) | color, drift, density |
 
 ## Adding an effect
 

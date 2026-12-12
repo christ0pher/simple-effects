@@ -1,0 +1,347 @@
+EffectDef(
+    name: "tornado",
+    description: "A tornado, looping until it is despawned: a funnel of dust about 10 units tall, 2 units across at the ground and widening to about 9 at its top, circling fast, dark debris whirled round low in it and a skirt of dust torn off the ground around its foot. Its origin is on the ground at its foot, its +Y up. A larger cousin of sandstorm_dust_devil. Controls: amount, width, height, dust_color.",
+    provenance: "original: made for EP23 (shader-first effects, the particles version) from dust held in an orbit field whose radius grows with its age, tuned by eye from contact sheets; the techniques are common knowledge of the craft; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "funnel",
+            description: "The funnel: dust born on a ring 2 units across at the ground, 300 a second, rising at 2.3 units a second for 4 seconds while it is held circling the axis (an orbit field, 2.4 radians a second) at a radius that grows with its age from 1 to 4.5 (a curve over its life), so the dust makes a funnel about 10 units tall, widening upward. The controls `amount`, `width` and `height` scale it.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 1.0,
+                inner_radius: 0.8,
+            ),
+            rate: Const(300.0),
+            bursts: [],
+            capacity: 2600,
+            lifetime: Const(4.0),
+            lifetime_jitter: 0.1,
+            speed: Const(2.3),
+            speed_jitter: 0.1,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.5,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 1.6,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.55, 0.48, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.15,
+                        value: Vec4(0.55, 0.48, 0.4, 0.35),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.8,
+                        value: Vec4(0.55, 0.48, 0.4, 0.3),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.55, 0.48, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                Orbit(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    radius: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 1.0,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 4.5,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    speed: Const(2.4),
+                    pull: 6.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+            ),
+        ),
+        EmitterDef(
+            name: "debris",
+            description: "The debris: dark scraps caught low in the funnel, 30 a second rising slowly and whirled round fast (an orbit at 1.5, 4 radians a second), thrown out as they go. The control `amount` scales how many.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 1.5,
+                inner_radius: 0.5,
+            ),
+            rate: Const(30.0),
+            bursts: [],
+            capacity: 170,
+            lifetime: Const(2.5),
+            lifetime_jitter: 0.3,
+            speed: Const(1.2),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Const(0.12),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.15, 0.12, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.1,
+                        value: Vec4(0.15, 0.12, 0.1, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.9,
+                        value: Vec4(0.15, 0.12, 0.1, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.15, 0.12, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 6.28),
+            spin: (-6.0, 6.0),
+            fields: [
+                Orbit(
+                    center: Vec3(0.0, 0.0, 0.0),
+                    axis: Vec3(0.0, 1.0, 0.0),
+                    radius: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: 1.5,
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: 3.5,
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                    speed: Const(4.0),
+                    pull: 4.0,
+                ),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+            ),
+        ),
+        EmitterDef(
+            name: "skirt",
+            description: "The skirt: dust torn off the ground around the funnel's foot, 60 a second on a ring 3 to 5 units across, spreading and fading low. The control `amount` scales how much.",
+            offset: Vec3(0.0, 0.3, 0.0),
+            orientation: Vec3(90.0, 0.0, 0.0),
+            space: Local,
+            shape: Disc(
+                radius: 2.5,
+                inner_radius: 1.5,
+                aim: Outward,
+            ),
+            rate: Const(60.0),
+            bursts: [],
+            capacity: 260,
+            lifetime: Const(2.0),
+            lifetime_jitter: 0.3,
+            speed: Const(1.5),
+            speed_jitter: 0.4,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 0.8,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 2.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(0.55, 0.48, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: Vec4(0.55, 0.48, 0.4, 0.3),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(0.55, 0.48, 0.4, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(1.0),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "soft_glow",
+                facing: Camera,
+                blend: Alpha,
+            ),
+        ),
+    ],
+    duration: None,
+    prewarm: 4.0,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "amount",
+            title: "Amount",
+            description: "How much dust: the funnel's (funnel.quick.density), the debris (debris.quick.density) and the skirt (skirt.quick.density).",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "funnel.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "debris.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "skirt.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "width",
+            title: "Width",
+            description: "How wide the funnel is: how far out the dust circles, at its birth and at its death (funnel.fields[0].radius.keys[0].value, funnel.fields[0].radius.keys[1].value).",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "funnel.fields[0].radius.keys[0].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "funnel.fields[0].radius.keys[1].value",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "height",
+            title: "Height",
+            description: "How tall the funnel is: how fast the dust rises in its 4 seconds (funnel.speed).",
+            unit: "×",
+            kind: Slider(
+                min: 0.4,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "funnel.speed",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "dust_color",
+            title: "Dust colour",
+            description: "The dust's colour: the funnel's and the skirt's (funnel.quick.color, skirt.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 1.0, 1.0),
+                value: Vec3(1.0, 1.0, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "funnel.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "skirt.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+)

@@ -81,12 +81,21 @@ pub fn to_rust(def: &EffectDef) -> String {
     if !default_variants {
         w.field("variants", &def.variants.to_string());
     }
+    // SFX-327: the style and family when not the defaults.
+    if def.style != crate::effect::Style::Particles {
+        w.field("style", &format!("Style::{:?}", def.style));
+    }
+    if !def.family.is_empty() {
+        w.field("family", &format!("{:?}.into()", def.family));
+    }
     if neutral
         || def.controls.is_empty()
         || def.provenance.is_empty()
         || def.prewarm == 0.0
         || def.preview_height == 0.0
         || default_variants
+        || def.style == crate::effect::Style::Particles
+        || def.family.is_empty()
     {
         w.line("..Default::default()");
     }
@@ -234,6 +243,10 @@ fn opt(x: Option<f32>) -> String {
 
 fn v3(v: Vec3) -> String {
     format!("Vec3::new({}, {}, {})", f(v.x), f(v.y), f(v.z))
+}
+
+fn v2(v: glam::Vec2) -> String {
+    format!("simple_effects::glam::Vec2::new({}, {})", f(v.x), f(v.y))
 }
 
 fn v4(v: Vec4) -> String {
@@ -765,6 +778,10 @@ fn emitter(w: &mut W, e: &EmitterDef) {
     if let Some(p) = &e.lod_scale {
         opt_prop(w, "lod_scale", p);
     }
+    // SFX-347: written when it pauses.
+    if e.lod_mode == crate::emitter::LodMode::Pause {
+        w.field("lod_mode", "LodMode::Pause");
+    }
     if let Some(p) = &e.max_live {
         opt_prop(w, "max_live", p);
     }
@@ -973,6 +990,7 @@ fn emitter(w: &mut W, e: &EmitterDef) {
         || e.obstacles.is_none()
         || e.bodies.is_none()
         || e.lod_scale.is_none()
+        || e.lod_mode.is_scale()
         || e.animate.is_empty()
         || e.follow.is_empty()
         || e.max_live.is_none()
@@ -1113,6 +1131,57 @@ fn appearance(w: &mut W, a: &Appearance) {
             ),
         );
     }
+    // SFX-342: written when on, each field.
+    if let Some(sh) = &a.shade {
+        w.open("shade: Some(shade::Shade {");
+        w.field("coords", &format!("shade::Coords::{:?}", sh.coords));
+        w.open("layers: vec![");
+        for l in &sh.layers {
+            w.line(&format!(
+                "shade::Layer {{ source: shade::Source::{:?}, op: shade::Op::{:?}, scale: {},                  rotate: {}, twist: {}, pan: {}, flow: {}, low: {}, high: {} }},",
+                l.source,
+                l.op,
+                v2(l.scale),
+                f(l.rotate),
+                f(l.twist),
+                v2(l.pan),
+                f(l.flow),
+                f(l.low),
+                f(l.high)
+            ));
+        }
+        w.close("],");
+        w.field("seeded", &sh.seeded.to_string());
+        let erosion = match &sh.erosion {
+            None => "None".to_string(),
+            Some(e) => format!(
+                "Some(shade::Erosion {{ from: {}, to: {}, ease: shade::Ease::{:?}, softness: {},                  edge: {}, edge_color: {}, solid: {} }})",
+                f(e.from),
+                f(e.to),
+                e.ease,
+                f(e.softness),
+                f(e.edge),
+                v4(e.edge_color),
+                e.solid
+            ),
+        };
+        w.field("erosion", &erosion);
+        w.field(
+            "mask",
+            &format!(
+                "shade::Mask {{ radial: {}, edge: {}, intersect: {}, fresnel: {}, \
+                 fresnel_floor: {} }}",
+                f(sh.mask.radial),
+                f(sh.mask.edge),
+                f(sh.mask.intersect),
+                f(sh.mask.fresnel),
+                f(sh.mask.fresnel_floor)
+            ),
+        );
+        w.field("steps", &sh.steps.to_string());
+        prop(w, "ramp", &sh.ramp);
+        w.close("}),");
+    }
     // SFX-193: written when set, each field.
     if let Some(m) = &a.mesh {
         w.field(
@@ -1120,7 +1189,9 @@ fn appearance(w: &mut W, a: &Appearance) {
             &format!(
                 "Some(ParticleMesh {{ shape: MeshShape::{:?}, path: {:?}.into(), scale: {}, \
                  orient: MeshOrient::{:?}, roughness: {}, metallic: {}, emissive: {}, opaque: {}, \
-                 scale_jitter: {}, shade_jitter: {}, rock: {} }})",
+                 scale_jitter: {}, shade_jitter: {}, rock: {}, displace: {}, volume: {}, \
+                 surface: Surface {{ segments: {}, \
+                 rings: {}, inner: {}, sweep: {}, taper: {} }} }})",
                 m.shape,
                 m.path,
                 v3(m.scale),
@@ -1140,7 +1211,45 @@ fn appearance(w: &mut W, a: &Appearance) {
                         f(r.contrast),
                         f(r.bumps)
                     ),
-                }
+                },
+                // SFX-332.
+                match m.displace {
+                    None => "None".to_string(),
+                    Some(d) => format!(
+                        "Some(Displace {{ amount: {}, end: {}, scale: {}, octaves: {}, pan: {}, \
+                         seeded: {} }})",
+                        f(d.amount),
+                        f(d.end),
+                        f(d.scale),
+                        d.octaves,
+                        v3(d.pan),
+                        d.seeded
+                    ),
+                },
+                // SFX-336.
+                match m.volume {
+                    None => "None".to_string(),
+                    Some(v) => format!(
+                        "Some(Volume {{ steps: {}, density: {}, scale: {}, octaves: {}, pan: {}, \
+                         coverage: {}, end: {}, edge: {}, lod: {}, seeded: {} }})",
+                        v.steps,
+                        f(v.density),
+                        f(v.scale),
+                        v.octaves,
+                        v3(v.pan),
+                        f(v.coverage),
+                        f(v.end),
+                        f(v.edge),
+                        f(v.lod),
+                        v.seeded
+                    ),
+                },
+                // SFX-324.
+                m.surface.segments,
+                m.surface.rings,
+                f(m.surface.inner),
+                f(m.surface.sweep),
+                f(m.surface.taper),
             ),
         );
     }
@@ -1166,6 +1275,7 @@ fn appearance(w: &mut W, a: &Appearance) {
         || a.ribbon_uv == crate::ribbon::RibbonUv::Profile
         || a.mesh.is_none()
         || a.self_shadow.is_none()
+        || a.shade.is_none()
     {
         w.line("..Default::default()");
     }

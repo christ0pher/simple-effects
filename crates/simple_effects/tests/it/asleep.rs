@@ -4,7 +4,7 @@
 use simple_effects::glam::{Affine3A, Quat, Vec3};
 use simple_effects::{
     Burst, Curve, EffectDef, EffectInstance, Emission, EmitterDef, Facing, Input, Inputs, LightDef,
-    Loop, Prop, Shape, Simulation, SpawnOn, Strip, io,
+    LodMode, Loop, Prop, Shape, Simulation, SpawnOn, Strip, io,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -120,11 +120,14 @@ impl Pair {
 
 /// Whether an instance of `def` can sleep at a level of detail of 0 once its particles are
 /// gone (SFX-287): no light, and every emitter on follows the level of detail with nothing that
-/// needs the full step.
+/// needs the full step, and its particles die within the run or it pauses (SFX-347: a
+/// shader-first effect's surface is one particle that lives for ever).
 fn can_sleep(def: &EffectDef) -> bool {
     def.lights.is_empty()
         && def.emitters.iter().filter(|e| e.enabled).all(|e| {
-            e.lod_scale.is_none()
+            (e.lod_mode == LodMode::Pause
+                || !matches!(e.lifetime, Prop::Const(life) if life > 450.0 * DT))
+                && e.lod_scale.is_none()
                 && e.emission != Emission::Alchemy
                 && !e.gathers(SpawnOn::Burst)
                 && !(matches!(e.appearance.facing, Facing::Ribbon { .. })

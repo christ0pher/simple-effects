@@ -132,6 +132,172 @@ SFX-306, SFX-311, SFX-313) and the help and AGENTS.md behind the code. **Open:**
 (the user chose a CLI); the shader units SH1..SH5 and packs EP22..EP24 next
 ([shader-effects.md](shader-effects.md)).
 
+## Shader effects (SH1..SH5, EP22..EP24, 2026-12-10)
+
+The user, 2026-12-09: "We dont have super many shader/shading effects. … make a proposal to
+build many AND/OR enhance ours so we have 2 different versions: shader effect and normal
+ones" (the proposal: [shader-effects.md](shader-effects.md)), then "yes commit it, then start
+SH1 and stop when all are done": the order SH1, SH2, SH4, EP22, SH3, EP23, EP24 (a list for the
+user to pick from: presets are not rewritten unasked), SH5.
+
+| Unit | What landed | State |
+|---|---|---|
+| SH1 | The shade stack (`simple_effects::shade`, `Appearance::shade`): uv or polar coordinates, up to four layers (equalised value noise, cells, ridged gradient noise, stripes, hexagons, two gradients, solid) tiled, turned, twisted, panned, flow-distorted, levelled and joined by six ops; an erosion over the life or by an `erode` channel with a glowing edge; radial, edge and intersection masks; posterize steps; a gradient ramp over the value (a curve of curves: it may change over the life). `pack` (82 vec4s) and `evaluate_packed`, which `ShadeMaterial` (`looks/shade.wesl`) repeats; parameters with `doc`, RON, the Rust export, `kit` (`shade`, sources, ops). SFX-342, SFX-319..SFX-323. | done 2026-12-10 |
+| SH2 | Surface shapes for the stack (`simple_effects::surface`): `Disc`, `Ring` (an arc below a full `sweep`), `Tube` (a cone with `taper`), `Dome`, `Globe`, `Torus` with UVs laid out for panning and polar coordinates (`ParticleMesh::surface`); `MeshOrient::Camera`; the stack's fresnel rim (`mask.fresnel`, `fresnel_floor`); `ShadeMeshMaterial` (`shade_mesh.wesl`: the mesh particles' vertex stage, the stack per fragment, unlit, both sides); copied meshes carry `UV_0`. SFX-324..SFX-326. | done 2026-12-10 |
+| SH4 | Two styles of an effect: `EffectDef::style` (`Particles`, `Shader`) and `family` (module `family`: `versions`, `problems`, `contract`: the same controls, both looping or both ending within max(0.25 s, 10 %)); `EffectStyle`, `EffectRegistry::resolve`, `ParticleEffect::with_style`, `PlayedStyle` (an effect keeps the style of the version it first played; what it spawns asks for that style); `effect.style` and the text `effect.family` in the parameter tree, the windows and `diff`; `ctl style particles\|shader`, style and family in `ctl effects` and `kit effects`. A shader version is named `<name>_shader` (one effect a file, as every preset). SFX-327..SFX-330. | done 2026-12-10 |
+| EP22 | The shader versions: eleven presets `NAME_shader` (style `Shader`, family `NAME`) of `shield_bubble`, `portal`, `vortex`, `void_singularity`, `emp_dome`, `area_telegraph`, `heal_levelup`, `warp_tunnel`, `tractor_beam`, `aurora`, `cloak_shimmer`: the stack on globes, discs, rings, domes and tubes or on the particles versions' own bands (`ribbon_uv: Stretch`), each with its particles version's controls (`family::contract` empty), no more live particles (e.g. portal 29 against 1285, aurora 51 against 2217), stills and pages on the site. Fixed with them: uv layers join across a wrapping surface's seam (`surface::wraps`, `shade::pack_on`; SFX-319), and a mask's `radial: 0.0` is kept in a saved file (it read back as 1; SFX-342). SFX-331, SFX-281 amended. | done 2026-12-10 |
+| SH3 | Vertex displacement: `ParticleMesh::displace` (`Displace`: amount, end, scale, 1..4 octaves, pan, seeded) moves a mesh particle's vertices along their normals by a scrolling fBm of gradient noise sampled at their place in the mesh's own frame (no seam on a globe) and bends the normal by the noise's gradient (`mesh_particle::displace`, in `mesh_vertex`); the reach grows by `|amount|·max(1, end)`; the vertex stage repeats it for lit and shaded meshes (`MeshParams`). Params, docs, codegen. Two shader versions that waited for it: `explosion_shader` (the fireball a boiling, eroding globe) and `sandstorm_dust_devil_shader` (the dust and ropes a swaying funnel). SFX-332, SFX-333; SFX-331 amended | done 2026-12-10 |
+| EP23a | Shader-first effects with no particles version (EP23 split in two: these six stand alone, each its own family; EP23b's six come with a particles version): `black_hole` (shadow, photon ring, tipped accretion disc, lens; floats at 3.4), `water_ripple` (rings over caustics), `ground_crack` (cracks opening by a panned front and cooling, rock_impact's chunks and dust), `dissolve_out` (a globe burning away with a glowing edge, ashes), `hologram` (scanlines, fresnel, flicker, a projector cone), `force_field_wall` (hexagon edges with an intersection glow). `kit render` frames a mesh by its reach (SFX-309 amended). SFX-334 | done 2026-12-10 |
+| EP23b | Shader-first effects with a particles version, each `NAME` (particles) and `NAME_shader` (family `NAME`) under SFX-331's contract: `sword_slash` and `claw_swipe` (ribbons through particles an orbit field sweeps round circles in the effect's XY plane; arcs of rings in the same planes, eroded), `magic_circle` (rings of twinkles turning; a disc of rings and a turning band of hexagon marks), `energy_orb` (magic_projectile's core and spell_charge's motes; a displaced globe of veins with a fresnel rim), `tornado` (dust on an orbit whose radius grows with its age; three stacked displaced tubes), `fire_pillar` (flame puffs; a tube of flowing fire eroded from its top). The shaded surfaces carry their hue in their own colour and lightness in their ramps, so colour controls recolour them. SFX-335 | done 2026-12-10 |
+| EP24 | Shaded particles (the enhance path): no new presets; existing ones whose fire, smoke, dust or magic puffs are plain round glows get stack-shaded puffs (noise layers, an erosion over the life, a ramp) where it lifts them. Presets are not rewritten unasked, so this is a list for the user to pick from (below); each pick is one reviewed change with stills before and after. First wave (the user left the pick to Claude): `smoke_trail`, `dust_puff`, `toxic_cloud`, `steam_vent`, `death_poof` (SFX-340) | first wave done 2026-12-10; the rest of the list open |
+| SH5 | A raymarched volume: `ParticleMesh::volume` (`Volume`: steps, density, scale, 1..4 octaves, pan, coverage, end, edge, lod, seeded) draws a shaded mesh as a ball of scrolling gradient-noise density (the largest ball the particle's globe holds), marched front to back along the view ray and coloured by the shade stack's ramp over the density (module `volume`: `density`, `chord`, `steps` with a distance LOD, `march`, `draws`, which `shade_mesh.wesl` repeats; `MeshParams` has its numbers); parameters with docs, RON, the Rust export; `kit lint` warns of a volume without a stack (`volume_unshaded`). Presets `fireball` (one ball burning from white-hot to thin smoke in 1.8 s, a flash, sparks) and `nebula` (five glowing balls of gas among stars, a loop). SFX-336..SFX-339 | done 2026-12-10 |
+| SH6 | The two open items SH4, EP23 and the SE33 merge left (the user, 2026-12-11: "fix the gaps"). **A surface at a level of detail of 0:** the level of detail scales counts only, so a shader-first surface (one particle that lives for ever) stayed drawn at 0, its effect never asleep, and vanished below 1 (`floor(1 · 0.5)` is 0). `EmitterDef::lod_mode` (`LodMode::Scale`, the default, left out of files; `Pause`): all or nothing in `count_factor`, and at a factor of 0 a CPU emitter is paused (no step, no death or child events, an empty batch, no light samples it), its particles going on as though the pause had not been; SFX-287's sleep takes paused emitters (the short path sets the same flag). Parameter `<e>.lod_mode` (doc, RON, codegen, the kit's choices). The 14 shader-style presets with a surface for ever (23 emitters) pause. **A pool that ignored the spawner's style:** SFX-296 fired a request from any pool of the effect's name, so a spawner in the shader style got the pool's particles version; now a pool serves a request only when it plays the version asked for (`resolve` of its effect's name in its members' `PlayedStyle`, else its own style, else `EffectStyle`), else the request is spawned in the spawner's style. SFX-347 new; SFX-287 and SFX-296 amended. **Review** (independent, 2026-12-11) fixed: the adapter's drawn count took the live count for every draw, so a paused surface's empty draw stayed visible and its effect never got `EffectAsleep` (now `EffectInstance::paused(e)`: a paused draw counts its batch, 0); paused particles with bodies were still handed to Avian and moved (now none handed or set while paused); untested: no child at a paused parent's intervals, the frame not moving paused bodies, the pool reading its members' `PlayedStyle` (each now tested; two mutations caught); the spec's "as though the pause had not been" limited to emitters nothing of which reads the effect's age or time. The duplicate-test check (TO1) found the family test of spawned styles inside the new pool test (merged) and the one-shot test inside the events test (merged); the rest accepted with reasons | done 2026-12-11 (core `lod_pause.rs` 7 tests, `asleep.rs` with paused presets; adapter: the shipped surfaces pause, sleep at 0 unless lit and show whole at 0.5, a paused surface's draw sleeps and wakes in the update, a pool serves only its version). Open: a one-shot paused at 0 does not finish until it runs again (none ships with a surface for ever); an effect with lights keeps its lights at 0 (SFX-287), as `shield_bubble_shader`; a GPU-simulated emitter takes the counts only |
+
+**Verification** (2026-12-10, Windows, RTX 4090): `cargo fmt`, clippy `-D warnings` (workspace, the
+core alone, the adapter, the editor without Avian), `cargo doc -D warnings`, spec coverage 309 of
+309 rules named by tests, lint-tests; every test with `FL_GPU_TESTS=1`: core 708 + 2, adapter 350
+(349, and `files::a_relative_directory_is_the_working_directorys`, which needs the target
+directory on the checkout's drive: see Open), editor 296 + 1 (the flaky
+`control_tcp::watch_tags_user_and_agent_actions` failed once under the suite's load, 3 of 3
+alone); the shaded cases match the core within 3/255 on every pixel sampled. **Reviews** (independent,
+read-only; every finding fixed with a test that failed before it). SH1: the ramp lock rewrote
+curves it was not asked about (now only a ramp's `kind` forces the age inputs, and picking
+another input is refused, as is `copy_curve` onto a ramp from another input); the polar
+coordinates' turn tore the seam (now a shift of the angle); the seed moved the gradients (now
+only the patterns); the ridged noise drew a grid (now gradient noise); the equalisation
+left the noise's values unevenly spread (now 33 quantiles); a renamed custom channel kept the old erosion (now the
+material is made again). SH2: every surface's numbers a slider passed through kept a mesh and
+its copies for good (now a surface's mesh is held only by the draws using it and dropped with
+its copies after); triangles with area near a disc's centre were dropped by an area threshold
+(now only those with two corners at one point, the closing rows made exact); a file's fresnel
+numbers out of range went unreported; a solid shape's unread surface numbers were checked;
+`draws_fit` for surface numbers and the stack on a mesh had no test; the rule said whole
+numbers out of range were refused (they are held in range, as every whole-number parameter:
+the rule now says so). **Open:** hit points on a surface (a ripple where a shot lands) are not
+built; the GPU cases do not cover a layer's turn, the ops other than multiply and add, a ramp
+of more than one row or premultiplied output; lit (unshaded) open surfaces still cull their
+back faces, so a tumbling lit disc vanishes from behind; with an orthographic camera, camera
+meshes turn toward the camera's position and the fresnel reads the view direction; the
+adapter test `files::a_relative_directory_is_the_working_directorys` fails only because the
+build's target directory is on another drive than the checkout (F: is full); the
+`EP22..EP24` packs, SH3 and SH5 follow.
+
+**SH4 verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 313 of
+313, lint-tests; core 712 + 2, adapter 361 with `FL_GPU_TESTS=1` (360 and the cross-drive
+test above), editor 298 (297 and the flaky watch test under load). **Review** (independent;
+each fixed with a test): the editor previewed a shader version as its particles twin (a
+version asked for by its own name is now itself; only a family's name is redirected); a family
+named after another family's particles effect went unreported; `diff` ignored the family; the
+style's doc had lost its line breaks; spawned effects ignored the spawner's style and were
+gated on the wrong version's duration; `PlayedStyle` recorded the style asked for, not the
+version played (a version registered later swapped a running effect); `effect.family` had no
+row in the windows; the API changes were not in the CHANGELOG. **Open:** no shipped family
+has two versions until EP22, so the shipped-contract test runs on one-version families;
+`family::problems` and `contract` are not yet run by `kit check`/`lint`; `ParticleEffect::style`
+is not reflected (the core's `Style` has no `Reflect`); the editor's two-up view of both
+versions and the site's pages showing both (in the proposal) are not built.
+
+**EP22 verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 314 of
+314, lint-tests, pages-check; core 713 + 2, adapter 368 with `FL_GPU_TESTS=1` (367 and the
+cross-drive test), editor 298 (297 and the flaky watch test under load, which passes alone).
+Peak live particles over 6 s, particles version against shader version: shield 1086/180,
+portal 1285/29, vortex 958/29, void 119/46, EMP dome 148/33, telegraph 13/9, heal 225/199,
+warp 931/284, tractor 177/177, aurora 2217/51, cloak 397/27. **Review** (independent; each
+fixed with a test): `warp_tunnel_shader`'s `radius` scaled the tube's length too (now it also
+divides `tunnel.mesh.scale.y`); `pack_on` rounded turned and twisted layers and the gradients
+on a wrapping surface, where they cannot join (a `length` control moved in steps; now only
+unturned pattern layers); `aurora_shader`'s `ray_length` only dimmed the curtains (now it
+moves where the fade ends, `layers[2].low`); the torus's `v` seam was claimed to join (the
+rule now says `u`); `vortex_shader`'s `swirl` and `pull` moved one of its two patterns; the
+pack test compared only emitters and lights and had a check that could not fail, and did not
+hold the preview heights to the particles versions'. Found while building: a mask's
+`radial: 0.0` was left out of a saved file and read back as 1. **Open:** (the twins of
+`sandstorm_dust_devil` and `explosion` came with SH3); `kit render` frames on particle
+positions, not mesh sizes, so a large flat mesh (`area_telegraph_shader`'s fill) is seen too
+close; on an additive surface the erosion's default edge (0.05, fire orange) glows where the
+value is 0 (the twins set `edge: 0.0` or keep a floor); a torus's `v` seam and the UV globe's
+pinch at its poles stay; no GPU test draws a wrapping surface (the core's seam test and the
+uniform's period are tested); `tractor_beam_shader` holds as many particles as its particles
+version (only the haze is shaded); the aurora's rays slant where its band bends.
+
+**SH3 verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 316 of
+316, lint-tests, pages-check; core 719 + 2, adapter 369 with `FL_GPU_TESTS=1` (368 and the
+cross-drive test), editor 298 (297 and the flaky watch test under load, which passes alone).
+Peak live particles over 6 s, particles version against shader version: explosion 221/186,
+sandstorm_dust_devil 3310/982. The GPU case draws a displaced globe at an age where the amount
+(`end`) and the scroll (`pan`) have changed it, inside the core's box (it fails with the
+vertex stage's age inputs swapped). **Review** (independent; each fixed with a test): `pan`
+moved the pattern against its direction (a positive y sank where every text said it rose; now
+`q = local·scale − pan·age`, and the scroll test also checks the other way round fails); the
+GPU case was blind to age (no scroll, `end` 1; now both, with the clock held while the picture
+is taken); the shader drew a non-finite amount where the core leaves the mesh as it is (now
+both leave it); the dust devil's texts claimed a swirl its straight drift does not make;
+`Reach::mesh`'s doc left out the displacement. **Open:** no GPU test checks a displaced
+normal or the rock pattern on a displaced mesh (screenshots only); shapes with hard edges
+(cube, shard, tetrahedron) open at their edges when displaced (documented); the dust devil's
+column stands still where the particles version's wanders; displacement is per vertex, so a
+coarse surface shows its facets (the twins use globes of 64 by 32 and tubes of 64 by 24).
+
+**EP23a verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 317 of
+317, lint-tests, pages-check; core 720 + 2, adapter 373 with `FL_GPU_TESTS=1` (372 and the
+cross-drive test), editor 298 (297 and the flaky watch test under load, which passes alone).
+Peak live particles over 6 s: black_hole 4, water_ripple 2, hologram 3, force_field_wall 1,
+ground_crack 30, dissolve_out 269. Found while building: `kit render` framed a mesh by its
+centre (a black hole's sheet was drawn from inside its shadow; now shaded surfaces are framed
+whole, SFX-309); the SH4 test that every shader version names a particles version was
+stricter than SFX-327 ("when there is one") and now holds only shader versions that name a
+family (a `NAME_shader` without one is still caught by SFX-331's test); the gallery's data
+test now sees a shader-first effect by its own name. **Review** (independent; each fixed with
+a test that failed before it): `water_ripple`'s rings ran inward (the pan after the quarter
+turn had the wrong sign); `hologram`'s `flicker` worked backwards (now a screened floor of
+`1/(2·flicker)`: 0 steady); its scanlines and its beam's bands stood still (the pan was on the
+axis the turned stripes do not read); `dissolve_out`'s `edge_color` could not reach the
+edge (a colour control sets only modifier colours: now `color` tints the body and the ashes,
+the edge keeps its own colour); `stats::spread` joined local particles in local space with
+boxes in the world under `--move`, and every lit mesh's box whole (a stray chunk set the
+frame; now only shaded surfaces, and local particles through the instance's place); texts:
+the caustics' veins, the beam's fade, the debris count, the wall's faint sheet and its drift,
+the dissolve's blotches and timings, a black hole of three surfaces and a lens, the
+provenance of the looping four. **Open:** hit ripples on a surface (`force_field_wall`, the
+proposal's `water_ripple`) are not built; a colour control cannot set a stack's colours
+(an erosion's edge, a ramp); `hologram` and `dissolve_out` show a globe until a game gives
+them its own mesh.
+
+**SH5 verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 322 of 322, lint-tests, pages-check; core 731 + 2, adapter 386 with `FL_GPU_TESTS=1` in the workspace run (384, the cross-drive test, and `a_mesh_particle_is_drawn_where_the_core_places_it`, which drew nothing once under that load and passes alone three times and in the adapter's own run, 380 and the cross-drive test), editor 298 (297 and the flaky watch test under load, which passes alone). A still volume globe drawn on the GPU matches the core's `march` at every sampled pixel within 3/255 (worst 0.002). Found while building: a ball sized by the mesh's largest axis poked out of a globe made an ellipsoid by `scale_jitter` and was cut off flat (the nebula's clouds); the ball is now the largest the globe holds (its narrowest axis). The independent review found seven, all fixed: the volume was drawn by the mesh fragment nearer than the chord's middle, so a camera inside the mesh but outside the ball (a cube's corner, a stretched globe) saw nothing; now the face turned away from the camera draws it (`draws(normal, dir)`, the rasterizer's back face: one on every ray through a closed convex mesh; a GPU test from inside the ball); a globe's flat faces lie inside its round sphere, so the ball's rim poked out of them (now `volume::hold`: the distance to the nearest face, less a displacement's reach; 0 for shapes that cannot hold a ball, with the lint `volume_mesh`); the CPU rounded the LOD's half steps up and the GPU to even (now `floor(x + ½)` in both); the fireball's ball reached through the floor at its preview height (now 2.2); tests that a constant ramp let pass (now a ramp over the density and the life), the nebula's zero density checked on one ray (now five, one from inside), the uniform's field order unpinned (now a test); preset texts (the gas does not turn, the balls' sizes, the colour control tints the stars, the flash's size). Open: the volume is unlit (emission and absorption only, no light or self-shadow through it), so a dense ball reads flat; the march does not stop at opaque scenery inside the ball, and where scenery lies inside it that pixel's gas is hidden whole (the back face is depth-tested); the noise does not turn with the particle; each pixel costs `steps` noise samples times the octaves, so the balls should stay few.
+
+**EP24, the list to pick from** (2026-12-10). The presets whose puffs are plain glows (look
+`soft_glow` or `flame`, no stack), by what a stack would do for them:
+
+- **Smoke that billows and thins:** `smoke_plume`, `smoke_trail`, `missile_trail`'s smoke,
+  `campfire`'s and `burning`'s smoke, `explosion`'s smoke and dust ring, `lightning_strike`'s
+  and `grinding_sparks`' smoke: alpha puffs of two panned noises with an erosion over the life,
+  so a puff breaks into wisps as it fades instead of shrinking as a disc.
+- **Dust kicked up:** `dust_puff`, `ground_slam`, `rock_impact`, `bullet_impact`,
+  `wind_gust_debris`, `hail`'s puffs, `sandstorm_dust_devil`'s dust: grainy cells over noise,
+  eroded from the edge in.
+- **Clouds and vapour:** `toxic_cloud` (cells drifting with flow), `steam_vent` (stretched wisps
+  panned up).
+- **Magic puffs (additive):** `death_poof`, `launch_burst`, `dash_blink`'s departing puff,
+  `frost_impact`'s puff: a polar swirl or cells burning away with a coloured edge.
+- **Flames** (`campfire`, `burning`, `torch_candle`, `fire_impact`, `fire_line`,
+  `missile_trail`, `fire_pillar`): the `flame` look already shades its own noise, so these gain
+  least; a stack would add an erosion with a hot edge as a tongue dies.
+
+**EP24, the first wave** (2026-12-10; SFX-340). The user left the pick to Claude: one or two
+from each kind, no flames (their look already shades its own noise). `smoke_trail`'s smoke,
+`dust_puff`'s puffs, `toxic_cloud`'s cloud, `steam_vent`'s puffs and `death_poof`'s puff draw
+with a stack: two noises (the second, finer, multiplied in, most of them flowing: bent by a
+noise of their own; `toxic_cloud`'s second is cells, `steam_vent`'s both stretched along one
+axis of the puff, `death_poof`'s first swirled about the centre), an erosion from 0 at birth to
+0.65..0.85 at its death with no glowing band, and a ramp of lightness only (so the colour controls recolour as before). The rest
+of each preset is unchanged (the golden stats are identical). Tuned from contact sheets before
+and after; left out: `smoke_plume` (thousands of overlapping puffs average the texture away, at
+a stack's cost a puff), polar coordinates for `death_poof` (a pinwheel with a hole at its
+centre), cells for `dust_puff` (they punched round holes), the erosion's default band (an orange
+edge that turned grey smoke yellow). **Verification** (2026-12-11): fmt, clippy (4 configurations), docs, spec coverage 323 of 323, lint-tests, pages-check; core 731 + 2, adapter 388 with `FL_GPU_TESTS=1` (387 and the cross-drive test), editor 298 of 298 with `FL_GPU_TESTS=1`; the golden stats unchanged (the particles are as before). **Review** (independent; each fixed): the descriptions said the noise pans and stretches "up" where it moves along an axis of the puff that turns with it; a stray `rate` the canonicaliser wrote into death_poof's streaks; the texts on `flow` and on erosion from the thin parts; the erosion range in this paragraph; the README's look column; test bounds too loose to fail (now over seeds 0..7: a mean and a least span, a share cleared between a third and nine tenths). **Found by the check** (each fixed, the test failing before): `smoke_trail` is built in, so its Rust snippet was stale (blessed) and the editor's every-parameter test now covered a stack: the ramp's inputs were listed as parameters that refuse every other value (SFX-342 amended: not listed; `get`/`set` still reach them), and the GPU-material test read no stack material (it now reads `ShadeMaterial` and `ShadeMeshMaterial`, and skips what the every-parameter test reports as changing nothing for a documented reason: a stack ignores the look, its ramp is sampled from the curve); `scripts/gallery.sh` asked the editor for its effects before it had read them all (it now waits until every preset asked for is listed); the editor tests' child editors outlived a failed test and held the test run's output open for hours (they are killed when the test ends); the scripts test selected a preset file that may still be loading (now a built-in effect); the `watch` stream ended in a connection reset on Windows, the old flaky `watch_tags_user_and_agent_actions` (the server now closes its writing side and waits for the client; SFX-039 amended). Screenshot: `screenshots/ep24-before-after.png`.
+
+**EP23b verification** (2026-12-10): fmt, clippy (4 configurations), docs, spec coverage 318 of 318, lint-tests, pages-check; core 721 + 2, adapter 380 with `FL_GPU_TESTS=1` (379 and the cross-drive test), editor 298 (297 and the flaky watch test under load, which passes alone). Peak live particles over 6 s (particles / shader version): sword_slash 80 / 41, claw_swipe 120 / 3, magic_circle 358 / 87, energy_orb 128 / 120, tornado 1423 / 207, fire_pillar 291 / 85. Found while building: the editor turns an effect a quarter turn about Y, so a swing in the effect's XY plane is seen edge-on from the gallery's front camera (a ribbon as a vertical line); the swings are shot from the world's +X, their front, as `portal` and `vortex` are (`kit render`'s front is the effect's +Z). A shader arc first faced the camera, which the particles' swing does not (it turns with the entity); now it lies in the swing's plane (velocity orientation, the emitter turned to +Z). That showed a fault in the velocity orientation (SFX-194, amended): the shortest turn of the mesh's +Y onto the velocity turned the mesh about it by an amount that changed with the velocity's heading, so the arc moved round its circle as the effect turned (90° between `kit render` and the editor, which turns an effect a quarter turn); now `velocity_frame` keeps the mesh's +X level and the mesh turns with the effect about the vertical (the same rotation along +Z; in the core and the mesh shader; a test holds it). **Review** (independent; each fixed with a test that failed before it): `size` grew only the particles in the particles versions, not the swings' circles, the claws' spacing or the circle's rings (now their radii and offsets too, and the sparks' place in both); `tornado_shader`'s `amount` at 0 divided by zero, which a slider refuses, so the funnel stayed whole (now it sets the first layer's levels, 0 leaving no dust); the colour controls could not recolour the shader versions, whose hue was in their ramps (`quick` recolours an emitter's colour, not a stack's ramp: now the hue is the surface's colour and the ramp lightness only; the pillar's burning edge keeps its orange, as its control says); the pillar burnt over its last 30 % where its text said half (now from half its life, and it lives until the flames do, 2.6 s); the claws' circles were side by side on x, so their arcs met at the top and bottom (now one centre, 0.12 apart); pools too small for the sliders' tops (the tornado's dust, debris and skirt, the circle's glints, the pillar's embers); the circle's glints drifted 1.26 units, not 2 (now faster); the particles tornado and pillar stood 20 to 30 % taller than their shader versions (slower dust and flames); the shader sword arc covered only the start of the swing's path (now three fifths of the ring, from its top round its right side, as long as the swing lives); texts: the sparks' and embers' lifetimes, the one-shots' lengths, the lowest funnel part's "part below", the funnel's `height`. **Open:** the shader version's arc is a fixed shape where the particles' swing moves; an erosion's edge and a ramp's colours cannot be set by a colour control (the edge keeps its colour); the tubes of `tornado_shader` meet at slightly different widths over their overlap.
+
 ## Release as open source (2026-11-28)
 
 The user's plan: build what a release needs and prepare the repository on GitHub first, then

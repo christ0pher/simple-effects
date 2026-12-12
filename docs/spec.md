@@ -706,7 +706,9 @@ analytic).
   "changed":{…}}`, `changed` the difference of the state's snapshots around the action (every
   parameter by path, `view.<key>` for the view, the effect, inputs, pause, seed, emitter, dirty;
   new or changed keys with their new values, removed ones `null`); numbers with their shortest
-  decimals. With a count the stream ends after it; a stream whose connection ended is dropped.
+  decimals. With a count the stream ends after it (the server closes its writing side, so
+  the client reads the end of the stream on every platform, not a reset; amended by EP24); a
+  stream whose connection ended is dropped.
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ## Light layers (SE0e)
@@ -3601,9 +3603,13 @@ scene with Bevy's PBR lighting, in the particle's colour.
 
 - **Oracle:** derived, property
 - **Rule:** `mesh_rotation(orient, rotation, velocity, seed) -> Quat` (pure): `Upright` turns
-  by `rotation` about `+Y`; `Velocity` turns `+Y` onto the velocity's direction (`+Y` for a
-  velocity not longer than `VELOCITY_TINY`, glam's `Quat::from_rotation_arc`) after turning by
-  `rotation` about `+Y`; `Tumble` turns by `rotation` about the particle's own axis
+  by `rotation` about `+Y`; `Velocity` turns `+Y` onto the velocity's direction `d` (`+Y` for a
+  velocity not longer than `VELOCITY_TINY`) after turning by `rotation` about `+Y`, keeping the
+  mesh's `+X` level: `turn(+Y, ψ) · turn(+X, acos d.y)` with `ψ = atan2(d.x, d.z)` (`0` for a
+  vertical `d`), so turning the velocity about the vertical turns the whole mesh with it
+  (amended in EP23b, 2026-12-10: it was glam's `Quat::from_rotation_arc(+Y, d)`, the same for
+  `d = +Z`, whose turn about `d` changed with the velocity's heading, so an arc laid in an
+  effect's plane moved round its circle as the effect turned); `Tumble` turns by `rotation` about the particle's own axis
   `tumble_axis(seed)`: with `h1 = hash_u32(seed)`, `h2 = hash_u32(h1)`, `z = 1 − 2·(h1 >> 8)/2²⁴`,
   `φ = 2π·(h2 >> 8)/2²⁴`, the axis `(√(1−z²)·cos φ, √(1−z²)·sin φ, z)` (uniform on the
   sphere). `mesh_vertex(mesh, row, local, normal) -> (Vec3, Vec3)`: a mesh vertex at `local`
@@ -7130,19 +7136,26 @@ shows its origin, the editor stands its node there, and the gallery takes it fro
   | Height | Presets | Where the origin is |
   |---|---|---|
   | 0.9 | `cloak_shimmer` | a body's middle (its rings start 0.9 below it, at the feet) |
-  | 1 | `crit_hit`, `dash_blink`, `pickup_sparkle`, `disc_projectile`, `disc_split`, `magic_projectile`, `magic_impact`, `lightning_arc`, `energy_tether`, `water_spray`, `fl_particle_burst` | a hit at a body's middle, an item, a disc or a bolt in flight, an arc's or a tether's end, a hose's nozzle (its ground control, −1 by default, then on the floor), a demonstration puff |
-  | 1.2 | `spell_charge`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`, `laser_beam`, `sparks`, `fl_beam` | a caster's hand, a ship's nozzle, a gun's muzzle, a weapon's beam: where the PBR scene showed them before SE31 |
+  | 1 | `crit_hit`, `dash_blink`, `pickup_sparkle`, `disc_projectile`, `disc_split`, `magic_projectile`, `magic_impact`, `lightning_arc`, `energy_tether`, `water_spray`, `fl_particle_burst`, `energy_orb` and `energy_orb_shader` (EP23) | a hit at a body's middle, an item, a disc or a bolt in flight, an arc's or a tether's end, a hose's nozzle (its ground control, −1 by default, then on the floor), a demonstration puff |
+  | 1.2 | `spell_charge`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`, `laser_beam`, `sparks`, `fl_beam`, `sword_slash`, `claw_swipe` and their shader versions (EP23) | a caster's hand, a ship's nozzle, a gun's muzzle, a weapon's beam or swing: where the PBR scene showed them before SE31 |
   | 1.3 | `shield_bubble`, `tesla_coil` | a shield around a character's chest, a coil's top electrode (its arcs' unseen stems reach 1.2 below) |
   | 1.4 | `torch_candle` | a torch's head |
   | 1.5 | `tractor_beam` | the projector |
   | 1.6 | `shield_hit` | a hit on top of a shield whose centre is 1.2 below it |
+  | 2.2 | `fireball` (SH5) | a fireball's centre, its ball (2.1 at its largest) clear of the floor |
   | 2.6 | `dust_motes` | the middle of a ball of dust 2.5 in radius |
   | 3 | `vortex` | the centre of an upright ring 2.6 in radius |
-  | 3.4 | `void_singularity` | a singularity in the air, its spirals clear of the floor |
-  | 3.5 | `portal` | the centre of an upright portal whose rim is about 3.2 out |
+  | 3.4 | `void_singularity`, `black_hole` (EP23) | a singularity in the air, its spirals or its disc clear of the floor |
+  | 3.5 | `portal`, `nebula` (SH5) | the centre of an upright portal whose rim is about 3.2 out, the middle of a nebula's clouds |
   | 6 | `vacuum_explosion`, `ship_explosion`, `missile_explosion`, `mine_explosion` | a blast in space (the last three amended by EP21, SFX-282) |
   | 9 | `galaxy_vortex` | the core of a whirlpool whose disc reaches 8.5 out |
   | 10 | `warp_tunnel` | a viewer in space |
+
+  Amended by SFX-331 (EP22): each shader version `NAME_shader` stands where its particles
+  version does, with its height (`shield_bubble_shader`, `tractor_beam_shader`,
+  `cloak_shimmer_shader`, `vortex_shader`, `void_singularity_shader`, `portal_shader`,
+  `warp_tunnel_shader`; the others none), and the gallery shows it as it shows its particles
+  version (`shot` reads the family's name; the changes made for a picture name its emitters).
 
   The built-in presets' old definitions (SFX-082) migrate with these heights. The gallery's
   script (SFX-203) shows each preset at its own height (`view lift=auto`, with the other view
@@ -7325,7 +7338,8 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
 - **Rule:** `EffectInstance::update` of a started instance (no prewarm step in it), not just
   redefined, without lights, none of whose emitters keeps slots or would take them (a GPU
   emitter with a backend, switched off or not), whose emitters each are either switched off or
-  hold no particle, are no alchemy emitter, no ribbon drawn from joints (a trail or a beam),
+  hold no particle or are paused at the update's inputs (SFX-347: their particles are left as
+  they are), are no alchemy emitter, no ribbon drawn from joints (a trail or a beam),
   gather no burst events and, in a step (`dt` above 0) before the duration's end, have a count
   factor of exactly 0 at the update's inputs (`count_factor(lod, ctx)`: `lod_scale`'s value,
   else the level of detail; a zero step or a duration over emits nothing at any factor, a NaN
@@ -7342,7 +7356,9 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
   empty, then 1 again, with and without the short path (`#[doc(hidden)]
   EffectInstance::update_full`; `update_slept` says which path an update took, and it is taken
   exactly when `sleeps` says it may be), and a looping burst and a repeating effect wake in
-  phase.
+  phase. An effect whose particles outlive the level of detail's fall holds them at 0 and
+  sleeps only when the emitters holding them pause (SFX-347: the shader-first surfaces, one
+  particle each that lives for ever); it is compared bit for bit all the same.
   `is_finished` and `DespawnWhenFinished` are unchanged.
 - **Tests:** crates/simple_effects/tests/it/asleep.rs
 
@@ -7550,10 +7566,15 @@ user's request, 2026-12-09: "pre-load effects that need rapid succession".)
 
 - **Source:** none (a library addition)
 - **Oracle:** property
-- **Rule:** (Amends SFX-192.) A request whose effect has a pool (an entity with an `EffectPool`
-  whose `effect` names it, without a file; with several such pools, one of them) is fired from
-  that pool (SFX-294) instead
-  of spawned: at the request's position, with its seed, the spawner's controls and targets,
+- **Rule:** (Amends SFX-192.) A request whose effect has a pool that plays the version it asks
+  for is fired from that pool (SFX-294) instead of spawned (with several such pools, one of
+  them). The request asks for its family's version in the spawner's style (SFX-329:
+  `resolve(effect, style)`); a pool (an entity with an `EffectPool` whose `effect` names no
+  file) plays `resolve(name, style)` of its effect's name in the style its members play (a
+  member's `PlayedStyle`; before any is built, its effect's own style, else `EffectStyle`), so
+  a pool of a shader version's own name serves its family's requests in the shader style, and
+  a pool playing particles serves none of them. A request no pool plays is spawned as before,
+  in the spawner's style. Fired: at the request's position, with its seed, the spawner's controls and targets,
   default inputs, and `EffectDepth(depth + 1)` on the member fired or grown. The depth limit, the
   effect's `duration`, and the cap of `MAX_SPAWNED_EFFECTS` (running members with `EffectDepth`
   above 0 count; idle ones carry none) apply as before; a pool's `PoolFull::Skip` drops a request
@@ -7715,7 +7736,9 @@ parameter. The pixel half of AG3 (coverage, luminance) needs rendering and comes
   (`lint::ends`: a slider's min and max that differ from its value, a colour's opposite of green
   or magenta) gives the fingerprint of the baseline run, all runs with exact controls;
   `idle_control` (note) instead when every emitter its targets name drew nothing in the
-  baseline. `LintConfig::of(def)` runs `RunConfig::of(def)` with the controls tried, moving at
+  baseline. `volume_unshaded` (warning; added in SH5, 2026-12-10): a mesh with a volume and
+  no shade stack; `volume_mesh` (warning; SH5): a volume on a shape that holds no ball
+  (SFX-336). `LintConfig::of(def)` runs `RunConfig::of(def)` with the controls tried, moving at
   `lint::MOTION` (0, 0, 4 units/s) when an emitter needs motion. `kit lint TARGET [RUN]
   [--no-controls]` replies with the findings, their counts by severity and the main run's
   stats.
@@ -7768,7 +7791,10 @@ parameter. The pixel half of AG3 (coverage, luminance) needs rendering and comes
   (`front` from +Z, `side` from +X, `top` from +Y with −Z up, `three` from (1, 0.6, 1); default
   `front`). Every row is drawn with the same cameras: each looks at the centre of the box most
   particles are in (per axis the middle 90 % of every row's live particles at the moments,
-  `stats::spread`, joined with the effect's place at the start and the last moment) from its
+  `stats::spread`, in the world (a local emitter's particles through the instance's place),
+  joined with the whole box of every shaded mesh emitter's particles drawn then, their meshes'
+  reach included (SFX-194; amended with EP23: one large surface's centre is not where it is
+  seen), and with the effect's place at the start and the last moment) from its
   side, at the distance where a sphere of half the box's diagonal (at least 0.5) fills the
   field of view (40°) with a tenth to spare. Every row has the same seed, inputs, controls at
   their exact defaults and motion. More than `MAX_TILES` (128) tiles is refused; `--frames`,
@@ -7926,3 +7952,625 @@ parameter. The pixel half of AG3 (coverage, luminance) needs rendering and comes
   not empty, else `target/simple_effects_editor/snapshots`. A name is letters, digits, `_` and
   `-` only; any other is refused. `ctl` runs these itself against the editor.
 - **Tests:** crates/simple_effects_editor/tests/it/scripts.rs
+
+## The shade stack (SH1)
+
+The first unit of `docs/shader-effects.md`: a surface shader described as data, so an emitter can
+draw artist-style patterns (panned noises, polar swirls, erosion with a glowing edge, gradient
+maps) on its quads instead of a round glow. Hit points (rings rippling from targets over a
+surface) and the fresnel mask need a surface position and a normal, so they come with the
+surface primitives (SH2: the fresnel mask, SFX-326).
+
+### SFX-342 The shade stack is data
+
+(Numbered SFX-318 until the stack met `develop`, whose ED2 had taken that number; it keeps its
+place among SFX-319..SFX-326.)
+
+- **Source:** idea: the "bread and butter" techniques of realtimevfx.com and the master shaders
+  driven by per-particle data (Alisavakis; Niagara's dynamic parameters); built anew.
+- **Oracle:** derived
+- **Rule:** `Appearance::shade: Option<shade::Shade>` (`None`, the default, left out of files;
+  old files read the same). With it set the emitter draws with the shade stack instead of its
+  look (a mesh emitter keeps its mesh material). A `Shade` holds `coords` (`Uv` default, `Polar`),
+  `layers` (1..=`MAX_LAYERS` = 4; default one `Noise` layer at scale 3), `seeded` (default on),
+  `erosion: Option<Erosion>`, `mask` (default `radial` 1), `steps` (0 off, else 2..=16) and
+  `ramp: Prop<Vec4>` (default white); each field at its default is left out of a file. Every
+  number is a parameter at `<emitter>.shade…` in the group `appearance`, with its `doc` entry:
+  `shade` (on/off, from the defaults; structural), `coords`, `seeded`, `steps`, `layers` (a new
+  layer copies the last), `layers[i].{source, op, scale.x, scale.y, rotate, twist, pan.x, pan.y,
+  flow, low, high}`, `erosion` (on/off, from its defaults) and `erosion.{from, to, ease,
+  softness, edge, edge_color.r…a, solid}`, `mask.{radial, edge, intersect}` and the property
+  `ramp` (also in `props_mut`, so the curve editor edits it). One step, a negative softness,
+  edge or mask width are refused; a ramp's curves read `particle_age` (its value, and the life
+  for a curve of curves), so a ramp's input set to anything else is refused, as is a curve
+  copied onto it (`curve copy`) that reads another input; other edits leave a ramp read from a
+  file as it is. Its inputs (`ramp.input`, `ramp.outer`, `ramp.inner`) are not listed among the
+  parameters (they have no other value to pick; amended by EP24, when the built-in
+  `smoke_trail` gained a stack and the editor's every-parameter test found them), though `get`
+  reads them and `set` takes `particle_age`. `param::validate` reports a stack with no
+  layers or more than 4, one step or more than 16, and a ramp reading another input.
+  `codegen` writes the stack (`shade: Some(shade::Shade { … })`) and the written Rust builds
+  the same definition.
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-319 Coordinates and the layers' transforms
+
+- **Source:** idea: polar coordinates and twist for whirlpools and portals (80.lv, the
+  Hearthstone whirlpool), panned multiplied noises (Julian Love, GDC 2013), UV distortion
+  (Catlike Coding, *Texture Distortion*); built anew.
+- **Oracle:** derived
+- **Rule:** With `d = uv·2 − 1` (the quad's point in `[−1, 1]²`), each layer `l`: `d` turned by
+  `twist·|d|` turns about the centre; the coordinates `c` are `d·½ + ½` (uv) or `(atan2(d.y,
+  d.x)/2π + ½, |d|)` (polar: ½ toward +x, ¾ toward +y); then `c` turned by `rotate` turns about
+  its origin (uv) or moved by `(rotate, 0)` (polar: the turn adds to the angle, so the seam
+  stays whole), moved by `pan · age` (age in seconds), multiplied by `scale` (a polar layer's x
+  scale rounded to a whole number, at least 1, which is also the period its patterns repeat
+  along x so they meet themselves all the way round; likewise, on a surface whose `u` goes
+  once around and meets itself, `surface::wraps`: a ring, tube, dome, globe or torus of a whole
+  sweep (SFX-324), the x scale of a uv pattern layer (`noise`, `cells`, `ridged`, `stripes`,
+  `hexagons`) neither turned nor twisted, so it joins across that `u` seam; a turned or
+  twisted layer, a gradient and `solid` keep their scale there, and a torus's `v`, which also
+  goes around, is not made to join; `shade::pack_on(…, wraps)`, which the adapter calls with
+  the emitter's mesh); with `seeded` a pattern layer (`noise`,
+  `cells`, `ridged`, `stripes`, `hexagons`: not the gradients nor `solid`, which the move would
+  clamp to 1) moved by `(hash01(seed ^
+  0x165667b1 ^ k), hash01(seed ^ 0xd3a2646c ^ k)) · 64`, `k = l · 0x9e3779b9` (wrapping); with
+  `flow` moved by `2·flow·(fbm(c + (3.1, 7.7)) − ½, fbm(c + (11.3, 1.9)) − ½)` (the same period).
+  Same seed, same pattern; another seed, another; unseeded, every particle the same.
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+### SFX-320 Sources, levels and ops
+
+- **Source:** idea: value and gradient noise, fBm and ridged multifractals (Perlin; Musgrave,
+  *Texturing and Modeling*), cellular noise (Worley 1996), a hexagon grid as the nearer of two
+  offset rectangular grids (a common shader tutorial technique); built anew.
+- **Oracle:** derived, property
+- **Rule:** `shade::value_noise(x, y, period)` is `look::value_noise` whose lattice x index is
+  wrapped to `0..period` (`rem_euclid`) when the period is above 0 (the same numbers without
+  one); `fbm` sums three octaves as `look::fbm` does (octave o at frequency 2^o,
+  shifted by o·(17.3, 9.1), its lattice period 2^o·period). `gradient_noise(x, y, period)` is
+  gradient noise in about `−1..1`: each corner's gradient at the angle `2π·hash01(hash_u32(cx ^
+  hash_u32(cy)))`, the dot products blended by the same quintic, times √2; `ridged` sums its
+  octaves as `fbm` does, each folded to `clamp(1 − |n|, 0, 1)⁸`, over 1.75 (thin bright ridges). The sources, each in `0..1`: `noise` = `equalize(fbm)`,
+  where `equalize` maps through `FBM_QUANTILES` (fbm's values at its quantiles 0, 1/32 … 1, measured)
+  piecewise linearly, so the noise spreads evenly over `0..1`; `cells` the distance to the
+  nearest of one point per unit cell (`hash_u32(wrapped cx ^ hash_u32(cy))` = k, the point at the
+  cell + `(hash01(k), hash01(k ^ 0x68e31da4))`, the 3 × 3 cells around), at most 1; `ridged`;
+  `stripes` `½ − ½cos(2πx)`; `hexagons` `clamp(1 − 2·max(|g.x|, ½|g.x| + 0.866|g.y|), 0, 1)` for
+  `g` the offset from the nearest centre of a grid of unit spacing (1 at the centres, 0 on the
+  edges); `gradient` x and `gradient_y` y clamped to `0..1`; `solid` 1. Levels map `low` → 0 and
+  `high` → 1, clamped (`high` below `low` inverts; equal, 1 at or above `low`, else 0). Each
+  layer after the first joins the value before it by its op: multiply, add, max, min,
+  subtract, screen `1 − (1 − a)(1 − b)`, clamped to `0..1` (the first layer's op is unused).
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-321 Erosion
+
+- **Source:** idea: erosion with smoothstepped thresholds and a glowing edge on equalised noise
+  (realtimevfx.com, erosion workflows; Unity dissolve articles); built anew.
+- **Oracle:** derived, property
+- **Rule:** The threshold `th` is the emitter's custom channel `erode` (its x) when it has one,
+  else `from + (to − from)·ease(age_norm)` (linear `t`, ease_in `t²`, ease_out `1 − (1 − t)²`,
+  smooth `t²(3 − 2t)`). With `s = max(softness, 0.001)` and `t = th·(1 + s) − s`: `keep =
+  smoothstep(t, t + s, v)` and, with `edge` above 0, `band = keep · (1 − smoothstep(t + s, t + s
+  + edge, v)) · clamp(t/s + 1, 0, 1)` (else 0). A threshold of 0 keeps everything with no band;
+  1 keeps nothing. On a `noise` layer the share eroded is the threshold within 0.04 (the
+  noise is equalised). Without erosion `keep` is 1 and `band` 0.
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-322 Masks, steps, the ramp and the colour drawn
+
+- **Source:** idea: gradient maps and the ramp's row by the lifetime (Simon Trümpler,
+  *Fallout 4: the mushroom case*), posterized stylised fire, intersection glows of shields;
+  built anew.
+- **Oracle:** derived
+- **Rule:** From the stack's value `v`: `value = keep` (erosion `solid`) or `v · keep`; times the
+  masks (`radial` > 0: `1 − smoothstep(1 − radial, 1, |d|)`; `edge` > 0: `1 − smoothstep(1 −
+  edge, 1, |d.x|)`); with `intersect` > 0 and a finite gap (how far the scene lies behind the
+  fragment, from the depth prepass) raised to at least `1 − clamp(gap/intersect, 0, 1)`; with
+  steps `n`, `min(floor(value·n), n − 1)/(n − 1)`. The ramp is baked to 16 samples over the value
+  (0..1) and, for a curve of curves, 4 rows over the life (its outer keys at 0, ⅓, ⅔, 1),
+  sampled bilinearly (a constant: every sample; a curve: one row). The fragment is `A = colour.a ·
+  ramp.a · value`, `P = colour.rgb · ramp.rgb · A`, plus the band `b = band · masks · edge.a ·
+  colour.a`: `P += edge.rgb · b`, `A += b·(1 − A)` (`shade::evaluate_packed` returns `[P, A]`).
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-323 The shade material draws what the core computes
+
+- **Oracle:** derived, screenshot
+- **Rule:** `shade::pack(shade, erode_channel)` lays a stack out as 82 `vec4`s (head: (coords,
+  layers, seeded, steps), (erosion on, from, to, ease), (softness, edge, the erode channel or
+  −1, the ramp's rows), the edge colour, (radial, edge, intersect, solid), (fresnel, fresnel
+  floor, 0, 0) (SFX-326); 3 per layer: (source,
+  op, low, high), (scale x, scale y, rotate, twist), (pan x, pan y, flow, period); then 4 rows
+  × 16 ramp samples; unused slots 0). The adapter draws an emitter with a stack (not a mesh)
+  with `ShadeMaterial`, a material extension of the particle base whose uniform is that layout
+  and whose shader (`looks/shade.wesl`) repeats `shade::evaluate_packed` function for function
+  (its `FBM_QUANTILES` and layout constants equal the core's), reads the particle's age, seed,
+  age through its life, colour and `erode` channel, the depth gap (`particle_gap`, none without
+  a depth prepass), and draws `particle_output(P/A, A)` lit (SFX-130), soft-faded (SFX-124) and
+  discarded when it adds nothing (SFX-153). A stack switched on or off rebuilds the draws; a
+  changed stack, or custom channels renamed, added or removed (the `erode` channel is found by
+  its name), remakes the material; a channel's value alone does not. Rendered, a still particle's pixels match the core's
+  prediction at their uv.
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/shade.rs
+
+## Surface primitives (SH2)
+
+The second unit of `docs/shader-effects.md`: meshes made for shaders (discs, rings and arcs,
+tubes and cones, domes, globes, tori), a mesh orientation that faces the camera, and mesh
+particles drawn by the shade stack with a fresnel rim. Hit points stay open (they need data
+per instance in the material).
+
+### SFX-324 Surface shapes
+
+- **Source:** idea: the shield, portal, slash and pillar meshes of game VFX (realtimevfx.com
+  breakdowns), polar UVs for swirls; built anew.
+- **Oracle:** derived, property
+- **Rule:** `MeshShape` gains `Disc`, `Ring`, `Tube`, `Dome`, `Globe` and `Torus`, after
+  `Asset` (so the older shapes keep their indices in `MESH_SHAPES`), and `ParticleMesh` the
+  field `surface: Surface { segments: u32, rings: u32, inner: f32, sweep: f32, taper: f32 }`
+  (defaults 48, 16, 0.6, 1, 0; left out of files at the defaults; old files read the same).
+  `surface::build(shape, &surface) -> Option<SurfaceMesh>` (pure; the numbers clamped into
+  `3..=256`, `1..=64`, `0..=0.95`, `0.01..=1`, `−1..=1`; `None` for the other shapes) makes a
+  grid of `segments + 1` columns `u = i/segments` at the angle `θ = 2π·sweep·(u − ½)` around
+  `+Y` (direction `(cos θ, 0, sin θ)`) and `rings + 1` rows `v = j/rings`: `Disc` at radius
+  `½v`, normal `+Y`, UV `(½ + x, ½ + z)` (so the stack's polar coordinates are the point's angle
+  and radius); `Ring` at radius `½(inner + (1 − inner)v)`, normal `+Y`, UV `(u, v)`; `Tube` at
+  `y = v − ½`, radius `½(1 − taper·v)`, normal `normalize(dir + ½taper·Y)`, UV `(u, v)`;
+  `Dome` at the elevation `½πv` on a sphere of radius ½ (its rim at the origin), `Globe` at
+  the latitude `π(v − ½)`, both with the outward normal and UV `(u, v)`; `Torus` with the
+  ring radius `¼(1 + inner)`, the tube radius `¼(1 − inner)` and the tube angle `2πv`, its
+  outward normal, UV `(u, v)`. A row that closes to a point (the disc's centre, a ring's or a
+  torus's centre at `inner` 0, the globe's poles, the dome's top, a taper of 1's tip) is that
+  point exactly. Each grid cell is two
+  triangles, each wound counter-clockwise seen from the side its vertices' normals point to;
+  one with two corners at the same point is left out, every other kept however small. A surface's
+  vertices lie within `surface::extent` (½; for the tube `√(r² + ¼)`, `r` its wider end), which
+  the emitter's bounds use (SFX-194). Parameters `<e>.mesh.surface.{segments, rings, inner,
+  sweep, taper}` exist while the shape is a surface, with `doc`: a fraction outside its range
+  is refused, a whole number held in its range (as every whole-number parameter);
+  `param::validate` reports a surface's numbers out of range (not a non-surface shape's, which
+  nothing reads). The Rust export writes `surface: Surface { … }`.
+  The adapter makes a surface's mesh from `build` (positions, normals, `UV_0`, indices; one
+  per shape and numbers while a draw uses it: one no draw uses any more is dropped with its
+  copies), and a change of the numbers builds the emitter's draws anew.
+- **Tests:** crates/simple_effects/tests/it/surface.rs, crates/simple_effects/tests/it/mesh_particles.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+### SFX-325 Meshes that face the camera
+
+- **Oracle:** derived
+- **Rule:** `MeshOrient::Camera` (`camera` in `MESH_ORIENTS`, after the others) turns a mesh
+  particle's `+Y` toward the camera: `mesh_rotation_seen(orient, rotation, velocity, seed,
+  to_eye)` is `Quat::from_rotation_arc(+Y, unit_or_up(to_eye)) · turn(+Y, rotation)` for it (the
+  others as `mesh_rotation`, which is `mesh_rotation_seen` with `to_eye = +Y`), and
+  `mesh_vertex_seen(mesh, row, local, normal, eye)` places a vertex as `mesh_vertex` with
+  `to_eye = eye − position`. The mesh particles' vertex shader turns a camera mesh toward the
+  view's world position.
+- **Tests:** crates/simple_effects/tests/it/surface.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+### SFX-326 Shaded mesh particles and the fresnel rim
+
+- **Source:** idea: fresnel rims of shields and holograms (common shader practice); built anew.
+- **Oracle:** derived, screenshot
+- **Rule:** `Mask` gains `fresnel` (a power, 0 off, typical `0..8`, refused below 0 or above
+  `MAX_FRESNEL` 64) and `fresnel_floor` (`0..1`), left out of files at 0, each reported by
+  `param::validate` outside its range; `ShadeInput::facing` is `|n·v|`
+  (1 by default, as on a quad): with `fresnel` above 0 the masks are multiplied by `floor +
+  (1 − floor)·(1 − clamp(facing, 0, 1))^fresnel`; packed at slot 5 as `(fresnel, floor, 0, 0)`.
+  Parameters `<e>.shade.mask.{fresnel, fresnel_floor}` with `doc`. A mesh emitter with a
+  shade stack draws with `ShadeMeshMaterial` (bindings 0 the stack's uniform, 90 and 91 the
+  particle base's, 92 the mesh's numbers): the mesh particles' vertex stage (which passes the
+  mesh's UV, the particle's age, age through its life and index, every copied mesh carrying
+  `UV_0`, zeros for a mesh without) and the fragment `shade_mesh.wesl`: `shade_evaluate` at the
+  mesh's UV with the facing of the interpolated normal toward the camera, the depth gap and the
+  `erode` channel, `particle_output(P/A, A)`, discarded when it adds nothing; unlit, both sides,
+  blended as the emitter's blend (`opaque` is not used). Turning the stack on or off on a mesh
+  emitter builds its draws anew. Rendered, a camera-facing disc's pixels match the core's
+  prediction at the UV their ray meets the disc.
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+## Two styles of an effect (SH4)
+
+The fourth unit of `docs/shader-effects.md`: an effect can come in two versions, its particles
+and a shader-first one, as a family of two files with one contract, so a game swaps them by a
+setting and no code. Not called "variant" (SE30 uses that word for an instance's spread).
+
+### SFX-327 Style and family
+
+- **Oracle:** derived
+- **Rule:** `EffectDef::style: Style` (`Particles`, the default, or `Shader`; left out of files
+  at the default) and `EffectDef::family: String` (empty, the default, left out of files: the
+  effect is its own family). `EffectDef::family_name()` is `family`, or `name` when it is
+  empty. Parameters: `effect.style` (a choice `particles`, `shader`, with `doc`); the family is
+  a text (`ctl text effect.family NAME`). The Rust export writes both when they are not the
+  defaults. `simple_effects::family::versions(defs)` groups definitions by family name (in
+  name order, each family's versions by style), and `family::problems(defs)` reports a family
+  with two versions of one style (path `NAME.style`) and a family naming an effect that is
+  not its particles version (path `NAME.family`: a shader version's family is the name of the
+  particles version beside it, when there is one, and that effect's own family is itself).
+  `diff` compares the family as a text.
+- **Tests:** crates/simple_effects/tests/it/family.rs
+
+### SFX-328 The family contract
+
+- **Oracle:** derived
+- **Rule:** `family::contract(a, b) -> Vec<String>` (pure) lists how two versions of a family
+  break the contract: different controls (names, in order; kinds; a slider's `min`, `max`,
+  `default` and `whole`; a colour's `default`), one looping (`duration: None`) and the other
+  not, or durations further apart than `max(0.25 s, 10 %)` of the longer. Empty: a game can
+  play either under the same controls. Every family of the shipped presets keeps it.
+- **Tests:** crates/simple_effects/tests/it/family.rs, crates/bevy_simple_effects/tests/it/family.rs
+
+### SFX-329 Playing a style
+
+- **Oracle:** derived
+- **Rule:** The resource `EffectStyle(Style)` (default `Particles`) is the app's preferred
+  style. `EffectRegistry::resolve(name, style)`: a registered effect whose family is not its
+  own name (a shader version asked for by its own name, as the editor shows it) is itself;
+  otherwise `name` is a family's name, and it is that family's registered version in `style`,
+  else `name` itself when registered (the other style, or a lone effect), else the family's
+  version in the other style, else none. A `ParticleEffect::named(name)` plays
+  `resolve(name, style)` with its own `style` when it has one (`ParticleEffect::with_style`),
+  else the style of the version it first played (the component `PlayedStyle`, which its first
+  build inserts), else `EffectStyle`; so neither a change of `EffectStyle` nor a version
+  registered later swaps a running effect (remove `PlayedStyle` to pick again). Effects it
+  spawns (SFX-191) ask for their families' versions in its style, and only those whose
+  version finishes are spawned (SFX-192). An effect placed by name before any version is
+  registered plays one once it is (as SFX-017). An effect file (`ParticleEffect::from_asset`)
+  plays its file, whatever the style.
+- **Tests:** crates/bevy_simple_effects/tests/it/family.rs,
+  crates/bevy_simple_effects/tests/it/pool.rs (the spawned effects' style)
+
+### SFX-330 Styles in the editor and over `ctl`
+
+- **Oracle:** derived
+- **Rule:** `ctl style particles|shader` shows the shown effect's family's version in that
+  style (a `SelectEffect`), refused with the styles the family has when it has none in that
+  style; `ctl effects` lists each effect's `style` and `family`. `kit effects` names an
+  effect's style when it is a shader version.
+- **Tests:** crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+## The shader versions (EP22)
+
+EP22 (2026-12-10) adds eleven presets as files: a shader version (SH4) of each particles preset
+that is a surface in disguise, drawn with the shade stack (SH1) on surface meshes (SH2) or on
+the bands it already had, where the particles version draws hundreds or thousands of points
+and streaks. The particles versions stay as they are. `sandstorm_dust_devil` and `explosion`,
+also in the proposal's first wave, waited for vertex displacement and came with SH3. Building them showed
+three defects of SH1 and SH2, fixed with them: a stack's `mask.radial` of 0 was left out of a
+saved file and read back as 1 (SFX-342), noise, cells and ridged layers broke at a wrapping
+surface's seam (SFX-319), and a ribbon draws a stack along its band only with `ribbon_uv`
+`Stretch` or `Tile` (SFX-185, recorded here: a stack across a `Profile` band sees one `v`).
+
+### SFX-331 The shader versions
+
+- **Source:** idea: the same effect as particles or as shaded surfaces (the proposal
+  docs/shader-effects.md, EP22); built anew from each particles version's own emitters.
+- **Oracle:** derived, property, screenshot
+- **Rule:** `shield_bubble_shader`, `portal_shader`, `vortex_shader`,
+  `void_singularity_shader`, `emp_dome_shader`, `area_telegraph_shader`,
+  `heal_levelup_shader`, `warp_tunnel_shader`, `tractor_beam_shader`, `aurora_shader`,
+  `cloak_shimmer_shader` and, with SH3 (SFX-332), `explosion_shader` (its fireball a displaced
+  globe) and `sandstorm_dust_devil_shader` (its column a displaced funnel) and, with EP23b
+  (SFX-335), `sword_slash_shader`, `claw_swipe_shader`, `magic_circle_shader`,
+  `energy_orb_shader`, `tornado_shader` and `fire_pillar_shader` ship as files in the form `io::to_ron` writes, each `NAME_shader` of
+  style `Shader` and family `NAME`, a shipped particles preset. Each has its description,
+  which begins `The shader version of NAME (style Shader, family NAME)` and lists its controls
+  in their order (`Controls (the particles version's): a, b, ….`, none for `portal`), its
+  provenance (original, no data) and a description on every emitter; every control's
+  description names every target's path. **Either can stand in:** `family::contract` finds no
+  difference between each and its particles version (the same controls in the same order,
+  kinds, ranges and defaults; both loop or both end, at about the same time), and
+  `family::problems` none among all the shipped presets; it has its particles version's preview
+  height. With every control at its default the running definition is the file's own, its
+  effect-level numbers too (`quick::bake` takes only the controls away); every `Set` target of
+  a slider holds in the file what the slider sets at its default; every slider changes the
+  running definition at either end that is not its default. `warp_tunnel_shader`'s `radius`
+  widens the tube and divides its length scale by the same, so the tunnel keeps its length. **Shaded:** at least one emitter
+  of each draws with a stack, every such emitter with a mesh draws one of the surfaces
+  (SFX-324), not opaque, and every stack on a ribbon has `ribbon_uv` `Stretch`. **Cheaper or
+  equal:** over 6 s at intensity 1 (seed 1) none holds more live particles at any frame than
+  the most its particles version holds.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_pack.rs, crates/bevy_simple_effects/tests/it/family.rs
+
+## Vertex displacement (SH3)
+
+SH3 (2026-12-10) moves a mesh particle's vertices along their normals by a scrolling noise
+sampled at the vertex's position in the mesh's own frame, not at its UV, so a globe shows no
+seam: a boiling fireball from a globe, a wobbling orb, a tornado's waist from a tube. The
+surfaces of SH2 have their own subdivision (`segments`, `rings`) for the detail it needs.
+
+### SFX-332 A displaced mesh
+
+- **Source:** idea: vertex displacement by noise, a common technique of real-time effects
+  (fireballs and energy orbs from a displaced sphere); built anew on the library's own gradient
+  noise (SFX-198).
+- **Oracle:** derived, property
+- **Rule:** `ParticleMesh::displace: Option<Displace { amount, end, scale, octaves, pan,
+  seeded }>` (`None` by default, left out of files; a new one `amount 0.15, end 1, scale 3,
+  octaves 2, pan (0, 0.6, 0), seeded`; parameters `<e>.mesh.displace` (a toggle),
+  `.displace.amount` (`-1..1`), `.displace.end` (`0..4`), `.displace.scale` (`0.1..20`),
+  `.displace.octaves` (`1..=4`, whole), `.displace.pan.x|y|z` (`-10..10`) and
+  `.displace.seeded`, with docs; codegen) moves each vertex of a particle's mesh:
+  `displace(d, local, normal, age, age_norm, seed) -> (Vec3, Vec3)` (pure) for a point `local`
+  of the mesh (after its scale and variation, before its rotation and size), its unit `normal`
+  there, the particle's age in seconds, its age share and its seed. With `a = amount · (1 +
+  (end − 1) · age_norm)` (the amount at birth, `end` times it at the end of the life) and `q =
+  local · scale − pan · age + (seeded ? displace_offset(seed) : 0)` (the pattern moves along
+  `pan`, in noise units a second) (`displace_offset`: three
+  hashes of the seed in `[0, 64)`, other than the rock's), the octaves `k = 0..octaves` of
+  `noise::gradient_noise` (seed `DISPLACE_SEED`) at `2ᵏ·q`, weighted `½ᵏ`, normalised by the
+  weights' sum: `F` and its gradient `G` in `local` (`Σ ½ᵏ·2ᵏ·scale·gₖ / Σ ½ᵏ`); `F` clamped
+  to `[-1, 1]` (its gradient 0 where it was clamped); the point `local + normal · a · F` and the
+  normal `normalize(normal − a · (G − normal·(G·normal)))`. `a = 0` (or not finite) returns the point
+  and the normal unchanged. So a vertex moves at most `|amount| · max(1, end)` from its place, and
+  vertices at one place with one normal (a seam's two copies, a globe's poles) move alike.
+  `mesh_vertex` applies it (the core's placement of a mesh particle is the displaced one), and
+  `ParticleMesh::reach` grows by `|amount| · max(1, end)` times the size, so culling holds the
+  displaced mesh (SFX-173). A shape with split normals (the cube, the shard, the tetrahedron,
+  an asset with hard edges) opens at its edges: the surfaces and the sphere are what it is for.
+- **Tests:** crates/simple_effects/tests/it/mesh_particles.rs
+
+### SFX-333 Drawing a displaced mesh
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, screenshot
+- **Rule:** the mesh particles' vertex stage (`mesh_particle.wesl`, shared by the lit
+  `MeshParticleMaterial` and the shaded `ShadeMeshMaterial`) repeats `displace` with the
+  displacement's numbers in the mesh's uniform (`MeshParams::displace`, `displace_amount`,
+  `displace_end`, `displace_scale`, `displace_octaves`, `displace_pan`, `displace_seeded`): the
+  displaced point is what is drawn and lit, its normal what the light and the shade stack's
+  fresnel see, and the rock surface (SFX-198) reads the displaced point. A displaced globe is
+  drawn where the core's `mesh_vertex` places its vertices, on the CPU and the GPU, within the
+  tolerance of SFX-194's test, at an age where the amount (`end`) and the scroll (`pan`)
+  have changed it; without `displace` the draw is as before.
+- **Tests:** crates/bevy_simple_effects/tests/it/mesh_particles.rs
+
+## Shader-first effects (EP23)
+
+The pack of `docs/shader-effects.md` that a particle swarm does badly. Split in two (STATUS):
+EP23a, the six with no particles version of their own (each the one version of its family),
+and EP23b, the six that come with one.
+
+### SFX-334 The shader-first effects
+
+- **Source:** ideas: an accretion disc and a photon ring around a black shadow, ripples and
+  caustics, cracks opening and cooling, a dissolve with a burning edge, scanline holograms,
+  hexagon force fields with an intersection glow (common effects-work practice, talks and
+  articles of the craft); built anew.
+- **Oracle:** derived, screenshot
+- **Rule:** `black_hole`, `water_ripple`, `ground_crack`, `dissolve_out`, `hologram` and
+  `force_field_wall` ship as files in the form `io::to_ron` writes, valid, style `Shader` and
+  no family (each its own, one version: `family::problems` reports nothing). Each description
+  says it is shader-first and names its controls as `Controls: NAME, ….` in their order; each control's description names every path it targets; each emitter has a
+  description; the provenance is original and copies no data. Most of what each draws is the
+  shade stack: at least one emitter has a mesh and a stack, and the four that loop
+  (`black_hole`, `water_ripple`, `hologram`, `force_field_wall`) hold no particle but their
+  surfaces (one per emitter, at most 4 live). The one-shots end: `ground_crack` lasts 3 s and
+  `dissolve_out` 2 s (their durations), each finished within a second after, when its last
+  particle is gone. The files hold their controls' defaults (a bake leaves them as they
+  are), and each slider at either end of its range changes the baked effect. The patterns move
+  as the texts say (on the core's evaluation of the stack): `water_ripple`'s rings run out from
+  the centre, `hologram`'s scanlines and its beam's bands rise, and `hologram`'s `flicker` holds
+  it steady at 0 and dips it to `1/(2·flicker)` of full above.
+  `black_hole` floats at a preview height of 3.4 (SFX-281); the others stand on the ground.
+  `kit render` frames a mesh by its reach (SFX-309), so a sheet of any of them shows the whole
+  surface.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_first.rs, crates/simple_effects/tests/it/stats.rs
+
+### SFX-335 The shader-first effects with a particles version
+
+- **Source:** idea: the proposal docs/shader-effects.md (EP23b): a sword's swing and a claw's
+  swipe from an arc mesh with an eroded gradient, a magic circle from rings and marks on a disc,
+  an orb from a displaced sphere, a tornado from stacked displaced cylinders, a pillar of fire
+  from a cylinder of flowing noise eroded upward; each built anew, its particles version too.
+- **Oracle:** derived, property, screenshot
+- **Rule:** `sword_slash`, `claw_swipe`, `magic_circle`, `energy_orb`, `tornado` and
+  `fire_pillar` ship as particles presets (style `Particles`) and each with its shader version
+  `NAME_shader`, which keep SFX-331 whole (the form, the texts, either standing in for the
+  other, the controls' defaults, the stack on surfaces, no more particles). Their own claims:
+  **The swings** (`sword_slash`'s `arc`, `claw_swipe`'s `claw1..3`) are ribbons through
+  particles held by an orbit field about the origin: 0.2 s in, each holds at least ten live
+  particles, every one in the XY plane (z = 0) within 5 % of its circle's radius (1.1; the
+  claws' 0.68, 0.8 and 0.92, side by side about one centre) and moving clockwise as seen from
+  +Z; their shader versions' arcs (rings) lie in the same planes about the same centre (each
+  ring oriented by its velocity, the emitter turned so that is +Z); `sword_slash`'s `sparks`
+  fly from within 0.2 of where the blade's head (the arc's oldest particle) is one step after
+  they are thrown (0.08 s), on the circle's right (x > 0). **Size:** `size` at 2 doubles the
+  swings' circles (the same claims at twice the radius), the circle's rings of twinkles (their
+  mean distance from its axis, 1.8 and 1.1, within 5 %; at size 2 within 10 % of twice) and in
+  either `sword_slash` where its sparks fly from. **Colour:** in each shader version a pick of
+  its colour control gives every shaded surface its own colour of the picked hue, and every key
+  of its ramp holds lightness only (its channels within a factor of 2 of each other), so the
+  surface takes the hue. **The circle**'s `spin` at 0 holds what turns: the particles version's
+  rings stop (their orbits' speeds are 0) and the shader version's stack has the same value at
+  any point at ages 0 and 2, which differ somewhere at its default; at its default the outer
+  ring turns counter-clockwise and the inner clockwise as seen from above. **The tornado**'s
+  shader version stacks three tubes, each as wide across as deep, standing on the ground (the
+  lowest's foot between −0.1 and 0), each part's foot as wide as the top of the part below
+  (within 0.01; a tube's top is `1 − taper` times its foot) and overlapping it by 0.3 to 0.5
+  units, the top part's top about 10.2 up; its particles version's dust reaches between 8 and
+  12 units up; at `amount` 0 the first layer of each part's stack is 0 everywhere at any age
+  (more than 0.5 somewhere at the default). **The pillar**'s stack (its layers, without flow)
+  is, at every age, on average around its girth less than half as strong a tenth from its top
+  as a fifth up from its foot, so its erosion eats it from the top down; the erosion keeps all
+  of it for the first half of its life and has eaten its weak parts (0.1) three quarters
+  through.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_first.rs, crates/bevy_simple_effects/tests/it/shader_pack.rs
+
+## A raymarched volume (SH5)
+
+A mesh particle with a shade stack can be drawn as a volume instead of a surface: its fragment
+marches a bounded number of steps through a ball of scrolling noise density and colours each
+step by the stack's ramp. A fireball, a cloud or a nebula with depth from one particle.
+
+### SFX-336 A volume's density
+
+- **Source:** idea: raymarched noise volumes in real-time effects (Inigo Quilez, "dynamic
+  clouds", <https://iquilezles.org/articles/dynclouds>, and the emission-absorption model of
+  volume rendering); built anew on the library's own gradient noise (SFX-198, SFX-332).
+- **Oracle:** derived, property
+- **Rule:** `ParticleMesh::volume: Option<Volume { steps, density, scale, octaves, pan,
+  coverage, end, edge, lod, seeded }>` (`None` by default, left out of files; a new one `steps
+  24, density 6, scale 2, octaves 3, pan (0, 0.4, 0), coverage 0.6, end 1, edge 0.4, lod 0,
+  seeded`; every field may be left out of a file; parameters `<e>.mesh.volume` (a toggle),
+  `.volume.steps` (`1..=64`, whole), `.volume.density` (`0..50`), `.volume.scale` (`0.1..20`),
+  `.volume.octaves` (`1..=4`, whole), `.volume.pan.x|y|z` (`-10..10`), `.volume.coverage`
+  (`0..1`), `.volume.end` (`0..4`), `.volume.edge` (`0..1`), `.volume.lod` (`0..1000`) and
+  `.volume.seeded`, with docs; codegen). The volume fills the ball of radius `R = size ·
+  min(scale ⊙ variation) · hold(mesh) / 2` about the particle's position (`variation` its own
+  proportions, SFX-197), unturned (the noise does not turn with the particle).
+  `volume::hold(mesh) -> f32` (pure): for a `Globe`, the distance from its centre to the plane
+  of its nearest triangle (`surface::build` with the mesh's `surface`; its flat faces lie
+  inside its round sphere of ½) less its displacement's reach (`Displace::reach`), over ½; for
+  a `Cube` 1; for any other shape 0; clamped to `[0, 1]`. So the ball lies inside the mesh
+  of the particle's proportions, which covers it whole, and a volume on another shape draws
+  nothing. `volume::density(v, q, age, age_norm, seed) -> f32` (pure) at `q`, a point
+  in the ball's own units (`|q| = 1` on its sphere): with `p = q · scale − pan · age + (seeded ?
+  volume_offset(seed) : 0)` (`volume_offset`: three hashes of the seed in `[0, 64)`, other than
+  the displacement's and the rock's), `F` the octaves `k = 0..octaves` (clamped to `1..=4`) of
+  `noise::gradient_noise` (seed `VOLUME_SEED`) at `2ᵏ·p`, weighted `½ᵏ`, normalised by the
+  weights' sum and clamped to `[-1, 1]`; `n = ½ + ½F`; the coverage over the life `c =
+  clamp(coverage · (1 + (end − 1) · age_norm), 0, 1)`; `d = clamp((n − (1 − c)) / c, 0, 1)`
+  (`0` for `c = 0`); times the edge `w = smoothstep(0, edge, 1 − |q|)` (`edge = 0`: `1` inside
+  the sphere, `0` outside). So the density is in `[0, 1]`, `0` outside the ball and on its
+  sphere for `edge > 0`, `0` everywhere at coverage `0`, and with `end` 0 the volume thins away
+  to nothing over the life. A volume is drawn only by a mesh with a shade stack (SFX-338); `kit
+  lint` warns of one without (`volume_unshaded`) and of one on a shape that holds no ball
+  (`volume_mesh`, `hold` 0).
+- **Tests:** crates/simple_effects/tests/it/volume.rs
+
+### SFX-337 Marching a volume
+
+- **Source:** as SFX-336
+- **Oracle:** derived, property
+- **Rule:** `volume::chord(origin, dir, centre, r) -> Option<(f32, f32)>` (pure): the distances
+  `t0 ≤ t1` along the unit `dir` from `origin` where the ray meets the sphere, `None` when it
+  misses it or the sphere lies wholly behind (`t1 ≤ 0`). `volume::steps(steps, lod, distance) ->
+  u32` (pure): `n = clamp(steps, 1, 64)`; with `lod > 0` and the camera farther than `lod` from
+  the particle, `max(min(n, 4), ⌊n · lod / distance + ½⌋)` (halves up, on the CPU and the GPU
+  alike); otherwise `n` (fewer steps far away:
+  the quality knob). `volume::march(v, packed, input) -> [f32; 4]` (pure; `input` the ray's
+  `origin` and unit `dir`, the ball's `centre` and `radius`, the particle's age, age share, seed
+  and colour, the camera's `distance`): from `a = max(t0, 0)` to `b = t1` in `n = steps(…)`
+  equal steps of `Δ = (b − a)/n`, at `tₖ = a + (k + ½)Δ`, the density `dₖ` at `qₖ = (origin +
+  tₖ·dir − centre)/radius` and the ramp's colour `cₖ = ramp(dₖ, age_norm)` (the stack's ramp,
+  SFX-322); front to back with the transmittance `T` from 1: `αₖ = (1 − exp(−density · dₖ ·
+  Δ/radius)) · cₖ.a`, `rgb += T · αₖ · cₖ.rgb`, `T ← T · (1 − αₖ)`, stopping once `T < 1/512`.
+  It returns the premultiplied `P = colour.rgb · rgb · colour.a` and `A = (1 − T) · colour.a`
+  (`[0, 0, 0, 0]` for a ray that misses). So a volume of density 0 or a ramp of alpha 0 draws
+  nothing, `A ≤ colour.a`, a denser volume covers more along the same ray, and the march does
+  not depend on where the ray started before the sphere. `volume::draws(normal, dir) -> bool`
+  (pure): a face of the mesh with the outward `normal` draws the volume along `dir` when it is
+  turned away from the camera (`normal · dir > 0`): a closed convex mesh (a globe, a cube)
+  has one such face on every ray through it, the camera inside it or out, so the volume is
+  drawn once a pixel (the meshes wind their triangles counter-clockwise seen from outside,
+  SFX-194, SFX-324, so the shader asks the rasterizer: a back face draws it).
+- **Tests:** crates/simple_effects/tests/it/volume.rs
+
+### SFX-338 Drawing a volume
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, screenshot
+- **Rule:** the shaded mesh particles' fragment (`shade_mesh.wesl`, SFX-326) with the volume's
+  numbers in the mesh's uniform (`MeshParams::volume`, `volume_steps`, `volume_density`,
+  `volume_scale`, `volume_octaves`, `volume_pan`, `volume_coverage`, `volume_end`,
+  `volume_edge`, `volume_lod`, `volume_seeded`) repeats `draws` (a back face) and `march` (the
+  ray from the camera through the fragment, along the view for an orthographic camera; the
+  ball about the particle's position with its size, variation and `hold`, which
+  `MeshParams::volume_hold` carries) and draws `particle_output(P / A, A)` (a front face is
+  discarded, as is a fragment the march leaves clear); the stack's layers, erosion and masks
+  are not used. The march does not stop at opaque scenery inside the ball, and the back face
+  is depth-tested: where scenery lies inside the ball, that pixel's gas is hidden whole (keep a
+  ball clear of the floor). A still volume globe is drawn as the core's `march` predicts it at
+  98% of the pixels whose ray passes within 0.95 of its radius from its centre, within 3/255 a
+  channel, seen from outside it and from inside it; without `volume` the draw is as before.
+- **Tests:** crates/bevy_simple_effects/tests/it/volume.rs
+
+### SFX-339 The volume presets
+
+- **Source:** idea: fireballs and nebulae from raymarched noise volumes, common in real-time
+  effects; built anew (each file's `provenance`).
+- **Oracle:** derived, property, screenshot
+- **Rule:** `fireball` and `nebula` ship as files in the form `io::to_ron` writes, style
+  `Shader`, their own family, linted clean. **The fireball** (a one-shot of 2 s): its `fire`
+  is one alpha-blended globe with a volume and a shade stack whose life (1.8 s) ends within the
+  duration; its coverage ends at most a quarter of where it starts, and its ramp at the
+  density 0.6 is at the end of the life less than a sixth as bright (its brightest channel) as
+  at its start, so the ball burns from fire to thin smoke; along the ray through its centre
+  it covers more than half at its birth and less than a fifth at the end of its life
+  (`volume::march`), and its ball stays clear of the floor (its preview height above its
+  largest radius); `size` at 2 doubles the ball, `billow` at 0 holds its pattern (no pan)
+  and `sparks` at 0 flings none. **The nebula** (a loop, prewarmed): its `clouds` are five
+  additive volume globes whose balls are at least 3 in radius, with fewer steps far away
+  (`lod` above 0); `drift` at 0 holds the gas (no pan), `density` at 0 draws nothing along
+  any ray through a ball (`volume::march`), and `color` recolours the gas (`quick.color`).
+- **Tests:** crates/bevy_simple_effects/tests/it/volume.rs
+
+## A surface follows the level of detail (SH6)
+
+A shader-first effect is mostly surfaces: one particle each that lives for ever. The level of
+detail scales how many particles are emitted (SFX-007, SFX-163), which leaves such a surface
+drawn at 0 and its effect awake, and drops it at a level below 1 (`floor(1 · 0.5)` is 0). An
+emitter can take the level of detail as all or nothing instead.
+
+### SFX-347 An emitter that pauses at a level of detail of 0
+
+- **Source:** none (a library addition: the open item of SH4 and EP23, a shader-first surface
+  drawn at a level of detail of 0, its effect never asleep)
+- **Oracle:** derived, property
+- **Rule:** `EmitterDef::lod_mode: LodMode`: `Scale` (the default, left out of files), whose
+  counts are scaled by the factor as SFX-007 and SFX-163 say, or `Pause`, all or nothing:
+  `count_factor` is 1 for any factor above 0 (`lod_scale`'s value, else the level of detail),
+  and at a factor of exactly 0 an emitter simulated on the CPU (no slots, SFX-146) is paused for
+  that update: it emits nothing (its owed fractions follow the arithmetic of a factor of 0), its
+  particles are not stepped (they neither move, age nor die: no field, drag or frame moves
+  them), they give no death or child events, its batch is empty as packing an empty pool leaves
+  it, and no light samples them; particles the caller moves (SFX-219) are not handed to it
+  (`bodies` is empty and `move_bodies` sets none, so an adapter's bodies go and are made anew
+  where the particles are once it runs) nor moved into a moved frame, and the adapter's draw
+  sleeps (SFX-283: a paused draw's count is its batch's, 0; `EffectInstance::paused(e)`). Once
+  the factor is above 0 they go on from where they were, as though the paused updates had not
+  been (the same particles as a run without them, bit for bit, for an emitter of which nothing
+  reads the effect's age or time: no property over it, no field or glow wave that changes with
+  it). An emitter on the GPU
+  takes the all-or-nothing counts only (its particles are the GPU's). A paused emitter's
+  particles are still held: they count as live (`live_of`, the statistics, the editor's counts)
+  and a one-shot paused at 0 does not finish (SFX-019) until it runs again. Parameter `<e>.lod_mode` (a choice `scale`, `pause`, with `doc`), RON `lod_mode:
+  Pause`, Rust `.lod_mode(LodMode::Pause)`. Every emitter of a shader-first preset (style
+  `Shader`) whose particles live for ever pauses: at a level of detail of 0 the effect draws
+  nothing once its other particles are gone, and sleeps unless it has lights (SFX-287), and
+  started at 0.5 it shows each of its surfaces as at full detail.
+- **Tests:** crates/simple_effects/tests/it/lod_pause.rs, crates/simple_effects/tests/it/asleep.rs,
+  crates/bevy_simple_effects/tests/it/shader_first.rs, crates/bevy_simple_effects/tests/it/culling.rs
+
+## Shaded puffs (EP24)
+
+The enhance path of docs/shader-effects.md: presets whose puffs were plain round glows draw
+them with a shade stack instead, the rest of the preset as it was. A first wave of five, picked
+where a stack lifts them most (2026-12-10); the others of STATUS.md's list stay as they are.
+
+### SFX-340 Shaded puffs
+
+- **Source:** idea: smoke and dust sprites as panned noise eroded over the particle's life, a
+  greyscale gradient map tinting a coloured particle (realtimevfx.com erosion workflows; Simon
+  Trümpler's gradient-map articles); built anew on the library's stack (SFX-320..SFX-323).
+- **Oracle:** derived, property, screenshot
+- **Rule:** `smoke_trail`'s `smoke`, `dust_puff`'s `puff`, `toxic_cloud`'s `cloud`,
+  `steam_vent`'s `puffs` and `death_poof`'s `puff` draw their puffs with a shade stack; nothing
+  else in those presets changes but the texts (each emitter's description and the preset's
+  provenance gain a sentence), so their particles are as before (`kit golden`'s stats).
+  **Colour:** every key of each stack's ramp holds lightness only (its red, green and blue
+  equal), so a puff keeps its particle's hue and the colour controls recolour it as before; the
+  erosion has no glowing band (`edge` 0). **Born whole:** the erosion's threshold is 0 at the
+  particle's birth (a born puff keeps its whole stack), and the emitter has no custom channel
+  `erode` (which would set the threshold instead). Over the seeds 0..7 (each particle's
+  own patch of the noise; the age in seconds at the emitter's lifetime): **Textured:** a tenth
+  into its life, the span of a puff's alpha (`shade::evaluate` with a white colour) over its
+  inner circle (the points within half its radius of its centre) is at least 0.3 on average
+  and at least 0.1 for every seed: it is not a flat disc, nor an empty one. **Wisps:** of the
+  points of the quad where a puff's alpha is above 0.05 a fifth into its life (some for every
+  seed), at least a third and at most nine tenths (over all the seeds) are below 0.01 at nine
+  tenths of it: it breaks into wisps as it fades, and wisps are left.
+- **Tests:** crates/bevy_simple_effects/tests/it/shaded_puffs.rs

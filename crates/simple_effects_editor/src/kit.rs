@@ -392,12 +392,20 @@ fn effects_list(effects: &[Loaded]) -> Value {
     json!({
         "ok": true,
         "effects": effects.iter().map(|(file, d)| match d {
-            Ok(d) => json!({
-                "effect": d.name,
-                "file": file,
-                "emitters": d.emitters.len(),
-                "description": first_sentence(&d.description),
-            }),
+            Ok(d) => {
+                let mut v = json!({
+                    "effect": d.name,
+                    "file": file,
+                    "emitters": d.emitters.len(),
+                    "description": first_sentence(&d.description),
+                });
+                // SFX-330: a shader version names its style and family.
+                if d.style != simple_effects::Style::Particles {
+                    v["style"] = json!(d.style.name());
+                    v["family"] = json!(d.family_name());
+                }
+                v
+            }
             Err(e) => json!({"file": file, "error": e}),
         }).collect::<Vec<_>>(),
     })

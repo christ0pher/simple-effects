@@ -1,11 +1,11 @@
 EffectDef(
     name: "dust_puff",
     description: "A small puff of dust for footsteps, landings and slides, one shot of under a second: the effect's origin on the ground, its +Y up. A low ring of soft dust bursts outward along the ground and stops within a step (drag), a few puffs billow up in the middle, and specks of grit hop away. Alpha-blended and lit by the scene, so it is dark in the dark. Intensity is how hard the foot came down: 0 a footstep's small, slow puff, 1 (the default) a landing. Spawn it at the foot with DespawnWhenFinished. Controls: size, amount, dust_color.",
-    provenance: "original: made in the editor for EP3 (the feedback pack), played offscreen and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere.",
+    provenance: "original: made in the editor for EP3 (the feedback pack), played offscreen and tuned by eye from screenshots in the point-lit and the metal scene; no data or numbers copied from anywhere. EP24 drew its puffs with a shade stack (noise layers eroded over the life; the technique is common knowledge of the craft).",
     emitters: [
         EmitterDef(
             name: "puff",
-            description: "The ring of dust: soft puffs born on a small ring around the foot and thrown outward along the ground (a disc in the effect's XZ plane, aimed outward), stopped by drag at once, swelling and thinning. Field 2 (a plane) keeps them on the ground. Alpha-blended, lit, drawn back to front.",
+            description: "The ring of dust: soft puffs born on a small ring around the foot and thrown outward along the ground (a disc in the effect's XZ plane, aimed outward), stopped by drag at once, swelling and thinning. Field 2 (a plane) keeps them on the ground. Alpha-blended, lit, drawn back to front. Each puff is drawn by a shade stack (EP24): a coarse noise broken by a fine one into grains, its thin parts eroded away as it settles.",
             offset: Vec3(0.0, 0.12, 0.0),
             orientation: Vec3(90.0, 0.0, 0.0),
             shape: Disc(
@@ -115,6 +115,48 @@ EffectDef(
                 soft: 0.15,
                 lit: 0.65,
                 rounded: 0.5,
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(2.2, 2.2),
+                            pan: Vec2(0.0, 0.05),
+                            high: 0.7,
+                        ),
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(6.0, 6.0),
+                            low: -0.8,
+                        ),
+                    ],
+                    erosion: Some(Erosion(
+                        from: 0.0,
+                        to: 0.7,
+                        softness: 0.25,
+                        edge: 0.0,
+                        edge_color: Vec4(4.0, 1.6, 0.4, 1.0),
+                    )),
+                    ramp: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.75, 0.75, 0.75, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.3,
+                                value: Vec4(0.9, 0.9, 0.9, 0.8),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(1.08, 1.08, 1.08, 1.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                )),
             ),
         ),
         EmitterDef(

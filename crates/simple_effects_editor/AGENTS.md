@@ -267,6 +267,93 @@ sfx view ambient=0.05 lamp=0                             # judge it in the dark,
 Turning it on or off rebuilds the emitter's draws; density, light and cells change live. Only
 lit quads are shadowed (`lit` above 0, no mesh, sizes in the world).
 
+### A shaded surface instead of a round glow (SH1)
+
+```sh
+sfx set puff.shade=1                                     # on: one noise layer (scale 3) in a soft circle
+sfx set puff.shade.layers=2 puff.shade.layers[1].scale.x=6 puff.shade.layers[1].scale.y=6
+sfx set puff.shade.layers[0].pan.y=0.4 puff.shade.layers[1].pan.y=-0.7   # two noises panned apart
+sfx set puff.shade.erosion=1                             # eaten away over the life, glowing edge
+sfx set puff.shade.erosion.edge_color.r=4 puff.shade.erosion.edge=0.08
+sfx set puff.shade.ramp.kind=1                           # a gradient map over the value (0..1)
+sfx set portal.shade.coords=1 portal.shade.layers[0].twist=0.8   # polar, swirled
+sfx set portal.shade.layers[0].source=3 portal.shade.steps=4     # stripes, four flat bands
+```
+
+`shade` replaces the look (its numbers are kept and ignored); turning it on or off rebuilds the
+emitter's draws, every other number remakes its material live. Sources: 0 noise, 1 cells, 2
+ridged, 3 stripes, 4 hexagons, 5 gradient, 6 gradient_y, 7 solid; ops: 0 multiply, 1 add, 2 max,
+3 min, 4 subtract, 5 screen. A custom channel named `erode` (its x) drives the erosion's
+threshold per particle instead of `from`/`to`; `mask.intersect` needs the camera's depth
+prepass (`sfx view` has one).
+
+### Two styles of an effect (SH4)
+
+```sh
+sfx effects                                  # each effect's style and family
+sfx style shader                             # the shown effect's shader version
+sfx style particles                          # and back
+sfx set effect.style=1                       # this effect is a shader version (0 particles)
+sfx text effect.family shield_bubble         # of the family named after its particles version
+```
+
+A family is an effect's particles version and its shader version (`effect.style`,
+`effect.family`; empty: the effect's own name). Both keep one contract: the same controls
+(names, order, ranges, defaults) and both loop or both end at about the same time
+(`simple_effects::family::contract`); a game plays the version in its `EffectStyle`. Name a new
+shader version `<name>_shader`.
+
+### Shaded surfaces: shields, portals, slashes, pillars (SH2)
+
+```sh
+sfx set shield.mesh=1 shield.mesh.shape=9 shield.mesh.orient=2 shield.mesh.opaque=0   # a globe
+sfx set shield.shade=1 shield.shade.layers[0].source=4 shield.shade.mask.radial=0
+sfx set shield.shade.mask.fresnel=2 shield.shade.mask.fresnel_floor=0.15             # a bright rim
+sfx set slash.mesh=1 slash.mesh.shape=6 slash.mesh.orient=3                          # a ring facing the camera
+sfx set slash.mesh.surface.sweep=0.35 slash.mesh.surface.inner=0.8                   # an arc
+sfx set beam.mesh=1 beam.mesh.shape=7 beam.mesh.surface.taper=1                      # a cone
+```
+
+Shapes: 5 disc, 6 ring, 7 tube, 8 dome, 9 globe, 10 torus (after cube, sphere, tetrahedron,
+shard, asset); orientations: 0 tumble, 1 velocity, 2 upright, 3 camera. A mesh emitter with a
+stack is drawn by the stack, unlit, both sides, as its blend (`opaque` off); the disc's UV is
+the point seen from above (polar coordinates are its angle and radius), the others' UV runs
+around (u) and across or up (v). Changing a surface's numbers (`mesh.surface.segments`, `rings`,
+`inner`, `sweep`, `taper`) rebuilds the draws.
+
+### Displaced meshes: fireballs, orbs, a tornado's waist (SH3)
+
+```sh
+sfx set ball.mesh.displace=1                                   # lumps scrolling up (0.15, 3 per unit)
+sfx set ball.mesh.displace.amount=0.2 ball.mesh.displace.scale=2 ball.mesh.displace.octaves=3
+sfx set ball.mesh.displace.end=2                               # twice as lumpy at the end of the life
+sfx set ball.mesh.displace.pan.y=1.4 ball.mesh.displace.seeded=0   # faster; every particle alike
+```
+
+The noise is sampled at each vertex's place in the mesh's own frame (after its scale), so a
+globe has no seam; give the surface enough `segments` and `rings` for the lumps (a globe of
+64 by 32 for a fireball). A vertex moves along its normal by at most `amount` times
+`max(1, end)` (times the particle's size); shapes with hard edges (cube, shard, tetrahedron)
+open at their edges. It works on lit meshes and shaded ones alike.
+
+### Volumes: fireballs, clouds, nebulae (SH5)
+
+```sh
+sfx set ball.mesh.volume=1                                     # a ball of noise you see into (needs a shade stack)
+sfx set ball.mesh.volume.density=10 ball.mesh.volume.coverage=0.8   # thicker, fewer gaps
+sfx set ball.mesh.volume.scale=3 ball.mesh.volume.octaves=4 ball.mesh.volume.edge=0.6   # finer, ragged edge
+sfx set ball.mesh.volume.end=0 ball.mesh.volume.pan.y=1.2      # thins away over the life; billows rise
+sfx set ball.mesh.volume.steps=16 ball.mesh.volume.lod=20      # cheaper; fewer steps beyond 20 units
+```
+
+Each pixel of the mesh steps through the ball (the largest a globe of the particle's
+proportions holds, inside its flat faces) and adds up the density, coloured by the shade
+stack's ramp over the density (its layers, erosion and masks are not used); a ramp over the
+life (`Curve2`) turns fire into smoke. The march does not stop at opaque scenery inside the
+ball: keep a ball clear of the floor. Use a `Globe` (or a `Cube`). The dearest look there is: `steps` per pixel, so
+keep the balls few. `kit lint` warns of a volume without a shade stack (`volume_unshaded`)
+or on a shape that cannot hold its ball (`volume_mesh`).
+
 ### Something moving through the effect (SE4d-a)
 
 ```sh
@@ -751,7 +838,7 @@ kit diff my_effect my_effect_v2          # by parameter path, before and after
 
 A TARGET is an effect of the directory by its name, its file's name, or a `.ron` path. The
 lints (warnings: `nothing_drawn`, `invisible`, `pool_full`, `never_ends`, `late_burst`,
-`unknown_look_param`, `dead_control`; notes: `needs_motion`, `idle_control`,
+`unknown_look_param`, `dead_control`, `volume_unshaded`, `volume_mesh`; notes: `needs_motion`, `idle_control`,
 `loop_empties`, `below_floor`, `hot_colour`, `look_param_range`, `missing_text`) try the
 effect at intensities 0, 0.5 and 1 and each control at the ends of its range, and move it at
 0,0,4 units/s when an emitter emits by distance. Lint an effect before you show it; a

@@ -1,9 +1,10 @@
 //! Effects spawned at particle events (spec docs/spec.md SFX-192): each request of an effect's
 //! update (SFX-191) becomes an effect entity that removes itself once finished.
 
-use crate::pool::{EffectIdle, EffectPool, FireEffect};
+use crate::pool::{EffectIdle, EffectPool, FireEffect, PoolMembers};
 use crate::{
-    EffectControls, EffectInputs, EffectRegistry, EffectState, EffectTargets, ParticleEffect,
+    EffectControls, EffectInputs, EffectRegistry, EffectState, EffectStyle, EffectTargets,
+    ParticleEffect, PlayedStyle,
 };
 use bevy::prelude::*;
 
@@ -25,27 +26,34 @@ pub struct DespawnWhenFinished;
 #[reflect(Component, Debug, Default, PartialEq)]
 pub struct EffectDepth(pub u8);
 
-/// What a spawning effect hands on: its requests, its depth, its control values and targets.
+/// What a spawning effect hands on: its requests, its depth, its control values and targets,
+/// its style (SFX-329).
 type Spawner = (
+    &'static ParticleEffect,
     &'static EffectState,
     Option<&'static EffectDepth>,
     Option<&'static EffectControls>,
     Option<&'static EffectTargets>,
+    Option<&'static PlayedStyle>,
 );
 
 /// SFX-192: each effect's requests of this update as effect entities; SFX-237: each with its
 /// spawner's control values (by name, for the controls its own definition has) and targets;
-/// SFX-296: fired from a pool of the effect's name when there is one; SFX-293: not an idle
-/// effect's.
+/// SFX-296: fired from a pool that plays the version asked for when there is one; SFX-293: not
+/// an idle effect's.
 pub(crate) fn spawn_requested_effects(
     effects: Query<Spawner, Without<EffectIdle>>,
     spawned: Query<&EffectDepth>,
-    pools: Query<(Entity, &EffectPool)>,
+    pools: Query<(Entity, &EffectPool, Option<&PoolMembers>)>,
+    played_by: Query<&PlayedStyle>,
     registry: Res<EffectRegistry>,
+    app_style: Res<EffectStyle>,
     mut commands: Commands,
 ) {
     let mut alive = spawned.iter().filter(|d| d.0 > 0).count();
-    for (state, depth, controls, targets) in &effects {
+    for (effect, state, depth, controls, targets, played) in &effects {
+        // SFX-329: the spawned effects ask for their families' versions in the spawner's style.
+        let style = crate::style_of(effect, played, &app_style);
         let requests = state.0.effect_spawns();
         if requests.is_empty() {
             continue;
@@ -58,17 +66,27 @@ pub(crate) fn spawn_requested_effects(
             // Only effects that finish (and so are removed), and no more than the cap.
             if alive >= MAX_SPAWNED_EFFECTS
                 || registry
-                    .get(&r.effect)
+                    .resolve(&r.effect, style)
                     .is_none_or(|def| def.duration.is_none())
             {
                 continue;
             }
             alive += 1;
             let p = r.position;
-            let pool = pools
-                .iter()
-                .find(|(_, pool)| pool.effect.asset.is_none() && pool.effect.name == r.effect);
-            if let Some((pool, _)) = pool {
+            // SFX-296: a pool that plays the version the request asks for (SFX-329).
+            let wanted = registry.resolve(&r.effect, style).map(|d| d.name.as_str());
+            let pool = pools.iter().find(|(_, pool, members)| {
+                if pool.effect.asset.is_some() {
+                    return false;
+                }
+                let member = members.and_then(|m| m.iter().find_map(|m| played_by.get(m).ok()));
+                let plays = crate::style_of(&pool.effect, member, &app_style);
+                registry
+                    .resolve(&pool.effect.name, plays)
+                    .map(|d| d.name.as_str())
+                    == wanted
+            });
+            if let Some((pool, _, _)) = pool {
                 commands.trigger(FireEffect {
                     entity: pool,
                     transform: Transform::from_xyz(p.x, p.y, p.z),
@@ -82,7 +100,9 @@ pub(crate) fn spawn_requested_effects(
             }
             let at = Transform::from_xyz(p.x, p.y, p.z);
             commands.spawn((
-                ParticleEffect::named(r.effect.clone()).with_seed(u64::from(r.seed)),
+                ParticleEffect::named(r.effect.clone())
+                    .with_seed(u64::from(r.seed))
+                    .with_style(style),
                 at,
                 // Spawned after this frame's propagation: its place now, so the GPU hand-over
                 // (SFX-148) starts it there, not at the origin.

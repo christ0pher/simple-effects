@@ -1,0 +1,205 @@
+EffectDef(
+    name: "force_field_wall",
+    description: "A force field wall, looping until it is despawned: a wall of light 4 units wide and 2.5 tall standing on the ground, a field of glowing blue hexagon edges that breathes with a slow drifting noise over a faint sheet of light, glowing where it cuts the ground and things passing through it, fading at its sides. Shader-first: one shaded box and no particles. Its origin is on the ground at the wall's middle, its +Y up, the wall across X. Controls: color, width, height, pulse.",
+    provenance: "original: made for EP23 (shader-first effects) from shaded surfaces (SH1, SH2, SH3), tuned by eye from contact sheets; the techniques (a hexagon grid, an intersection glow, an edge fade) are common knowledge of the craft; no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "wall",
+            description: "The wall: a thin box 4 units wide and 2.5 tall standing on the ground, drawn as a field of glowing hexagon edges (a hexagon grid, inverted so its edges are bright) times a slow drifting noise, so the field breathes, over a faint even sheet (a solid layer joined by the larger, a floor of 0.15), glowing where it cuts the ground and other things (the intersection glow over 0.25 units) and fading at its sides. The controls `width` and `height` scale it.",
+            offset: Vec3(0.0, 1.25, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 1,
+            lod_mode: Pause,
+            lifetime: Const(1000000.0),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Const(1.0),
+            color: Const(Vec4(1.0, 1.0, 1.0, 1.0)),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Camera,
+                blend: Add,
+                mesh: Some(ParticleMesh(
+                    shape: Cube,
+                    scale: Vec3(4.0, 2.5, 0.02),
+                    orient: Upright,
+                    roughness: 0.6,
+                    metallic: 0.0,
+                    emissive: 0.0,
+                    opaque: false,
+                )),
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Hexagons,
+                            scale: Vec2(12.0, 7.5),
+                            low: 0.5,
+                            high: 0.0,
+                        ),
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(3.0, 2.0),
+                            pan: Vec2(0.05, 0.25),
+                            low: -0.2,
+                        ),
+                        Layer(
+                            source: Solid,
+                            op: Max,
+                            scale: Vec2(3.0, 3.0),
+                            low: -4.0,
+                            high: 30.0,
+                        ),
+                    ],
+                    mask: Mask(
+                        radial: 0.0,
+                        edge: 0.12,
+                        intersect: 0.25,
+                    ),
+                    ramp: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.1, 0.4, 1.0, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.5,
+                                value: Vec4(0.4, 1.2, 2.4, 0.6),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(1.4, 2.6, 4.0, 1.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                )),
+            ),
+        ),
+    ],
+    duration: None,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "color",
+            title: "Colour",
+            description: "The field's colour, white for the blue default (it multiplies), red for a hostile wall, green for a friendly one (wall.quick.color).",
+            unit: "",
+            kind: Color(
+                default: Vec3(1.0, 1.0, 1.0),
+                value: Vec3(1.0, 1.0, 1.0),
+            ),
+            targets: [
+                ControlTarget(
+                    path: "wall.quick.color",
+                    mode: Set,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "width",
+            title: "Width",
+            description: "The wall's width, times 4 units, and the hexagons across it with it so they keep their size (wall.mesh.scale.x, wall.shade.layers[0].scale.x).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "wall.mesh.scale.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "wall.shade.layers[0].scale.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "height",
+            title: "Height",
+            description: "The wall's height, times 2.5 units, standing on the ground still, and the hexagons up it with it (wall.mesh.scale.y, wall.offset.y, wall.shade.layers[0].scale.y).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "wall.mesh.scale.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "wall.offset.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "wall.shade.layers[0].scale.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "pulse",
+            title: "Pulse",
+            description: "How fast the field breathes and drifts (wall.shade.layers[1].pan.x, wall.shade.layers[1].pan.y); 0 holds it still.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 4.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "wall.shade.layers[1].pan.x",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+                ControlTarget(
+                    path: "wall.shade.layers[1].pan.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+    style: Shader,
+)

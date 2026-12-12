@@ -21,6 +21,7 @@ use crate::material::{MaterialMaker, ParticleMaterial, default_maker};
 use crate::{EffectRegistry, EffectsRender};
 use bevy::prelude::*;
 use simple_effects::look::{self, LOOKS, LookSpec};
+use simple_effects::shade;
 use simple_effects::{EmitterDef, glam::Vec4};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -115,6 +116,90 @@ impl MaterialExtension for LookMaterial {
     fn enable_shadows() -> bool {
         false
     }
+}
+
+/// The shade stack's fragment shader (SFX-323).
+pub const SHADE_SHADER: &str = "embedded://bevy_simple_effects/looks/shade.wesl";
+
+/// [`ShadeMaterial`]'s uniform: the stack as `simple_effects::shade::pack` lays it out.
+/// Mirrors `ShadeParams` in `shade.wesl`.
+#[derive(Debug, Clone, Copy, PartialEq, ShaderType, Reflect)]
+#[reflect(Debug, Default, PartialEq)]
+pub struct ShadeUniform {
+    pub v: [Vec4; shade::PACKED_VEC4S],
+}
+
+impl Default for ShadeUniform {
+    fn default() -> Self {
+        ShadeUniform {
+            v: [Vec4::ZERO; shade::PACKED_VEC4S],
+        }
+    }
+}
+
+impl ShadeUniform {
+    /// The uniform of `emitter`'s stack (SFX-323): its erosion reads the emitter's custom
+    /// channel `erode` when it has one, and on a surface whose `u` goes once around its uv
+    /// layers repeat along x (SFX-319).
+    pub fn new(stack: &shade::Shade, emitter: &EmitterDef) -> Self {
+        let channel = emitter
+            .custom
+            .iter()
+            .position(|c| c.name == shade::ERODE_CHANNEL);
+        let wraps = emitter
+            .appearance
+            .mesh
+            .as_ref()
+            .is_some_and(|m| simple_effects::surface::wraps(m.shape, &m.surface));
+        let packed = shade::pack_on(stack, channel, wraps);
+        ShadeUniform {
+            v: packed.map(Vec4::from_array),
+        }
+    }
+}
+
+/// The shade stack's material extension (SFX-323): an emitter with `Appearance::shade` draws
+/// with it instead of its look.
+#[derive(Asset, AsBindGroup, Debug, Clone, Default, Reflect)]
+#[reflect(Debug, Default)]
+pub struct ShadeMaterial {
+    #[uniform(0)]
+    pub shade: ShadeUniform,
+}
+
+impl MaterialExtension for ShadeMaterial {
+    fn fragment_shader() -> ShaderRef {
+        SHADE_SHADER.into()
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+/// Puts `emitter`'s shade stack (SFX-323) on the draw `entity` over `base`.
+pub fn make_shade(
+    base: crate::ParticleBase,
+    stack: &shade::Shade,
+    emitter: &EmitterDef,
+    entity: &mut EntityWorldMut,
+) {
+    let material = ExtendedMaterial {
+        base,
+        extension: ShadeMaterial {
+            shade: ShadeUniform::new(stack, emitter),
+        },
+    };
+    let handle = entity.world_scope(|world| {
+        world
+            .resource_mut::<Assets<ParticleMaterial<ShadeMaterial>>>()
+            .add(material)
+    });
+    entity.insert(MeshMaterial3d(handle));
 }
 
 /// The `distortion` look's fragment shader (SFX-243).
@@ -221,9 +306,14 @@ pub(crate) fn register(app: &mut App) {
         bevy::shader::load_shader_library!(app, "shape.wesl");
         bevy::shader::load_shader_library!(app, "look.wesl");
         bevy::shader::load_shader_library!(app, "distortion.wesl");
+        bevy::shader::load_shader_library!(app, "shade.wesl");
         // One material (pipeline) for every look.
         if !app.is_plugin_added::<MaterialPlugin<ParticleMaterial<LookMaterial>>>() {
             app.add_plugins(MaterialPlugin::<ParticleMaterial<LookMaterial>>::default());
+        }
+        // SFX-323: and one for the shade stack.
+        if !app.is_plugin_added::<MaterialPlugin<ParticleMaterial<ShadeMaterial>>>() {
+            app.add_plugins(MaterialPlugin::<ParticleMaterial<ShadeMaterial>>::default());
         }
         // SFX-243: and one for the distortion look, whose pipeline writes offsets.
         if !app.is_plugin_added::<MaterialPlugin<ParticleMaterial<DistortionMaterial>>>() {

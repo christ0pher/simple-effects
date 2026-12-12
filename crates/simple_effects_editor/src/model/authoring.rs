@@ -267,7 +267,12 @@ pub(super) fn move_to(s: &mut EditorState, name: &str, to: usize) -> Vec<Effect>
 }
 
 /// The texts `set_text` takes, besides `<emitter>.description`.
-pub const TEXTS: &[&str] = &["effect.name", "effect.description", "effect.provenance"];
+pub const TEXTS: &[&str] = &[
+    "effect.name",
+    "effect.description",
+    "effect.provenance",
+    "effect.family",
+];
 
 /// A text of the definition by its path (SFX-104): [`TEXTS`] or `<emitter>.description`.
 pub fn text(def: &EffectDef, path: &str) -> Result<String, String> {
@@ -275,6 +280,8 @@ pub fn text(def: &EffectDef, path: &str) -> Result<String, String> {
         "effect.name" => def.name.clone(),
         "effect.description" => def.description.clone(),
         "effect.provenance" => def.provenance.clone(),
+        // SFX-327: the family (the name of its particles version; empty: its own).
+        "effect.family" => def.family.clone(),
         _ => match path.strip_suffix(".description") {
             Some(e) => def.emitters[index_of(def, e)?].description.clone(),
             // SFX-191: a spawn rule's effect name.
@@ -323,6 +330,12 @@ pub(super) fn set_text(s: &mut EditorState, path: &str, value: &str) -> Vec<Effe
             known.join(", ")
         ));
     }
+    // SFX-327: a family is an effect's name: no spaces around it.
+    if path == "effect.family" && value.trim() != value {
+        return s.refuse(format!(
+            "a family's name has no spaces around it: `{value}`"
+        ));
+    }
     if path == "effect.name" {
         let taken = value != s.working.name && s.library.contains_key(value);
         if value.trim().is_empty() || value.trim() != value {
@@ -339,6 +352,7 @@ pub(super) fn set_text(s: &mut EditorState, path: &str, value: &str) -> Vec<Effe
             "effect.name" => &mut def.name,
             "effect.description" => &mut def.description,
             "effect.provenance" => &mut def.provenance,
+            "effect.family" => &mut def.family,
             _ => match path.strip_suffix(".description") {
                 Some(e) => {
                     let i = index_of(def, e)?;
@@ -527,6 +541,13 @@ pub(super) fn copy_curve(s: &mut EditorState, from: &str, to: &str) -> Vec<Effec
                     kind_name(&p)
                 ));
             }
+        }
+        // SFX-342: a copy the target cannot take (a shade ramp reading another input) is
+        // refused.
+        if let Err(errors) = param::validate(def)
+            && let Some(e) = errors.iter().find(|e| e.path == to)
+        {
+            return Err(format!("`{to}`: {}", e.message));
         }
         Ok(())
     })

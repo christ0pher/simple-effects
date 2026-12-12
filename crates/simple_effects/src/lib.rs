@@ -58,6 +58,7 @@ pub mod doc;
 pub mod effect;
 pub mod emitter;
 pub mod explore;
+pub mod family;
 pub mod field;
 pub mod gpu;
 pub mod intent;
@@ -69,7 +70,7 @@ pub mod lint;
 pub mod look;
 pub mod low_res;
 pub mod mesh_particle;
-pub use mesh_particle::{MeshOrient, MeshShape, ParticleMesh, RockSurface};
+pub use mesh_particle::{Displace, MeshOrient, MeshShape, ParticleMesh, RockSurface};
 pub mod bodies;
 pub mod noise;
 pub use bodies::{BodyParticle, ParticleBodies};
@@ -85,16 +86,22 @@ pub mod ribbon;
 pub use ribbon::RibbonUv;
 pub mod rng;
 pub mod self_shadow;
+pub mod shade;
+pub use shade::{Coords, Erosion, Layer, Mask, Shade, Source};
 pub mod shape;
 pub mod stats;
 pub use self_shadow::{SelfShadow, ShadowLight};
 pub mod sort;
 pub use sort::{ParticleSort, SortView};
 pub mod structure;
+pub mod surface;
+pub use surface::Surface;
 pub mod target;
 pub use target::{Follow, FollowPoint, MAX_TARGETS, Targets};
 pub mod timeline;
 pub mod tint;
+pub mod volume;
+pub use volume::Volume;
 pub mod wave;
 
 pub use batch::{
@@ -106,15 +113,15 @@ pub use curve::{
 };
 pub use effect::{
     EffectDef, EffectInstance, EffectSpawnRequest, Inputs, MAX_PREVIEW_HEIGHT, MAX_PREWARM_STEPS,
-    PREWARM_STEP, ParticleEvent, ParticleEventKind, prewarm_steps,
+    PREWARM_STEP, ParticleEvent, ParticleEventKind, Style, prewarm_steps,
 };
 pub use emitter::{
     Animate, Appearance, Blend, Burst, CustomChannel, DEFAULT_SPEED_RANGE, DISCARD_BELOW,
-    EffectSpawn, Emission, EmitterDef, EmitterEvents, EndOnFade, Facing, FieldSpace, Motion,
-    NearFade, Resolution, Simulation, Space, SpawnOn, Strip, Trigger, TriggerEvent, VELOCITY_TINY,
-    VelocityAnchor, VelocityAxis, VelocityQuad, axis_basis, color_over_life, facing_normal,
-    fragment_adds, lit_factor, lit_normals, near_fade, perp_axis, perp_basis, perp_normal,
-    pixel_world_size, quad_reach, soft_fade, velocity_quad, viewing_fade,
+    EffectSpawn, Emission, EmitterDef, EmitterEvents, EndOnFade, Facing, FieldSpace, LodMode,
+    Motion, NearFade, Resolution, Simulation, Space, SpawnOn, Strip, Trigger, TriggerEvent,
+    VELOCITY_TINY, VelocityAnchor, VelocityAxis, VelocityQuad, axis_basis, color_over_life,
+    facing_normal, fragment_adds, lit_factor, lit_normals, near_fade, perp_axis, perp_basis,
+    perp_normal, pixel_world_size, quad_reach, soft_fade, velocity_quad, viewing_fade,
 };
 pub use field::{Bounds, CustomField, Field, FieldParticle};
 pub use glam;

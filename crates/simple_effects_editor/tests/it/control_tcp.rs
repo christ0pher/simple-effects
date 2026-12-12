@@ -184,7 +184,8 @@ fn watch_tags_user_and_agent_actions() {
         assert_eq!(set["ok"], true);
         let second = w.line();
         // The count is used up: the stream ends.
-        assert!(w.lines.next().is_none(), "the watch closes after its count");
+        let rest = w.lines.next();
+        assert!(rest.is_none(), "the watch closes after its count: {rest:?}");
         let user_only = u.line();
         (ack, vec![first, second], user_only)
     });
@@ -316,12 +317,36 @@ fn ctl(addr: &str, args: &[&str]) -> (Vec<Value>, bool) {
 }
 
 /// The binary started with `flags` and `--control 127.0.0.1:0`; its address from the first line.
-fn start(flags: &[&str]) -> (std::process::Child, String) {
+/// The editor a test started, killed when the test ends however it ends: a failed assertion
+/// must not leave it running (it would hold the test run's output open).
+pub(crate) struct Editor(pub(crate) std::process::Child);
+
+impl std::ops::Deref for Editor {
+    type Target = std::process::Child;
+    fn deref(&self) -> &std::process::Child {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Editor {
+    fn deref_mut(&mut self) -> &mut std::process::Child {
+        &mut self.0
+    }
+}
+
+impl Drop for Editor {
+    fn drop(&mut self) {
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
+}
+
+fn start(flags: &[&str]) -> (Editor, String) {
     start_in(None, flags)
 }
 
 /// The editor started in the working directory `cwd` (the test's own without).
-fn start_in(cwd: Option<&std::path::Path>, flags: &[&str]) -> (std::process::Child, String) {
+fn start_in(cwd: Option<&std::path::Path>, flags: &[&str]) -> (Editor, String) {
     let mut command = Command::new(BIN);
     if let Some(cwd) = cwd {
         command.current_dir(cwd);
@@ -339,7 +364,7 @@ fn start_in(cwd: Option<&std::path::Path>, flags: &[&str]) -> (std::process::Chi
         .unwrap();
     let v: Value = serde_json::from_str(&first).unwrap();
     assert_eq!(v["event"], "listening", "{first}");
-    (child, v["addr"].as_str().unwrap().to_string())
+    (Editor(child), v["addr"].as_str().unwrap().to_string())
 }
 
 fn wait_exit(child: &mut std::process::Child) -> bool {

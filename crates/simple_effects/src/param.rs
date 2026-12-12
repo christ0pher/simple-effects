@@ -189,6 +189,8 @@ pub const FOLLOWS: &[&str] = &["off", "target0", "target1", "target2", "target3"
 
 /// Where an emitter's particles are simulated (SFX-146).
 pub const SIMULATIONS: &[&str] = &["cpu", "gpu"];
+/// How an emitter takes the level of detail (SFX-347).
+pub const LOD_MODES: &[&str] = &["scale", "pause"];
 
 /// What a child emitter spawns at (SFX-141): none (an ordinary emitter), or its parent's
 /// particles' births, deaths or intervals.
@@ -471,6 +473,12 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
     }
     for (i, e) in def.emitters.iter().enumerate() {
         let at = format!("emitters[{i}]");
+        // SFX-342: the shade stack's lists and steps.
+        if let Some(sh) = &e.appearance.shade {
+            for p in crate::shade::problems(sh, &format!("{}.shade", e.name)) {
+                err(p.path, p.message);
+            }
+        }
         // SFX-103: a name paths can reach (`quick.…` and `control.…` are reserved, SFX-066,
         // SFX-072), not an earlier emitter's.
         if let Some(why) = crate::structure::name_problem(&def.emitters[..i], &e.name, None) {
@@ -495,6 +503,12 @@ pub fn validate(def: &EffectDef) -> Result<(), Vec<ValidationError>> {
                     format!("{}.mesh.scale", e.name),
                     format!("each axis of the scale is above 0 ({})", m.scale),
                 );
+            }
+            // SFX-324: a surface's numbers in their ranges (only a surface reads them).
+            if crate::surface::is_surface(m.shape) {
+                for (path, message) in m.surface.problems(&format!("{}.mesh.surface", e.name)) {
+                    err(path, message);
+                }
             }
         }
         if e.custom.len() > MAX_CUSTOM {
@@ -841,6 +855,9 @@ struct Walker<'p> {
     /// The path prefix the labels drop (`core.`, `effect.`, `light.`).
     prefix: String,
     group: &'static str,
+    /// Leaves the properties' inputs out of the list (a shade stack's ramp, SFX-342: its inputs
+    /// have one value; `get` and `set` still reach them).
+    fixed_inputs: bool,
 }
 
 impl<'p> Walker<'p> {
@@ -851,6 +868,7 @@ impl<'p> Walker<'p> {
             emitter: None,
             prefix: String::new(),
             group: "effect",
+            fixed_inputs: false,
         }
     }
 
@@ -1094,6 +1112,9 @@ pub fn input_range(input: Input) -> (f32, f32) {
 }
 
 fn input(w: &mut Walker, path: String, x: &mut Input) {
+    if w.fixed_inputs && matches!(w.mode, Mode::List(_)) {
+        return;
+    }
     if let Some(i) = w.choice(path, INPUTS, input_index(*x), false) {
         *x = input_of(i);
     }
@@ -1418,6 +1439,15 @@ fn walk(def: &mut EffectDef, w: &mut Walker) {
         (0.0, crate::effect::MAX_PREVIEW_HEIGHT),
         &mut def.preview_height,
     );
+    // SFX-327: which version of its family it is (no particle reads it).
+    if let Some(k) = w.choice(
+        "effect.style".into(),
+        crate::family::STYLES,
+        def.style.index(),
+        false,
+    ) {
+        def.style = crate::family::STYLE_LIST[k];
+    }
     // SFX-062: the effect-wide modifiers; SFX-066: the named controls.
     w.group = "quick";
     quick(w, "effect", &mut def.quick);
@@ -1792,6 +1822,14 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
             &[(0.0, 1.0)],
             Input::Lod,
         );
+    }
+    // SFX-347: all or nothing, paused at 0.
+    let mode = usize::from(e.lod_mode == crate::emitter::LodMode::Pause);
+    if let Some(k) = w.choice(format!("{n}.lod_mode"), LOD_MODES, mode, false) {
+        e.lod_mode = [
+            crate::emitter::LodMode::Scale,
+            crate::emitter::LodMode::Pause,
+        ][k];
     }
     // SFX-164: a cap on the live particles (on: the capacity).
     let mut on = e.max_live.is_some();
@@ -2391,6 +2429,84 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
                 );
                 w.float(format!("{n}.mesh.rock.bumps"), (0.0, 1.0), &mut r.bumps);
             }
+            // SFX-332: vertices moved along their normals by noise.
+            let mut displace = m.displace.is_some();
+            if w.toggle(format!("{n}.mesh.displace"), true, &mut displace) {
+                m.displace = match (displace, m.displace) {
+                    (true, Some(d)) => Some(d),
+                    (true, None) => Some(crate::Displace::default()),
+                    (false, _) => None,
+                };
+            }
+            if let Some(d) = &mut m.displace {
+                let p = format!("{n}.mesh.displace");
+                w.float(format!("{p}.amount"), (-1.0, 1.0), &mut d.amount);
+                w.float(format!("{p}.end"), (0.0, 4.0), &mut d.end);
+                w.float(format!("{p}.scale"), (0.1, 20.0), &mut d.scale);
+                w.int(format!("{p}.octaves"), 1, 4, true, &mut d.octaves);
+                w.float(format!("{p}.pan.x"), (-10.0, 10.0), &mut d.pan.x);
+                w.float(format!("{p}.pan.y"), (-10.0, 10.0), &mut d.pan.y);
+                w.float(format!("{p}.pan.z"), (-10.0, 10.0), &mut d.pan.z);
+                w.toggle(format!("{p}.seeded"), false, &mut d.seeded);
+            }
+            // SFX-336: drawn as a raymarched ball of noise density.
+            let mut volume = m.volume.is_some();
+            if w.toggle(format!("{n}.mesh.volume"), true, &mut volume) {
+                m.volume = match (volume, m.volume) {
+                    (true, Some(v)) => Some(v),
+                    (true, None) => Some(crate::Volume::default()),
+                    (false, _) => None,
+                };
+            }
+            if let Some(v) = &mut m.volume {
+                let p = format!("{n}.mesh.volume");
+                w.int(
+                    format!("{p}.steps"),
+                    1,
+                    crate::volume::MAX_STEPS,
+                    true,
+                    &mut v.steps,
+                );
+                w.float(format!("{p}.density"), (0.0, 50.0), &mut v.density);
+                w.float(format!("{p}.scale"), (0.1, 20.0), &mut v.scale);
+                w.int(format!("{p}.octaves"), 1, 4, true, &mut v.octaves);
+                w.float(format!("{p}.pan.x"), (-10.0, 10.0), &mut v.pan.x);
+                w.float(format!("{p}.pan.y"), (-10.0, 10.0), &mut v.pan.y);
+                w.float(format!("{p}.pan.z"), (-10.0, 10.0), &mut v.pan.z);
+                w.float(format!("{p}.coverage"), (0.0, 1.0), &mut v.coverage);
+                w.float(format!("{p}.end"), (0.0, 4.0), &mut v.end);
+                w.float(format!("{p}.edge"), (0.0, 1.0), &mut v.edge);
+                w.float(format!("{p}.lod"), (0.0, 1000.0), &mut v.lod);
+                w.toggle(format!("{p}.seeded"), false, &mut v.seeded);
+            }
+            // SFX-324: a surface shape's numbers.
+            if crate::surface::is_surface(m.shape) {
+                use crate::surface::{INNER, RINGS, SEGMENTS, SWEEP, TAPER};
+                let p = format!("{n}.mesh.surface");
+                let sf = &mut m.surface;
+                w.int(
+                    format!("{p}.segments"),
+                    *SEGMENTS.start(),
+                    *SEGMENTS.end(),
+                    true,
+                    &mut sf.segments,
+                );
+                w.int(
+                    format!("{p}.rings"),
+                    *RINGS.start(),
+                    *RINGS.end(),
+                    true,
+                    &mut sf.rings,
+                );
+                for (name, r, x) in [
+                    ("inner", INNER, &mut sf.inner),
+                    ("sweep", SWEEP, &mut sf.sweep),
+                    ("taper", TAPER, &mut sf.taper),
+                ] {
+                    let range = (*r.start(), *r.end());
+                    w.bounded(format!("{p}.{name}"), range, range, x);
+                }
+            }
         }
     }
     // SFX-209: self-shadowing.
@@ -2433,9 +2549,157 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
         }
     }
 
+    // SFX-342: the shade stack, which replaces the look.
+    {
+        let mut on = e.appearance.shade.is_some();
+        if w.toggle(format!("{n}.shade"), true, &mut on) {
+            e.appearance.shade = match (on, e.appearance.shade.take()) {
+                (true, Some(s)) => Some(s),
+                (true, None) => Some(crate::shade::Shade::default()),
+                (false, _) => None,
+            };
+        }
+        if let Some(s) = &mut e.appearance.shade {
+            shade_params(w, &format!("{n}.shade"), s);
+        }
+    }
+
     // SFX-062: the emitter's modifiers.
     w.group = "quick";
     quick(w, n, &mut e.quick);
+}
+
+/// The shade stack's numbers (SFX-342, SFX-319..SFX-322) at `at` (`<emitter>.shade`).
+fn shade_params(w: &mut Walker, at: &str, s: &mut crate::shade::Shade) {
+    use crate::shade::{self, MAX_LAYERS, MAX_STEPS};
+    let coords = shade::coords_index_of(s.coords);
+    if let Some(k) = w.choice(format!("{at}.coords"), shade::COORDS, coords, false) {
+        s.coords = shade::coords_of(k);
+    }
+    w.toggle(format!("{at}.seeded"), false, &mut s.seeded);
+    if w.int(format!("{at}.steps"), 0, MAX_STEPS, true, &mut s.steps) && s.steps == 1 {
+        w.fail(format!("0 (off) or 2..={MAX_STEPS} steps"));
+    }
+    if let Some(n) = w.len(format!("{at}.layers"), 1, MAX_LAYERS as u32, s.layers.len()) {
+        while s.layers.len() > n {
+            s.layers.pop();
+        }
+        while s.layers.len() < n {
+            let copy = s.layers.last().copied().unwrap_or_default();
+            s.layers.push(copy);
+        }
+    }
+    for (i, l) in s.layers.iter_mut().enumerate() {
+        let p = format!("{at}.layers[{i}]");
+        let (source, op) = shade::indices(l);
+        if let Some(k) = w.choice(format!("{p}.source"), shade::SOURCES, source, false) {
+            l.source = shade::source_of(k);
+        }
+        if let Some(k) = w.choice(format!("{p}.op"), shade::OPS, op, false) {
+            l.op = shade::op_of(k);
+        }
+        w.float(format!("{p}.scale.x"), (0.1, 32.0), &mut l.scale.x);
+        w.float(format!("{p}.scale.y"), (0.1, 32.0), &mut l.scale.y);
+        w.float(format!("{p}.rotate"), (-1.0, 1.0), &mut l.rotate);
+        w.float(format!("{p}.twist"), (-4.0, 4.0), &mut l.twist);
+        w.float(format!("{p}.pan.x"), (-4.0, 4.0), &mut l.pan.x);
+        w.float(format!("{p}.pan.y"), (-4.0, 4.0), &mut l.pan.y);
+        w.float(format!("{p}.flow"), (0.0, 2.0), &mut l.flow);
+        w.float(format!("{p}.low"), (0.0, 1.0), &mut l.low);
+        w.float(format!("{p}.high"), (0.0, 1.0), &mut l.high);
+    }
+    let mut eroding = s.erosion.is_some();
+    if w.toggle(format!("{at}.erosion"), true, &mut eroding) {
+        s.erosion = match (eroding, s.erosion) {
+            (true, Some(e)) => Some(e),
+            (true, None) => Some(shade::Erosion::default()),
+            (false, _) => None,
+        };
+    }
+    if let Some(e) = &mut s.erosion {
+        let p = format!("{at}.erosion");
+        w.float(format!("{p}.from"), (0.0, 1.0), &mut e.from);
+        w.float(format!("{p}.to"), (0.0, 1.0), &mut e.to);
+        let ease = shade::ease_index_of(e.ease);
+        if let Some(k) = w.choice(format!("{p}.ease"), shade::EASES, ease, false) {
+            e.ease = shade::ease_of(k);
+        }
+        w.bounded(
+            format!("{p}.softness"),
+            (0.0, 0.5),
+            (0.0, f32::MAX),
+            &mut e.softness,
+        );
+        w.bounded(
+            format!("{p}.edge"),
+            (0.0, 0.3),
+            (0.0, f32::MAX),
+            &mut e.edge,
+        );
+        value(w, &format!("{p}.edge_color"), &mut e.edge_color, COLOR);
+        w.toggle(format!("{p}.solid"), false, &mut e.solid);
+    }
+    let p = format!("{at}.mask");
+    w.bounded(
+        format!("{p}.radial"),
+        (0.0, 1.0),
+        (0.0, f32::MAX),
+        &mut s.mask.radial,
+    );
+    w.bounded(
+        format!("{p}.edge"),
+        (0.0, 1.0),
+        (0.0, f32::MAX),
+        &mut s.mask.edge,
+    );
+    w.bounded(
+        format!("{p}.intersect"),
+        (0.0, 2.0),
+        (0.0, f32::MAX),
+        &mut s.mask.intersect,
+    );
+    // SFX-326: the fresnel rim.
+    w.bounded(
+        format!("{p}.fresnel"),
+        (0.0, 8.0),
+        (0.0, crate::shade::MAX_FRESNEL),
+        &mut s.mask.fresnel,
+    );
+    w.bounded(
+        format!("{p}.fresnel_floor"),
+        (0.0, 1.0),
+        (0.0, 1.0),
+        &mut s.mask.fresnel_floor,
+    );
+    // A ramp's curves read the stack's value (and the life): their inputs stay particle_age.
+    let ramp = format!("{at}.ramp");
+    let picks_input = [".input", ".outer", ".inner"]
+        .iter()
+        .any(|x| w.targets(&format!("{ramp}{x}")));
+    w.fixed_inputs = true;
+    prop(w, &ramp, &mut s.ramp, COLOR, Input::ParticleAgeNorm);
+    w.fixed_inputs = false;
+    // A ramp made another kind reads the life on every axis; picking another input is refused;
+    // a ramp read from a file with one is left as it is (validation reports it).
+    let age = Input::ParticleAgeNorm;
+    if w.targets(&format!("{ramp}.kind")) {
+        match &mut s.ramp {
+            Prop::Const(_) => {}
+            Prop::Curve { input, .. } => *input = age,
+            Prop::Curve2 { outer, inner, .. } => {
+                *outer = age;
+                *inner = age;
+            }
+        }
+    }
+    let other = match &s.ramp {
+        Prop::Const(_) => false,
+        Prop::Curve { input, .. } => *input != age,
+        Prop::Curve2 { outer, inner, .. } => *outer != age || *inner != age,
+    };
+    if picks_input && other {
+        w.fail("a ramp's curves read particle_age (the value, and the life)".into());
+    }
 }
 
 /// An emitter's shape (SFX-016, SFX-086..SFX-089) at `<n>.shape`: its kind (a new kind starts
@@ -3047,6 +3311,7 @@ pub fn props_mut<'a>(def: &'a mut EffectDef) -> Vec<PropEntry<'a>> {
             color,
             fields,
             custom,
+            appearance,
             ..
         } = e;
         let n = name.as_str();
@@ -3148,6 +3413,17 @@ pub fn props_mut<'a>(def: &'a mut EffectDef) -> Vec<PropEntry<'a>> {
                     p,
                 );
             }
+        }
+        // SFX-342: the shade stack's ramp.
+        if let Some(sh) = &mut appearance.shade {
+            out.push(PropEntry {
+                path: format!("{n}.shade.ramp"),
+                emitter: Some(i),
+                group: "appearance",
+                ranges: COLOR,
+                color: true,
+                prop: PropMut::Vec4(&mut sh.ramp),
+            });
         }
         for ch in custom.iter_mut() {
             out.push(PropEntry {
