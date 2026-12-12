@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 
 /// `kit --help`.
 pub const KIT_HELP: &str = "simple_effects_editor kit: the library's capabilities, for agents
-(needs no running editor; every reply is one JSON line)
+(needs no running editor; every reply is compact text: `key: value` lines, arrays as
+`key[N]: a,b` and tables as `key[N]{col,…}:` with a row each, multi-line text as a block
+under `key: |`; --json for one JSON line instead)
 
 USAGE: simple_effects_editor kit [--effects-dir DIR] [--recipes-dir DIR] COMMAND [ARGS]
        (--effects-dir: the effect files to search; by default the editor's: the library's
@@ -1254,14 +1256,28 @@ pub fn effects_for(args: &[String], dir: Option<&Path>) -> Vec<Loaded> {
     effects
 }
 
-/// `simple_effects_editor kit …`: prints the reply line and returns the exit code (0, or 1 for
-/// a refusal).
+/// `simple_effects_editor kit …`: prints the reply (compact text, SFX-341, or with `--json` one
+/// JSON line) and returns the exit code (0, or 1 for a refusal).
 pub fn main(args: Vec<String>) -> i32 {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{KIT_HELP}");
         return 0;
     }
     let mut args = args;
+    let json = match args.iter().position(|a| a == "--json") {
+        Some(i) => {
+            args.remove(i);
+            true
+        }
+        None => false,
+    };
+    let show = |v: &Value| {
+        if json {
+            println!("{v}");
+        } else {
+            print!("{}", crate::kit_text::encode(v));
+        }
+    };
     let dir = match option(&mut args, "--effects-dir") {
         Ok(Some(d)) => (d != "none").then(|| PathBuf::from(d)),
         Ok(None) => std::env::current_dir().ok().and_then(|cwd| {
@@ -1272,7 +1288,7 @@ pub fn main(args: Vec<String>) -> i32 {
             )
         }),
         Err(r) => {
-            println!("{}", r.to_json());
+            show(&r.to_json());
             return 1;
         }
     };
@@ -1291,7 +1307,7 @@ pub fn main(args: Vec<String>) -> i32 {
                     .filter(|p| p.is_dir())
             }),
         Err(r) => {
-            println!("{}", r.to_json());
+            show(&r.to_json());
             return 1;
         }
     };
@@ -1310,14 +1326,14 @@ pub fn main(args: Vec<String>) -> i32 {
     let sheet = match crate::sheet::SheetOptions::take(&mut args) {
         Ok(s) => s,
         Err(e) => {
-            println!("{}", Refusal::new(e).to_json());
+            show(&Refusal::new(e).to_json());
             return 1;
         }
     };
     let out_dir = match option(&mut args, "--out") {
         Ok(d) => d.map(PathBuf::from),
         Err(r) => {
-            println!("{}", r.to_json());
+            show(&r.to_json());
             return 1;
         }
     };
@@ -1328,17 +1344,11 @@ pub fn main(args: Vec<String>) -> i32 {
         "new" | "rescale" | "retime" | "loop" | "one_shot" | "recipe"
     );
     if sheet.is_some() && !pictured {
-        println!(
-            "{}",
-            Refusal::new("--sheet is for render, sweep and explore").to_json()
-        );
+        show(&Refusal::new("--sheet is for render, sweep and explore").to_json());
         return 1;
     }
     if (out_dir.is_some() && !(pictured || writes)) || (raw_ron && cmd != "recipe" && !writes) {
-        println!(
-            "{}",
-            Refusal::new("--out is for render, sweep, explore and the commands that make RON; --ron for those").to_json()
-        );
+        show(&Refusal::new("--out is for render, sweep, explore and the commands that make RON; --ron for those").to_json());
         return 1;
     }
     let reply = if pictured {
@@ -1384,11 +1394,11 @@ pub fn main(args: Vec<String>) -> i32 {
             {
                 v["recipes_dir"] = json!(d.display().to_string());
             }
-            println!("{v}");
+            show(&v);
             0
         }
         Err(r) => {
-            println!("{}", r.to_json());
+            show(&r.to_json());
             1
         }
     }

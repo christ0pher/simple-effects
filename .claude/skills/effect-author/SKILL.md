@@ -5,7 +5,7 @@ description: Make or change a particle effect alone, without the user watching t
 
 # Authoring an effect alone
 
-The order that works for an agent with no one watching (AG1..AG6). The live variant, with the
+The order that works for an agent with no one watching (AG1..AG7). The live variant, with the
 user's window open, is `effect-live-session`; the command reference is
 `crates/simple_effects_editor/AGENTS.md` §9 (`simple_effects_editor kit --help`).
 
@@ -13,6 +13,10 @@ user's window open, is `effect-live-session`; the command reference is
 cargo build -p simple_effects_editor
 kit() { target/debug/simple_effects_editor kit "$@"; }
 ```
+
+`kit` answers in compact text made to be read cheaply (`key: value` lines, lists of records as
+a table with a header and a row each); read it as it is. Add `--json` only to pipe a reply into
+`jq` or a script.
 
 ## 1. Know what exists before you build
 

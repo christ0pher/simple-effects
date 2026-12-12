@@ -47,7 +47,7 @@ pages-check:
 
 # the presets' reference numbers again (SFX-308; a test holds the presets to them)
 golden:
-    cargo run -q -p simple_effects_editor -- kit --effects-dir crates/bevy_simple_effects/assets/effects golden | jq '.effects' > crates/simple_effects_editor/tests/golden/preset_stats.json
+    cargo run -q -p simple_effects_editor -- kit --json --effects-dir crates/bevy_simple_effects/assets/effects golden | jq '.effects' > crates/simple_effects_editor/tests/golden/preset_stats.json
 
 # every test file a module of tests/it/main.rs; no #[cfg(test)] under `[lib] test = false`
 lint-tests:

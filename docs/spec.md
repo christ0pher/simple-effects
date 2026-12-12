@@ -7633,7 +7633,8 @@ editor. Rules from SFX-300 on (SFX-283..SFX-299 are taken by work on other branc
 ### SFX-302 `simple_effects_editor kit`
 
 - **Oracle:** derived
-- **Rule:** `simple_effects_editor kit COMMAND …` answers with one JSON line and needs no
+- **Rule:** `simple_effects_editor kit COMMAND …` answers in compact text (SFX-341; one JSON
+  line with `--json`; amended by AG7) and needs no
   running editor (it returns before any Bevy app is made). `kit::run(args, effects)` is the
   pure part over the effect files read. Commands (`kit::COMMANDS`): `caps` (each kind of
   `kit::KINDS` with its description and its blocks' names), `caps KIND` (that kind's blocks:
@@ -8574,3 +8575,54 @@ where a stack lifts them most (2026-12-10); the others of STATUS.md's list stay 
   seed), at least a third and at most nine tenths (over all the seeds) are below 0.01 at nine
   tenths of it: it breaks into wisps as it fades, and wisps are left.
 - **Tests:** crates/bevy_simple_effects/tests/it/shaded_puffs.rs
+
+### SFX-341 The kit's replies as compact text
+
+- **Source:** the user (2026-12-11): the kit should answer in a format that saves tokens, not
+  JSON. The layout follows the idea of TOON (token-oriented object notation, an open format
+  for language models: fields as `key: value` lines, arrays with their length, tables with a
+  header); the rules below are our own.
+- **Oracle:** derived (the written text of hand-built values), property (what is written reads
+  back), measured (the shipped replies' sizes).
+- **Rule:** `simple_effects_editor kit …` prints its reply (and a refusal, exit code 1 as
+  before) as compact text from `kit_text::encode`, the same data as the JSON reply of SFX-302;
+  `--json` prints the one JSON line instead; `--ron` prints RON as before. The text:
+  - an object is a line per field in key order, `key: value`; a field holding an object is
+    `key:` and its fields indented two spaces deeper; an empty object `key: {}`;
+  - an array of plain values (strings, numbers, booleans, nulls) and arrays of them is one
+    line, `key[N]: a,b,[c d]` (`key[0]:` when empty; an inner array's items separated by
+    spaces, as in a table's cell);
+  - an array of objects, none empty, whose values are plain, or arrays of plain values, or
+    non-empty objects of those one level down (a key an object in every row or in none), every
+    key a plain one (below) with no `.`, is a table: `key[N]{c1,c2,…}:`
+    with the columns in the order they first appear (a nested object's as `outer.inner`), then
+    a row per object one level deeper, its cells separated by commas, an array as
+    `[a b c]`, an empty cell for a key the object lacks;
+  - any other array is `key[N]:` and an item per line one level deeper, `- value`; an object
+    item has its first field after the dash and the others under it; an array item `-[N]…`;
+  - a string with line breaks (and no other control character but tabs) that is a field's
+    value or a list's item is a block: `key: |` (`- |` as an item; `|-` when it does not end
+    in a line break), its lines one level deeper, an empty line left empty; between commas it
+    is a JSON string;
+  - a string is written as it is unless it could read as something else, then as a JSON
+    string: empty, with leading or trailing spaces, with a control character, `"` or `\`,
+    `true`, `false`, `null`, anything Rust reads as an `f64`, starting with `[`, `{`, `|` or
+    `- `, or `-`; between commas also with a comma; in a cell's array also with a space or
+    `]`; as a list's item (or alone) also with `:` or `[`;
+  - a key is written as it is when it is ASCII letters, digits, `_`, `.` and `-` and does not
+    start with `-`, else as a JSON string;
+  - a value that is not an object stands alone: an array as `[N]…`, a block as `|`, an empty
+    object as `{}`, a plain value as a list's item would be;
+  - an integer as it is; a float that is an `f32` as that `f32`'s shortest digits (the
+    replies' numbers are `f32`s: `0.33333334`, not `0.3333333432674408`; `6`, not `6.0`), any
+    other with an `f64`'s; with an exponent from 1e16 up and below 1e-5.
+  `kit_text::decode` reads what `encode` writes back into the same value, an integer exactly
+  and a float by value (an `f32` to the same `f32`; an integral float may come back as an
+  integer, `-0` as `0`). Over the replies of `caps`, `caps field`, `caps field.orbit`,
+  `explain capacity`, `examples look.wisp`, `find wisp field.radial`, `effects`,
+  `lint smoke_trail`, `stats smoke_trail`, `diff smoke_trail dust_puff`, `recipes` and
+  `palettes` on the shipped presets and recipes, no reply's text is longer than its JSON, and
+  all of them together are at most three quarters of the JSON's bytes (about 72 %: most of the
+  rest is prose, descriptions and RON, which no layout shortens; the structured replies such
+  as `stats`, `lint`, `caps KIND` and `diff` are 59 to 74 %). SFX-302 is amended: the kit answers in this text, one JSON line with `--json`.
+- **Tests:** crates/simple_effects_editor/tests/it/kit_text.rs

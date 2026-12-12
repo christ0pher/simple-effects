@@ -264,6 +264,12 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   Placing only the field of view (`ctl camera --fov`) no longer nudges the camera by a
   rounding error, and a placement that would put the camera at the point it looks at
   changes nothing (it moved the target before).
+- **`kit` answers in compact text** (AG7, SFX-341; SFX-302 amended): the same data as before in
+  fewer tokens: `key: value` lines, `key[N]: a,b` arrays, tables `key[N]{col,…}:` with a row
+  per record, blocks `key: |` for text with line breaks, strings quoted only where they could
+  be misread, numbers by their `f32`'s shortest digits; `kit_text::encode` and `decode`.
+  **Changed:** a script that reads `kit`'s replies as JSON passes `--json` (as `just golden`
+  does).
 - **Styles** (SH4, SFX-330): `ctl style particles|shader` shows the shown effect's family's
   version in that style; `ctl effects` and `kit effects` name each effect's style and family;
   `effect.style` and the text `effect.family` are edited like any parameter and text (a row
