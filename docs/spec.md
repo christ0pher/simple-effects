@@ -8729,3 +8729,45 @@ new one fails.
   xtask -- test-overlap --check`; rust-analyzer comes with the toolchain, a component
   `rust-toolchain.toml` names, which rustup installs.
 - **Tests:** xtask/src/main.rs
+
+## A bake that walks only where it sets (SE34)
+
+The Freelancer port's trace of a 24-ship battle (2026-12-12): starting an explosion stalled its
+frame for 24 to 39 ms, nearly all of it the bake (SFX-067). Each control target was set by
+`param::set_by`, which copied the whole definition and walked every one of its parameters
+(about 4000 for an explosion of 19 emitters, a path string made for each) to find one, then
+checked the animations, follows and light budget, once per target (61 for an explosion), and
+the colour turns of a variant (SFX-274) read and set each hue and saturation the same way.
+
+### SFX-348 Sets in a batch, by walks that go only where they set
+
+- **Source:** none (a library fix: the port's report of 2026-12-12, an explosion's bake 24 to
+  39 ms on the main thread)
+- **Oracle:** property (the same definition and the same particles, bit for bit, as the sets
+  made one at a time), derived
+- **Rule:** `param::set_all(def, sets)` sets each `(path, value)` of `sets` in order, `value`
+  making the new value from the current one: the definition `set_by` gives applied to each in
+  turn with its refusals skipped, bit for bit (and so the same particles; a refused or unknown
+  set changes nothing). A walk changes only what it sets (a curve's key times are sorted and
+  its weights clamped when it is built, SFX-051, so the clamps a walk makes change nothing
+  else), so a part it skips is as a full walk leaves it. A float that is not
+  structural is set in place, with no copy of the definition, by a walk that goes only under
+  its path; the checks `set_by` makes after a set (the animations and follows of a number or
+  vector no longer there are dropped, SFX-165, SFX-236) run once after such sets, since a float
+  changes nothing they read (and before a set of an animation's number, whose index counts the
+  animations they leave); any other parameter is set by `set_by` itself (after those checks,
+  when a float was set since); a definition over its light budget is set wholly by `set_by`
+  (which refuses each). A read (`param::get`) and such a set walk only the part of the
+  definition the path names: the effect's own numbers and modifiers (`effect.…`), one control,
+  one light layer or one emitter, and within an emitter only its modifiers, its shape, the
+  property, field, look or shade stack named, its bursts, obstacles, bodies, animations, tint,
+  wave, velocity axis, mesh or self-shadow when the path is under them; every path the full
+  walk lists is found, with the value it lists. The bake (SFX-067) sets its controls' targets
+  through one `set_all` (a slider's target mapped from its current value, a colour's components
+  and its strength of 1, as before), `with_values` (SFX-232) a variant's colour turns through
+  `set_all` (each modifier's hue and saturation always both present, anything else read
+  first), and an instance's or the cache's bake (SFX-234) bakes the definition `with_values`
+  made without copying it again. The port's ship explosion (19 emitters, 15 controls, 61
+  targets, `variants: 16`): a bake with its size set 7.1 ms → about 0.3 ms, a cache miss with a
+  variant's values 37 ms → under 1 ms (an optimized build).
+- **Tests:** crates/simple_effects/tests/it/set_all.rs
