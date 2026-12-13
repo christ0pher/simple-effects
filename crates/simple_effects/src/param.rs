@@ -285,15 +285,9 @@ pub fn params(def: &EffectDef) -> Vec<Param> {
 }
 
 /// The value of the parameter at `path`: the one [`params`] lists there (the first of that
-/// path), read by a walk that lists and explains nothing.
+/// path), read by a walk that lists and explains nothing and goes only under `path` (SFX-348).
 pub fn get(def: &EffectDef, path: &str) -> Option<f32> {
-    let mut copy = def.clone();
-    let mut w = Walker::new(Mode::Get { path, found: None });
-    walk(&mut copy, &mut w);
-    match w.mode {
-        Mode::Get { found, .. } => found,
-        _ => unreachable!(),
-    }
+    get_in(&mut def.clone(), path)
 }
 
 /// Sets the parameter at `path` to `value` (SFX-023): a float as given (non-finite refused; a
@@ -330,21 +324,7 @@ pub fn set_by(
             reason,
         }),
         Some(Ok(structural)) => {
-            // SFX-165: an edit that takes away a number drops the animations driving it.
-            for e in copy.emitters.iter_mut().filter(|e| !e.animate.is_empty()) {
-                let paths = crate::animate::animatable_paths(e);
-                e.animate.retain(|a| paths.contains(&a.path));
-            }
-            // SFX-236: and the follows of a vector it took away.
-            for e in copy.emitters.iter_mut().filter(|e| !e.follow.is_empty()) {
-                let mut has = e
-                    .follow
-                    .iter()
-                    .map(|f| crate::target::has(e, f.point))
-                    .collect::<Vec<_>>()
-                    .into_iter();
-                e.follow.retain(|_| has.next().unwrap_or(true));
-            }
+            drop_dangling(&mut copy);
             // SFX-044: never more lights than the budget.
             let asked = copy.lights_requested();
             if asked > copy.light_budget as usize {
@@ -361,6 +341,96 @@ pub fn set_by(
             Ok(structural)
         }
     }
+}
+
+/// What [`set_by`] does after a set: the animations driving a number the definition no longer
+/// has are dropped (SFX-165), and the follows of a vector it no longer has (SFX-236).
+fn drop_dangling(def: &mut EffectDef) {
+    for e in def.emitters.iter_mut().filter(|e| !e.animate.is_empty()) {
+        let paths = crate::animate::animatable_paths(e);
+        e.animate.retain(|a| paths.contains(&a.path));
+    }
+    for e in def.emitters.iter_mut().filter(|e| !e.follow.is_empty()) {
+        let mut has = e
+            .follow
+            .iter()
+            .map(|f| crate::target::has(e, f.point))
+            .collect::<Vec<_>>()
+            .into_iter();
+        e.follow.retain(|_| has.next().unwrap_or(true));
+    }
+}
+
+/// Sets each of `sets` in order, each as [`set_by`] does with a refusal skipped: the definition
+/// `for (path, value) in sets { let _ = set_by(def, path, value); }` gives, bit for bit, made
+/// faster (SFX-348). A float that is not structural is set in place by a walk that goes only
+/// under its path, with no copy; the checks [`set_by`] makes after a set run once, as such a
+/// set changes nothing they read (which emitters, fields, shapes and lights exist), except
+/// before a set of an animation's number, whose index counts what they leave. Any other
+/// parameter is set by [`set_by`] itself, the checks made first when an earlier float was set
+/// since. A definition over its light budget is set wholly by [`set_by`] (it refuses each).
+pub fn set_all<'a>(
+    def: &mut EffectDef,
+    sets: impl IntoIterator<Item = (&'a str, &'a dyn Fn(f32) -> f32)>,
+) {
+    let sets = sets.into_iter();
+    if def.lights_requested() > def.light_budget as usize {
+        for (path, value) in sets {
+            let _ = set_by(def, path, value);
+        }
+        return;
+    }
+    // Whether a float was set since the checks last ran.
+    let mut unchecked = false;
+    for (path, value) in sets {
+        // An animation's index counts the animations the checks left (set_by ran them after
+        // the last set): they run first.
+        if unchecked && path.contains(".animate[") {
+            drop_dangling(def);
+            unchecked = false;
+        }
+        let mut w = Walker::new(Mode::Set {
+            path,
+            value,
+            result: None,
+        });
+        w.prune = true;
+        w.fast = true;
+        walk(def, &mut w);
+        if w.slow {
+            if unchecked {
+                drop_dangling(def);
+                unchecked = false;
+            }
+            let _ = set_by(def, path, value);
+        } else if let Mode::Set {
+            result: Some(Ok(_)),
+            ..
+        } = w.mode
+        {
+            unchecked = true;
+        }
+    }
+    if unchecked {
+        drop_dangling(def);
+    }
+}
+
+/// [`get`] by a walk of `def` itself that goes only under `path` (SFX-348): the same value.
+pub(crate) fn get_in(def: &mut EffectDef, path: &str) -> Option<f32> {
+    let mut w = Walker::new(Mode::Get { path, found: None });
+    w.prune = true;
+    walk(def, &mut w);
+    match w.mode {
+        Mode::Get { found, .. } => found,
+        _ => unreachable!(),
+    }
+}
+
+/// Whether `path` is `base` or lies under it (`base.…` or `base[…`).
+fn under(path: &str, base: &str) -> bool {
+    path.strip_prefix(base)
+        .is_some_and(|r| r.is_empty() || r.starts_with('.') || r.starts_with('['))
 }
 
 /// Checks a definition (SFX-024, SFX-044): every number finite, emitter names unique,
@@ -858,6 +928,12 @@ struct Walker<'p> {
     /// Leaves the properties' inputs out of the list (a shade stack's ramp, SFX-342: its inputs
     /// have one value; `get` and `set` still reach them).
     fixed_inputs: bool,
+    /// A read or set goes only under its path ([`Walker::enters`], SFX-348).
+    prune: bool,
+    /// A set takes only a float that is not structural; another target is left, and `slow`
+    /// says so ([`set_all`], SFX-348).
+    fast: bool,
+    slow: bool,
 }
 
 impl<'p> Walker<'p> {
@@ -869,6 +945,48 @@ impl<'p> Walker<'p> {
             prefix: String::new(),
             group: "effect",
             fixed_inputs: false,
+            prune: false,
+            fast: false,
+            slow: false,
+        }
+    }
+
+    /// Whether the walk is a pruned read or set of a path under `name.section`: then nothing
+    /// else of `name` need be walked (SFX-348).
+    fn only_in(&self, name: &str, section: &str) -> bool {
+        self.prune
+            && match &self.mode {
+                Mode::List(_) => false,
+                Mode::Get { path, .. } | Mode::Set { path, .. } => path
+                    .strip_prefix(name)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .is_some_and(|r| under(r, section)),
+            }
+    }
+
+    /// Whether the walk goes under `name.section` for one of `sections` ([`Walker::enters`]
+    /// without making the path).
+    fn enters_in(&self, name: &str, sections: &[&str]) -> bool {
+        !self.prune
+            || match &self.mode {
+                Mode::List(_) => true,
+                Mode::Get { path, .. } | Mode::Set { path, .. } => path
+                    .strip_prefix(name)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .is_some_and(|r| sections.iter().any(|s| under(r, s))),
+            }
+    }
+
+    /// Whether the walk goes under `base` (every path it holds is `base` or under it): always,
+    /// except for a pruned read or set of a path elsewhere (SFX-348). A part it leaves is as a
+    /// walk would leave it: a walk changes only what it reads or sets.
+    fn enters(&self, base: &str) -> bool {
+        if !self.prune {
+            return true;
+        }
+        match &self.mode {
+            Mode::List(_) => true,
+            Mode::Get { path, .. } | Mode::Set { path, .. } => under(path, base),
         }
     }
 
@@ -907,7 +1025,11 @@ impl<'p> Walker<'p> {
                 value: make,
                 result,
             } => {
-                if result.is_some() || *target != path {
+                if result.is_some() || self.slow || *target != path {
+                    return None;
+                }
+                if self.fast && (structural || !matches!(kind, ParamKind::Float { .. })) {
+                    self.slow = true;
                     return None;
                 }
                 let v = make(value);
@@ -1189,6 +1311,9 @@ fn prop<T: Value>(
     ranges: &[(f32, f32)],
     default_input: Input,
 ) {
+    if !w.enters(base) {
+        return;
+    }
     let kind = match p {
         Prop::Const(_) => 0,
         Prop::Curve { .. } => 1,
@@ -1397,6 +1522,28 @@ fn walk(def: &mut EffectDef, w: &mut Walker) {
     w.emitter = None;
     w.prefix = "effect.".into();
     w.group = "effect";
+    if w.enters("effect") {
+        effect_numbers(def, w);
+    }
+    w.group = "controls";
+    if w.enters("control") {
+        for c in def.controls.iter_mut() {
+            control(w, c);
+        }
+    }
+    let emitters = def.emitters.len();
+    if w.enters("lights") {
+        for (i, light) in def.lights.iter_mut().enumerate() {
+            w.prefix = format!("lights[{i}].");
+            w.group = LIGHT_GROUPS[i.min(MAX_LIGHT_LAYERS - 1)];
+            light_layer(w, &format!("lights[{i}]"), light, emitters);
+        }
+    }
+    emitters_walk(def, w);
+}
+
+/// The effect's own numbers (each `effect.…`) and modifiers, in [`walk`]'s order.
+fn effect_numbers(def: &mut EffectDef, w: &mut Walker) {
     opt_time(w, "effect.duration".into(), (0.0, 10.0), &mut def.duration);
     // SFX-230: the seconds already played at the start.
     w.bounded(
@@ -1448,24 +1595,37 @@ fn walk(def: &mut EffectDef, w: &mut Walker) {
     ) {
         def.style = crate::family::STYLE_LIST[k];
     }
-    // SFX-062: the effect-wide modifiers; SFX-066: the named controls.
+    // SFX-062: the effect-wide modifiers (SFX-066: the named controls come next, in `walk`).
     w.group = "quick";
     quick(w, "effect", &mut def.quick);
-    w.group = "controls";
-    for c in def.controls.iter_mut() {
-        control(w, c);
-    }
-    let emitters = def.emitters.len();
-    for (i, light) in def.lights.iter_mut().enumerate() {
-        w.prefix = format!("lights[{i}].");
-        w.group = LIGHT_GROUPS[i.min(MAX_LIGHT_LAYERS - 1)];
-        light_layer(w, &format!("lights[{i}]"), light, emitters);
-    }
-    let names: Vec<String> = def.emitters.iter().map(|e| e.name.clone()).collect();
+}
+
+/// Each emitter's parameters, in [`walk`]'s order.
+fn emitters_walk(def: &mut EffectDef, w: &mut Walker) {
+    // The names a trigger picks its parent from, when an emitter is walked whole.
+    let names: Vec<String> = if def
+        .emitters
+        .iter()
+        .any(|e| w.enters(&e.name) && !w.only_in(&e.name, "quick"))
+    {
+        def.emitters.iter().map(|e| e.name.clone()).collect()
+    } else {
+        Vec::new()
+    };
     for (i, e) in def.emitters.iter_mut().enumerate() {
+        if !w.enters(&e.name) {
+            continue;
+        }
         w.emitter = Some(i);
         let name = e.name.clone();
         w.prefix = format!("{name}.");
+        // SFX-348: a read or set of its modifiers goes to them alone (nothing else is under
+        // `name.quick`).
+        if w.only_in(&name, "quick") {
+            w.group = "quick";
+            quick(w, &name, &mut e.quick);
+            continue;
+        }
         emitter(w, &name, e);
         trigger(w, &name, e, &names);
         // SFX-189: the events it reports.
@@ -1564,6 +1724,9 @@ fn trigger(w: &mut Walker, n: &str, e: &mut EmitterDef, names: &[String]) {
 
 /// One light layer's parameters (SFX-031, SFX-040..SFX-045) under `at` (`lights[i]`).
 fn light_layer(w: &mut Walker, at: &str, light: &mut LightDef, emitters: usize) {
+    if !w.enters(at) {
+        return;
+    }
     value(
         w,
         &format!("{at}.offset"),
@@ -1864,21 +2027,23 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
             });
         }
     }
-    for (b, burst) in e.bursts.iter_mut().enumerate() {
-        let at = format!("{n}.bursts[{b}]");
-        w.float(format!("{at}.time"), (0.0, 10.0), &mut burst.time);
-        w.int(format!("{at}.count"), 0, 1000, false, &mut burst.count);
-        opt_time(w, format!("{at}.repeat"), (0.0, 5.0), &mut burst.repeat);
-        w.float(
-            format!("{at}.repeat_jitter"),
-            (0.0, 1.0),
-            &mut burst.repeat_jitter,
-        );
-        w.float(
-            format!("{at}.count_jitter"),
-            (0.0, 1.0),
-            &mut burst.count_jitter,
-        );
+    if w.enters_in(n, &["bursts"]) {
+        for (b, burst) in e.bursts.iter_mut().enumerate() {
+            let at = format!("{n}.bursts[{b}]");
+            w.float(format!("{at}.time"), (0.0, 10.0), &mut burst.time);
+            w.int(format!("{at}.count"), 0, 1000, false, &mut burst.count);
+            opt_time(w, format!("{at}.repeat"), (0.0, 5.0), &mut burst.repeat);
+            w.float(
+                format!("{at}.repeat_jitter"),
+                (0.0, 1.0),
+                &mut burst.repeat_jitter,
+            );
+            w.float(
+                format!("{at}.count_jitter"),
+                (0.0, 1.0),
+                &mut burst.count_jitter,
+            );
+        }
     }
 
     w.group = "capacity";
@@ -1988,7 +2153,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
         );
     }
     // SFX-215: how the particles react to moving obstacles.
-    {
+    if w.enters_in(n, &["obstacles"]) {
         let mut on = e.obstacles.is_some();
         if w.toggle(format!("{n}.obstacles"), true, &mut on) {
             e.obstacles = match (on, e.obstacles) {
@@ -2019,7 +2184,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
         }
     }
     // SFX-218: each particle a physics body.
-    {
+    if w.enters_in(n, &["bodies"]) {
         let mut on = e.bodies.is_some();
         if w.toggle(format!("{n}.bodies"), true, &mut on) {
             e.bodies = match (on, e.bodies) {
@@ -2053,7 +2218,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
 
     // SFX-165: numbers of the shape and fields driven by properties; a new one drives the
     // first animatable number (the offset's x, SFX-167) at its value.
-    if !w.skip_animate {
+    if !w.skip_animate && w.enters_in(n, &["animate"]) {
         w.group = "animate";
         if let Some(len) = w.len(format!("{n}.animate"), 0, MAX_ANIMATE, e.animate.len()) {
             e.animate.truncate(len);
@@ -2097,7 +2262,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
     }
 
     w.group = "tint";
-    {
+    if w.enters_in(n, &["palette", "blackbody"]) {
         let at = format!("{n}.palette");
         let pal = &mut e.palette;
         w.float(format!("{at}.amount"), (0.0, 1.0), &mut pal.amount);
@@ -2119,7 +2284,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
     }
 
     w.group = "wave";
-    {
+    if w.enters_in(n, &["wave"]) {
         let at = format!("{n}.wave");
         let wv = &mut e.wave;
         w.float(format!("{at}.depth"), (0.0, 1.0), &mut wv.depth);
@@ -2321,7 +2486,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
     }
     // SFX-156..SFX-158: how a velocity facing's quad lies along the velocity (kept, and
     // editable, whatever the facing; read only with a velocity facing).
-    {
+    if w.enters_in(n, &["velocity_axis"]) {
         let axis = &mut e.appearance.velocity_axis;
         w.toggle(format!("{n}.velocity_axis.world"), false, &mut axis.world);
         let anchor = match axis.anchor {
@@ -2369,7 +2534,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
         e.appearance.sort = [crate::ParticleSort::Off, crate::ParticleSort::BackToFront][k];
     }
     // SFX-193: mesh particles.
-    {
+    if w.enters_in(n, &["mesh"]) {
         use crate::mesh_particle::{MESH_ORIENT_LIST, MESH_ORIENTS, MESH_SHAPE_LIST, MESH_SHAPES};
         let mut on = e.appearance.mesh.is_some();
         if w.toggle(format!("{n}.mesh"), true, &mut on) {
@@ -2510,7 +2675,7 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
         }
     }
     // SFX-209: self-shadowing.
-    {
+    if w.enters_in(n, &["self_shadow"]) {
         let mut on = e.appearance.self_shadow.is_some();
         if w.toggle(format!("{n}.self_shadow"), true, &mut on) {
             e.appearance.self_shadow = match (on, e.appearance.self_shadow.take()) {
@@ -2571,6 +2736,9 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
 
 /// The shade stack's numbers (SFX-342, SFX-319..SFX-322) at `at` (`<emitter>.shade`).
 fn shade_params(w: &mut Walker, at: &str, s: &mut crate::shade::Shade) {
+    if !w.enters(at) {
+        return;
+    }
     use crate::shade::{self, MAX_LAYERS, MAX_STEPS};
     let coords = shade::coords_index_of(s.coords);
     if let Some(k) = w.choice(format!("{at}.coords"), shade::COORDS, coords, false) {
@@ -2705,6 +2873,9 @@ fn shade_params(w: &mut Walker, at: &str, s: &mut crate::shade::Shade) {
 /// An emitter's shape (SFX-016, SFX-086..SFX-089) at `<n>.shape`: its kind (a new kind starts
 /// from its defaults), then its numbers.
 fn shape(w: &mut Walker, n: &str, shape: &mut Shape) {
+    if !w.enters(&format!("{n}.shape")) {
+        return;
+    }
     let kind = match shape {
         Shape::Point => 0,
         Shape::Sphere { .. } => 1,
@@ -2840,6 +3011,9 @@ fn field_params(
     field: &mut Field,
     (follow, index): (&mut Vec<crate::target::Follow>, u32),
 ) {
+    if !w.enters(at) {
+        return;
+    }
     // SFX-236: a field's centre may follow one of the instance's target points.
     let mut center_follow = |w: &mut Walker| {
         follow_choice(
@@ -3100,6 +3274,9 @@ fn bounds_params(w: &mut Walker, at: &str, b: &mut Bounds) {
 /// order (a number the definition leaves out is its default, and is written once set), a look
 /// of the app's own the numbers the definition holds.
 fn look_params(w: &mut Walker, n: &str, a: &mut crate::emitter::Appearance) {
+    if !w.enters(&format!("{n}.look")) {
+        return;
+    }
     match crate::look::find(&a.look) {
         Some(spec) => {
             for p in spec.params {
@@ -3128,6 +3305,9 @@ fn look_params(w: &mut Walker, n: &str, a: &mut crate::emitter::Appearance) {
 fn quick(w: &mut Walker, at: &str, q: &mut Quick) {
     use crate::quick::bounds;
     let base = format!("{at}.quick");
+    if !w.enters(&base) {
+        return;
+    }
     let mut picked = false;
     for (i, c) in ["r", "g", "b"].iter().enumerate() {
         picked |= w.bounded(
@@ -3186,6 +3366,9 @@ fn quick(w: &mut Walker, at: &str, q: &mut Quick) {
 /// colour.
 fn control(w: &mut Walker, c: &mut Control) {
     let at = format!("control.{}", c.name);
+    if !w.enters(&at) {
+        return;
+    }
     match &mut c.kind {
         ControlKind::Slider {
             min, max, value, ..

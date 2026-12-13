@@ -880,7 +880,9 @@ pub fn with_values(def: &EffectDef, values: &ControlValues) -> Option<EffectDef>
             out.get_or_insert_with(|| def.clone()).controls[i].kind = kind;
         }
     }
-    // SFX-274: a colour control's turn on the hue and saturation of each modifier it targets.
+    // SFX-274: a colour control's turn on the hue and saturation of each modifier it targets,
+    // in order; SFX-348: as one batch of sets, flushed before a read.
+    let mut sets: Vec<ControlSet> = Vec::new();
     for (name, turn) in values.turns() {
         let Some(c) = def
             .controls
@@ -904,19 +906,27 @@ pub fn with_values(def: &EffectDef, values: &ControlValues) -> Option<EffectDef>
             }
             done.push(at);
             let (hue, saturation) = (format!("{at}.hue"), format!("{at}.saturation"));
-            if let (Some(h), Some(s)) = (param::get(d, &hue), param::get(d, &saturation)) {
-                let _ = param::set(d, &hue, into(h + turn.hue, bounds::HUE.0, bounds::HUE.1));
-                let _ = param::set(
-                    d,
-                    &saturation,
-                    into(
-                        s * turn.saturation,
-                        bounds::SATURATION.0,
-                        bounds::SATURATION.1,
-                    ),
-                );
+            // Turned only where both are: a set of modifiers always has both (or, unknown,
+            // neither), anything else is read first.
+            if !at.ends_with(".quick") {
+                set_each(d, &mut sets);
+                if param::get_in(d, &hue).is_none() || param::get_in(d, &saturation).is_none() {
+                    continue;
+                }
             }
+            let (dh, k) = (turn.hue, turn.saturation);
+            sets.push((
+                hue.into(),
+                Box::new(move |h| into(h + dh, bounds::HUE.0, bounds::HUE.1)),
+            ));
+            sets.push((
+                saturation.into(),
+                Box::new(move |s| into(s * k, bounds::SATURATION.0, bounds::SATURATION.1)),
+            ));
         }
+    }
+    if let Some(d) = out.as_mut() {
+        set_each(d, &mut sets);
     }
     out
 }
@@ -1068,8 +1078,19 @@ pub fn varied(def: &EffectDef, seed: u64, values: &ControlValues) -> ControlValu
 /// SFX-232): the bake of [`with_values`]; `def` itself when nothing is to bake.
 pub fn running(def: &Arc<EffectDef>, values: &ControlValues) -> (Arc<EffectDef>, Vec<f32>) {
     match with_values(def, values) {
-        Some(valued) => baked(&Arc::new(valued)),
+        Some(valued) => baked_owned(valued),
         None => baked(def),
+    }
+}
+
+/// [`baked`] of a definition no one else holds: baked as it is, with no copy.
+fn baked_owned(def: EffectDef) -> (Arc<EffectDef>, Vec<f32>) {
+    if is_plain(&def) {
+        let n = def.emitters.len();
+        (Arc::new(def), vec![1.0; n])
+    } else {
+        let b = bake_into(def);
+        (Arc::new(b.def), b.burst_scale)
     }
 }
 
@@ -1138,7 +1159,7 @@ impl BakeCache {
                 self.get(def, &ControlValues::default())
             };
         };
-        let made = baked(&Arc::new(valued));
+        let made = baked_owned(valued);
         self.insert(key, def, values, made)
     }
 
@@ -1229,13 +1250,13 @@ pub fn is_plain(def: &EffectDef) -> bool {
 /// comes back equal, bit for bit. A control target that does not apply is skipped
 /// ([`param::validate`] reports it).
 pub fn bake(def: &EffectDef) -> Baked {
-    let mut out = def.clone();
+    bake_into(def.clone())
+}
+
+/// [`bake`] of `out` itself, with no copy.
+fn bake_into(mut out: EffectDef) -> Baked {
     let controls = std::mem::take(&mut out.controls);
-    for c in &controls {
-        if !c.at_default() {
-            apply_control(&mut out, c);
-        }
-    }
+    apply_controls(&mut out, &controls);
     let effect = out.quick;
     for l in out.lights.iter_mut() {
         let own = l
@@ -1296,24 +1317,45 @@ fn apply_chain(
     (c, d)
 }
 
-/// Applies `c` (off its default) to `def`: each target in order through [`param::set`]
-/// (refusals skipped).
-fn apply_control(def: &mut EffectDef, c: &Control) {
-    for t in &c.targets {
-        match c.kind {
-            ControlKind::Slider { value, .. } => {
-                // One walk: the target's value now, mapped, set (as `get` then `set`).
-                let _ = param::set_by(def, &t.path, &|current| t.map(current, value));
-            }
-            ControlKind::Color { value, .. } => {
-                for (i, comp) in ["r", "g", "b"].iter().enumerate() {
-                    let v = t.scale * value[i] + t.offset;
-                    let _ = param::set(def, &format!("{}.{comp}", t.path), v);
+/// A set a control makes: its path and the new value from the current one.
+type ControlSet<'a> = (std::borrow::Cow<'a, str>, Box<dyn Fn(f32) -> f32 + 'a>);
+
+/// Applies each of `controls` off its default to `def`, in order, each target in order as
+/// [`param::set_by`] does (refusals skipped): a slider's target mapped from its current value, a
+/// colour's components set and its strength 1. All through one [`param::set_all`] (SFX-348).
+fn apply_controls(def: &mut EffectDef, controls: &[Control]) {
+    let mut sets: Vec<ControlSet> = Vec::new();
+    for c in controls.iter().filter(|c| !c.at_default()) {
+        for t in &c.targets {
+            match c.kind {
+                ControlKind::Slider { value, .. } => sets.push((
+                    t.path.as_str().into(),
+                    Box::new(move |current| t.map(current, value)),
+                )),
+                ControlKind::Color { value, .. } => {
+                    for (i, comp) in ["r", "g", "b"].iter().enumerate() {
+                        let v = t.scale * value[i] + t.offset;
+                        sets.push((format!("{}.{comp}", t.path).into(), Box::new(move |_| v)));
+                    }
+                    sets.push((format!("{}_strength", t.path).into(), Box::new(|_| 1.0)));
                 }
-                let _ = param::set(def, &format!("{}_strength", t.path), 1.0);
             }
         }
     }
+    set_each(def, &mut sets);
+}
+
+/// `sets` applied to `def` by one [`param::set_all`], and emptied.
+fn set_each(def: &mut EffectDef, sets: &mut Vec<ControlSet>) {
+    if sets.is_empty() {
+        return;
+    }
+    param::set_all(
+        def,
+        sets.iter()
+            .map(|(path, value)| (path.as_ref(), value.as_ref() as &dyn Fn(f32) -> f32)),
+    );
+    sets.clear();
 }
 
 /// Every key value of `p` (each inner curve's too) through `map(value, None)`, a key with

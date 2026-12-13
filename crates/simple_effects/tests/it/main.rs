@@ -40,6 +40,7 @@ mod recipes;
 mod restart;
 mod ribbons;
 mod self_shadow;
+mod set_all;
 mod shade;
 mod shape_look;
 mod shapes;
