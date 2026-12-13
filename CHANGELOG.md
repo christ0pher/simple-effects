@@ -10,6 +10,11 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ### simple_effects (the core, no engine)
 
+- **A cheap bake** (SE34, SFX-348): an instance with control values no longer stalls its first
+  frame. The bake set each control target by a copy and a walk of the whole definition; it
+  now sets them all through `param::set_all`, in place, by walks that go only where the path
+  is, with the same result bit for bit. An explosion of 19 emitters and 61 targets: 37 ms →
+  under 1 ms; `param::get` is as cheap.
 - **`ron` 0.12.3 or newer:** saved effect files write very small and very large numbers with an
   exponent (`1e-5`, before `0.00001`); files written either way read the same.
 - **An orbit field** (SE24, SFX-264..SFX-266): it holds particles circling an axis at a
@@ -92,6 +97,8 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
+- **Bakes logged** (SE34): an instance whose start needed a bake (values no instance shares
+  yet) is logged at debug level with the time it took, so a stall it makes shows.
 - **Warm-ups and pools** (SE33, SFX-290..SFX-296): `EffectWarmUp` on an effect draws its
   draws (empty) until every camera that sees them has compiled their pipelines, then is
   removed (`EffectWarmed` is triggered; the run condition `effects_warm` is true once none is

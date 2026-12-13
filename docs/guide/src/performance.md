@@ -133,9 +133,12 @@ to be rid of a light for good, use a copy of the file without that light layer.
   the CPU. The `snow` preset's 9 seconds (17 000 flakes on the GPU, at full intensity) cost
   9 ms of CPU with the replay, against 790 ms on the CPU (the source names neither machine
   nor build).
-- **Control values** are baked into a definition, 0.4 to 1 ms for a shipped preset in the
-  test profile on the development machine. A bake is made when an entity's values change,
-  never per frame, and entities with equal values share it.
+- **Control values** are baked into a definition: at most 0.6 ms for a shipped preset with
+  a variant's values, in an optimized build on the development machine (most take a few
+  microseconds), and under 1 ms for an explosion of 19 emitters and 61 control targets. A
+  bake is made when an entity's values change, never per frame, and entities with equal
+  values share it. An instance that needed a bake is logged at debug level with the time it
+  took (`bevy_simple_effects: `…` baked, its instance made in … ms`).
 
 ## Effects fired again and again
 

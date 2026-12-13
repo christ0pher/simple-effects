@@ -262,8 +262,9 @@ A small, deterministic particle/VFX core in plain Rust. No engine: its only depe
   that variant's share of its spread around the value it is given or the definition's
   (`quick::varied`; each variant takes another evenly spaced share from −1 to 1 per control,
   `quick::level`). So the same seed plays the same, two seeds two looks, and the bake of each
-  variant is shared through a `BakeCache` (a varied preset's bake measured 1 to 10 ms once per
-  variant). `ControlValues::new().exact()` plays the values exactly; `quick::bake` of a
+  variant is shared through a `BakeCache` (a bake costs at most 0.6 ms for a shipped preset in
+  an optimized build: its targets are set by `param::set_all`, walks that go only where they
+  set, SFX-348). `ControlValues::new().exact()` plays the values exactly; `quick::bake` of a
   definition is always its centre.
 
 ```rust
