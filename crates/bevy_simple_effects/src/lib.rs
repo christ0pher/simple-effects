@@ -853,8 +853,17 @@ fn build_effect(
     let values = controls.map(EffectControls::to_core).unwrap_or_default();
     let bakes = &mut *bakes;
     bakes.report(&def, &values, depth.is_some_and(|d| d.0 > 0));
+    // SFX-348: an instance that needed a bake (a definition and values no instance shares
+    // yet) is logged with the time it took, bake included, so a stall it makes shows.
+    let (made, started) = (bakes.cache.bakes(), bevy::platform::time::Instant::now());
     let mut instance =
         EffectInstance::with_controls_in(def.clone(), effect.seed, values, &mut bakes.cache);
+    if bakes.cache.bakes() > made {
+        debug!(
+            "bevy_simple_effects: `{name}` baked, its instance made in {:.3} ms",
+            started.elapsed().as_secs_f64() * 1000.0
+        );
+    }
     // SFX-151: with a backend, the emitters that can run on the GPU do.
     instance.set_gpu(gpu.0);
     commands.entity(entity).insert(EffectState(instance));
