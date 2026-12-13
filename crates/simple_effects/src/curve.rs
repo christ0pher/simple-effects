@@ -494,8 +494,9 @@ impl<T: Lerp> Curve<T> {
         }
     }
 
-    /// A curve of `keys`, sorted by time (stable); an error on no keys or a non-finite key
-    /// time (SFX-003, SFX-024). Both loops `Clamp`, no table.
+    /// A curve of `keys`, sorted by time (stable), each explicit tangent's weights held within
+    /// `0..=1` (SFX-051); an error on no keys or a non-finite key time (SFX-003, SFX-024). Both
+    /// loops `Clamp`, no table.
     pub fn try_new(mut keys: Vec<Key<T>>) -> Result<Self, CurveError> {
         if keys.is_empty() {
             return Err(CurveError::Empty);
@@ -504,6 +505,10 @@ impl<T: Lerp> Curve<T> {
             return Err(CurveError::NonFiniteTime { index });
         }
         keys.sort_by(|a, b| a.t.total_cmp(&b.t));
+        for t in keys.iter_mut().filter_map(|k| k.tangents.as_mut()) {
+            t.in_weight = t.in_weight.clamp(0.0, 1.0);
+            t.out_weight = t.out_weight.clamp(0.0, 1.0);
+        }
         Ok(Curve {
             keys,
             before: Loop::Clamp,
