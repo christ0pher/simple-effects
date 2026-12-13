@@ -905,7 +905,9 @@ one-sided `RectLight` (feature `area_light_luts`, no shadows) is not used.
 - **Oracle:** derived
 - **Rule:** A `Bezier` segment is the cubic Bézier with the control points `(t_a, a)`,
   `(t_a + w0·L, a + m0·w0·L)`, `(t_b − w1·L, b − m1·w1·L)`, `(t_b, b)` (`w0` `a`'s out-weight,
-  `w1` `b`'s in-weight, clamped to `0..=1`, which keeps the time monotone); at `x` its parameter
+  `w1` `b`'s in-weight, within `0..=1`, which keeps the time monotone: a curve holds each
+  explicit tangent's weights clamped to `0..=1` from when it is built or read, SE34, so a
+  file's weight of 1.5 reads as 1 and evaluates as before); at `x` its parameter
   is solved by bisection (30 steps) for the time `x`, then its value is read. It is exactly
   `a` at `t_a` and `b` at `t_b`; with both weights within `1e-6` of `1/3` it is the Hermite
   segment, exactly.
