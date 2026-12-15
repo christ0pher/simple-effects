@@ -8,6 +8,8 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### simple_effects (the core, no engine)
 
 - **A cheap bake** (SE34, SFX-348): an instance with control values no longer stalls its first
