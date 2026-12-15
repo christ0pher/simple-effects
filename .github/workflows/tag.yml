@@ -1,0 +1,79 @@
+# A merge into main is the release (spec docs/spec.md SFX-349; the checklist is
+# docs/RELEASING.md): when main gets a version that has no tag yet, this workflow puts the tag
+# `vX.Y.Z` on the merge, and the tag starts release.yml. A push to main that brings no new
+# version tags nothing.
+#
+# The tag is pushed with a deploy key, not with the workflow's token. A tag pushed with the
+# token would start no other workflow, GitHub refuses the token a commit whose workflow files
+# differ from the default branch's, and on a personal account a ruleset cannot let the
+# token past the rule that forbids creating `v*`. The key is the secret RELEASE_TAG_KEY of the
+# environment `release-tag`, which only main may use (scripts/github-settings.sh), and one
+# step reads it.
+name: Tag a release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A group for each commit: the tag of one merge is never cancelled by the next.
+concurrency:
+  group: tag-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: tag the version main got
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: release-tag
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version, and whether it has its tag
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          case "$version" in
+            "" | *[!0-9A-Za-z.+-]*)
+              echo "::error::Cargo.toml has no version a tag can be named after"
+              exit 1
+              ;;
+          esac
+          tagged=$(git ls-remote --tags origin "refs/tags/v$version")
+          if [ -n "$tagged" ]; then
+            echo "::warning::v$version is tagged already: this push to main releases nothing"
+            echo "Nothing is released: v$version is tagged already. A release needs a new version (docs/RELEASING.md)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version: nothing is tagged"
+            exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: The tag, pushed with the deploy key
+        if: steps.version.outputs.tag != ''
+        env:
+          RELEASE_TAG_KEY: ${{ secrets.RELEASE_TAG_KEY }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if [ -z "$RELEASE_TAG_KEY" ]; then
+            echo "::error::the environment release-tag has no secret RELEASE_TAG_KEY: apply scripts/github-settings.sh, then add the key, and run this again, or push $TAG by hand (docs/RELEASING.md says how)"
+            exit 1
+          fi
+          key="$RUNNER_TEMP/release-tag-key"
+          hosts="$RUNNER_TEMP/release-tag-hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          (umask 077 && printf '%s\n' "$RELEASE_TAG_KEY" > "$key")
+          # GitHub's host key, as https://api.github.com/meta gives it: no other host is spoken to.
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$hosts"
+          export GIT_SSH_COMMAND="ssh -l git -i '$key' -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile='$hosts'"
+          git push "ssh://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA:refs/tags/$TAG"
+          {
+            echo "$TAG is tagged; release.yml makes the release from it."
+            echo
+            echo "Left to do: [main back into develop](https://github.com/$GITHUB_REPOSITORY/compare/develop...main?expand=1)."
+          } >> "$GITHUB_STEP_SUMMARY"

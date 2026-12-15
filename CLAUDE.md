@@ -174,6 +174,7 @@ Run them as units (`effects-unit`), one at a time, in the order the user picks.
   install lines in the READMEs, the guide, the site and AGENTS.md name the tag, and a test
   holds them to the workspace version (SFX-199).
 - **Release and GitHub settings:** [docs/RELEASING.md](docs/RELEASING.md) is the checklist;
+  merging a new version into `main` is the release (`tag.yml` tags it, SFX-349);
   `scripts/github-settings.sh OWNER/REPO` prints what it would set on GitHub (rulesets, security
   settings, environments; payloads in `.github/rulesets/` and `.github/settings/`) and changes
   something only with `--apply`, which is the user's to run (SFX-254).

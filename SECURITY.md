@@ -35,6 +35,9 @@ repository only. Until then this section says what is set up, not what GitHub en
   deployment, the upload of CodeQL's findings, the publication to crates.io (an identity
   token and nothing stored) and the creation of the GitHub release. The job that holds the
   identity for crates.io compiles nothing.
+- One secret is stored: the deploy key that pushes a release's tag (`RELEASE_TAG_KEY`). One
+  step of one workflow, `tag.yml`, reads it; that job compiles nothing and runs nothing but
+  the checkout and its own two scripts.
 - Every action is pinned to a commit, and no workflow runs a fork's code with more than a
   read-only token (`pull_request_target` is not used). No expression is pasted into a
   script, so text a pull request's author chooses does not become part of one.
@@ -50,7 +53,8 @@ repository only. Until then this section says what is set up, not what GitHub en
   the workflows and the Rust sources (once the repository is public).
 - Dependabot proposes weekly updates of the Cargo dependencies and the actions, each 7 days
   after its release at the earliest; security updates do not wait.
-- A release is a signed tag. `release.yml` checks it (its commit is on `main`, it is the
+- A release is a tag on `main`. `tag.yml` makes it when a merge brings `main` a version that
+  has no tag. `release.yml` checks it (its commit is on `main`, it is the
   workspace's version, the changelog has that version), builds every crate from its package
   and makes the GitHub release. It publishes nothing to crates.io while the repository's
   variable `PUBLISH_TO_CRATES_IO` is not `true`, and the variable is not set: the crates
@@ -66,8 +70,8 @@ repository only. Until then this section says what is set up, not what GitHub en
 - `develop` (`.github/rulesets/develop-pull-requests.json`): changes by pull request with the
   same checks passed. The repository's admin role bypasses this ruleset: see below.
 - Tags `v*` (`.github/rulesets/tags.json`): a tag is not moved and not deleted; no bypass.
-- Tags `v*` (`.github/rulesets/tags-creation.json`): a tag is created by the admin role only
-  (the role bypasses the rule that forbids creating one).
+- Tags `v*` (`.github/rulesets/tags-creation.json`): a tag is created by the admin role or by
+  a deploy key only (both bypass the rule that forbids creating one).
 
 **The repository's settings, once the script is applied**
 
@@ -84,6 +88,9 @@ repository only. Until then this section says what is set up, not what GitHub en
 - Pages is built by the workflow (`.github/settings/pages.json`), and only `main` deploys the
   site (`.github/settings/environment-github-pages.json`,
   `.github/settings/environment-github-pages-policy.json`).
+- The key that pushes a release's tag is given to runs on `main` only
+  (`.github/settings/environment-release-tag.json`,
+  `.github/settings/environment-release-tag-policy.json`).
 - The publication to crates.io runs only for a tag `v*` and only after the maintainer
   approved the run (`.github/settings/environment-release.json`,
   `.github/settings/environment-release-policy.json`).
@@ -97,8 +104,11 @@ repository only. Until then this section says what is set up, not what GitHub en
   and by agents working with the maintainer's rights. Such a commit is on `develop` before
   CI has run on it. `main` takes it only through a pull request whose checks nobody
   bypasses.
-- **A release is the maintainer's word, not a rule's.** The admin role may put a tag `v*` on
-  any commit, and the tag starts the `release.yml` of that commit. The workflow as it is
+- **A release is the maintainer's word, not a rule's.** Merging a new version into `main`
+  releases it: the checks must have passed, and nobody else is asked. They are the pull
+  request's checks, which may be older than the last change of `main`; the tag does not wait
+  for `main`'s own run of CI. The admin role may put a tag `v*` on any commit, and the tag
+  starts the `release.yml` of that commit. The workflow as it is
   here refuses a tag whose commit is not on `main` and publishes only when the variable
   says so, but a commit can carry another workflow of that name, without either. While no
   trusted publisher is set up on crates.io, no workflow can publish there at all. Once one
@@ -112,8 +122,16 @@ repository only. Until then this section says what is set up, not what GitHub en
   deployments. The rules guard against mistakes, against a compromised workflow or
   dependency and against anyone with less than the owner's rights; the account itself is
   guarded by its two-factor authentication, which no file here can show.
-- **Signatures.** Release tags are signed by the maintainer, and GitHub shows whether it
-  knows the key; no rule requires signed commits or tags, and the release workflow does not
+- **The key that tags a release.** Whoever has it can create a tag `v*` on any commit, with
+  what the point above says of such a tag, and push branches other than `main` and `develop`.
+  It cannot move or delete a tag, push to `main` or `develop`, or approve a publication. But a
+  branch can carry a workflow of its own that asks for a token with more than reading: such a
+  token can change or delete the GitHub releases, report a check under a required name and
+  merge a pull request. So treat a lost key as write access to everything here but the
+  account: delete it on GitHub at once (it does not expire). The environment keeps it to runs
+  on `main`.
+- **Signatures.** The tags `tag.yml` makes are not signed (the ones made by hand
+  before it are); no rule requires signed commits or tags, and the release workflow does not
   check a signature.
 - **The first version of each crate** on crates.io will be published by hand with an API
   token that lives a day, because trusted publishing needs a crate that exists
