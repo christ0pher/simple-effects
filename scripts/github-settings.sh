@@ -266,6 +266,10 @@ environment release "$work/environment-release.json" \
     .github/settings/environment-release-policy.json tag 'v*' \
     ".github/settings/environment-release.json (MAINTAINER_ID: the id of $owner, $maintainer)"
 
+section "the environment release-tag: only main tags a release"
+environment release-tag .github/settings/environment-release-tag.json \
+    .github/settings/environment-release-tag-policy.json branch main
+
 # ---- The rulesets ----
 
 # A ruleset on GitHub against its file: the enforcement, who bypasses it, the refs and the

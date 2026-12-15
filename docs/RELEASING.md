@@ -2,11 +2,12 @@
 
 The checklist a maintainer follows for a release of the three crates (`simple_effects`,
 `bevy_simple_effects`, `simple_effects_editor`; one version for all). The rules behind it are
-SFX-199 (the version in the texts), SFX-253 (the branches), SFX-254 (the settings on GitHub)
-and SFX-258 (the release workflow) in [spec.md](spec.md); what protects the repository and
+SFX-199 (the version in the texts), SFX-253 (the branches), SFX-254 (the settings on GitHub),
+SFX-258 (the release workflow) and SFX-349 (the tag) in [spec.md](spec.md); what protects the repository and
 what does not is in [SECURITY.md](../SECURITY.md).
 
-A release is a signed tag `vX.Y.Z` on `main`. The tag starts
+Merging the release's pull request into `main` is the release.
+[tag.yml](../.github/workflows/tag.yml) puts the tag `vX.Y.Z` on the merge, and the tag starts
 [release.yml](../.github/workflows/release.yml), which checks it, builds every crate from its
 package and makes the GitHub release. The crates are not published to crates.io with it:
 people depend on the tag. Publishing to crates.io is a later step of its own, at the end of
@@ -58,16 +59,14 @@ this file.
 
    Once they are, `main` takes no push: open a pull request from `develop` into `main`,
    named after the version. Every check must pass: all 14 are required, and nobody bypasses
-   them on `main`. `main` takes merge commits only. Merge it.
-5. **The tag**, signed ("Signing a tag" below), on the commit `main` is at:
-
-   ```sh
-   git switch main
-   git pull --ff-only
-   git tag -s vX.Y.Z -m "simple-effects X.Y.Z"
-   git tag -v vX.Y.Z
-   git push origin vX.Y.Z
-   ```
+   them on `main`. `main` takes merge commits only. **Merge it: that is the release**, and the
+   last thing done by hand but step 7.
+5. **The tag** is made by `tag.yml`, which runs for the push to `main`: the workspace's version
+   has no tag yet and the changelog has its section, so it pushes `vX.Y.Z` on that commit. A
+   push to `main` with a version that is tagged already releases nothing, and the run says so
+   in a warning: step 1 was forgotten. Where the run fails
+   (the key is missing or was replaced), mend it and run it again, or tag by hand ("Tagging by
+   hand" below).
 
    Once the rulesets are applied a tag `v*` cannot be moved or deleted. A mistake is mended
    by the next version, not by a new tag of the same name.
@@ -83,16 +82,49 @@ this file.
 
    A run that failed half way can be run again.
 7. **Back to `develop`**, where `main` got a merge commit (the pull request's): `develop`
-   takes it, so nothing on `main` is missing there. After a fast-forward push the two
-   branches are the same commit already.
+   takes it, so nothing on `main` is missing there. This matters most after a release from a
+   branch `release/…`: the version's commit is not on `develop` either. The summary of
+   `tag.yml`'s run links the pull request that does it; merge that one with a merge commit. Or
+   by a push, which the admin role may do. After a fast-forward push the two branches are the
+   same commit already.
 
    ```sh
    git switch develop
-   git merge main
+   git pull --ff-only
+   git fetch origin
+   git merge origin/main
    git push origin develop
    ```
 
-## Signing a tag
+## The key that tags a release
+
+`tag.yml` pushes the tag with a deploy key: an SSH key that is good for this repository alone.
+Once, and only after `scripts/github-settings.sh … --apply` made the environment `release-tag`
+(before that nothing keeps the secret to `main`) and the rule that lets a deploy key create
+tags `v*`; in bash (on Windows, Git Bash: PowerShell has no `<`):
+
+```sh
+ssh-keygen -t ed25519 -N "" -C "tags a release" -f release-tag-key
+gh repo deploy-key add release-tag-key.pub --title "tags a release" --allow-write --repo christ0pher/simple-effects
+gh secret set RELEASE_TAG_KEY --env release-tag --repo christ0pher/simple-effects < release-tag-key
+rm release-tag-key release-tag-key.pub
+```
+
+The private half is then nowhere but in the environment's secret, which only a run on `main`
+can read. Have no other deploy key with write access: the rule names deploy keys, not this
+one. To replace the key, do the same again and delete the old one (Settings, "Deploy keys").
+
+## Tagging by hand
+
+For a release `tag.yml` did not tag; the admin role may create a tag `v*`. On the commit
+`main` is at on GitHub, signed:
+
+```sh
+git fetch origin
+git tag -s vX.Y.Z -m "simple-effects X.Y.Z" origin/main
+git tag -v vX.Y.Z
+git push origin vX.Y.Z
+```
 
 `git tag -s` signs with the key git is told about, an SSH key or a GPG key. Once, in this
 repository (or with `--global` for every repository):
@@ -150,7 +182,8 @@ approval of forks' workflows, Pages and the environments exist only for a public
    The site appears with the next push to `main`, or run the workflow by hand: on GitHub,
    Actions, "Pages", "Run workflow", branch `main`.
 4. **What no script sets.** Two-factor authentication on the maintainer's GitHub account;
-   the signing key on that account ("Signing a tag").
+   the key that tags a release ("The key that tags a release"); the signing key on that
+   account, for a tag made by hand ("Tagging by hand").
 
 From then on `main` is changed by pull requests only (step 4 of a release), a tag `v*`
 stays where it is, and what the next section says holds.
@@ -175,8 +208,8 @@ stays where it is, and what the next section says holds.
 Nothing reaches crates.io while the repository's variable `PUBLISH_TO_CRATES_IO` is not
 `true`, and it is not set. To publish from a version on: the repository is public and its
 settings are applied (the publication runs in the environment `release`, which the script
-makes); then, in this order, with that version's commit on `main` checked out and before
-its tag is pushed:
+makes); then, in this order, after a release and with its tag checked out (`git fetch
+origin --tags`, then `git switch --detach vX.Y.Z`):
 
 1. **Each crate's first version, by hand.** Trusted publishing works only for a crate that
    is on crates.io already. A token from crates.io (Account Settings, "API Tokens": the
@@ -210,14 +243,13 @@ its tag is pushed:
 6. **The texts.** The lines that say how to get the crates become the registry's (a crate
    by its version, the editor by its name alone), and with them the rule that holds them
    (SFX-199) and its test.
-7. The tag, as in step 5 of a release. The workflow finds the three versions on crates.io,
-   publishes nothing and makes the GitHub release. From the next version on it publishes,
+7. The next release, as above: from it on the workflow publishes,
    in the order `simple_effects`, `bevy_simple_effects`, `simple_effects_editor`, with a
    token crates.io gives it for half an hour; no token is stored.
 
 ## Afterwards
 
-- The GitHub release is there, with the changelog's section, and the tag shows as verified.
+- The GitHub release is there, with the changelog's section.
 - A project that depends on the tag builds: the dependency line of the adapter's README in
   a fresh project, and the editor's `cargo install` line.
 - Once Pages is on: the Pages workflow ran for the push to `main`, and the site shows the
@@ -231,8 +263,8 @@ its tag is pushed:
 
 A branch `hotfix/NAME` from `main` with the fix, the new version and its changelog section;
 into `main` as `develop` goes (a pull request once the rulesets are applied: besides
-`develop`, `main` takes only branches named `release/…` and `hotfix/…`); then the tag, and
-step 7, so the fix is on `develop` too.
+`develop`, `main` takes only branches named `release/…` and `hotfix/…`), which tags and
+releases it; then step 7, so the fix is on `develop` too.
 
 A version that must not be used any more stays a tag; once it is on crates.io it is yanked
 there (`cargo yank`), not deleted: crates.io never gives a version's number to other
