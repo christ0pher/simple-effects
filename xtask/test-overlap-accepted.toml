@@ -2120,6 +2120,13 @@ reason = "baseline: before the check (2026-12-11), not reviewed yet"
 
 [[group]]
 tests = [
+    "simple_effects::it packages::a_push_to_main_tags_its_version_with_the_one_stored_key",
+    "simple_effects::it packages::only_a_version_without_a_tag_is_tagged_and_the_key_is_not_left_behind",
+]
+reason = "the first holds the workflow's text on every platform (its trigger, its environment, the one secret of all the workflows); the second runs its two scripts, on Unix only"
+
+[[group]]
+tests = [
     "simple_effects::it packages::cargo_reads_the_lock_file_and_every_tool_has_an_exact_version",
     "simple_effects::it packages::every_job_runs_on_a_fixed_image_within_a_time_limit",
     "simple_effects::it packages::the_workflows_scripts_install_and_fetch_only_what_the_rule_names",
