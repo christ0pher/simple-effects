@@ -86,7 +86,7 @@ The editor installs as a binary.
 The crates are not on crates.io yet: take them from a release's tag.
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 ```
 
 Start it in your project, with a port you choose so that the address is known:

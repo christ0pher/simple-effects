@@ -11,7 +11,7 @@ The crates are not on crates.io yet: take them from a release's tag.
 ```toml
 [dependencies]
 bevy = "0.20.1"
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.1.0" }
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
 ```
 
 The tag is the release. With `rev = "…"` in its place the dependency is any other commit.

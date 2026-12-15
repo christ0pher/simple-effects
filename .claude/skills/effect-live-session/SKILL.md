@@ -22,7 +22,7 @@ Outside this repository, install the editor.
 The crates are not on crates.io yet: take them from a release's tag.
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.1.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
 ```
 
 Then call `simple_effects_editor` wherever this text says
