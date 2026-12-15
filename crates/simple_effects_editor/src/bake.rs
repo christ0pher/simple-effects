@@ -378,7 +378,7 @@ pub fn run(spec: &BakeSpec) -> Result<(u32, u32), String> {
 }
 
 /// The next frame of `target`, pumped until it is back.
-fn capture(app: &mut App, target: &Handle<Image>) -> Result<Vec<u8>, String> {
+pub(crate) fn capture(app: &mut App, target: &Handle<Image>) -> Result<Vec<u8>, String> {
     let got: Arc<Mutex<Option<Vec<u8>>>> = Arc::default();
     let out = got.clone();
     app.world_mut()
@@ -397,7 +397,12 @@ fn capture(app: &mut App, target: &Handle<Image>) -> Result<Vec<u8>, String> {
 }
 
 /// Writes RGBA8 `data` (`w` × `h`) as a PNG at `path`, making its directory.
-fn save_png(path: &std::path::Path, w: u32, h: u32, data: Vec<u8>) -> Result<(), String> {
+pub(crate) fn save_png(
+    path: &std::path::Path,
+    w: u32,
+    h: u32,
+    data: Vec<u8>,
+) -> Result<(), String> {
     if let Some(dir) = path.parent()
         && !dir.as_os_str().is_empty()
     {

@@ -14,6 +14,7 @@ pub use bevy::light::{
     ParallaxCorrection, PointLight, SpotLight,
 };
 pub use bevy::material::AlphaMode;
+pub use bevy::mesh::VertexBufferLayout;
 pub use bevy::mesh::{
     Indices, Mesh, Mesh3d, MeshVertexAttribute, MeshVertexBufferLayoutRef, PrimitiveTopology,
     VertexAttributeValues, VertexFormat,
@@ -107,6 +108,7 @@ pub mod distortion;
 pub mod low_res;
 pub mod self_shadow;
 pub mod simulate;
+pub mod warm;
 
 /// A GPU emitter's storage buffer (SFX-151): the same size as [`particle_buffer`], never
 /// written by the CPU (zeroed by the device when made: a live count of 0); the compute pass

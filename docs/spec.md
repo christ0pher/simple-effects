@@ -292,7 +292,9 @@ analytic).
   entity's `EmitterDraw::live` is its emitter's count. In
   `SimpleEffectsSystems::Upload` after it (and before Bevy's `AssetEventSystems`, so the frame's
   extraction carries the frame's batches), a rendering app writes each batch to its draw's
-  buffer.
+  buffer. (Amended by SFX-283: there, after the GPU frames and before Bevy's
+  `VisibilityPropagate`, the draws that draw nothing sleep: hidden, not uploaded. Amended by SFX-293: an
+  effect with `EffectIdle` is not updated.)
 - **Tests:** crates/bevy_simple_effects/tests/it/headless.rs
 
 ### SFX-019 Each emitter draws its capacity of camera-facing quads from a storage buffer
@@ -308,7 +310,8 @@ analytic).
   The vertex shader collapses quads at indices `>= count` and builds the others facing the camera
   (`Facing::Camera`, turned by the rotation) or stretched along the velocity
   (`Facing::Velocity`). The default material is unlit, `AlphaMode::Add`, no depth write, its
-  colour unclamped (HDR, bloom).
+  colour unclamped (HDR, bloom). (Amended by SFX-283, SFX-284: a draw with nothing to draw is
+  hidden, so it costs no draw call, and its buffer is not written until it wakes.)
 - **Tests:** crates/bevy_simple_effects/tests/it/gpu.rs (`FL_GPU_TESTS=1`)
 
 ### SFX-020 A custom particle shader is a `MaterialExtension` over `ParticleBase`
@@ -442,7 +445,8 @@ analytic).
   the first update, then each frame after the update at the sample with its colour, range and
   intensity times `EffectLightSettings::scale` (or `0` when disabled). (SE0e: the light is
   the first of the definition's light layers, `EffectDef::lights`, SFX-040; `thruster_flame`'s
-  lights are SFX-047's.)
+  lights are SFX-047's.) (Amended by SFX-285: a dark light, or one of an effect not shown, is
+  hidden.)
 - **Tests:** crates/simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/gpu.rs (`FL_GPU_TESTS=1`)
 
 ### SFX-028 A definition exports as RON and as Rust, and reads back the same
@@ -494,7 +498,8 @@ analytic).
   effects) takes the flags of `config::HELP`: the effect, loads, `--set PATH=VALUE` edits, the
   selected emitter, curve and key, inputs, seed, motion, `--scene wire|pbr`, the light and its
   scale, bloom (on, intensity, threshold, softness, composite), tonemapping, exposure,
-  background, anti-aliasing, copies, export directory and `--export`, and the fixed-frame
+  background, anti-aliasing, copies, export directory and `--export`, the camera
+  (`--camera`, `--look-at`, `--fov`: SFX-318, amended by ED2), and the fixed-frame
   offscreen screenshots of SE0. `--emitter` names an emitter of the shown effect after the
   loads (the loaded one's with `--load`; `EditorAction::SelectEmitterNamed`). Refused: `--frames
   0`, a `--size` side outside `1..=16384`, a non-finite `--intensity`, `--lod`, `--param` or
@@ -701,7 +706,9 @@ analytic).
   "changed":{…}}`, `changed` the difference of the state's snapshots around the action (every
   parameter by path, `view.<key>` for the view, the effect, inputs, pause, seed, emitter, dirty;
   new or changed keys with their new values, removed ones `null`); numbers with their shortest
-  decimals. With a count the stream ends after it; a stream whose connection ended is dropped.
+  decimals. With a count the stream ends after it (the server closes its writing side, so
+  the client reads the end of the stream on every platform, not a reset; amended by EP24); a
+  stream whose connection ended is dropped.
 - **Tests:** crates/simple_effects_editor/tests/it/control.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ## Light layers (SE0e)
@@ -898,7 +905,9 @@ one-sided `RectLight` (feature `area_light_luts`, no shadows) is not used.
 - **Oracle:** derived
 - **Rule:** A `Bezier` segment is the cubic Bézier with the control points `(t_a, a)`,
   `(t_a + w0·L, a + m0·w0·L)`, `(t_b − w1·L, b − m1·w1·L)`, `(t_b, b)` (`w0` `a`'s out-weight,
-  `w1` `b`'s in-weight, clamped to `0..=1`, which keeps the time monotone); at `x` its parameter
+  `w1` `b`'s in-weight, within `0..=1`, which keeps the time monotone: a curve holds each
+  explicit tangent's weights clamped to `0..=1` from when it is built or read, SE34, so a
+  file's weight of 1.5 reads as 1 and evaluates as before); at `x` its parameter
   is solved by bisection (30 steps) for the time `x`, then its value is read. It is exactly
   `a` at `t_a` and `b` at `t_b`; with both weights within `1e-6` of `1/3` it is the Hermite
   segment, exactly.
@@ -1764,7 +1773,8 @@ session missed.
   instance's update clears its pool at once (its particles vanish, they do not die out: while
   tuning, the other emitters show alone at once, and a solo shows only its emitter), owes no
   fraction, fires no burst and emits nothing; its batch is empty and the adapter hides its draw
-  (`Visibility::Hidden`, no draw call). Its fields act on its own particles only, so they act on
+  (`Visibility::Hidden`, no draw call; from SE32 in the same frame, ordered before Bevy's
+  `VisibilityPropagate`, SFX-283). Its fields act on its own particles only, so they act on
   nothing. Each light layer that follows it (`LightSpread::emitter`) is dark (intensity 0; with
   a smoothing it fades as any light does), its lights kept in place, so the light entities and
   the draws stay. On again it starts from nothing, its generator where it was. Switching keeps
@@ -1815,7 +1825,7 @@ session missed.
   `EffectRegistry::remove`); its undo moves it back the same way. `ctl text PATH` reads a text,
   `ctl text PATH TEXT…` sets it; the Advanced tree's `texts` (name, description, provenance) and
   each emitter's description are fields whose edit is sent once they lose the focus (one edit,
-  one action). `EditorAction::NewEffect(NAME)` (`ctl new NAME`, the header's `new effect`) makes
+  one action), or sooner when the field goes or another source acts (SFX-288, amended by ED1). `EditorAction::NewEffect(NAME)` (`ctl new NAME`, the header's `new effect`) makes
   an effect `NAME` with one default emitter `core`, shown, its file `NAME.effect.ron` created in
   the effects directory when there is one (never over a file); a taken name is refused. A
   reply's and a watch event's `changed` lists the texts as `text.<path>` and each control's
@@ -1883,7 +1893,10 @@ session missed.
   yaw and pitch (within ±1.55 rad) of the position, the camera's perspective projection the field
   of view; no undo step. `ctl camera` reads it (position, target, field of view in degrees),
   `ctl camera --pos X,Y,Z --look-at X,Y,Z --fov DEG` places it and replies the camera as placed;
-  `status` lists it too. The mouse orbits from there.
+  `status` lists it too. The mouse orbits from there. A placement naming neither position nor
+  target (the field of view alone) leaves the orbit as it is, not rebuilt from its own
+  position; one whose position would be the point it looks at (one point given where the
+  other already is) changes nothing, and the shell says so (SFX-318, amended by ED2).
 - **Tests:** crates/simple_effects_editor/tests/it/authoring.rs, crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
 
 ### SFX-109 A screenshot of the viewport alone, and of a crop
@@ -2696,7 +2709,7 @@ instance of the same effect.
   backend and a zero step at once, so its particles are handed over in the same frame. An effect
   built with another backend than `EffectsGpu` now says (the device turned out to have no
   compute shaders after it was placed) is built anew; without a backend no frame is made. The buffers of
-  a draw that is gone are dropped. `EmitterDraw::live` of a GPU emitter is its held slots. What
+  a draw that is gone are dropped. (Amended by SFX-286: an idle frame is not run.) `EmitterDraw::live` of a GPU emitter is its held slots. What
   the GPU holds after `n` frames equals a CPU instance of the same definition, seed and frames
   particle by particle within the tables' and `f32` rounding's tolerance.
 - **Tests:** crates/bevy_simple_effects/tests/it/gpu_sim.rs, crates/bevy_simple_effects/tests/it/headless.rs
@@ -3221,7 +3234,8 @@ the adapter gives each draw that box as its `Aabb` instead of `NoFrustumCulling`
   Each frame, in `SimpleEffectsSystems::Upload` (ordered before
   `VisibilitySystems::CheckVisibility`), a draw whose batch has bounds gets them as its `Aabb`
   relative to its place (SFX-155) and no `NoFrustumCulling`; one with no particles an empty
-  `Aabb` at its place; an `unbounded` one `NoFrustumCulling` (which a new draw starts with).
+  `Aabb` at its place (and it sleeps, SFX-283: hidden, so it is never drawn; an effect whose
+  draws all sleep is skipped, its boxes kept); an `unbounded` one `NoFrustumCulling` (which a new draw starts with).
   Bevy's frustum culling then skips the draws out of every view. The boxes hold the quads the
   library's vertex stage places; a custom material extension whose vertex shader moves them
   further must keep `NoFrustumCulling` on its draws itself.
@@ -3280,7 +3294,8 @@ size, then composites them over the frame with an upsample that keeps the scene'
   the depth prepass, so an opaque material left out of the prepass does not hide them. Particle
   shaders read the scene at a fragment's full-size pixel (`particle_frag`, from its world
   position), not `@builtin(position)`, for soft and lit particles and the `six_way` look; a
-  custom fragment shader must do the same. Property (GPU test): a smoke emitter at half size draws an image close to
+  custom fragment shader must do the same. (Amended by SFX-284: a draw carries
+  `DrawResolution` only with a divisor above 1, extracted only while a view sees it.) Property (GPU test): a smoke emitter at half size draws an image close to
   its full-size one away from edges, is hidden by an opaque wall in front of it, and costs fewer
   fragments (measured with `gpu_smoke --resolution`), for each blend (an additive draw drawn twice
   would double), in a camera's viewport (the rest of the target untouched), and with MSAA drawn
@@ -3553,6 +3568,8 @@ as an effect entity that removes itself once finished.
   its instance `is_finished` (past the effect's `duration` with no particle left; the duration as
   its controls set it, so a control may lengthen it or make it none); an effect without a duration
   never finishes.
+  (Amended by SFX-296: a request whose effect has a pool is fired from it; by SFX-295: a pool
+  member that finishes goes back to its pool instead.)
 - **Tests:** crates/bevy_simple_effects/tests/it/spawns.rs
 
 ## Mesh particles (SE4c)
@@ -3588,9 +3605,13 @@ scene with Bevy's PBR lighting, in the particle's colour.
 
 - **Oracle:** derived, property
 - **Rule:** `mesh_rotation(orient, rotation, velocity, seed) -> Quat` (pure): `Upright` turns
-  by `rotation` about `+Y`; `Velocity` turns `+Y` onto the velocity's direction (`+Y` for a
-  velocity not longer than `VELOCITY_TINY`, glam's `Quat::from_rotation_arc`) after turning by
-  `rotation` about `+Y`; `Tumble` turns by `rotation` about the particle's own axis
+  by `rotation` about `+Y`; `Velocity` turns `+Y` onto the velocity's direction `d` (`+Y` for a
+  velocity not longer than `VELOCITY_TINY`) after turning by `rotation` about `+Y`, keeping the
+  mesh's `+X` level: `turn(+Y, ψ) · turn(+X, acos d.y)` with `ψ = atan2(d.x, d.z)` (`0` for a
+  vertical `d`), so turning the velocity about the vertical turns the whole mesh with it
+  (amended in EP23b, 2026-12-10: it was glam's `Quat::from_rotation_arc(+Y, d)`, the same for
+  `d = +Z`, whose turn about `d` changed with the velocity's heading, so an arc laid in an
+  effect's plane moved round its circle as the effect turned); `Tumble` turns by `rotation` about the particle's own axis
   `tumble_axis(seed)`: with `h1 = hash_u32(seed)`, `h2 = hash_u32(h1)`, `z = 1 − 2·(h1 >> 8)/2²⁴`,
   `φ = 2π·(h2 >> 8)/2²⁴`, the axis `(√(1−z²)·cos φ, √(1−z²)·sin φ, z)` (uniform on the
   sphere). `mesh_vertex(mesh, row, local, normal) -> (Vec3, Vec3)`: a mesh vertex at `local`
@@ -7117,19 +7138,26 @@ shows its origin, the editor stands its node there, and the gallery takes it fro
   | Height | Presets | Where the origin is |
   |---|---|---|
   | 0.9 | `cloak_shimmer` | a body's middle (its rings start 0.9 below it, at the feet) |
-  | 1 | `crit_hit`, `dash_blink`, `pickup_sparkle`, `disc_projectile`, `disc_split`, `magic_projectile`, `magic_impact`, `lightning_arc`, `energy_tether`, `water_spray`, `fl_particle_burst` | a hit at a body's middle, an item, a disc or a bolt in flight, an arc's or a tether's end, a hose's nozzle (its ground control, −1 by default, then on the floor), a demonstration puff |
-  | 1.2 | `spell_charge`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`, `laser_beam`, `sparks`, `fl_beam` | a caster's hand, a ship's nozzle, a gun's muzzle, a weapon's beam: where the PBR scene showed them before SE31 |
+  | 1 | `crit_hit`, `dash_blink`, `pickup_sparkle`, `disc_projectile`, `disc_split`, `magic_projectile`, `magic_impact`, `lightning_arc`, `energy_tether`, `water_spray`, `fl_particle_burst`, `energy_orb` and `energy_orb_shader` (EP23) | a hit at a body's middle, an item, a disc or a bolt in flight, an arc's or a tether's end, a hose's nozzle (its ground control, −1 by default, then on the floor), a demonstration puff |
+  | 1.2 | `spell_charge`, `thruster_flame`, `missile_trail`, `smoke_trail`, `meteor`, `muzzle_flash`, `laser_beam`, `sparks`, `fl_beam`, `sword_slash`, `claw_swipe` and their shader versions (EP23) | a caster's hand, a ship's nozzle, a gun's muzzle, a weapon's beam or swing: where the PBR scene showed them before SE31 |
   | 1.3 | `shield_bubble`, `tesla_coil` | a shield around a character's chest, a coil's top electrode (its arcs' unseen stems reach 1.2 below) |
   | 1.4 | `torch_candle` | a torch's head |
   | 1.5 | `tractor_beam` | the projector |
   | 1.6 | `shield_hit` | a hit on top of a shield whose centre is 1.2 below it |
+  | 2.2 | `fireball` (SH5) | a fireball's centre, its ball (2.1 at its largest) clear of the floor |
   | 2.6 | `dust_motes` | the middle of a ball of dust 2.5 in radius |
   | 3 | `vortex` | the centre of an upright ring 2.6 in radius |
-  | 3.4 | `void_singularity` | a singularity in the air, its spirals clear of the floor |
-  | 3.5 | `portal` | the centre of an upright portal whose rim is about 3.2 out |
+  | 3.4 | `void_singularity`, `black_hole` (EP23) | a singularity in the air, its spirals or its disc clear of the floor |
+  | 3.5 | `portal`, `nebula` (SH5) | the centre of an upright portal whose rim is about 3.2 out, the middle of a nebula's clouds |
   | 6 | `vacuum_explosion`, `ship_explosion`, `missile_explosion`, `mine_explosion` | a blast in space (the last three amended by EP21, SFX-282) |
   | 9 | `galaxy_vortex` | the core of a whirlpool whose disc reaches 8.5 out |
   | 10 | `warp_tunnel` | a viewer in space |
+
+  Amended by SFX-331 (EP22): each shader version `NAME_shader` stands where its particles
+  version does, with its height (`shield_bubble_shader`, `tractor_beam_shader`,
+  `cloak_shimmer_shader`, `vortex_shader`, `void_singularity_shader`, `portal_shader`,
+  `warp_tunnel_shader`; the others none), and the gallery shows it as it shows its particles
+  version (`shot` reads the family's name; the changes made for a picture name its emitters).
 
   The built-in presets' old definitions (SFX-082) migrate with these heights. The gallery's
   script (SFX-203) shows each preset at its own height (`view lift=auto`, with the other view
@@ -7224,3 +7252,1522 @@ debris and the light. Its one rule records what the files claim.
   lean differs between variants; with every slider at its largest, at its smallest, each alone
   at either end, and in every variant, no emitter's pool fills before the explosion is over.
 - **Tests:** crates/bevy_simple_effects/tests/it/space_pack.rs
+
+## Idle effects cost nothing (SE32)
+
+A world places hundreds of small effects and turns the far ones down (`EffectInputs::lod` 0:
+they spawn nothing and their particles die out). An effect with nothing alive still cost a
+draw call per emitter (an empty batch's box at its place passed the frustum test, so Bevy
+queued, sorted and drew 64 quads the vertex shader threw away), a buffer upload, an extracted
+component, a light Bevy clustered at intensity 0, a compute dispatch for a GPU emitter and a
+full step of the core. From SE32 such an effect sleeps: it costs (almost) nothing and wakes in
+the frame it makes particles again. A game changes nothing: it sets `lod` as before.
+(Requested by a world built on the library, which measured its forest valley's 555 leaf effects
+at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
+
+### SFX-283 A draw sleeps while it draws nothing or its effect is hidden
+
+- **Source:** none (a library addition); bevy_camera 0.20.1 `VisibilitySystems`
+- **Oracle:** property
+- **Rule:** Each frame, in `SimpleEffectsSystems::Upload` after the GPU frames are gathered
+  (SFX-151: a seek's zero step included) and before Bevy's
+  `VisibilitySystems::VisibilityPropagate`, every draw's `Visibility` is `Hidden` while it
+  sleeps and `Inherited` otherwise (only written when it changes). A draw sleeps while its
+  drawn count is 0 (a CPU draw's batch count, a ribbon's joints included; a GPU draw's held
+  slots, `live_of`), its emitter is switched off (SFX-102), or its effect is not shown: the
+  effect entity has `Disabled`, or its own `Visibility` is `Hidden`, or it is `Inherited` (or
+  absent) under a parent whose `InheritedVisibility` is false (as Bevy last propagated it: a
+  parent's change reaches the draws a frame later; the effect's own `Visibility` the same
+  frame). `Visibility::Visible` on the effect shows it whatever its parents. The decision reads
+  the state after the update, never `lod`: an emitter whose `lod_scale` ignores the level of
+  detail keeps drawing. So a draw that wakes (the level of detail back above 0, a burst, a
+  control or definition change, a re-insert) is drawn in the frame its count rises, and an
+  empty draw is no draw call. The effect entity carries `EffectAsleep` while every one of its
+  draws sleeps (or it has none), and the systems that only concern drawing (`upload_batches`,
+  `fit_meshes`, `place_draws`, `bound_draws`, `gather_shadows`) skip it and bring it up to date
+  in the frame it wakes (a draw's `DrawSorted` says how its last upload was sorted, so it can
+  lag while it sleeps; its `DrawResolution` is kept current);
+  the update, the events, the spawns, the lights, the obstacles and the mesh shapes do not.
+  The effect's lights (SFX-027) are hidden while it is not shown, and while their intensity is
+  0 (SFX-285). The adapter owns the draws' and lights' `Visibility`: a game sets the effect's.
+  (Amended by SFX-293: an effect with `EffectIdle` is not shown; by SFX-290: a warming effect's
+  draws do not sleep.)
+- **Tests:** crates/bevy_simple_effects/tests/it/culling.rs
+
+### SFX-284 A sleeping draw uploads nothing; only a draw drawn smaller carries its resolution
+
+- **Source:** bevy_extract 0.20.1 `ExtractComponentPlugin::extract_visible`
+- **Oracle:** property
+- **Rule:** `upload_batches` writes a draw's buffer (and its `DrawSorted`) only while the draw
+  does not sleep (SFX-283): a sleeping draw's `Assets<ShaderBuffer>::get_mut` is never called,
+  so Bevy sends no `AssetEvent::Modified` for it and neither clones, prepares nor writes its
+  buffer; in the frame it wakes it is written with that frame's batch (one `Modified`). A draw
+  carries `DrawResolution` only while its emitter's divisor is above 1 (taken away when it
+  goes back to 1; the low-resolution pass reads a missing one as 1, SFX-179), and the component
+  is extracted only for draws a view sees (Bevy's `extract_visible`: a draw out of view keeps
+  the copy it had in the render world, which the pass, reading only the phase's items, never
+  looks at).
+- **Tests:** crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-285 A dark light is hidden
+
+- **Source:** bevy_light 0.20.1 `PointLight`, `SpotLight` (they require `Visibility`)
+- **Oracle:** property
+- **Rule:** An effect's light entity (SFX-027) is `Visibility::Hidden` while its intensity is 0
+  (the effect's `EffectLightSettings` off, a light layer that follows an emitter switched off,
+  a finished effect, a sample of intensity 0) or while its effect is not shown (SFX-283), so
+  Bevy neither extracts it nor assigns it to clusters; it is shown again in the frame it is lit,
+  at its sample's place, colour and range.
+- **Tests:** crates/bevy_simple_effects/tests/it/culling.rs
+
+### SFX-286 An idle GPU frame is not run
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** A GPU draw's frame (SFX-151) whose step visits no slot (`Step::slots` 0: nothing
+  held now or in the last update), has no spawn and no reset changes nothing the GPU holds:
+  `gather_frames` hands it over as idle (no step uniform built, no tables cloned), and the
+  render world keeps the draw's buffers and anything that waits for its next pass but writes
+  no uniform, runs no step and no sort for it. The frame in which the last particle dies still
+  runs (it visits the slots that held particles and writes the header's count 0), so a draw
+  wakes from a GPU that holds nothing.
+- **Tests:** crates/bevy_simple_effects/tests/it/gpu_sim.rs (`FL_GPU_TESTS=1`)
+
+### SFX-287 An asleep instance's update is cheap and changes nothing else
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** `EffectInstance::update` of a started instance (no prewarm step in it), not just
+  redefined, without lights, none of whose emitters keeps slots or would take them (a GPU
+  emitter with a backend, switched off or not), whose emitters each are either switched off or
+  hold no particle or are paused at the update's inputs (SFX-347: their particles are left as
+  they are), are no alchemy emitter, no ribbon drawn from joints (a trail or a beam),
+  gather no burst events and, in a step (`dt` above 0) before the duration's end, have a count
+  factor of exactly 0 at the update's inputs (`count_factor(lod, ctx)`: `lod_scale`'s value,
+  else the level of detail; a zero step or a duration over emits nothing at any factor, a NaN
+  duration is never over), takes a short path: the age and the elapsed time advance by `dt`, the last frame becomes `transform`, the
+  events and effect spawns are emptied, the flash is off, the switched-off emitters are reset
+  as SFX-102 says, the owed fractions follow the same arithmetic as a full step (they stay as
+  they were for a finite rate), the children's trigger counts and the spawn rules' counts stay
+  (their rules change only with a redefinition, which takes the full step), and every batch is
+  empty (count 0, no
+  data, no bounds; `unbounded` for a screen-sized emitter, its axis flag as packing sets it).
+  No random number is drawn. The result equals a full step's bit for bit (the instance, its
+  batches, events, spawns and lights; `EffectInstance: PartialEq`), so SFX-012 holds:
+  property, every built-in effect run through a level of detail of 1, then 0 until it is
+  empty, then 1 again, with and without the short path (`#[doc(hidden)]
+  EffectInstance::update_full`; `update_slept` says which path an update took, and it is taken
+  exactly when `sleeps` says it may be), and a looping burst and a repeating effect wake in
+  phase. An effect whose particles outlive the level of detail's fall holds them at 0 and
+  sleeps only when the emitters holding them pause (SFX-347: the shader-first surfaces, one
+  particle each that lives for ever); it is compared bit for bit all the same.
+  `is_finished` and `DespawnWhenFinished` are unchanged.
+- **Tests:** crates/simple_effects/tests/it/asleep.rs
+
+## The editor's follow-ups (ED1..)
+
+Units from the editor's open items in STATUS.md, made one at a time (the user, 2026-12-06).
+
+### SFX-288 What is typed in a field is not lost
+
+- **Source:** none (an editor addition; the open item of SE2d: a description typed and the
+  window closed without leaving the field was lost)
+- **Oracle:** derived
+- **Rule:** A window's text field (the effect's name, description and provenance, an emitter's
+  name and description, an animation's path, a control's name, title, unit, description and
+  target paths) keeps what is typed in it as a draft (`model::Drafts`, pure): the action its
+  edit sends (`SetText`, `RenameEmitter`, `SetControl`), made anew each frame from the state
+  the field shows. A draft exists only while its field has the focus and holds a text other
+  than the value it edits; while it exists the field shows it. It is sent once, as the user's
+  action:
+  - when its field is drawn without the focus (Enter, Escape, a click elsewhere, the focus
+    gone while the windows were hidden for a screenshot);
+  - at the end of a frame of the windows in which its field was not drawn (its tab, header or
+    window closed, the windows hidden by the `ui` view setting, its emitter no longer shown);
+  - before an action of another source: a file's change (SFX-084) is applied after the drafts;
+    an agent's request that changes or acts on the state (one planned as actions) while a
+    draft waits is held to the next frame, the drafts sent in this one, closed as an undo step
+    of their own (`Commit`), and it is planned then against the state with what was typed
+    (`control::protocol::defers`, pure), so an agent's `control set`, `save`, `export` or
+    `open` keeps what was typed; the requests after it in the frame wait with it, in order.
+  A request of undo or redo alone is not held and sends no draft: it changes the state under
+  the drafts. A draft refused when sent this way (a name taken, an empty name), or under which
+  an agent's request changed the state without sending it, is stale: its field still shows
+  it, it is not sent before another request, it is made anew (and fresh) when its field is
+  drawn again, and it is dropped, not sent, when its field goes. A draft equal to the value
+  sends nothing. The fields of a button's input (a new effect's or emitter's name, a file
+  name, a template) are not drafts: they send nothing until their button. A frame in which
+  the windows are not run (a viewport screenshot, SFX-109) sends nothing; a pass of theirs
+  that egui discards sends no draft of a field it did not draw (the pass after it draws the
+  fields again), but an edit sent by a field drawn without the focus in it is sent. Reads,
+  `watch`, screenshots and `step` send no draft.
+- **Tests:** crates/simple_effects_editor/tests/it/drafts.rs, crates/simple_effects_editor/tests/it/ui_authoring.rs, crates/simple_effects_editor/tests/it/shell.rs, crates/simple_effects_editor/tests/it/control_tcp.rs
+
+### SFX-318 The camera placed from the command line
+
+- **Source:** none (a library addition; the flags are named as `bake`'s, the placement is
+  SFX-108's)
+- **Oracle:** derived
+- **Rule:** `--camera X,Y,Z` (the camera's position), `--look-at X,Y,Z` (the point it looks
+  at) and `--fov DEG` (the vertical field of view in degrees) place the editor's camera at the
+  start, with the names `bake` uses and SFX-108's placement: each flag left out stays as the
+  editor starts it, and no flag leaves the start as it was; `--fov` alone changes the
+  projection and leaves the orbit exactly as it starts. A point is three finite numbers
+  separated by commas (spaces around each allowed); the field of view lies in `FOV_RANGE`
+  (`1..=170`); a `--camera` equal to the `--look-at` is refused. A refused value fails the
+  command line, as any flag's does (SFX-030), and the editor does not start. Given, they are
+  `EditorConfig::camera` (`model::CameraPlace`) and the start's last action is
+  `EditorAction::SetCamera` with it, after the loads, the `--set` edits, the selections and
+  the refresh, so what those change in the node's height (SFX-280) does not move the camera
+  off its place; the camera then is where the flags put it (within SFX-108's pitch limit: a
+  camera straight above or below its target is turned off the vertical by at most
+  `π/2 − MAX_PITCH`), and moves with the node's height from there as a placed camera does. One
+  flag of the two given where the other already is (a `--camera` alone at the point the
+  editor starts looking at, or a `--look-at` alone at its starting position) places nothing,
+  the camera as it starts, and says so on stderr. The world points are SFX-280's: the
+  effect's origin stands at the node's height (`ctl status`'s `lift` above the scene's floor).
+  `ctl camera` and `status` read the camera so placed (`scene::camera_view`). Without
+  rendering (`--headless`) the camera draws nothing; it is placed and read all the same.
+- **Tests:** crates/simple_effects_editor/tests/it/config.rs, crates/simple_effects_editor/tests/it/shell.rs
+
+## Pre-loaded and pooled effects (SE33)
+
+A game fires some effects in rapid succession: muzzle flashes, hits, sparks, a projectile's
+impacts (SFX-192 spawns them by the dozen). Each one used to cost a whole effect: a new instance
+and its pools, a light and a draw entity per emitter, a GPU buffer and a material per draw, all
+freed again when it finished. And the first of its kind waited for Bevy to compile its render
+pipelines, so the first shot was late or missing. From SE33 a game can warm effects up while it
+loads (`EffectWarmUp`: their pipelines are compiled before play, with a run condition that says
+when) and keep a pool of them (`EffectPool`): firing one restarts an idle member in place, keeping
+its draws, buffers and materials, and a member that finishes goes back to the pool instead of
+being despawned. Firing a member gives the particles a newly spawned effect would have. (The
+user's request, 2026-12-09: "pre-load effects that need rapid succession".)
+
+### SFX-289 An instance restarts with a seed and control values
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** `EffectInstance::restart_with(seed, values, cache)` makes the instance what
+  `EffectInstance::with_controls_in(def, seed, values, cache)` makes of its definition (`def`,
+  the one it was made with or last given: the variant rolled from the new seed, SFX-274, the bake
+  of the values, SFX-232), keeping what a restart keeps (`restart`: its backend, SFX-151; its
+  obstacles, SFX-214; whether bodies are on, SFX-219; its targets, SFX-235) and starting the next
+  epoch. Its updates then give, bit for bit, the batches, counts, lights, events and spawns of a
+  new instance made that way (with the same backend, obstacles, bodies and targets). The
+  memory of its particle pools and batches is kept: an emitter's pool and batch keep their
+  capacity, so a restart allocates no particle storage.
+- **Tests:** crates/simple_effects/tests/it/restart.rs
+
+### SFX-290 An effect warms up
+
+- **Source:** bevy 0.20.1 `examples/showcase/loading_screen.rs` (pipelines read from the render
+  world's `PipelineCache` during extraction)
+- **Oracle:** property
+- **Rule:** An effect entity with `EffectWarmUp` warms up: its draws are drawn (amending
+  SFX-283: they do not sleep, even empty, with their emitter switched off, or their effect not
+  shown or idle, SFX-293), so every camera that sees them (by their render layers, SFX-134)
+  specializes and compiles their pipelines while they draw nothing; they are not culled by
+  their bounds (amending SFX-176: they keep `NoFrustumCulling`, so where the effect stands does
+  not matter). It is warm once it has its
+  instance and its draws and every draw is ready: at once in an app without rendering
+  (`EffectsRender(false)` or no render app), else when SFX-291 says so. Then, in
+  `SimpleEffectsSystems::Upload` before the draws sleep, `EffectWarmUp` is removed, the draws
+  sleep or wake by SFX-283 that same frame, and the entity event `EffectWarmed` is triggered on
+  the effect. An effect whose definition is not there yet (a file still loading, a name not
+  registered), a mesh emitter whose mesh has not loaded, or an app with no camera that sees the
+  effect stays warming; a `Disabled` one warms as any other. `effects_warm`, a run condition,
+  is true while no entity has `EffectWarmUp` (`Disabled` ones included; a loading screen waits
+  on it). A re-inserted `ParticleEffect` keeps
+  `EffectWarmUp` and warms its new draws.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-291 A warming draw's pipelines are ready
+
+- **Source:** bevy_pbr 0.20.1 `SpecializedMaterialPipelineCache`,
+  `SpecializedPrepassMaterialPipelineCache`; bevy_render 0.20.1 `PipelineCache`
+- **Oracle:** property
+- **Rule:** In Bevy's `ExtractSchedule` (so what the last rendered frame left) the render world
+  marks a warming draw (`DrawWarmUp`) ready when at least one view has a material pipeline for
+  it, every view's material pipeline and prepass pipeline for it is
+  `CachedPipelineState::Ok`, a draw simulated on the GPU (SFX-151) has the simulation's
+  pipelines, and a self-shadowing draw (SFX-211) has the shadow pass's while that pass runs
+  (`EffectShadows`: not without compute shaders). A draw whose material is made again
+  (`RemakeMaterial`, SFX-079) while it warms is not ready again and settling: the next
+  extraction (whose caches still hold what its old material specialized; Bevy drops that entry
+  while rendering the frame) leaves it alone, and from the one after it is judged anew. A
+  pipeline that failed
+  never becomes ready (the effect stays warming, and Bevy logs the error). The passes that are
+  one per camera, not one per draw (the low-resolution composite, SFX-179; the distortion
+  resolve, SFX-243), are not waited for.
+- **Tests:** crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-292 An effect pool and its members
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** `EffectPool { effect, size, when_full }` (immutable) on an entity makes `size` member
+  entities when it is inserted (a re-insert despawns the old members and makes new ones): each
+  has the pool's `effect` (seed 0), `PooledIn(pool)` (the pool lists them in `PoolMembers`, in
+  the order they were made; despawning the pool despawns them), `EffectIdle` (SFX-293),
+  `EffectWarmUp` (SFX-290), the pool's `RenderLayers` when it has one, and a `Transform` at the
+  origin. Members are root entities: a fired member stands where it was fired in the world.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
+
+### SFX-293 An idle effect
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** An effect entity with `EffectIdle` is not updated (amending SFX-018: its instance,
+  clock and particles stay as they were), its events and spawns are not read again (SFX-190,
+  SFX-192), and it is not shown (amending SFX-283: its draws and lights sleep; a warming one's
+  draws are still drawn, SFX-290), and its particle bodies stop (SFX-220: they are despawned and
+  none are made or moved for it). Inserting `EffectIdle` on a running member returns it to its
+  pool at once (its particles vanish, its `EffectDepth` is removed); on any other effect it
+  pauses and hides it until removed.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs,
+  crates/bevy_simple_effects/tests/it/bodies.rs
+
+### SFX-294 Firing an effect from a pool
+
+- **Source:** none (a library addition)
+- **Oracle:** derived (a fired member against a newly spawned effect, bit for bit)
+- **Rule:** The entity event `FireEffect { entity: pool, transform, seed, inputs, controls,
+  targets }` takes the pool's first idle member (in `PoolMembers` order) that has its instance,
+  and in the observer: sets its `Transform`, `EffectInputs`, `EffectControls` and
+  `EffectTargets` to the event's, its `GlobalTransform` to the transform's (a root: so the GPU's
+  hand-over of the frame, SFX-148, starts it there), removes its `EffectDepth` and `EffectIdle`,
+  takes away its
+  particle bodies (SFX-220), and restarts its instance with the seed and the controls' values
+  (SFX-289). When the restarted instance runs a definition its draws fit (`draws_fit`, as a
+  reloaded definition, SFX-079), the draws, their buffers and materials are kept (a material
+  whose numbers changed is remade); otherwise the member's `ParticleEffect` is inserted again
+  with the seed (built anew, SFX-017). From then on the member gives, frame for frame, the
+  particles of an entity spawned in the same frame as
+  `(effect with the seed, transform, inputs, controls, targets)`. When no member is idle the
+  pool's `when_full` decides: `PoolFull::Grow` (the default) spawns that entity as a new member
+  (`PooledIn`, not warming: its kind's pipelines are compiled; its `GlobalTransform` set too); `PoolFull::Oldest` restarts the
+  running member whose instance is oldest (the first in order on a tie) as above;
+  `PoolFull::Skip` does nothing. A `FireEffect` on an entity without `EffectPool` does nothing.
+  A member fired counts as running at once: two fires before the commands of the first are
+  applied (two `World::trigger` calls in a row) take two members.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
+
+### SFX-295 A finished member goes back to its pool
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** After the update (where SFX-192 despawns a finished effect), a running pool member
+  whose instance `is_finished` becomes idle (`EffectIdle` inserted, so its `EffectDepth` is
+  removed, SFX-293)
+  and is fired again later; nothing is despawned. A member whose effect has no duration never
+  finishes: it runs until the game inserts `EffectIdle` (SFX-293) or fires it with
+  `PoolFull::Oldest`.
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
+
+### SFX-296 Spawned effects are fired from a pool of their name
+
+- **Source:** none (a library addition)
+- **Oracle:** property
+- **Rule:** (Amends SFX-192.) A request whose effect has a pool that plays the version it asks
+  for is fired from that pool (SFX-294) instead of spawned (with several such pools, one of
+  them). The request asks for its family's version in the spawner's style (SFX-329:
+  `resolve(effect, style)`); a pool (an entity with an `EffectPool` whose `effect` names no
+  file) plays `resolve(name, style)` of its effect's name in the style its members play (a
+  member's `PlayedStyle`; before any is built, its effect's own style, else `EffectStyle`), so
+  a pool of a shader version's own name serves its family's requests in the shader style, and
+  a pool playing particles serves none of them. A request no pool plays is spawned as before,
+  in the spawner's style. Fired: at the request's position, with its seed, the spawner's controls and targets,
+  default inputs, and `EffectDepth(depth + 1)` on the member fired or grown. The depth limit, the
+  effect's `duration`, and the cap of `MAX_SPAWNED_EFFECTS` (running members with `EffectDepth`
+  above 0 count; idle ones carry none) apply as before; a pool's `PoolFull::Skip` drops a request
+  it has no member for. A request spawned as before (no pool) gets its `GlobalTransform` with its
+  `Transform` (it is spawned after the frame's propagation: so the GPU's hand-over of the frame,
+  SFX-148, starts it at its place, not at the origin).
+- **Tests:** crates/bevy_simple_effects/tests/it/pool.rs
+## The capability catalogue and `kit` (AG1)
+
+The first unit of the agents' toolkit (`docs/agent-toolkit.md`; the user, 2026-12-09: "yes
+build all of it"): what the library can do, as data an agent can ask for without a running
+editor. Rules from SFX-300 on (SFX-283..SFX-299 are taken by work on other branches).
+
+### SFX-300 The capability catalogue
+
+- **Oracle:** property
+- **Rule:** `simple_effects::kit::catalogue()` lists every building block as a `Capability`
+  (`kind`, `name`, `description`, `set`: where it is set, `params`). The kinds are `kit::KINDS`
+  in that order: `look`, `shape`, `field`, `facing`, `blend`, `simulation`, `motion`, `space`,
+  `field_space`, `emission`, `strip`, `ribbon_uv`, `trigger`, `sort`, `resolution`,
+  `mesh_shape`, `light_spread`, `light_shape`, `curve`, `input`, `interp`, `loop`, `feature`.
+  For every kind but `feature` the names are exactly `kit::choices(kind)` (the parameter
+  tree's choice lists: `look::NAMES`, `param::SHAPES`, `param::FIELDS`, …) in that order, each
+  once, except `field.custom` (it needs a function in code). The features are the optional
+  parts an emitter or an effect switches on: `bursts`, `per_distance`, `lod_scale`, `max_live`,
+  `animate`, `mesh`, `self_shadow`, `bodies`, `obstacles`, `events`,
+  `spawn_effects`, `near_fade`, `soft`, `lit`, `rounded`, `screen_size`, `prewarm`, `lights`.
+  Every capability has a description that is not empty (a look's is its catalogue entry's, an
+  input's `doc::input`'s, a feature's the parameter tree's explanation of its switch) and a
+  `set` of the form `PATH=VALUE` with `EMITTER`, `PROP` and `[I]` standing for an emitter's
+  name, a property's path and a list index; keys (`kind.name`) are unique. A capability's
+  parameters are the parameter tree's (SFX-023, explained by SFX-032) for a probe emitter with
+  that block chosen or switched on, below the block's prefix, with the explanation's title,
+  description, unit and typical range, the value the block starts with, and a choice's names;
+  a look's are its `LookSpec`'s. Every `EMITTER.…` and `effect.…` switch of a feature is a
+  parameter of the probe it is set on. `kit::find(key)` gives the capability of a key, or of a
+  bare name exactly one kind has.
+- **Tests:** crates/simple_effects/tests/it/kit.rs
+
+### SFX-301 The blocks a definition uses
+
+- **Oracle:** derived, property
+- **Rule:** `kit::uses(def)` lists per owner (the effect, `None`, first; then each emitter by
+  name, in order) the keys of the blocks it uses, sorted, each once: an emitter's look (by its
+  canonical name, an alias resolved), shape, field kinds, facing, blend, simulation, motion,
+  space, field frame, emission, strip, ribbon texture, trigger, sort, resolution and mesh shape
+  as chosen (defaults included), the field kinds of `fields[N].kind` (not a field's
+  properties' kinds), the curve kinds, inputs, interpolations and loops its
+  properties' parameters show, and the features it has on; the effect's own features
+  (`prewarm`, `lights`) and its light layers' spreads and shapes under the effect.
+  `kit::users(def, key)` gives the owners that use a key; `kit::uses_all(def, keys)` whether
+  every key is used somewhere in the definition. A key may be a bare name, which matches the
+  block of any kind of that name.
+- **Tests:** crates/simple_effects/tests/it/kit.rs
+
+### SFX-302 `simple_effects_editor kit`
+
+- **Oracle:** derived
+- **Rule:** `simple_effects_editor kit COMMAND …` answers in compact text (SFX-341; one JSON
+  line with `--json`; amended by AG7) and needs no
+  running editor (it returns before any Bevy app is made). `kit::run(args, effects)` is the
+  pure part over the effect files read. Commands (`kit::COMMANDS`): `caps` (each kind of
+  `kit::KINDS` with its description and its blocks' names), `caps KIND` (that kind's blocks:
+  key, where set, description, the number of parameters), `caps KEY` (one block with every
+  parameter: name, title, description, unit, default, typical range, choices, a choice's
+  default by name), `explain TERM` (a block, else a parameter by its key or path:
+  `doc::base` of the term with its indices dropped, or of the term without its first part),
+  `examples KEY [--limit N]` (each emitter of the effects that uses the block, with its
+  effect, file, description and RON, which `io::emitter_from_ron` reads back; 3 unless
+  `--limit`, 0 for all; `total` counts them all), `find KEY…` (the effects that use every
+  block named, with the owners that use each), `effects` (the files with each effect's name,
+  number of emitters and first sentence, or the file's error) and `guide` (AGENTS.md, as
+  `ctl guide`). The effects are those of `--effects-dir DIR`, else the directory the editor
+  would open (SFX-083), else the built-in effects. A refusal is `{"ok":false,"error":…}` with
+  `suggestions` (SFX-303) when a name is unknown, and exit code 1; a bare name several kinds
+  have is refused with their keys as the suggestions. `kit --help` lists every command of
+  `kit::COMMANDS`; the editor's `--help` names `kit`.
+- **Tests:** crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-303 Suggestions for a misspelt name
+
+- **Oracle:** derived, property
+- **Rule:** `kit::distance(a, b)` is the edit distance (insertions, deletions,
+  substitutions) by characters. `kit::suggest(term, candidates)` gives the candidates within
+  a distance of 2 of the term (3 when the term has 8 characters or more), or containing the
+  term when it has 3 characters or more, or whose last dotted part is the term's last dotted part, when that part has 3
+  characters or more; nearest first, ties by name, each once, at most
+  `kit::MAX_SUGGESTIONS` (5), never the term itself.
+- **Tests:** crates/simple_effects/tests/it/kit.rs
+
+## Check, lint, diff and headless stats (AG2, AG3)
+
+AG2 and the headless half of AG3 (`docs/agent-toolkit.md`): an effect judged from numbers and
+checked for the mistakes that are easy to make and hard to see, and two versions compared by
+parameter. The pixel half of AG3 (coverage, luminance) needs rendering and comes with AG4.
+
+### SFX-304 A headless run's numbers
+
+- **Oracle:** derived, property
+- **Rule:** `simple_effects::stats::run(def, cfg)` plays a fresh instance of `def`
+  (`EffectInstance::with_controls` with `cfg.seed` and `cfg.controls`) for
+  `round(cfg.seconds / cfg.dt)` steps (at least 1; a step that is not finite and positive is
+  `stats::DT`, 1/60 s) with `cfg.inputs`, the instance placed at `cfg.motion · t` after each step
+  of time `t` (zero: at the origin). `RunConfig::of(def)` is 1/60 s, seed 1, the default inputs
+  and controls, no motion and `stats::default_seconds(def)`: a one-shot's duration plus
+  `stats::longest_life(def)` (each emitter's lifetime peak by its keys times
+  `1 + lifetime_jitter`, the largest) plus 0.5 s, a loop's 6 s, at most 20 s. `Stats` holds the
+  run's length (`steps · dt`), steps and motion; `finished_at`, the first step's time after which
+  `EffectInstance::is_finished`; the most particles alive in all emitters after a step and the
+  most lights; the live particles of all emitters at the step nearest each 0.1 s (the
+  first whose time is past it less half a step; `live_curve`); per emitter its name, whether it is enabled, its capacity, its most and mean
+  live particles over the steps, the steps that ended with its pool full, the first and last
+  step that ended with particles alive, the most quads it drew after a step (`peak_drawn`, the
+  batch's count), the box of its live particles' positions, and the particle-steps below the
+  floor (`y < -preview_height - 0.01`) out of all its particle-steps; and a `fingerprint`, FNV-1a
+  (64 bits) over each emitter's appearance as the instance runs it (controls applied) and every
+  step's batches (emitter, count, every float's bits) and lights (count, each intensity and
+  position). Two runs of one definition and configuration give equal stats; a change to what is
+  drawn (a colour, a look parameter a control sets) changes the fingerprint.
+  `stats::peak(prop)` is a property's largest value by its keys (a constant's value, the largest
+  key of a curve or of any inner curve); `stats::peak4` the same per component of a colour.
+- **Tests:** crates/simple_effects/tests/it/stats.rs
+
+### SFX-305 `kit stats`, `kit check` and `kit diff`
+
+- **Oracle:** derived
+- **Rule:** `kit stats TARGET [--seconds S] [--intensity X] [--seed N] [--move X,Y,Z]` replies
+  with SFX-304's numbers of the target's run (`RunConfig::of`, changed by the options; the
+  fingerprint as 16 hexadecimal digits; seconds to the millisecond). A TARGET is a file named
+  on the line (a `.ron` path, read as it is given), a file of the directory by its name, or an
+  effect of the directory by its name; an unknown one is refused with the nearest effect names.
+  `kit check TARGET…` replies with each target's file and effect, or refuses (exit 1) with
+  `files` holding each target's result and the errors of those that do not read, each a
+  `FILE:LINE[:COL]: message` line (SFX-078). `kit diff A B` replies with `diff::diff` of the two
+  (SFX-307). Options out of range (`--seconds` outside 0..=120, a non-number) are refused.
+- **Tests:** crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-306 Lints
+
+- **Oracle:** derived
+- **Rule:** `simple_effects::lint::lint(def, cfg)` gives `Finding`s (`lint`, `severity`,
+  `path`, `message`, `fix`), warnings before notes, and the main run's stats. The lints
+  (`lint::LINTS`):
+  `nothing_drawn` (warning): an enabled emitter that drew nothing (`peak_drawn` 0) in the main
+  run, in runs at intensities 0, 0.5 and 1, and (with `cfg.controls`) in the runs with each
+  control at its ends; `needs_motion` (note) instead when the emitter emits only by distance
+  (a `per_distance` peak above 0, a rate peak of 0, no bursts) or is a trail ribbon, or is a
+  child of such an emitter (`lint::needs_motion`). `invisible` (warning): an enabled emitter
+  whose size peak is 0 or less, or (unless its look is `distortion`) whose colour's alpha peak
+  is 0 or less, unless it is a parent of a child emitter, spawns effects or reports events.
+  `pool_full` (warning): an enabled emitter of capacity above 1 whose pool ended a step full.
+  `below_floor` (note): more than half of an enabled emitter's particle-steps below the floor.
+  `never_ends` (warning): a one-shot not finished in a run at least `default_seconds` long.
+  `loop_empties` (note): a loop that had particles and has none at its last sample.
+  `late_burst` (warning): a burst timed at or after the duration. `unknown_look_param`
+  (warning): a look parameter its built-in look does not have. `look_param_range` (note): one
+  outside its typical range widened by the range's span on each side. `hot_colour` (note): a
+  colour component peak above 64. `missing_text` (note): an empty effect description or
+  provenance or emitter description. `dead_control` (warning): a control whose every end
+  (`lint::ends`: a slider's min and max that differ from its value, a colour's opposite of green
+  or magenta) gives the fingerprint of the baseline run, all runs with exact controls;
+  `idle_control` (note) instead when every emitter its targets name drew nothing in the
+  baseline. `volume_unshaded` (warning; added in SH5, 2026-12-10): a mesh with a volume and
+  no shade stack; `volume_mesh` (warning; SH5): a volume on a shape that holds no ball
+  (SFX-336). `LintConfig::of(def)` runs `RunConfig::of(def)` with the controls tried, moving at
+  `lint::MOTION` (0, 0, 4 units/s) when an emitter needs motion. `kit lint TARGET [RUN]
+  [--no-controls]` replies with the findings, their counts by severity and the main run's
+  stats.
+- **Tests:** crates/simple_effects/tests/it/lint.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-307 Two definitions compared by parameter
+
+- **Oracle:** derived, property
+- **Rule:** `simple_effects::diff::diff(a, b)` lists the `Change`s (`path`, `before`,
+  `after`; `None` where the path is not on that side), sorted by path: each emitter on one side
+  only (its name, `emitter` on its side), each parameter path (SFX-023) whose value differs or
+  that is on one side only, with values as `diff::value_text` (a choice's name, `on`/`off`, a
+  number as Rust prints an `f32`), and each text that differs (`effect.name`,
+  `effect.description`, `effect.provenance`, each emitter's `description`, `look`, `texture`,
+  `texture2`, a child's `trigger.parent`, its `custom` channels' names, each `animate[i].path`
+  and `spawn_effects[i].effect`, each control's `title`, `description`, `unit`, a slider's
+  `range` (`MIN..MAX, default D`), a colour's `default`, and its `targets` (each `PATH MODE ×
+  SCALE + OFFSET`)). A definition compared with itself has none; setting one parameter gives exactly that path with its two values.
+- **Tests:** crates/simple_effects/tests/it/diff.rs
+
+### SFX-308 The presets' reference numbers
+
+- **Oracle:** derived
+- **Rule:** `kit golden` replies with every effect's reference numbers
+  (`kit::golden_entry`): its own run (`RunConfig::of`): the effect's name, steps, the time it
+  finished (two decimals) or `null`, its peak live particles, and per emitter its name, peak
+  and mean live particles (two decimals); no fingerprint (float bits may differ between
+  platforms). `just golden` writes the presets' entries to
+  `crates/simple_effects_editor/tests/golden/preset_stats.json`. A test holds the shipped
+  presets to that file: an entry per preset in file order, each matching
+  (`kit::golden_matches`): the same effect, steps and emitters by name and order, each peak
+  and mean within 10 % or 2 particles, both finished within 0.2 s of each other or neither. A
+  preset whose run changed more than that fails until `just golden` is run again.
+- **Tests:** crates/simple_effects_editor/tests/it/kit.rs
+
+## Contact sheets, sweeps and variations (AG4)
+
+### SFX-309 Contact sheets
+
+- **Oracle:** derived (the layout, the framing, the moments), screenshot (the picture)
+- **Rule:** `kit render TARGET… --sheet OUT.png`, and `kit sweep` / `kit explore` with
+  `--sheet`, play their rows offscreen (`sheet::render`) and write one PNG: a row per effect,
+  value or variation, a column per moment and angle (moment by moment, each moment's angles in
+  the order given), tiles of `--tile` pixels (256; 32..=1024) with `GAP` (2) black pixels
+  between and around them, the background `BACKGROUND`. The moments are `--times` (1..=16,
+  seconds, none negative, increasing: the run goes forward once) or `--frames N` (1..=16,
+  default 4) in the middle of N equal slices of the run (`seconds · (k + ½) / N`), rounded to
+  the step and at least one step; the run is `RunConfig::of` the (first) effect, until it finishes when it is a one-shot, with the RUN
+  options (`--seconds`, `--intensity`, `--seed`, `--move`). The angles are `--angles`
+  (`front` from +Z, `side` from +X, `top` from +Y with −Z up, `three` from (1, 0.6, 1); default
+  `front`). Every row is drawn with the same cameras: each looks at the centre of the box most
+  particles are in (per axis the middle 90 % of every row's live particles at the moments,
+  `stats::spread`, in the world (a local emitter's particles through the instance's place),
+  joined with the whole box of every shaded mesh emitter's particles drawn then, their meshes'
+  reach included (SFX-194; amended with EP23: one large surface's centre is not where it is
+  seen), and with the effect's place at the start and the last moment) from its
+  side, at the distance where a sphere of half the box's diagonal (at least 0.5) fills the
+  field of view (40°) with a tenth to spare. Every row has the same seed, inputs, controls at
+  their exact defaults and motion. More than `MAX_TILES` (128) tiles is refused; `--frames`,
+  `--times`, `--angles` or `--tile` without `--sheet` is refused, and `render` without it.
+  The reply adds `sheet`: its path, size, tile, the rows' labels, the columns (`t`, `angle`),
+  the cameras, the background as drawn and every tile's pixel numbers (SFX-310).
+- **Tests:** crates/simple_effects_editor/tests/it/sheet.rs, crates/simple_effects/tests/it/stats.rs
+
+### SFX-310 Pixel numbers
+
+- **Oracle:** derived
+- **Rule:** A tile's numbers (`sheet::pixel_stats`) are measured against the background as the
+  renderer drew it (a tile captured before any effect): the pixels whose channel differs from
+  it by more than 8 are the effect's; `coverage` is their share of the tile, `mean` and `peak`
+  their mean and highest brightness (Rec. 709 weights over the sRGB bytes, 0..1), `clipped` the
+  share of them with a channel at 255, `centroid` their centre and `extent` their box
+  (`[left, top, right, bottom]`), both 0..1 from the tile's top left; without any, 0 and
+  `null`. Numbers are rounded to three decimals.
+- **Tests:** crates/simple_effects_editor/tests/it/sheet.rs
+
+### SFX-311 Sweeps and variations
+
+- **Oracle:** property
+- **Rule:** `explore::sweep(def, path, from, to, n)` sets `path` to `n` values evenly from
+  `from` to `to` (both ends; one value: `from`), each validated; an unknown path or a refused
+  value refuses the sweep. `explore::mutate(def, seed, amount, share)` draws, for every
+  `mutable` parameter (a non-structural number with a range: its typical one, else its kind's;
+  not a key's or burst's time, not the effect's own values, not a control's, not the simple
+  panel's) in `param::params` order, two numbers from `Rng::new(seed, 0x5eed)`; it is moved, with probability `share`, by up to `amount` of its range's width
+  either way, kept inside its range (or where it was if it was outside); a change that does
+  not validate is undone. The same definition, seed, amount and share give the same
+  variation. `kit sweep TARGET PATH FROM..TO [--steps N]` (1..=16, default 5) replies with a
+  row per value (its label `PATH=VALUE`, value and run numbers: peak live, when it finished,
+  fingerprint, peak live by emitter); an unknown PATH is refused with the nearest paths.
+  `kit explore TARGET [--n N] [--amount A] [--share S] [--from SEED]` (N 1..=16, default 6; A
+  0.2; S 0.3; SEED 1) replies with the effect as it is and N variations (seeds SEED…SEED+N−1,
+  each named `NAME_SEED`, seeds wrapping past the largest), each with its changes against the
+  effect (`diff`) and its numbers. `--out DIR` writes every row (the effect as it is too) as
+  `DIR/NAME.effect.ron`, all or none: nothing when any name is there already or twice.
+- **Tests:** crates/simple_effects/tests/it/explore.rs, crates/simple_effects_editor/tests/it/sheet.rs
+
+## Recipes, palettes, archetypes and intent verbs (AG5)
+
+### SFX-312 Colour ramps and curve shapes
+
+- **Oracle:** derived
+- **Rule:** `ramp::PALETTES` (fire_cooling, spark, ice, poison, arcane, holy, plasma, smoke) are
+  colour ramps and `ramp::PROFILES` (pop, swell, fade_out, fade_in_out, flicker, pulse) curve
+  shapes over a particle's life: names unique, keys from life 0 to 1 in increasing order, a
+  ramp's keys linear RGBA (alpha 0..1), a shape's values 0..1. `Palette::prop(b)` is a colour
+  curve over `particle_age_norm` with the RGB times `b`, alpha kept; `Profile::prop(s)` a curve
+  over it with the values times `s`. `ctl curve PATH preset NAME [--scale X]` is `curve PATH
+  set` with those keys (no interpolation named); an unknown NAME is refused with every name;
+  `--scale` with any other curve operation is refused. `kit palettes` lists both with their
+  keys.
+- **Tests:** crates/simple_effects/tests/it/recipes.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-313 Intent verbs
+
+- **Oracle:** derived
+- **Rule:** `intent::rescale(def, f)` (f > 0) multiplies every non-zero number parameter by
+  `f` to the power its unit has (`intent::length_power`: `units`, `units/s`, `units/s²`, the
+  preview's height 1; `particles/unit` and `1/unit` −1; a light's `lm` 2; not a noise's scroll
+  (`noise units/s`, in the noise's own units) nor a mesh's `per unit`), and
+  `intent::retime(def, f)` by the power `intent::time_power` gives (seconds 1; any unit per
+  second −1; per second squared −2); a note in brackets is not part of a unit. What a unit
+  alone does not say is resolved: an animated value (`as its number`) has its number's unit; a
+  radial field's strength is `1/s` with an approach above 0 and `units/s²` without; a curve's
+  slope (`A per B`) has A's power less B's; the size of an emitter whose size is in pixels
+  (`screen_size`) is not scaled. Keys over a life fraction stay; keys over seconds (or over a
+  distance) move, the later of an ordered pair first when growing, so no key is held by its
+  neighbour's old place. A slider control's `min`, `max`, `default`, value and spread are
+  scaled by its own unit's power `c`, and each target's mapping so that the target at any
+  place of the slider is the old one at the same place times `f` to the target's power `k`:
+  a `Set` target's `scale` times `f^(k−c)` and `offset` times `f^k`, a `Multiply` or `Divide`
+  target's `scale` over `f^c` (so applying a control after the change is the change applied
+  after the control). Either refuses a factor that is not above 0. `intent::make_loop` removes the duration and makes
+  every burst that fires once repeat every period (the old duration, else the longest life plus
+  the latest burst; at least 0.1 s). `intent::make_one_shot(def, d)` (d > 0) sets the
+  duration. `kit rescale TARGET F`, `kit retime TARGET F`, `kit loop TARGET` and `kit one_shot
+  TARGET SECONDS` reply with the result's RON and its changes against the target (`diff`);
+  `--out FILE` writes the RON there, never over a file that is there; `--ron` prints the RON
+  alone.
+- **Tests:** crates/simple_effects/tests/it/recipes.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-314 Recipes
+
+- **Oracle:** derived
+- **Rule:** A recipe is one emitter kept as data: `*.recipe.ron` (an `EmitterDef`) in the
+  adapter's `assets/recipes` (`effects::RECIPES_DIR`), each cut from a preset's emitter (its
+  description says which). `recipe::instantiate(recipe, name, knobs)` is the emitter renamed,
+  without a trigger, spawned effects or events, with each knob set (a name that is not an
+  emitter's name, ASCII letters, digits, `_` and `-`, not reserved, is refused): `size`, `density`,
+  `lifetime`, `length` and `brightness` multiply its `quick`, `hue` adds to it, `color` sets
+  `quick.color` at strength 1, `at` sets the offset; an unknown knob or a value of the wrong
+  kind is refused. `kit recipes` lists the recipes and the knobs; `kit recipe NAME [--as X]
+  [--KNOB V]… [--ron]` replies with the emitter's RON (`--ron`: the RON alone, for `ctl apply
+  - --emitter X`); an unknown recipe or knob is refused with the nearest names. `kit` reads the
+  recipes from `--recipes-dir`, else the `recipes` beside the effects directory, else the
+  shipped directory, else the recipes built into the binary (`effects::RECIPES`, the shipped
+  files' texts, held to the directory by a test). Every shipped recipe reads, and alone in an effect validates and draws
+  (moving, for one that emits by distance).
+- **Tests:** crates/simple_effects/tests/it/recipes.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+### SFX-315 Archetypes
+
+- **Oracle:** derived
+- **Rule:** `recipe::ARCHETYPES` (impact, loop, trail, aura, projectile, beam, area) each name
+  their recipes, the emitters' names and offsets, whether they loop and whether they need to
+  move. `recipe::build(arch, name, recipe, scale, duration, color)` makes an effect of those
+  emitters (`instantiate`), a one-shot of `duration` (default 1.5 s) or, looping, that made a
+  loop (`make_loop`), `rescale`d by `scale`, with a description and provenance, three
+  controls: `color` (sets `effect.quick.color`), `size` and `amount` (0.25..4, multiply
+  `effect.quick.size` and `effect.quick.density`), and with `color` given that colour at
+  strength 1; a missing recipe, a name that is not a file's name (ASCII letters, digits, `_`
+  and `-`) and a duration not above 0 are refused. `recipe::paint(def, ramp)` colours every emitter
+  that is not alpha blended with the ramp at its own peak brightness (at least 1). `kit new
+  NAME --archetype A [--scale S] [--duration D] [--color R,G,B] [--palette P] [--out FILE]`
+  replies with the RON (an unknown archetype or ramp refused with the nearest names). Every
+  archetype built from the shipped recipes validates and has no lint warning.
+- **Tests:** crates/simple_effects/tests/it/recipes.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+## Scripts and snapshots (AG6)
+
+### SFX-316 `ctl run`: a script as one undo step
+
+- **Oracle:** derived
+- **Rule:** `ctl run FILE|-` reads command lines, one a line: empty lines and lines starting
+  with `#` are skipped, a leading `sfx` or `ctl` is left out, words split at white space with
+  `'…'` and `"…"` kept together (`cli::words`); each line becomes its request (`cli::request`);
+  a line that does not parse, a `run` or `snapshot` line, or an `apply -` line (standard input
+  is the script's, or taken) refuses the script with its line number, and nothing is sent. The
+  server plans the requests in order, each against the state the ones before it leave (on a
+  copy): every one must be an edit, all its actions edits of the shown effect
+  (`EditorAction::is_edit`: its definition, or which of its parts is selected; not a change of
+  effect, file, undo, view or playback); the first refused one, or one that is not an edit,
+  refuses the run as `request N: …` and nothing changes. The run's actions go as one
+  `EditorAction::Group`, which holds the same rules itself: a group with an action that is not
+  an edit is refused, and the first refused action refuses the group with the state as it was
+  before it (all or none). Applied, a group that changed the definition is one undo step back to
+  the state before it (closed: the next edit is its own step), redo dropped; a group that ends
+  where it started (nothing changed, or changed and changed back) leaves the undo and redo steps
+  as they were.
+- **Tests:** crates/simple_effects_editor/tests/it/scripts.rs
+
+### SFX-317 Snapshots
+
+- **Oracle:** derived
+- **Rule:** `ctl snapshot save NAME` writes the shown effect's RON (`get --ron`) to
+  `DIR/NAME.effect.ron` (over an older snapshot of that name); `restore NAME` applies it
+  (`apply`: all or none, undoable); `compare NAME` replies with the changes from the snapshot
+  to the effect now (`diff`, SFX-307) and, with `--sheet OUT.png` and `kit render`'s sheet
+  options, a contact sheet of the two (rows `NAME (snapshot)` and `now`, the snapshot's run,
+  SFX-309); `list` the names kept, sorted. DIR is `--dir`, else `SFX_SNAPSHOTS` when it is
+  not empty, else `target/simple_effects_editor/snapshots`. A name is letters, digits, `_` and
+  `-` only; any other is refused. `ctl` runs these itself against the editor.
+- **Tests:** crates/simple_effects_editor/tests/it/scripts.rs
+
+## The shade stack (SH1)
+
+The first unit of `docs/shader-effects.md`: a surface shader described as data, so an emitter can
+draw artist-style patterns (panned noises, polar swirls, erosion with a glowing edge, gradient
+maps) on its quads instead of a round glow. Hit points (rings rippling from targets over a
+surface) and the fresnel mask need a surface position and a normal, so they come with the
+surface primitives (SH2: the fresnel mask, SFX-326).
+
+### SFX-342 The shade stack is data
+
+(Numbered SFX-318 until the stack met `develop`, whose ED2 had taken that number; it keeps its
+place among SFX-319..SFX-326.)
+
+- **Source:** idea: the "bread and butter" techniques of realtimevfx.com and the master shaders
+  driven by per-particle data (Alisavakis; Niagara's dynamic parameters); built anew.
+- **Oracle:** derived
+- **Rule:** `Appearance::shade: Option<shade::Shade>` (`None`, the default, left out of files;
+  old files read the same). With it set the emitter draws with the shade stack instead of its
+  look (a mesh emitter keeps its mesh material). A `Shade` holds `coords` (`Uv` default, `Polar`),
+  `layers` (1..=`MAX_LAYERS` = 4; default one `Noise` layer at scale 3), `seeded` (default on),
+  `erosion: Option<Erosion>`, `mask` (default `radial` 1), `steps` (0 off, else 2..=16) and
+  `ramp: Prop<Vec4>` (default white); each field at its default is left out of a file. Every
+  number is a parameter at `<emitter>.shade…` in the group `appearance`, with its `doc` entry:
+  `shade` (on/off, from the defaults; structural), `coords`, `seeded`, `steps`, `layers` (a new
+  layer copies the last), `layers[i].{source, op, scale.x, scale.y, rotate, twist, pan.x, pan.y,
+  flow, low, high}`, `erosion` (on/off, from its defaults) and `erosion.{from, to, ease,
+  softness, edge, edge_color.r…a, solid}`, `mask.{radial, edge, intersect}` and the property
+  `ramp` (also in `props_mut`, so the curve editor edits it). One step, a negative softness,
+  edge or mask width are refused; a ramp's curves read `particle_age` (its value, and the life
+  for a curve of curves), so a ramp's input set to anything else is refused, as is a curve
+  copied onto it (`curve copy`) that reads another input; other edits leave a ramp read from a
+  file as it is. Its inputs (`ramp.input`, `ramp.outer`, `ramp.inner`) are not listed among the
+  parameters (they have no other value to pick; amended by EP24, when the built-in
+  `smoke_trail` gained a stack and the editor's every-parameter test found them), though `get`
+  reads them and `set` takes `particle_age`. `param::validate` reports a stack with no
+  layers or more than 4, one step or more than 16, and a ramp reading another input.
+  `codegen` writes the stack (`shade: Some(shade::Shade { … })`) and the written Rust builds
+  the same definition.
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-319 Coordinates and the layers' transforms
+
+- **Source:** idea: polar coordinates and twist for whirlpools and portals (80.lv, the
+  Hearthstone whirlpool), panned multiplied noises (Julian Love, GDC 2013), UV distortion
+  (Catlike Coding, *Texture Distortion*); built anew.
+- **Oracle:** derived
+- **Rule:** With `d = uv·2 − 1` (the quad's point in `[−1, 1]²`), each layer `l`: `d` turned by
+  `twist·|d|` turns about the centre; the coordinates `c` are `d·½ + ½` (uv) or `(atan2(d.y,
+  d.x)/2π + ½, |d|)` (polar: ½ toward +x, ¾ toward +y); then `c` turned by `rotate` turns about
+  its origin (uv) or moved by `(rotate, 0)` (polar: the turn adds to the angle, so the seam
+  stays whole), moved by `pan · age` (age in seconds), multiplied by `scale` (a polar layer's x
+  scale rounded to a whole number, at least 1, which is also the period its patterns repeat
+  along x so they meet themselves all the way round; likewise, on a surface whose `u` goes
+  once around and meets itself, `surface::wraps`: a ring, tube, dome, globe or torus of a whole
+  sweep (SFX-324), the x scale of a uv pattern layer (`noise`, `cells`, `ridged`, `stripes`,
+  `hexagons`) neither turned nor twisted, so it joins across that `u` seam; a turned or
+  twisted layer, a gradient and `solid` keep their scale there, and a torus's `v`, which also
+  goes around, is not made to join; `shade::pack_on(…, wraps)`, which the adapter calls with
+  the emitter's mesh); with `seeded` a pattern layer (`noise`,
+  `cells`, `ridged`, `stripes`, `hexagons`: not the gradients nor `solid`, which the move would
+  clamp to 1) moved by `(hash01(seed ^
+  0x165667b1 ^ k), hash01(seed ^ 0xd3a2646c ^ k)) · 64`, `k = l · 0x9e3779b9` (wrapping); with
+  `flow` moved by `2·flow·(fbm(c + (3.1, 7.7)) − ½, fbm(c + (11.3, 1.9)) − ½)` (the same period).
+  Same seed, same pattern; another seed, another; unseeded, every particle the same.
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+### SFX-320 Sources, levels and ops
+
+- **Source:** idea: value and gradient noise, fBm and ridged multifractals (Perlin; Musgrave,
+  *Texturing and Modeling*), cellular noise (Worley 1996), a hexagon grid as the nearer of two
+  offset rectangular grids (a common shader tutorial technique); built anew.
+- **Oracle:** derived, property
+- **Rule:** `shade::value_noise(x, y, period)` is `look::value_noise` whose lattice x index is
+  wrapped to `0..period` (`rem_euclid`) when the period is above 0 (the same numbers without
+  one); `fbm` sums three octaves as `look::fbm` does (octave o at frequency 2^o,
+  shifted by o·(17.3, 9.1), its lattice period 2^o·period). `gradient_noise(x, y, period)` is
+  gradient noise in about `−1..1`: each corner's gradient at the angle `2π·hash01(hash_u32(cx ^
+  hash_u32(cy)))`, the dot products blended by the same quintic, times √2; `ridged` sums its
+  octaves as `fbm` does, each folded to `clamp(1 − |n|, 0, 1)⁸`, over 1.75 (thin bright ridges). The sources, each in `0..1`: `noise` = `equalize(fbm)`,
+  where `equalize` maps through `FBM_QUANTILES` (fbm's values at its quantiles 0, 1/32 … 1, measured)
+  piecewise linearly, so the noise spreads evenly over `0..1`; `cells` the distance to the
+  nearest of one point per unit cell (`hash_u32(wrapped cx ^ hash_u32(cy))` = k, the point at the
+  cell + `(hash01(k), hash01(k ^ 0x68e31da4))`, the 3 × 3 cells around), at most 1; `ridged`;
+  `stripes` `½ − ½cos(2πx)`; `hexagons` `clamp(1 − 2·max(|g.x|, ½|g.x| + 0.866|g.y|), 0, 1)` for
+  `g` the offset from the nearest centre of a grid of unit spacing (1 at the centres, 0 on the
+  edges); `gradient` x and `gradient_y` y clamped to `0..1`; `solid` 1. Levels map `low` → 0 and
+  `high` → 1, clamped (`high` below `low` inverts; equal, 1 at or above `low`, else 0). Each
+  layer after the first joins the value before it by its op: multiply, add, max, min,
+  subtract, screen `1 − (1 − a)(1 − b)`, clamped to `0..1` (the first layer's op is unused).
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-321 Erosion
+
+- **Source:** idea: erosion with smoothstepped thresholds and a glowing edge on equalised noise
+  (realtimevfx.com, erosion workflows; Unity dissolve articles); built anew.
+- **Oracle:** derived, property
+- **Rule:** The threshold `th` is the emitter's custom channel `erode` (its x) when it has one,
+  else `from + (to − from)·ease(age_norm)` (linear `t`, ease_in `t²`, ease_out `1 − (1 − t)²`,
+  smooth `t²(3 − 2t)`). With `s = max(softness, 0.001)` and `t = th·(1 + s) − s`: `keep =
+  smoothstep(t, t + s, v)` and, with `edge` above 0, `band = keep · (1 − smoothstep(t + s, t + s
+  + edge, v)) · clamp(t/s + 1, 0, 1)` (else 0). A threshold of 0 keeps everything with no band;
+  1 keeps nothing. On a `noise` layer the share eroded is the threshold within 0.04 (the
+  noise is equalised). Without erosion `keep` is 1 and `band` 0.
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-322 Masks, steps, the ramp and the colour drawn
+
+- **Source:** idea: gradient maps and the ramp's row by the lifetime (Simon Trümpler,
+  *Fallout 4: the mushroom case*), posterized stylised fire, intersection glows of shields;
+  built anew.
+- **Oracle:** derived
+- **Rule:** From the stack's value `v`: `value = keep` (erosion `solid`) or `v · keep`; times the
+  masks (`radial` > 0: `1 − smoothstep(1 − radial, 1, |d|)`; `edge` > 0: `1 − smoothstep(1 −
+  edge, 1, |d.x|)`); with `intersect` > 0 and a finite gap (how far the scene lies behind the
+  fragment, from the depth prepass) raised to at least `1 − clamp(gap/intersect, 0, 1)`; with
+  steps `n`, `min(floor(value·n), n − 1)/(n − 1)`. The ramp is baked to 16 samples over the value
+  (0..1) and, for a curve of curves, 4 rows over the life (its outer keys at 0, ⅓, ⅔, 1),
+  sampled bilinearly (a constant: every sample; a curve: one row). The fragment is `A = colour.a ·
+  ramp.a · value`, `P = colour.rgb · ramp.rgb · A`, plus the band `b = band · masks · edge.a ·
+  colour.a`: `P += edge.rgb · b`, `A += b·(1 − A)` (`shade::evaluate_packed` returns `[P, A]`).
+- **Tests:** crates/simple_effects/tests/it/shade.rs
+
+### SFX-323 The shade material draws what the core computes
+
+- **Oracle:** derived, screenshot
+- **Rule:** `shade::pack(shade, erode_channel)` lays a stack out as 82 `vec4`s (head: (coords,
+  layers, seeded, steps), (erosion on, from, to, ease), (softness, edge, the erode channel or
+  −1, the ramp's rows), the edge colour, (radial, edge, intersect, solid), (fresnel, fresnel
+  floor, 0, 0) (SFX-326); 3 per layer: (source,
+  op, low, high), (scale x, scale y, rotate, twist), (pan x, pan y, flow, period); then 4 rows
+  × 16 ramp samples; unused slots 0). The adapter draws an emitter with a stack (not a mesh)
+  with `ShadeMaterial`, a material extension of the particle base whose uniform is that layout
+  and whose shader (`looks/shade.wesl`) repeats `shade::evaluate_packed` function for function
+  (its `FBM_QUANTILES` and layout constants equal the core's), reads the particle's age, seed,
+  age through its life, colour and `erode` channel, the depth gap (`particle_gap`, none without
+  a depth prepass), and draws `particle_output(P/A, A)` lit (SFX-130), soft-faded (SFX-124) and
+  discarded when it adds nothing (SFX-153). A stack switched on or off rebuilds the draws; a
+  changed stack, or custom channels renamed, added or removed (the `erode` channel is found by
+  its name), remakes the material; a channel's value alone does not. Rendered, a still particle's pixels match the core's
+  prediction at their uv.
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/shade.rs
+
+## Surface primitives (SH2)
+
+The second unit of `docs/shader-effects.md`: meshes made for shaders (discs, rings and arcs,
+tubes and cones, domes, globes, tori), a mesh orientation that faces the camera, and mesh
+particles drawn by the shade stack with a fresnel rim. Hit points stay open (they need data
+per instance in the material).
+
+### SFX-324 Surface shapes
+
+- **Source:** idea: the shield, portal, slash and pillar meshes of game VFX (realtimevfx.com
+  breakdowns), polar UVs for swirls; built anew.
+- **Oracle:** derived, property
+- **Rule:** `MeshShape` gains `Disc`, `Ring`, `Tube`, `Dome`, `Globe` and `Torus`, after
+  `Asset` (so the older shapes keep their indices in `MESH_SHAPES`), and `ParticleMesh` the
+  field `surface: Surface { segments: u32, rings: u32, inner: f32, sweep: f32, taper: f32 }`
+  (defaults 48, 16, 0.6, 1, 0; left out of files at the defaults; old files read the same).
+  `surface::build(shape, &surface) -> Option<SurfaceMesh>` (pure; the numbers clamped into
+  `3..=256`, `1..=64`, `0..=0.95`, `0.01..=1`, `−1..=1`; `None` for the other shapes) makes a
+  grid of `segments + 1` columns `u = i/segments` at the angle `θ = 2π·sweep·(u − ½)` around
+  `+Y` (direction `(cos θ, 0, sin θ)`) and `rings + 1` rows `v = j/rings`: `Disc` at radius
+  `½v`, normal `+Y`, UV `(½ + x, ½ + z)` (so the stack's polar coordinates are the point's angle
+  and radius); `Ring` at radius `½(inner + (1 − inner)v)`, normal `+Y`, UV `(u, v)`; `Tube` at
+  `y = v − ½`, radius `½(1 − taper·v)`, normal `normalize(dir + ½taper·Y)`, UV `(u, v)`;
+  `Dome` at the elevation `½πv` on a sphere of radius ½ (its rim at the origin), `Globe` at
+  the latitude `π(v − ½)`, both with the outward normal and UV `(u, v)`; `Torus` with the
+  ring radius `¼(1 + inner)`, the tube radius `¼(1 − inner)` and the tube angle `2πv`, its
+  outward normal, UV `(u, v)`. A row that closes to a point (the disc's centre, a ring's or a
+  torus's centre at `inner` 0, the globe's poles, the dome's top, a taper of 1's tip) is that
+  point exactly. Each grid cell is two
+  triangles, each wound counter-clockwise seen from the side its vertices' normals point to;
+  one with two corners at the same point is left out, every other kept however small. A surface's
+  vertices lie within `surface::extent` (½; for the tube `√(r² + ¼)`, `r` its wider end), which
+  the emitter's bounds use (SFX-194). Parameters `<e>.mesh.surface.{segments, rings, inner,
+  sweep, taper}` exist while the shape is a surface, with `doc`: a fraction outside its range
+  is refused, a whole number held in its range (as every whole-number parameter);
+  `param::validate` reports a surface's numbers out of range (not a non-surface shape's, which
+  nothing reads). The Rust export writes `surface: Surface { … }`.
+  The adapter makes a surface's mesh from `build` (positions, normals, `UV_0`, indices; one
+  per shape and numbers while a draw uses it: one no draw uses any more is dropped with its
+  copies), and a change of the numbers builds the emitter's draws anew.
+- **Tests:** crates/simple_effects/tests/it/surface.rs, crates/simple_effects/tests/it/mesh_particles.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+### SFX-325 Meshes that face the camera
+
+- **Oracle:** derived
+- **Rule:** `MeshOrient::Camera` (`camera` in `MESH_ORIENTS`, after the others) turns a mesh
+  particle's `+Y` toward the camera: `mesh_rotation_seen(orient, rotation, velocity, seed,
+  to_eye)` is `Quat::from_rotation_arc(+Y, unit_or_up(to_eye)) · turn(+Y, rotation)` for it (the
+  others as `mesh_rotation`, which is `mesh_rotation_seen` with `to_eye = +Y`), and
+  `mesh_vertex_seen(mesh, row, local, normal, eye)` places a vertex as `mesh_vertex` with
+  `to_eye = eye − position`. The mesh particles' vertex shader turns a camera mesh toward the
+  view's world position.
+- **Tests:** crates/simple_effects/tests/it/surface.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+### SFX-326 Shaded mesh particles and the fresnel rim
+
+- **Source:** idea: fresnel rims of shields and holograms (common shader practice); built anew.
+- **Oracle:** derived, screenshot
+- **Rule:** `Mask` gains `fresnel` (a power, 0 off, typical `0..8`, refused below 0 or above
+  `MAX_FRESNEL` 64) and `fresnel_floor` (`0..1`), left out of files at 0, each reported by
+  `param::validate` outside its range; `ShadeInput::facing` is `|n·v|`
+  (1 by default, as on a quad): with `fresnel` above 0 the masks are multiplied by `floor +
+  (1 − floor)·(1 − clamp(facing, 0, 1))^fresnel`; packed at slot 5 as `(fresnel, floor, 0, 0)`.
+  Parameters `<e>.shade.mask.{fresnel, fresnel_floor}` with `doc`. A mesh emitter with a
+  shade stack draws with `ShadeMeshMaterial` (bindings 0 the stack's uniform, 90 and 91 the
+  particle base's, 92 the mesh's numbers): the mesh particles' vertex stage (which passes the
+  mesh's UV, the particle's age, age through its life and index, every copied mesh carrying
+  `UV_0`, zeros for a mesh without) and the fragment `shade_mesh.wesl`: `shade_evaluate` at the
+  mesh's UV with the facing of the interpolated normal toward the camera, the depth gap and the
+  `erode` channel, `particle_output(P/A, A)`, discarded when it adds nothing; unlit, both sides,
+  blended as the emitter's blend (`opaque` is not used). Turning the stack on or off on a mesh
+  emitter builds its draws anew. Rendered, a camera-facing disc's pixels match the core's
+  prediction at the UV their ray meets the disc.
+- **Tests:** crates/simple_effects/tests/it/shade.rs, crates/bevy_simple_effects/tests/it/surface.rs
+
+## Two styles of an effect (SH4)
+
+The fourth unit of `docs/shader-effects.md`: an effect can come in two versions, its particles
+and a shader-first one, as a family of two files with one contract, so a game swaps them by a
+setting and no code. Not called "variant" (SE30 uses that word for an instance's spread).
+
+### SFX-327 Style and family
+
+- **Oracle:** derived
+- **Rule:** `EffectDef::style: Style` (`Particles`, the default, or `Shader`; left out of files
+  at the default) and `EffectDef::family: String` (empty, the default, left out of files: the
+  effect is its own family). `EffectDef::family_name()` is `family`, or `name` when it is
+  empty. Parameters: `effect.style` (a choice `particles`, `shader`, with `doc`); the family is
+  a text (`ctl text effect.family NAME`). The Rust export writes both when they are not the
+  defaults. `simple_effects::family::versions(defs)` groups definitions by family name (in
+  name order, each family's versions by style), and `family::problems(defs)` reports a family
+  with two versions of one style (path `NAME.style`) and a family naming an effect that is
+  not its particles version (path `NAME.family`: a shader version's family is the name of the
+  particles version beside it, when there is one, and that effect's own family is itself).
+  `diff` compares the family as a text.
+- **Tests:** crates/simple_effects/tests/it/family.rs
+
+### SFX-328 The family contract
+
+- **Oracle:** derived
+- **Rule:** `family::contract(a, b) -> Vec<String>` (pure) lists how two versions of a family
+  break the contract: different controls (names, in order; kinds; a slider's `min`, `max`,
+  `default` and `whole`; a colour's `default`), one looping (`duration: None`) and the other
+  not, or durations further apart than `max(0.25 s, 10 %)` of the longer. Empty: a game can
+  play either under the same controls. Every family of the shipped presets keeps it.
+- **Tests:** crates/simple_effects/tests/it/family.rs, crates/bevy_simple_effects/tests/it/family.rs
+
+### SFX-329 Playing a style
+
+- **Oracle:** derived
+- **Rule:** The resource `EffectStyle(Style)` (default `Particles`) is the app's preferred
+  style. `EffectRegistry::resolve(name, style)`: a registered effect whose family is not its
+  own name (a shader version asked for by its own name, as the editor shows it) is itself;
+  otherwise `name` is a family's name, and it is that family's registered version in `style`,
+  else `name` itself when registered (the other style, or a lone effect), else the family's
+  version in the other style, else none. A `ParticleEffect::named(name)` plays
+  `resolve(name, style)` with its own `style` when it has one (`ParticleEffect::with_style`),
+  else the style of the version it first played (the component `PlayedStyle`, which its first
+  build inserts), else `EffectStyle`; so neither a change of `EffectStyle` nor a version
+  registered later swaps a running effect (remove `PlayedStyle` to pick again). Effects it
+  spawns (SFX-191) ask for their families' versions in its style, and only those whose
+  version finishes are spawned (SFX-192). An effect placed by name before any version is
+  registered plays one once it is (as SFX-017). An effect file (`ParticleEffect::from_asset`)
+  plays its file, whatever the style.
+- **Tests:** crates/bevy_simple_effects/tests/it/family.rs,
+  crates/bevy_simple_effects/tests/it/pool.rs (the spawned effects' style)
+
+### SFX-330 Styles in the editor and over `ctl`
+
+- **Oracle:** derived
+- **Rule:** `ctl style particles|shader` shows the shown effect's family's version in that
+  style (a `SelectEffect`), refused with the styles the family has when it has none in that
+  style; `ctl effects` lists each effect's `style` and `family`. `kit effects` names an
+  effect's style when it is a shader version.
+- **Tests:** crates/simple_effects_editor/tests/it/authoring_ctl.rs, crates/simple_effects_editor/tests/it/kit.rs
+
+## The shader versions (EP22)
+
+EP22 (2026-12-10) adds eleven presets as files: a shader version (SH4) of each particles preset
+that is a surface in disguise, drawn with the shade stack (SH1) on surface meshes (SH2) or on
+the bands it already had, where the particles version draws hundreds or thousands of points
+and streaks. The particles versions stay as they are. `sandstorm_dust_devil` and `explosion`,
+also in the proposal's first wave, waited for vertex displacement and came with SH3. Building them showed
+three defects of SH1 and SH2, fixed with them: a stack's `mask.radial` of 0 was left out of a
+saved file and read back as 1 (SFX-342), noise, cells and ridged layers broke at a wrapping
+surface's seam (SFX-319), and a ribbon draws a stack along its band only with `ribbon_uv`
+`Stretch` or `Tile` (SFX-185, recorded here: a stack across a `Profile` band sees one `v`).
+
+### SFX-331 The shader versions
+
+- **Source:** idea: the same effect as particles or as shaded surfaces (the proposal
+  docs/shader-effects.md, EP22); built anew from each particles version's own emitters.
+- **Oracle:** derived, property, screenshot
+- **Rule:** `shield_bubble_shader`, `portal_shader`, `vortex_shader`,
+  `void_singularity_shader`, `emp_dome_shader`, `area_telegraph_shader`,
+  `heal_levelup_shader`, `warp_tunnel_shader`, `tractor_beam_shader`, `aurora_shader`,
+  `cloak_shimmer_shader` and, with SH3 (SFX-332), `explosion_shader` (its fireball a displaced
+  globe) and `sandstorm_dust_devil_shader` (its column a displaced funnel) and, with EP23b
+  (SFX-335), `sword_slash_shader`, `claw_swipe_shader`, `magic_circle_shader`,
+  `energy_orb_shader`, `tornado_shader` and `fire_pillar_shader` ship as files in the form `io::to_ron` writes, each `NAME_shader` of
+  style `Shader` and family `NAME`, a shipped particles preset. Each has its description,
+  which begins `The shader version of NAME (style Shader, family NAME)` and lists its controls
+  in their order (`Controls (the particles version's): a, b, ….`, none for `portal`), its
+  provenance (original, no data) and a description on every emitter; every control's
+  description names every target's path. **Either can stand in:** `family::contract` finds no
+  difference between each and its particles version (the same controls in the same order,
+  kinds, ranges and defaults; both loop or both end, at about the same time), and
+  `family::problems` none among all the shipped presets; it has its particles version's preview
+  height. With every control at its default the running definition is the file's own, its
+  effect-level numbers too (`quick::bake` takes only the controls away); every `Set` target of
+  a slider holds in the file what the slider sets at its default; every slider changes the
+  running definition at either end that is not its default. `warp_tunnel_shader`'s `radius`
+  widens the tube and divides its length scale by the same, so the tunnel keeps its length. **Shaded:** at least one emitter
+  of each draws with a stack, every such emitter with a mesh draws one of the surfaces
+  (SFX-324), not opaque, and every stack on a ribbon has `ribbon_uv` `Stretch`. **Cheaper or
+  equal:** over 6 s at intensity 1 (seed 1) none holds more live particles at any frame than
+  the most its particles version holds.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_pack.rs, crates/bevy_simple_effects/tests/it/family.rs
+
+## Vertex displacement (SH3)
+
+SH3 (2026-12-10) moves a mesh particle's vertices along their normals by a scrolling noise
+sampled at the vertex's position in the mesh's own frame, not at its UV, so a globe shows no
+seam: a boiling fireball from a globe, a wobbling orb, a tornado's waist from a tube. The
+surfaces of SH2 have their own subdivision (`segments`, `rings`) for the detail it needs.
+
+### SFX-332 A displaced mesh
+
+- **Source:** idea: vertex displacement by noise, a common technique of real-time effects
+  (fireballs and energy orbs from a displaced sphere); built anew on the library's own gradient
+  noise (SFX-198).
+- **Oracle:** derived, property
+- **Rule:** `ParticleMesh::displace: Option<Displace { amount, end, scale, octaves, pan,
+  seeded }>` (`None` by default, left out of files; a new one `amount 0.15, end 1, scale 3,
+  octaves 2, pan (0, 0.6, 0), seeded`; parameters `<e>.mesh.displace` (a toggle),
+  `.displace.amount` (`-1..1`), `.displace.end` (`0..4`), `.displace.scale` (`0.1..20`),
+  `.displace.octaves` (`1..=4`, whole), `.displace.pan.x|y|z` (`-10..10`) and
+  `.displace.seeded`, with docs; codegen) moves each vertex of a particle's mesh:
+  `displace(d, local, normal, age, age_norm, seed) -> (Vec3, Vec3)` (pure) for a point `local`
+  of the mesh (after its scale and variation, before its rotation and size), its unit `normal`
+  there, the particle's age in seconds, its age share and its seed. With `a = amount · (1 +
+  (end − 1) · age_norm)` (the amount at birth, `end` times it at the end of the life) and `q =
+  local · scale − pan · age + (seeded ? displace_offset(seed) : 0)` (the pattern moves along
+  `pan`, in noise units a second) (`displace_offset`: three
+  hashes of the seed in `[0, 64)`, other than the rock's), the octaves `k = 0..octaves` of
+  `noise::gradient_noise` (seed `DISPLACE_SEED`) at `2ᵏ·q`, weighted `½ᵏ`, normalised by the
+  weights' sum: `F` and its gradient `G` in `local` (`Σ ½ᵏ·2ᵏ·scale·gₖ / Σ ½ᵏ`); `F` clamped
+  to `[-1, 1]` (its gradient 0 where it was clamped); the point `local + normal · a · F` and the
+  normal `normalize(normal − a · (G − normal·(G·normal)))`. `a = 0` (or not finite) returns the point
+  and the normal unchanged. So a vertex moves at most `|amount| · max(1, end)` from its place, and
+  vertices at one place with one normal (a seam's two copies, a globe's poles) move alike.
+  `mesh_vertex` applies it (the core's placement of a mesh particle is the displaced one), and
+  `ParticleMesh::reach` grows by `|amount| · max(1, end)` times the size, so culling holds the
+  displaced mesh (SFX-173). A shape with split normals (the cube, the shard, the tetrahedron,
+  an asset with hard edges) opens at its edges: the surfaces and the sphere are what it is for.
+- **Tests:** crates/simple_effects/tests/it/mesh_particles.rs
+
+### SFX-333 Drawing a displaced mesh
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, screenshot
+- **Rule:** the mesh particles' vertex stage (`mesh_particle.wesl`, shared by the lit
+  `MeshParticleMaterial` and the shaded `ShadeMeshMaterial`) repeats `displace` with the
+  displacement's numbers in the mesh's uniform (`MeshParams::displace`, `displace_amount`,
+  `displace_end`, `displace_scale`, `displace_octaves`, `displace_pan`, `displace_seeded`): the
+  displaced point is what is drawn and lit, its normal what the light and the shade stack's
+  fresnel see, and the rock surface (SFX-198) reads the displaced point. A displaced globe is
+  drawn where the core's `mesh_vertex` places its vertices, on the CPU and the GPU, within the
+  tolerance of SFX-194's test, at an age where the amount (`end`) and the scroll (`pan`)
+  have changed it; without `displace` the draw is as before.
+- **Tests:** crates/bevy_simple_effects/tests/it/mesh_particles.rs
+
+## Shader-first effects (EP23)
+
+The pack of `docs/shader-effects.md` that a particle swarm does badly. Split in two (STATUS):
+EP23a, the six with no particles version of their own (each the one version of its family),
+and EP23b, the six that come with one.
+
+### SFX-334 The shader-first effects
+
+- **Source:** ideas: an accretion disc and a photon ring around a black shadow, ripples and
+  caustics, cracks opening and cooling, a dissolve with a burning edge, scanline holograms,
+  hexagon force fields with an intersection glow (common effects-work practice, talks and
+  articles of the craft); built anew.
+- **Oracle:** derived, screenshot
+- **Rule:** `black_hole`, `water_ripple`, `ground_crack`, `dissolve_out`, `hologram` and
+  `force_field_wall` ship as files in the form `io::to_ron` writes, valid, style `Shader` and
+  no family (each its own, one version: `family::problems` reports nothing). Each description
+  says it is shader-first and names its controls as `Controls: NAME, ….` in their order; each control's description names every path it targets; each emitter has a
+  description; the provenance is original and copies no data. Most of what each draws is the
+  shade stack: at least one emitter has a mesh and a stack, and the four that loop
+  (`black_hole`, `water_ripple`, `hologram`, `force_field_wall`) hold no particle but their
+  surfaces (one per emitter, at most 4 live). The one-shots end: `ground_crack` lasts 3 s and
+  `dissolve_out` 2 s (their durations), each finished within a second after, when its last
+  particle is gone. The files hold their controls' defaults (a bake leaves them as they
+  are), and each slider at either end of its range changes the baked effect. The patterns move
+  as the texts say (on the core's evaluation of the stack): `water_ripple`'s rings run out from
+  the centre, `hologram`'s scanlines and its beam's bands rise, and `hologram`'s `flicker` holds
+  it steady at 0 and dips it to `1/(2·flicker)` of full above.
+  `black_hole` floats at a preview height of 3.4 (SFX-281); the others stand on the ground.
+  `kit render` frames a mesh by its reach (SFX-309), so a sheet of any of them shows the whole
+  surface.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_first.rs, crates/simple_effects/tests/it/stats.rs
+
+### SFX-335 The shader-first effects with a particles version
+
+- **Source:** idea: the proposal docs/shader-effects.md (EP23b): a sword's swing and a claw's
+  swipe from an arc mesh with an eroded gradient, a magic circle from rings and marks on a disc,
+  an orb from a displaced sphere, a tornado from stacked displaced cylinders, a pillar of fire
+  from a cylinder of flowing noise eroded upward; each built anew, its particles version too.
+- **Oracle:** derived, property, screenshot
+- **Rule:** `sword_slash`, `claw_swipe`, `magic_circle`, `energy_orb`, `tornado` and
+  `fire_pillar` ship as particles presets (style `Particles`) and each with its shader version
+  `NAME_shader`, which keep SFX-331 whole (the form, the texts, either standing in for the
+  other, the controls' defaults, the stack on surfaces, no more particles). Their own claims:
+  **The swings** (`sword_slash`'s `arc`, `claw_swipe`'s `claw1..3`) are ribbons through
+  particles held by an orbit field about the origin: 0.2 s in, each holds at least ten live
+  particles, every one in the XY plane (z = 0) within 5 % of its circle's radius (1.1; the
+  claws' 0.68, 0.8 and 0.92, side by side about one centre) and moving clockwise as seen from
+  +Z; their shader versions' arcs (rings) lie in the same planes about the same centre (each
+  ring oriented by its velocity, the emitter turned so that is +Z); `sword_slash`'s `sparks`
+  fly from within 0.2 of where the blade's head (the arc's oldest particle) is one step after
+  they are thrown (0.08 s), on the circle's right (x > 0). **Size:** `size` at 2 doubles the
+  swings' circles (the same claims at twice the radius), the circle's rings of twinkles (their
+  mean distance from its axis, 1.8 and 1.1, within 5 %; at size 2 within 10 % of twice) and in
+  either `sword_slash` where its sparks fly from. **Colour:** in each shader version a pick of
+  its colour control gives every shaded surface its own colour of the picked hue, and every key
+  of its ramp holds lightness only (its channels within a factor of 2 of each other), so the
+  surface takes the hue. **The circle**'s `spin` at 0 holds what turns: the particles version's
+  rings stop (their orbits' speeds are 0) and the shader version's stack has the same value at
+  any point at ages 0 and 2, which differ somewhere at its default; at its default the outer
+  ring turns counter-clockwise and the inner clockwise as seen from above. **The tornado**'s
+  shader version stacks three tubes, each as wide across as deep, standing on the ground (the
+  lowest's foot between −0.1 and 0), each part's foot as wide as the top of the part below
+  (within 0.01; a tube's top is `1 − taper` times its foot) and overlapping it by 0.3 to 0.5
+  units, the top part's top about 10.2 up; its particles version's dust reaches between 8 and
+  12 units up; at `amount` 0 the first layer of each part's stack is 0 everywhere at any age
+  (more than 0.5 somewhere at the default). **The pillar**'s stack (its layers, without flow)
+  is, at every age, on average around its girth less than half as strong a tenth from its top
+  as a fifth up from its foot, so its erosion eats it from the top down; the erosion keeps all
+  of it for the first half of its life and has eaten its weak parts (0.1) three quarters
+  through.
+- **Tests:** crates/bevy_simple_effects/tests/it/shader_first.rs, crates/bevy_simple_effects/tests/it/shader_pack.rs
+
+## A raymarched volume (SH5)
+
+A mesh particle with a shade stack can be drawn as a volume instead of a surface: its fragment
+marches a bounded number of steps through a ball of scrolling noise density and colours each
+step by the stack's ramp. A fireball, a cloud or a nebula with depth from one particle.
+
+### SFX-336 A volume's density
+
+- **Source:** idea: raymarched noise volumes in real-time effects (Inigo Quilez, "dynamic
+  clouds", <https://iquilezles.org/articles/dynclouds>, and the emission-absorption model of
+  volume rendering); built anew on the library's own gradient noise (SFX-198, SFX-332).
+- **Oracle:** derived, property
+- **Rule:** `ParticleMesh::volume: Option<Volume { steps, density, scale, octaves, pan,
+  coverage, end, edge, lod, seeded }>` (`None` by default, left out of files; a new one `steps
+  24, density 6, scale 2, octaves 3, pan (0, 0.4, 0), coverage 0.6, end 1, edge 0.4, lod 0,
+  seeded`; every field may be left out of a file; parameters `<e>.mesh.volume` (a toggle),
+  `.volume.steps` (`1..=64`, whole), `.volume.density` (`0..50`), `.volume.scale` (`0.1..20`),
+  `.volume.octaves` (`1..=4`, whole), `.volume.pan.x|y|z` (`-10..10`), `.volume.coverage`
+  (`0..1`), `.volume.end` (`0..4`), `.volume.edge` (`0..1`), `.volume.lod` (`0..1000`) and
+  `.volume.seeded`, with docs; codegen). The volume fills the ball of radius `R = size ·
+  min(scale ⊙ variation) · hold(mesh) / 2` about the particle's position (`variation` its own
+  proportions, SFX-197), unturned (the noise does not turn with the particle).
+  `volume::hold(mesh) -> f32` (pure): for a `Globe`, the distance from its centre to the plane
+  of its nearest triangle (`surface::build` with the mesh's `surface`; its flat faces lie
+  inside its round sphere of ½) less its displacement's reach (`Displace::reach`), over ½; for
+  a `Cube` 1; for any other shape 0; clamped to `[0, 1]`. So the ball lies inside the mesh
+  of the particle's proportions, which covers it whole, and a volume on another shape draws
+  nothing. `volume::density(v, q, age, age_norm, seed) -> f32` (pure) at `q`, a point
+  in the ball's own units (`|q| = 1` on its sphere): with `p = q · scale − pan · age + (seeded ?
+  volume_offset(seed) : 0)` (`volume_offset`: three hashes of the seed in `[0, 64)`, other than
+  the displacement's and the rock's), `F` the octaves `k = 0..octaves` (clamped to `1..=4`) of
+  `noise::gradient_noise` (seed `VOLUME_SEED`) at `2ᵏ·p`, weighted `½ᵏ`, normalised by the
+  weights' sum and clamped to `[-1, 1]`; `n = ½ + ½F`; the coverage over the life `c =
+  clamp(coverage · (1 + (end − 1) · age_norm), 0, 1)`; `d = clamp((n − (1 − c)) / c, 0, 1)`
+  (`0` for `c = 0`); times the edge `w = smoothstep(0, edge, 1 − |q|)` (`edge = 0`: `1` inside
+  the sphere, `0` outside). So the density is in `[0, 1]`, `0` outside the ball and on its
+  sphere for `edge > 0`, `0` everywhere at coverage `0`, and with `end` 0 the volume thins away
+  to nothing over the life. A volume is drawn only by a mesh with a shade stack (SFX-338); `kit
+  lint` warns of one without (`volume_unshaded`) and of one on a shape that holds no ball
+  (`volume_mesh`, `hold` 0).
+- **Tests:** crates/simple_effects/tests/it/volume.rs
+
+### SFX-337 Marching a volume
+
+- **Source:** as SFX-336
+- **Oracle:** derived, property
+- **Rule:** `volume::chord(origin, dir, centre, r) -> Option<(f32, f32)>` (pure): the distances
+  `t0 ≤ t1` along the unit `dir` from `origin` where the ray meets the sphere, `None` when it
+  misses it or the sphere lies wholly behind (`t1 ≤ 0`). `volume::steps(steps, lod, distance) ->
+  u32` (pure): `n = clamp(steps, 1, 64)`; with `lod > 0` and the camera farther than `lod` from
+  the particle, `max(min(n, 4), ⌊n · lod / distance + ½⌋)` (halves up, on the CPU and the GPU
+  alike); otherwise `n` (fewer steps far away:
+  the quality knob). `volume::march(v, packed, input) -> [f32; 4]` (pure; `input` the ray's
+  `origin` and unit `dir`, the ball's `centre` and `radius`, the particle's age, age share, seed
+  and colour, the camera's `distance`): from `a = max(t0, 0)` to `b = t1` in `n = steps(…)`
+  equal steps of `Δ = (b − a)/n`, at `tₖ = a + (k + ½)Δ`, the density `dₖ` at `qₖ = (origin +
+  tₖ·dir − centre)/radius` and the ramp's colour `cₖ = ramp(dₖ, age_norm)` (the stack's ramp,
+  SFX-322); front to back with the transmittance `T` from 1: `αₖ = (1 − exp(−density · dₖ ·
+  Δ/radius)) · cₖ.a`, `rgb += T · αₖ · cₖ.rgb`, `T ← T · (1 − αₖ)`, stopping once `T < 1/512`.
+  It returns the premultiplied `P = colour.rgb · rgb · colour.a` and `A = (1 − T) · colour.a`
+  (`[0, 0, 0, 0]` for a ray that misses). So a volume of density 0 or a ramp of alpha 0 draws
+  nothing, `A ≤ colour.a`, a denser volume covers more along the same ray, and the march does
+  not depend on where the ray started before the sphere. `volume::draws(normal, dir) -> bool`
+  (pure): a face of the mesh with the outward `normal` draws the volume along `dir` when it is
+  turned away from the camera (`normal · dir > 0`): a closed convex mesh (a globe, a cube)
+  has one such face on every ray through it, the camera inside it or out, so the volume is
+  drawn once a pixel (the meshes wind their triangles counter-clockwise seen from outside,
+  SFX-194, SFX-324, so the shader asks the rasterizer: a back face draws it).
+- **Tests:** crates/simple_effects/tests/it/volume.rs
+
+### SFX-338 Drawing a volume
+
+- **Source:** none (a library addition)
+- **Oracle:** derived, screenshot
+- **Rule:** the shaded mesh particles' fragment (`shade_mesh.wesl`, SFX-326) with the volume's
+  numbers in the mesh's uniform (`MeshParams::volume`, `volume_steps`, `volume_density`,
+  `volume_scale`, `volume_octaves`, `volume_pan`, `volume_coverage`, `volume_end`,
+  `volume_edge`, `volume_lod`, `volume_seeded`) repeats `draws` (a back face) and `march` (the
+  ray from the camera through the fragment, along the view for an orthographic camera; the
+  ball about the particle's position with its size, variation and `hold`, which
+  `MeshParams::volume_hold` carries) and draws `particle_output(P / A, A)` (a front face is
+  discarded, as is a fragment the march leaves clear); the stack's layers, erosion and masks
+  are not used. The march does not stop at opaque scenery inside the ball, and the back face
+  is depth-tested: where scenery lies inside the ball, that pixel's gas is hidden whole (keep a
+  ball clear of the floor). A still volume globe is drawn as the core's `march` predicts it at
+  98% of the pixels whose ray passes within 0.95 of its radius from its centre, within 3/255 a
+  channel, seen from outside it and from inside it; without `volume` the draw is as before.
+- **Tests:** crates/bevy_simple_effects/tests/it/volume.rs
+
+### SFX-339 The volume presets
+
+- **Source:** idea: fireballs and nebulae from raymarched noise volumes, common in real-time
+  effects; built anew (each file's `provenance`).
+- **Oracle:** derived, property, screenshot
+- **Rule:** `fireball` and `nebula` ship as files in the form `io::to_ron` writes, style
+  `Shader`, their own family, linted clean. **The fireball** (a one-shot of 2 s): its `fire`
+  is one alpha-blended globe with a volume and a shade stack whose life (1.8 s) ends within the
+  duration; its coverage ends at most a quarter of where it starts, and its ramp at the
+  density 0.6 is at the end of the life less than a sixth as bright (its brightest channel) as
+  at its start, so the ball burns from fire to thin smoke; along the ray through its centre
+  it covers more than half at its birth and less than a fifth at the end of its life
+  (`volume::march`), and its ball stays clear of the floor (its preview height above its
+  largest radius); `size` at 2 doubles the ball, `billow` at 0 holds its pattern (no pan)
+  and `sparks` at 0 flings none. **The nebula** (a loop, prewarmed): its `clouds` are five
+  additive volume globes whose balls are at least 3 in radius, with fewer steps far away
+  (`lod` above 0); `drift` at 0 holds the gas (no pan), `density` at 0 draws nothing along
+  any ray through a ball (`volume::march`), and `color` recolours the gas (`quick.color`).
+- **Tests:** crates/bevy_simple_effects/tests/it/volume.rs
+
+## A surface follows the level of detail (SH6)
+
+A shader-first effect is mostly surfaces: one particle each that lives for ever. The level of
+detail scales how many particles are emitted (SFX-007, SFX-163), which leaves such a surface
+drawn at 0 and its effect awake, and drops it at a level below 1 (`floor(1 · 0.5)` is 0). An
+emitter can take the level of detail as all or nothing instead.
+
+### SFX-347 An emitter that pauses at a level of detail of 0
+
+- **Source:** none (a library addition: the open item of SH4 and EP23, a shader-first surface
+  drawn at a level of detail of 0, its effect never asleep)
+- **Oracle:** derived, property
+- **Rule:** `EmitterDef::lod_mode: LodMode`: `Scale` (the default, left out of files), whose
+  counts are scaled by the factor as SFX-007 and SFX-163 say, or `Pause`, all or nothing:
+  `count_factor` is 1 for any factor above 0 (`lod_scale`'s value, else the level of detail),
+  and at a factor of exactly 0 an emitter simulated on the CPU (no slots, SFX-146) is paused for
+  that update: it emits nothing (its owed fractions follow the arithmetic of a factor of 0), its
+  particles are not stepped (they neither move, age nor die: no field, drag or frame moves
+  them), they give no death or child events, its batch is empty as packing an empty pool leaves
+  it, and no light samples them; particles the caller moves (SFX-219) are not handed to it
+  (`bodies` is empty and `move_bodies` sets none, so an adapter's bodies go and are made anew
+  where the particles are once it runs) nor moved into a moved frame, and the adapter's draw
+  sleeps (SFX-283: a paused draw's count is its batch's, 0; `EffectInstance::paused(e)`). Once
+  the factor is above 0 they go on from where they were, as though the paused updates had not
+  been (the same particles as a run without them, bit for bit, for an emitter of which nothing
+  reads the effect's age or time: no property over it, no field or glow wave that changes with
+  it). An emitter on the GPU
+  takes the all-or-nothing counts only (its particles are the GPU's). A paused emitter's
+  particles are still held: they count as live (`live_of`, the statistics, the editor's counts)
+  and a one-shot paused at 0 does not finish (SFX-019) until it runs again. Parameter `<e>.lod_mode` (a choice `scale`, `pause`, with `doc`), RON `lod_mode:
+  Pause`, Rust `.lod_mode(LodMode::Pause)`. Every emitter of a shader-first preset (style
+  `Shader`) whose particles live for ever pauses: at a level of detail of 0 the effect draws
+  nothing once its other particles are gone, and sleeps unless it has lights (SFX-287), and
+  started at 0.5 it shows each of its surfaces as at full detail.
+- **Tests:** crates/simple_effects/tests/it/lod_pause.rs, crates/simple_effects/tests/it/asleep.rs,
+  crates/bevy_simple_effects/tests/it/shader_first.rs, crates/bevy_simple_effects/tests/it/culling.rs
+
+## Shaded puffs (EP24)
+
+The enhance path of docs/shader-effects.md: presets whose puffs were plain round glows draw
+them with a shade stack instead, the rest of the preset as it was. A first wave of five, picked
+where a stack lifts them most (2026-12-10); the others of STATUS.md's list stay as they are.
+
+### SFX-340 Shaded puffs
+
+- **Source:** idea: smoke and dust sprites as panned noise eroded over the particle's life, a
+  greyscale gradient map tinting a coloured particle (realtimevfx.com erosion workflows; Simon
+  Trümpler's gradient-map articles); built anew on the library's stack (SFX-320..SFX-323).
+- **Oracle:** derived, property, screenshot
+- **Rule:** `smoke_trail`'s `smoke`, `dust_puff`'s `puff`, `toxic_cloud`'s `cloud`,
+  `steam_vent`'s `puffs` and `death_poof`'s `puff` draw their puffs with a shade stack; nothing
+  else in those presets changes but the texts (each emitter's description and the preset's
+  provenance gain a sentence), so their particles are as before (`kit golden`'s stats).
+  **Colour:** every key of each stack's ramp holds lightness only (its red, green and blue
+  equal), so a puff keeps its particle's hue and the colour controls recolour it as before; the
+  erosion has no glowing band (`edge` 0). **Born whole:** the erosion's threshold is 0 at the
+  particle's birth (a born puff keeps its whole stack), and the emitter has no custom channel
+  `erode` (which would set the threshold instead). Over the seeds 0..7 (each particle's
+  own patch of the noise; the age in seconds at the emitter's lifetime): **Textured:** a tenth
+  into its life, the span of a puff's alpha (`shade::evaluate` with a white colour) over its
+  inner circle (the points within half its radius of its centre) is at least 0.3 on average
+  and at least 0.1 for every seed: it is not a flat disc, nor an empty one. **Wisps:** of the
+  points of the quad where a puff's alpha is above 0.05 a fifth into its life (some for every
+  seed), at least a third and at most nine tenths (over all the seeds) are below 0.01 at nine
+  tenths of it: it breaks into wisps as it fades, and wisps are left.
+- **Tests:** crates/bevy_simple_effects/tests/it/shaded_puffs.rs
+
+### SFX-341 The kit's replies as compact text
+
+- **Source:** the user (2026-12-11): the kit should answer in a format that saves tokens, not
+  JSON. The layout follows the idea of TOON (token-oriented object notation, an open format
+  for language models: fields as `key: value` lines, arrays with their length, tables with a
+  header); the rules below are our own.
+- **Oracle:** derived (the written text of hand-built values), property (what is written reads
+  back), measured (the shipped replies' sizes).
+- **Rule:** `simple_effects_editor kit …` prints its reply (and a refusal, exit code 1 as
+  before) as compact text from `kit_text::encode`, the same data as the JSON reply of SFX-302;
+  `--json` prints the one JSON line instead; `--ron` prints RON as before. The text:
+  - an object is a line per field in key order, `key: value`; a field holding an object is
+    `key:` and its fields indented two spaces deeper; an empty object `key: {}`;
+  - an array of plain values (strings, numbers, booleans, nulls) and arrays of them is one
+    line, `key[N]: a,b,[c d]` (`key[0]:` when empty; an inner array's items separated by
+    spaces, as in a table's cell);
+  - an array of objects, none empty, whose values are plain, or arrays of plain values, or
+    non-empty objects of those one level down (a key an object in every row or in none), every
+    key a plain one (below) with no `.`, is a table: `key[N]{c1,c2,…}:`
+    with the columns in the order they first appear (a nested object's as `outer.inner`), then
+    a row per object one level deeper, its cells separated by commas, an array as
+    `[a b c]`, an empty cell for a key the object lacks;
+  - any other array is `key[N]:` and an item per line one level deeper, `- value`; an object
+    item has its first field after the dash and the others under it; an array item `-[N]…`;
+  - a string with line breaks (and no other control character but tabs) that is a field's
+    value or a list's item is a block: `key: |` (`- |` as an item; `|-` when it does not end
+    in a line break), its lines one level deeper, an empty line left empty; between commas it
+    is a JSON string;
+  - a string is written as it is unless it could read as something else, then as a JSON
+    string: empty, with leading or trailing spaces, with a control character, `"` or `\`,
+    `true`, `false`, `null`, anything Rust reads as an `f64`, starting with `[`, `{`, `|` or
+    `- `, or `-`; between commas also with a comma; in a cell's array also with a space or
+    `]`; as a list's item (or alone) also with `:` or `[`;
+  - a key is written as it is when it is ASCII letters, digits, `_`, `.` and `-` and does not
+    start with `-`, else as a JSON string;
+  - a value that is not an object stands alone: an array as `[N]…`, a block as `|`, an empty
+    object as `{}`, a plain value as a list's item would be;
+  - an integer as it is; a float that is an `f32` as that `f32`'s shortest digits (the
+    replies' numbers are `f32`s: `0.33333334`, not `0.3333333432674408`; `6`, not `6.0`), any
+    other with an `f64`'s; with an exponent from 1e16 up and below 1e-5.
+  `kit_text::decode` reads what `encode` writes back into the same value, an integer exactly
+  and a float by value (an `f32` to the same `f32`; an integral float may come back as an
+  integer, `-0` as `0`). Over the replies of `caps`, `caps field`, `caps field.orbit`,
+  `explain capacity`, `examples look.wisp`, `find wisp field.radial`, `effects`,
+  `lint smoke_trail`, `stats smoke_trail`, `diff smoke_trail dust_puff`, `recipes` and
+  `palettes` on the shipped presets and recipes, no reply's text is longer than its JSON, and
+  all of them together are at most three quarters of the JSON's bytes (about 72 %: most of the
+  rest is prose, descriptions and RON, which no layout shortens; the structured replies such
+  as `stats`, `lint`, `caps KIND` and `diff` are 59 to 74 %). SFX-302 is amended: the kit answers in this text, one JSON line with `--json`.
+- **Tests:** crates/simple_effects_editor/tests/it/kit_text.rs
+
+## Tests that duplicate other tests (TO1)
+
+The workspace has about 1,500 tests; a unit adds dozens. Two tests that check the same
+function under the same rules cost time on every run and say one thing twice, and a test of a
+helper that a test of its caller already covers adds nothing either. `cargo xtask
+test-overlap` finds both from the real call graph, ported from the tool of the same name in
+christ0pher/flx (the user, 2026-12-11: "a check that we dont build multiple tests or touch
+the same tested thing tested multiple times", locally and in CI). The tool sees what a test
+reaches, not what it asserts: of its first findings (333 strong candidates, 147 merge groups
+of 554 tests), the ones read were nearly all tests that check other things through the same
+functions (the packs' tests check different presets through the same loader). The user
+chose a ratchet (2026-12-11): the findings of that day are listed as a baseline, and only a
+new one fails.
+
+### SFX-343 Which test covers which, from the call graph
+
+- **Source:** christ0pher/flx `xtask/src/test_overlap` (the same author's tool, adapted: no
+  C++ oracle, retail data, slow tier or behaviour cases here)
+- **Oracle:** derived
+- **Rule:** `rust-analyzer scip` indexes the workspace as on a unix host wherever it runs
+  (its configuration adds `unix` to its default `cfg`s: the tests a `cfg(unix)` gates are
+  indexed on Windows too, so every platform finds what CI finds, and a path rust-analyzer
+  writes with `\` reads with `/`); its definitions and references make a
+  graph of the workspace's functions (an edge per place a function names another; a type's
+  implementations of outside traits, such as `Plugin::build`, and a workspace trait's
+  implementations are **implied** edges, followed for what a test reaches and never for its
+  subjects). A test is a `#[test]` function (each function of a `proptest!` block too). Its
+  **subjects** are the first functions outside test code (below `tests/` or in a
+  `#[cfg(test)]` item) on each path from it through its helpers; a subject of more tests than
+  the hub limit (`--hub`, 25) is **setup**, the others are **distinctive**. Its **rules** are
+  the `// spec:` ids in or right above it and on the helpers it calls; it **needs a GPU** when
+  it or a helper reads `FL_GPU_TESTS`. Test B **covers** test A when B names every rule A
+  names, B needs a GPU only if A does, and either B reaches every distinctive subject of A
+  (`called`, at the depth of the deepest), or A has none, names a rule, and B lies in A's
+  package (`more rules`) or in a package built on it (`higher level`). Tests with the same
+  distinctive subjects and rules, or (without subjects) the same package and rules, are a
+  **merge group** and do not count as covering each other. A **candidate** is a test another
+  test covers that is not **kept**: property tests, determinism tests (named so:
+  `bit_for_bit`, `bit_identical`, `determinis`, `replay`, `twice`, `identical`, …) and the
+  last test naming one of its rules are kept. A candidate is **strong** when its best cover
+  is `called` at most two calls deep, one way (A does not cover B too), and A names a rule.
+  The **plan** drops the slowest candidates first, each for its best cover still kept, and
+  never drops a test another was dropped for.
+- **Tests:** xtask/src/test_overlap/analyze.rs, xtask/src/test_overlap/graph.rs,
+  xtask/src/test_overlap/scip.rs
+
+### SFX-344 The report, its cache and its times
+
+- **Oracle:** derived
+- **Rule:** `cargo xtask test-overlap` writes `candidates.md` (the numbers; candidates by
+  suite; candidates and strong candidates, slowest first; merge groups; the test files by
+  their seconds; the setup functions) and `report.json` (every test with its subjects,
+  rules, covers and verdict) into `--out` (`test-overlap` in cargo's target directory:
+  `CARGO_TARGET_DIR`, a relative one from where cargo was run, else the repository's
+  `target/`), prints the numbers, and deletes no test. The graph is kept there under a hash
+  (blake3) of every `.rs` file and manifest of `crates/` and `xtask/`, the lock file,
+  `rust-toolchain.toml` (rust-analyzer's version) and the settings rust-analyzer is given:
+  unchanged, a run reads it again in seconds; `--refresh` indexes again, `--index FILE`
+  reads a given index whatever the cache holds (and keeps it), and the tool's own index is
+  removed once read unless `--keep-index`. A test's time comes from nextest's JUnit report
+  (`.config/nextest.toml` writes `nextest/default/junit.xml` in the target directory;
+  `--junit FILE`), by its binary id and name; without the report the tool says so and ranks
+  without times. A test's id is its binary's (`PKG::it` below `tests/`; `PKG::bin/PKG` in a
+  package without a library or in its `src/main.rs`; else `PKG`) and its path in it, from
+  the package's targets alone: the same with a report and without.
+  `--explain TEXT` prints, for each test whose id contains TEXT, its rules, subjects (setup
+  marked), covers, siblings and what the plan drops it for, and writes nothing.
+- **Tests:** xtask/src/test_overlap/mod.rs
+
+### SFX-345 The check: no new duplicate
+
+- **Oracle:** derived
+- **Rule:** `cargo xtask test-overlap --check` fails (exit 1) on each strong candidate whose
+  id (`SUITE NAME`) `xtask/test-overlap-accepted.toml` does not accept (`[[candidate]] test =
+  ID, reason = TEXT`), on each merge group whose members it does not accept as exactly that
+  set (`[[group]] tests = [ID, …], reason = TEXT`; a group that holds an accepted group whole
+  is that group grown, and the finding names the tests that joined it), and on each entry
+  there that no longer matches (not a strong candidate, or no group of exactly those members
+  and none grown from it); an entry without a reason, a key the file does not define, a
+  test or a group accepted twice, or a group naming a test twice is refused, and so is a file
+  that exists but cannot be read (a missing file accepts nothing). Each finding is one line
+  naming the tests (for a candidate, the test covering it). Otherwise it prints `ok`. A new
+  duplicate is merged into the test that covers it (or into one test with cases), or
+  accepted with the reason its own assertions matter; a test is never kept by loosening
+  this check. The entries the check started with (the user's ratchet, 2026-12-11) carry the
+  reason `baseline: …`: they were there before it and are reviewed over time.
+- **Tests:** xtask/src/test_overlap/check.rs
+
+### SFX-346 It runs locally and in CI
+
+- **Oracle:** derived
+- **Rule:** `just test-overlap *ARGS` runs `cargo xtask test-overlap --check ARGS`
+  (`cargo xtask` is an alias in `.cargo/config.toml`; the crate `xtask` is a workspace
+  member with `publish = false`, and every package of the lock file but xtask is one the
+  other members reach: it brings none of its own), and `just check` runs it right after the
+  tests (whose JUnit report gives the times). `ci.yml` has a job `test-overlap` ("duplicate
+  tests", a required check of both rulesets) whose last step runs `cargo run --locked -q -p
+  xtask -- test-overlap --check`; rust-analyzer comes with the toolchain, a component
+  `rust-toolchain.toml` names, which rustup installs.
+- **Tests:** xtask/src/main.rs
+
+## A bake that walks only where it sets (SE34)
+
+The Freelancer port's trace of a 24-ship battle (2026-12-12): starting an explosion stalled its
+frame for 24 to 39 ms, nearly all of it the bake (SFX-067). Each control target was set by
+`param::set_by`, which copied the whole definition and walked every one of its parameters
+(about 4000 for an explosion of 19 emitters, a path string made for each) to find one, then
+checked the animations, follows and light budget, once per target (61 for an explosion), and
+the colour turns of a variant (SFX-274) read and set each hue and saturation the same way.
+
+### SFX-348 Sets in a batch, by walks that go only where they set
+
+- **Source:** none (a library fix: the port's report of 2026-12-12, an explosion's bake 24 to
+  39 ms on the main thread)
+- **Oracle:** property (the same definition and the same particles, bit for bit, as the sets
+  made one at a time), derived
+- **Rule:** `param::set_all(def, sets)` sets each `(path, value)` of `sets` in order, `value`
+  making the new value from the current one: the definition `set_by` gives applied to each in
+  turn with its refusals skipped, bit for bit (and so the same particles; a refused or unknown
+  set changes nothing). A walk changes only what it sets (a curve's key times are sorted and
+  its weights clamped when it is built, SFX-051, so the clamps a walk makes change nothing
+  else), so a part it skips is as a full walk leaves it. A float that is not
+  structural is set in place, with no copy of the definition, by a walk that goes only under
+  its path; the checks `set_by` makes after a set (the animations and follows of a number or
+  vector no longer there are dropped, SFX-165, SFX-236) run once after such sets, since a float
+  changes nothing they read (and before a set of an animation's number, whose index counts the
+  animations they leave); any other parameter is set by `set_by` itself (after those checks,
+  when a float was set since); a definition over its light budget is set wholly by `set_by`
+  (which refuses each). A read (`param::get`) and such a set walk only the part of the
+  definition the path names: the effect's own numbers and modifiers (`effect.…`), one control,
+  one light layer or one emitter, and within an emitter only its modifiers, its shape, the
+  property, field, look or shade stack named, its bursts, obstacles, bodies, animations, tint,
+  wave, velocity axis, mesh or self-shadow when the path is under them; every path the full
+  walk lists is found, with the value it lists. The bake (SFX-067) sets its controls' targets
+  through one `set_all` (a slider's target mapped from its current value, a colour's components
+  and its strength of 1, as before), `with_values` (SFX-232) a variant's colour turns through
+  `set_all` (each modifier's hue and saturation always both present, anything else read
+  first), and an instance's or the cache's bake (SFX-234) bakes the definition `with_values`
+  made without copying it again. The port's ship explosion (19 emitters, 15 controls, 61
+  targets, `variants: 16`): a bake with its size set 7.1 ms → about 0.3 ms, a cache miss with a
+  variant's values 37 ms → under 1 ms (an optimized build).
+- **Tests:** crates/simple_effects/tests/it/set_all.rs

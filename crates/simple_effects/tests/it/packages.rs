@@ -1705,10 +1705,24 @@ fn tagline(text: &str) -> &str {
 }
 
 /// A table of the gallery script: the `case` lines of its function `name`, each one's
-/// pattern (a preset's name, or `*` for the others) and the words it echoes.
+/// pattern (a preset's name, or `*` for the others) and the words it echoes. The function
+/// picks by its argument, or by its argument without `_shader` (a shader version is seen as
+/// its family's particles version: `shot`, SFX-281); comments may stand before the `case`.
 fn script_table(script: &str, name: &str) -> Vec<(String, Vec<String>)> {
-    let open = format!("\n{name}() {{\n    case \"$1\" in\n");
-    between(script, &open, "    esac\n}\n")
+    let body = between(script, &format!("\n{name}() {{\n"), "    esac\n}\n");
+    let cases = ["    case \"$1\" in\n", "    case \"${1%_shader}\" in\n"];
+    let from = cases
+        .iter()
+        .find_map(|case| body.find(case).map(|at| at + case.len()))
+        .unwrap_or_else(|| panic!("{name}: no case on its argument"));
+    let before = &body[..from];
+    assert!(
+        before
+            .lines()
+            .all(|l| l.trim_start().starts_with('#') || l.trim_start().starts_with("case ")),
+        "{name}: {before}"
+    );
+    body[from..]
         .lines()
         .map(|line| {
             let (pattern, echo) = line
@@ -2951,9 +2965,20 @@ fn the_data_file_holds_what_the_effect_files_and_the_script_say() {
         assert_eq!(whole("capacity"), capacity, "{name}");
         assert!(whole("particles") <= capacity, "{name}");
         assert!(whole("lights") <= def.light_budget, "{name}");
+        // A shader version is seen as its family's particles version (SFX-281, SFX-331); a
+        // shader-first effect with no family (SFX-334) as itself.
+        let seen = match def.style {
+            simple_effects::Style::Shader if def.family.is_empty() => name,
+            simple_effects::Style::Shader => {
+                assert!(script.contains("case \"${1%_shader}\" in"), "{name}");
+                assert_eq!(name, format!("{}_shader", def.family), "{name}");
+                def.family.as_str()
+            }
+            simple_effects::Style::Particles => name,
+        };
         let (_, shot) = shots
             .iter()
-            .find(|(pattern, _)| pattern == name || pattern == "*")
+            .find(|(pattern, _)| pattern == seen || pattern == "*")
             .unwrap();
         let [at, _, _, motion, _] = shot.as_slice() else {
             panic!("{name}: {shot:?}");
@@ -3477,7 +3502,7 @@ fn contributing_says_how_a_change_is_made_with_commands_that_exist() {
         ]
     );
 
-    // Every command it shows is a recipe; the checks' block shows these five.
+    // Every command it shows is a recipe; the checks' block shows these six.
     let just = read(&root().join("justfile"));
     let recipes = recipes(&just);
     for known in ["check", "test-gpu", "editor-ctl", "gallery", "guide-serve"] {
@@ -3501,7 +3526,17 @@ fn contributing_says_how_a_change_is_made_with_commands_that_exist() {
         .filter_map(|l| l.strip_prefix("just "))
         .map(|l| l.split(' ').next().unwrap())
         .collect();
-    assert_eq!(shown, ["check", "test-gpu", "spec", "guide", "pages"]);
+    assert_eq!(
+        shown,
+        [
+            "check",
+            "test-gpu",
+            "test-overlap",
+            "spec",
+            "guide",
+            "pages"
+        ]
+    );
 
     // The environment: devenv, or the pinned toolchain and the tools devenv provides, the
     // guide's mdBook at the justfile's version.
@@ -4135,7 +4170,7 @@ fn every_job_runs_on_a_fixed_image_within_a_time_limit() {
             assert!(!line.contains("-latest"), "{name}: {line}");
         }
     }
-    assert_eq!(seen, 16, "the jobs of the five workflows");
+    assert_eq!(seen, 17, "the jobs of the five workflows");
     for (name, text) in workflows() {
         // A job that fails must fail: a required check is not let through.
         assert!(!text.contains("continue-on-error"), "{name}");
@@ -5170,6 +5205,7 @@ fn the_rulesets_require_exactly_the_jobs_the_workflows_report() {
             "packages as crates.io gets them",
             "cargo-deny",
             "workflow linters",
+            "duplicate tests",
             "main receives releases only",
             "analyze (actions)",
             "analyze (rust)",
@@ -6102,7 +6138,7 @@ fn the_workflows_scripts_install_and_fetch_only_what_the_rule_names() {
             count("pages.yml"),
             count("release.yml")
         ],
-        [1, 5, 0, 1, 1]
+        [1, 6, 0, 1, 1]
     );
     // Everything else: the two toolchains, actionlint's archive, crates.io's index.
     let others: Vec<(&str, &str)> = found

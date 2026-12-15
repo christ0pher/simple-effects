@@ -38,7 +38,7 @@ jobs:
       # The guide first (it is quick): mdBook at the version devenv gives (the justfile's
       # mdbook_version). mdBook only logs a broken include and exits 0, so a WARN or ERROR
       # line fails the step, as mdBook's own failure does (pipefail).
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: mdbook@0.5.4
       - name: The guide

@@ -32,14 +32,14 @@ The crates are not on crates.io yet: take them from a release's tag.
 The editor as a program on your path:
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.3.0 simple_effects_editor
 ```
 
 And as a library, to run it with your own effects registered:
 
 ```toml
 [dependencies]
-simple_effects_editor = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
+simple_effects_editor = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.3.0" }
 ```
 
 Each release line supports one Bevy version (a Bevy minor version breaks its API); CI tests the
@@ -47,6 +47,7 @@ lowest and the newest Bevy patch release the manifests allow. The editor also fo
 
 | simple_effects_editor | Bevy |
 |---|---|
+| 0.3.0 | 0.20 (0.20.1 or later) |
 | 0.2.0 | 0.20 (0.20.1 or later) |
 | 0.1.0 | 0.20 (0.20.1 or later) |
 
@@ -93,7 +94,8 @@ lowest and the newest Bevy patch release the manifests allow. The editor also fo
   size, colour, rotation, fields, custom channels, facing and blend, each property's kind and
   input, and its keys. A `curve:` button opens a property in the curve editor. Above them
   (SE2d, SE2e): `texts` (the effect's name, description and provenance: an edit is sent when
-  its field loses the focus, a new name renames the effect and its copies, its file stays),
+  its field loses the focus, its tab or header closes, or an agent or a file acts first, so
+  nothing typed is lost, SFX-288; a new name renames the effect and its copies, its file stays),
   `emitters` (each with `solo`, `up`, `down`, `duplicate`, `remove`; a new emitter by name from
   the defaults or a copy of any effect's emitter; the light layers, control targets and
   selection follow every change, SFX-103) and `edit controls` (each named control's name,
@@ -216,7 +218,7 @@ a static one, so particle bodies (`<emitter>.bodies` on, SFX-221) bounce off bot
 `--light on|off`, `--light-scale X`, `--light-debug`, `--shape-debug`, `--bloom on|off`, `--bloom-intensity X`,
 `--bloom-threshold X`, `--bloom-softness X`, `--bloom-composite energy|additive`,
 `--tonemap none|reinhard|reinhard_luminance|aces|agx|boring|tony_mc_mapface|blender_filmic|linear`,
-`--exposure EV100`, `--background R,G,B`, `--aa off|msaa4|msaa8|fxaa|smaa`, `--copies N`,
+`--exposure EV100`, `--camera X,Y,Z`, `--look-at X,Y,Z`, `--fov DEG` (where the camera starts, as `ctl camera` places it), `--background R,G,B`, `--aa off|msaa4|msaa8|fxaa|smaa`, `--copies N`,
 `--fps 30|60|120|uncapped`, `--probe on|off`, `--probe-resolution N`, `--probe-every N`
 (default 3), `--probe-refresh-on-burst on|off` (default on), `--probe-near X`, `--probe-far X`, `--probe-extent X`, `--probe-follow on|off`,
 `--probe-along X`, `--docs`, `--export-dir DIR`, `--effects-dir DIR|none` (the effect files'
@@ -291,6 +293,15 @@ request that changes the effect is one undo step of its own (two `set`s of one p
 steps). Agents may also edit an effect's RON file directly: the
 editor reloads it (see Effect files).
 
+Without a running editor, `simple_effects_editor kit` answers what the library can do: the
+building blocks with their parameters (`kit caps`, `kit caps field.orbit`), what a parameter
+means (`kit explain capacity`), and which presets use a block, with their emitters as RON
+(`kit examples look.wisp`, `kit find wisp field.radial`). It checks, lints and runs an effect
+headless (`kit check`, `kit lint`, `kit stats`) and compares two by parameter (`kit diff`).
+With a GPU it draws contact sheets (`kit render A.ron B.ron --sheet out.png --frames 8
+--angles front,top`), wedges (`kit sweep`) and variations (`kit explore`), each tile with its
+pixel numbers. `kit --help` lists the commands; AGENTS.md section 9 shows them.
+
 ```text
 simple_effects_editor --scene pbr --control 127.0.0.1:0      # first stdout line: {"event":"listening","addr":"127.0.0.1:PORT"}
 simple_effects_editor --headless --control 127.0.0.1:0       # no rendering (no screenshots)
@@ -312,6 +323,7 @@ error that names the limit and a non-zero exit, nothing of it printed).
 | `status` | `{"cmd":"status"}` | effect, intensity, lod, scene, `fps.target`/`fps.measured`, particles live/capacity, draws (not hidden), copies, age, frame, paused, `seed`, `variance` and copy 0's `variant` (SE30), `lift` (the node's height above the floor, SE31), dirty, undo/redo depth, emitter, message, `camera`, `viewport`, and per emitter (`emitters`) its `name`, `enabled`, `particles`, `draws`, `overdraw` (screens its quads cover, SFX-110) and `cpu_us` (one update of copy 0 with only it on) |
 | `effects` | `{"cmd":"effects"}` | every effect with its description and its emitters' |
 | `select NAME` | `{"cmd":"select","name":…}` | `changed` |
+| `style particles\|shader` | `{"cmd":"style","style":…}` | the shown effect's family's version in that style (SH4); `changed`, refused with the styles the family has |
 | `quick` | `{"cmd":"quick"}` | **start here**: the named `controls` (name, path, title, description, unit, kind, value, default, range, targets), the effect's modifiers (`quick`, its colour as one entry) and each emitter's (`emitters`) |
 | `reset PATH\|all` | `{"cmd":"reset","path":…}` | a simple control back to its default (`quick.size`, `core.quick.color`, `control.length`) or all; `changed` |
 | `params [--emitter E] [--filter T]` | `{"cmd":"params","emitter":…,"filter":…}` | every parameter: `path`, `title`, `kind`, `value` (`choice`, `allowed`), `range`, `unit`, `description`, `note`, `structural`, `emitter` |

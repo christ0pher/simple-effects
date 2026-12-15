@@ -48,7 +48,7 @@ Without the repository, install the editor, start it in your project and define
 The crates are not on crates.io yet: take them from a release's tag.
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.3.0 simple_effects_editor
 simple_effects_editor --scene pbr --control 127.0.0.1:0 &          # opens ./assets/effects
 simple_effects_editor --effects-dir fx --export-dir target/effects \
     --scene pbr --control 127.0.0.1:0 &                             # or the folders you name
@@ -267,6 +267,93 @@ sfx view ambient=0.05 lamp=0                             # judge it in the dark,
 Turning it on or off rebuilds the emitter's draws; density, light and cells change live. Only
 lit quads are shadowed (`lit` above 0, no mesh, sizes in the world).
 
+### A shaded surface instead of a round glow (SH1)
+
+```sh
+sfx set puff.shade=1                                     # on: one noise layer (scale 3) in a soft circle
+sfx set puff.shade.layers=2 puff.shade.layers[1].scale.x=6 puff.shade.layers[1].scale.y=6
+sfx set puff.shade.layers[0].pan.y=0.4 puff.shade.layers[1].pan.y=-0.7   # two noises panned apart
+sfx set puff.shade.erosion=1                             # eaten away over the life, glowing edge
+sfx set puff.shade.erosion.edge_color.r=4 puff.shade.erosion.edge=0.08
+sfx set puff.shade.ramp.kind=1                           # a gradient map over the value (0..1)
+sfx set portal.shade.coords=1 portal.shade.layers[0].twist=0.8   # polar, swirled
+sfx set portal.shade.layers[0].source=3 portal.shade.steps=4     # stripes, four flat bands
+```
+
+`shade` replaces the look (its numbers are kept and ignored); turning it on or off rebuilds the
+emitter's draws, every other number remakes its material live. Sources: 0 noise, 1 cells, 2
+ridged, 3 stripes, 4 hexagons, 5 gradient, 6 gradient_y, 7 solid; ops: 0 multiply, 1 add, 2 max,
+3 min, 4 subtract, 5 screen. A custom channel named `erode` (its x) drives the erosion's
+threshold per particle instead of `from`/`to`; `mask.intersect` needs the camera's depth
+prepass (`sfx view` has one).
+
+### Two styles of an effect (SH4)
+
+```sh
+sfx effects                                  # each effect's style and family
+sfx style shader                             # the shown effect's shader version
+sfx style particles                          # and back
+sfx set effect.style=1                       # this effect is a shader version (0 particles)
+sfx text effect.family shield_bubble         # of the family named after its particles version
+```
+
+A family is an effect's particles version and its shader version (`effect.style`,
+`effect.family`; empty: the effect's own name). Both keep one contract: the same controls
+(names, order, ranges, defaults) and both loop or both end at about the same time
+(`simple_effects::family::contract`); a game plays the version in its `EffectStyle`. Name a new
+shader version `<name>_shader`.
+
+### Shaded surfaces: shields, portals, slashes, pillars (SH2)
+
+```sh
+sfx set shield.mesh=1 shield.mesh.shape=9 shield.mesh.orient=2 shield.mesh.opaque=0   # a globe
+sfx set shield.shade=1 shield.shade.layers[0].source=4 shield.shade.mask.radial=0
+sfx set shield.shade.mask.fresnel=2 shield.shade.mask.fresnel_floor=0.15             # a bright rim
+sfx set slash.mesh=1 slash.mesh.shape=6 slash.mesh.orient=3                          # a ring facing the camera
+sfx set slash.mesh.surface.sweep=0.35 slash.mesh.surface.inner=0.8                   # an arc
+sfx set beam.mesh=1 beam.mesh.shape=7 beam.mesh.surface.taper=1                      # a cone
+```
+
+Shapes: 5 disc, 6 ring, 7 tube, 8 dome, 9 globe, 10 torus (after cube, sphere, tetrahedron,
+shard, asset); orientations: 0 tumble, 1 velocity, 2 upright, 3 camera. A mesh emitter with a
+stack is drawn by the stack, unlit, both sides, as its blend (`opaque` off); the disc's UV is
+the point seen from above (polar coordinates are its angle and radius), the others' UV runs
+around (u) and across or up (v). Changing a surface's numbers (`mesh.surface.segments`, `rings`,
+`inner`, `sweep`, `taper`) rebuilds the draws.
+
+### Displaced meshes: fireballs, orbs, a tornado's waist (SH3)
+
+```sh
+sfx set ball.mesh.displace=1                                   # lumps scrolling up (0.15, 3 per unit)
+sfx set ball.mesh.displace.amount=0.2 ball.mesh.displace.scale=2 ball.mesh.displace.octaves=3
+sfx set ball.mesh.displace.end=2                               # twice as lumpy at the end of the life
+sfx set ball.mesh.displace.pan.y=1.4 ball.mesh.displace.seeded=0   # faster; every particle alike
+```
+
+The noise is sampled at each vertex's place in the mesh's own frame (after its scale), so a
+globe has no seam; give the surface enough `segments` and `rings` for the lumps (a globe of
+64 by 32 for a fireball). A vertex moves along its normal by at most `amount` times
+`max(1, end)` (times the particle's size); shapes with hard edges (cube, shard, tetrahedron)
+open at their edges. It works on lit meshes and shaded ones alike.
+
+### Volumes: fireballs, clouds, nebulae (SH5)
+
+```sh
+sfx set ball.mesh.volume=1                                     # a ball of noise you see into (needs a shade stack)
+sfx set ball.mesh.volume.density=10 ball.mesh.volume.coverage=0.8   # thicker, fewer gaps
+sfx set ball.mesh.volume.scale=3 ball.mesh.volume.octaves=4 ball.mesh.volume.edge=0.6   # finer, ragged edge
+sfx set ball.mesh.volume.end=0 ball.mesh.volume.pan.y=1.2      # thins away over the life; billows rise
+sfx set ball.mesh.volume.steps=16 ball.mesh.volume.lod=20      # cheaper; fewer steps beyond 20 units
+```
+
+Each pixel of the mesh steps through the ball (the largest a globe of the particle's
+proportions holds, inside its flat faces) and adds up the density, coloured by the shade
+stack's ramp over the density (its layers, erosion and masks are not used); a ramp over the
+life (`Curve2`) turns fire into smoke. The march does not stop at opaque scenery inside the
+ball: keep a ball clear of the floor. Use a `Globe` (or a `Cube`). The dearest look there is: `steps` per pixel, so
+keep the balls few. `kit lint` warns of a volume without a shade stack (`volume_unshaded`)
+or on a shape that cannot hold its ball (`volume_mesh`).
+
 ### Something moving through the effect (SE4d-a)
 
 ```sh
@@ -452,7 +539,11 @@ one line:
 (Keys come sorted.) `source` is `user` (the windows, keys, command line), `agent` (the
 control server) or `file` (a file of the effects directory loaded or edited outside). Run a
 watch in the background and read its output to follow what the user tunes; a dragged slider
-sends one action per frame.
+sends one action per frame. A text the user is typing (a name, a description) is sent when its
+field loses the focus, and before any request of yours that changes or acts on the state: it
+comes as a `user` action, its own undo step, and your request waits a frame and is then made
+against what was typed (a name refused stays in the field), so your `control set`, `save` or
+`export` keeps it. Your `undo` or `redo` leaves the typing alone.
 
 ## 6. Run, step, screenshot, save
 
@@ -609,6 +700,10 @@ sfx screenshot /tmp/shot.png --viewport                  # the frame without the
 sfx screenshot /tmp/crop.png --viewport --crop 340,160,600,400   # x,y,w,h in pixels of the frame
 ```
 
+The editor can start there too: `--camera X,Y,Z --look-at X,Y,Z --fov DEG` (what you leave
+out stays), placed after everything else the start does; with `--offscreen --frames N
+--screenshot FILE` that is a shot from a given angle without a control server.
+
 Pause and step before a series of shots (`sfx pause ; sfx step 60`) so they show the same
 moment. The user can still orbit with the mouse from where you put the camera.
 
@@ -694,11 +789,151 @@ at any density: one splash in three drops.
 ### What costs what
 
 `status` lists each emitter's cost: `particles` (live, capacity) and `draws` over every copy
-(an emitter switched off draws nothing), `overdraw` (how many screens its quads cover from the
+(an emitter switched off draws nothing, nor one with no particle at the moment: its draw sleeps,
+SFX-283), `overdraw` (how many screens its quads cover from the
 camera: 1 is as many pixels shaded as the screen has; a large, dense, additive emitter close to
 the camera is the usual reason for a drop from 60 to 35 fps) and `cpu_us` (one update of the
 first copy with only that emitter on, in microseconds). To find a culprit: read `status`, switch
 the emitter off (`sfx emitter NAME off`) and read `fps.measured` again.
+
+## 9. The agent toolkit: `kit`, scripts and snapshots (AG1..AG7)
+
+`simple_effects_editor kit …` needs no running editor and no address: it reads the library's
+catalogue of building blocks and the effect files of a directory (`--effects-dir DIR`, else the
+folder the editor would open, else the built-in effects) and answers in compact text that costs
+fewer tokens than JSON (SFX-341): `key: value` lines, `key[N]: a,b` for a list of values,
+`key[N]{col,…}:` and a row each for a list of records, `key: |` and an indented block for text
+with line breaks; a string is quoted only where it could be misread. `--json` gives one JSON
+line instead (for `jq` and scripts); `--ron` gives RON. Use it before building: to learn what
+exists, what a parameter means, and how the presets use a block. A reply looks like:
+
+```text
+effect: smoke_trail
+ok: true
+stats:
+  emitters[2]{below_floor,bounds.max,bounds.min,capacity,…,name,peak_drawn,peak_live}:
+    0,[1.5000077 1.4347087 1.2635648],[-2.8184042 -0.4602789 -2.8569279],2048,…,smoke,12,12
+    0,[0.0874854 0.11137639 0],[-0.10789782 -0.10019138 -0.68776363],512,…,exhaust,47,47
+  live_every_0.1s[60]: 12,24,36,42,…
+```
+
+```sh
+kit() { target/debug/simple_effects_editor kit "$@"; }
+kit caps                                 # every kind of block (look, shape, field, facing, blend,
+                                         # …, feature) with its names
+kit caps field                           # one kind: each block, where it is set, what it does
+kit caps field.orbit                     # one block in full: its parameters with default,
+                                         # typical range, unit, choices (or a bare name: orbit)
+kit explain capacity                     # a parameter by its key or path (core.shape.radius)
+kit examples look.wisp                   # emitters of the presets that use it, as RON to copy
+kit examples feature.mesh --limit 0      # all of them (3 by default)
+kit find wisp field.radial               # the presets that use every block named
+kit effects                              # the directory's effects, first sentence each
+```
+
+A block's `set` says where it goes (`EMITTER.fields[I].kind=orbit`: `EMITTER` is the emitter's
+name, `I` a list index, `PROP` a property's path). An unknown or misspelt name is refused with
+the nearest known ones (exit code 1):
+
+```text
+error: no capability `orbt`
+ok: false
+suggestions[2]: orbit,sort
+```
+
+An `examples` RON is an `EmitterDef`: `sfx apply FILE --emitter NAME` adds it to the shown
+effect, or take the parts you need into your own.
+
+### Check, lint, stats, diff (AG2, AG3)
+
+```sh
+kit check my_effect ../fx/other.effect.ron   # reads and validates: FILE:LINE errors, exit 1
+kit lint my_effect                       # findings, each with a fix, and the run's stats
+kit lint my_effect --no-controls         # faster: without each control at its ends
+kit stats my_effect                      # headless: live particles every 0.1 s, per emitter peak
+                                         # and mean, full-pool steps, bounds, when it ends,
+                                         # a fingerprint of everything it draws
+kit stats my_effect --seconds 3 --intensity 0.4 --seed 7 --move 0,0,4
+kit diff my_effect my_effect_v2          # by parameter path, before and after
+```
+
+A TARGET is an effect of the directory by its name, its file's name, or a `.ron` path. The
+lints (warnings: `nothing_drawn`, `invisible`, `pool_full`, `never_ends`, `late_burst`,
+`unknown_look_param`, `dead_control`, `volume_unshaded`, `volume_mesh`; notes: `needs_motion`, `idle_control`,
+`loop_empties`, `below_floor`, `hot_colour`, `look_param_range`, `missing_text`) try the
+effect at intensities 0, 0.5 and 1 and each control at the ends of its range, and move it at
+0,0,4 units/s when an emitter emits by distance. Lint an effect before you show it; a
+`dead_control` is almost always a control multiplying a value of 0. Two `stats` with the same
+fingerprint draw the same: compare before and after a change you think does nothing.
+
+### Seeing time in one picture: sheets, sweeps, variations (AG4)
+
+```sh
+kit render my_effect --sheet /tmp/s.png                 # 4 moments of its life, from the front
+kit render my_effect --sheet /tmp/s.png --frames 8 --angles front,side,top
+kit render before.ron after.ron --sheet /tmp/cmp.png    # a row each, the same cameras: compare
+kit sweep my_effect core.speed 1..6 --steps 5 --sheet /tmp/w.png   # a row per value (a wedge)
+kit explore my_effect --n 6 --amount 0.2 --sheet /tmp/x.png --out /tmp/variants
+kit explore my_effect --n 6                             # without a GPU: the variations' changes
+                                                        # and numbers only
+```
+
+A sheet needs a GPU (it renders offscreen, a few seconds). Read the PNG, and the reply's
+`sheet.tiles[row][column]`: each tile's `coverage` (share of the tile drawn), `mean` and `peak`
+brightness, `clipped` (blown out), `centroid` and `extent`; `sheet.columns` says each column's
+moment and angle. One-shots are shown until they end; give `--times 0.05,0.2,0.6` for the
+moments you care about. Every row has the same camera (framed on where most particles of all
+rows are), so a comparison shows sizes truthfully. `explore --out DIR` writes the effect as it
+is (`NAME.effect.ron`) and the variations (`NAME_SEED.effect.ron`), all or none, never over a
+file: `kit diff` one against the effect, or open it in the editor (`--load`).
+
+### Composing: recipes, palettes, archetypes, intent verbs (AG5)
+
+```sh
+kit recipes                                   # emitters kept as data, cut from the presets
+kit recipe embers --as motes --size 1.5 --color 0.3,1,0.5 --ron | sfx apply - --emitter motes
+kit palettes                                  # colour ramps and curve shapes over a life
+sfx curve core.color preset fire_cooling      # the whole colour curve from a ramp
+sfx curve core.size preset pop --scale 0.4    # a size that pops to 0.4 and holds
+kit new my_hit --archetype impact --palette arcane --out my_hit.effect.ron
+kit rescale my_effect 2 --out big.effect.ron  # lengths, speeds, sizes ×2 (lumens ×4)
+kit retime my_effect 1.5 --out slow.effect.ron  # times ×1.5, rates ÷1.5
+kit loop my_effect --ron  ;  kit one_shot my_effect 2 --ron
+```
+
+Start a new effect from an archetype (impact, loop, trail, aura, projectile, beam, area: its
+emitters are recipes, its `color`, `size` and `amount` controls already wired) rather than
+from nothing, then open it (`--load FILE`) and tune. A recipe's knobs set its simple panel
+(`quick`), so the editor shows them as such. Recipes live in the adapter's `assets/recipes`
+(`--recipes-dir` for others; an installed binary carries the shipped ones). A ramp or shape
+(`curve … preset`) replaces the whole curve, over the particle's life, linear, clamped.
+`rescale` and `retime` follow each number's unit, controls included (a slider in `units`
+reads twice the numbers after `rescale 2`, and every target lands where it would have).
+
+### Iterating safely: scripts and snapshots (AG6)
+
+```sh
+sfx snapshot save before                  # the effect as it is now (target/…/snapshots)
+cat > edits.sfx <<'SFX'
+# one undo step, all or none
+set core.capacity=200 core.speed_jitter=0.3
+curve core.color preset ice
+emitter add motes --template dust_motes/motes   # another effect's emitter: any shown effect
+SFX
+sfx run edits.sfx                         # or: … | sfx run -
+sfx snapshot compare before               # the changes by path
+sfx snapshot compare before --sheet /tmp/cmp.png --frames 4   # and both side by side
+sfx undo                                  # the whole run back
+sfx snapshot restore before               # or straight back to the snapshot (undoable)
+sfx snapshot list
+```
+
+A run's lines are `ctl` command lines (a leading `sfx` is fine); only edits of the shown
+effect are allowed (not `select`, `load`, `save`, `undo`, `seek`, view settings or queries:
+`request N: not an edit …`), no `apply -` (standard input is the script's: name a file or use
+`--text`), and the first refused line refuses the whole run (`request N: …`), nothing changed.
+A run that changes something and changes it back leaves your undo history as it was. Snapshot before a
+risky change and compare after: it is cheaper than reading the whole RON twice.
 
 ## Rules of thumb
 

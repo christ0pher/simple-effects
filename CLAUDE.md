@@ -24,6 +24,7 @@ library, its shape, route (b) drawing).
 | `crates/simple_effects` | the core, plain Rust (`glam`, `serde`/`ron` behind features), no engine: curves (eases, Hermite/Bézier, loops, baked tables), properties (constant, curve over an input, curve of curves), emitters (shapes, rate/per-distance/bursts, capacity), fields, the stable-order SoA pool with PCG32, packed render batches and their WESL layout, what a GPU-simulated emitter keeps and hands the GPU (`gpu`: slots, spawns, tables, the step; SFX-146..SFX-150), the parameter tree (`param`, `doc`), RON io and Rust code generation, light definitions, looks (incl. the `shape` marks, SE23), controls with per-instance values and spreads (`quick`: SE22, SE29 whole-number sliders, SE30 variance) |
 | `crates/bevy_simple_effects` | the Bevy adapter: `SimpleEffectsPlugin` (`headless()` without rendering), `ParticleEffect` by name/file, `EffectInputs`, the `EffectRegistry` and built-in presets, effect files as assets with hot reload (`EffectFilesPlugin`), one draw entity per emitter from a storage buffer, `ParticleBase` + `LookMaterial` (`src/looks/*.wesl`) and custom extension shaders, the compute pass that simulates `simulation: Gpu` emitters (`src/gpu.rs`, `src/compat/simulate.rs`, `src/simulate.wesl`; SFX-151), effect lights, the reflection probe; the presets in `assets/effects/*.effect.ron` |
 | `crates/simple_effects_editor` | the editor (the only crate with egui, `bevy_egui` 0.43.1): functional core `model` (`EditorState`, `EditorAction` → `update` → `Effect`s) and shell (egui windows, keys, `apply_actions`); the control server for agents (`--control ADDR`, `simple_effects_editor ctl …`, JSON lines over TCP); [AGENTS.md](crates/simple_effects_editor/AGENTS.md) is its command reference |
+| `xtask` | the repository's tools, not published: `cargo xtask test-overlap` (tests another test already covers, from rust-analyzer's index and the `// spec:` rules; ported from flx; `--check` against `xtask/test-overlap-accepted.toml`) |
 
 ## Rules
 
@@ -87,6 +88,7 @@ just gallery [NAMES…]   # the site's stills, clips and site/presets.json, then
 just pages              # the site's pages again from site/presets.json (no GPU); pages-check: fails when they differ
 just test-gpu           # offscreen rendering tests (FL_GPU_TESTS=1, needs a GPU)
 just spec [SFX-NNN…]    # the spec's rule coverage
+just test-overlap       # no new duplicate test (cargo xtask test-overlap --check; SFX-343..SFX-346)
 just editor [FLAGS]     # the editor, windowed (e.g. --effect missile_trail --scene pbr)
 just editor-ctl [ADDR]  # the editor with its control server
 just examples           # build the examples
@@ -116,6 +118,8 @@ In `.claude/skills/` (committed):
 - `effects-unit`: one STATUS.md unit end to end (prepare with spec rules, implement, verify
   with an independent review, fix, record).
 - `effect-live-session`: making or tuning an effect live with the user in the editor.
+- `effect-author`: making or changing an effect alone with `kit` (catalogue, archetypes and
+  recipes, lint, contact sheets, sweeps and variations, snapshots), the user shown the sheets.
 - `bevy-native`: Bevy 0.20 API tables, planning and verification checklists, `src.sh` lookups
   in the pinned sources, `suspects.sh` for a diff.
 - `spec-coverage`: the spec's rule coverage and what pass means.
@@ -165,7 +169,7 @@ Run them as units (`effects-unit`), one at a time, in the order the user picks.
   `main` holds releases only (it receives `develop` at a release; the tags `v*` and the Pages
   site come from it; CI refuses any other pull request into it). What a contributor's pull
   request needs is in [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Version 0.2.0 (0.1.0 was the first, 2026-11-29), each released as a signed tag; not on
+- **Version 0.3.0 (0.1.0 was the first, 2026-11-29), each released as a signed tag; not on
   crates.io** (the user, 2026-11-29; the
   repository variable `PUBLISH_TO_CRATES_IO` is unset, so `release.yml` publishes nothing). The
   install lines in the READMEs, the guide, the site and AGENTS.md name the tag, and a test

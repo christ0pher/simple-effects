@@ -541,8 +541,9 @@ pub struct Reach {
     pub wind: f32,
     pub size: f32,
     pub facing: Facing,
-    /// SFX-194: a mesh particle's extent times its largest scale (its reach per unit of size);
-    /// `None` for quads.
+    /// SFX-194, SFX-332: a mesh particle's reach per unit of size
+    /// ([`ParticleMesh::reach`](crate::ParticleMesh::reach): its extent times its largest
+    /// scale, plus how far its displacement moves a vertex); `None` for quads.
     pub mesh: Option<f32>,
 }
 

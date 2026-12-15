@@ -103,9 +103,12 @@ pub enum CurveRequest {
     ToInner {
         key: usize,
     },
-    /// Every key at once (SFX-106): `{t, value, interp?}` each, the interpolation by name.
+    /// Every key at once (SFX-106): `{t, value, interp?}` each, the interpolation by name;
+    /// `life`: over the particle's life, linear, clamped (a named ramp or shape, SFX-312).
     Set {
         keys: Vec<KeyRequest>,
+        #[serde(default)]
+        life: bool,
     },
     Get,
 }
@@ -205,6 +208,10 @@ pub enum Request {
     Effects,
     Select {
         name: String,
+    },
+    /// SFX-330: the shown effect's family's version in a style (`particles`, `shader`).
+    Style {
+        style: String,
     },
     Params {
         #[serde(default)]
@@ -332,6 +339,10 @@ pub enum Request {
         text: String,
         #[serde(default)]
         emitter: Option<String>,
+    },
+    /// Edit requests applied in order as one undo step, all or none (SFX-316).
+    Run {
+        requests: Vec<Request>,
     },
     /// The camera read, or placed: what is left out stays; `fov` in degrees (SFX-108).
     Camera {
@@ -475,6 +486,27 @@ pub enum Plan {
         count: Option<u64>,
     },
     Quit,
+}
+
+/// SFX-288: whether a planned request waits a frame for the windows' drafts: one that changes
+/// or acts on the state (not an undo or a redo alone, which leave the drafts as they are)
+/// while a draft waits, and every one after it in the frame (`deferring`), so the order
+/// holds. A request already held once is planned now.
+pub fn defers(plan: &Plan, drafts_waiting: bool, deferring: bool, held: bool) -> bool {
+    if held {
+        return false;
+    }
+    match plan {
+        Plan::Apply { actions, .. } => {
+            deferring
+                || (drafts_waiting
+                    && !actions
+                        .iter()
+                        .all(|a| matches!(a, EditorAction::Undo | EditorAction::Redo)))
+        }
+        Plan::Step { .. } => deferring,
+        _ => false,
+    }
 }
 
 /// An `f32` as JSON with its shortest decimal (`0.3`, not `0.30000001192092896`).
@@ -1785,6 +1817,10 @@ pub const ACTION_FORMS: &[(&str, &str)] = &[
         r#""commit""#,
         "end the edit being merged (a drag ended): the next is its own undo step",
     ),
+    (
+        r#"{"group":["commit",{"set_intensity":0.5}]}"#,
+        "these actions in order as one undo step (ctl run sends its edits so)",
+    ),
     (r#""save""#, "the shown effect back to its file"),
     (
         r#"{"save_as":"NAME"}"#,
@@ -1841,7 +1877,8 @@ pub const ACTION_FORMS: &[(&str, &str)] = &[
     ),
     (
         r#"{"set_text":{"path":"effect.description","text":"…"}}"#,
-        "a text: effect.name (renames), effect.description, effect.provenance, EMITTER.description",
+        "a text: effect.name (renames), effect.description, effect.provenance, effect.family, \
+         EMITTER.description",
     ),
     (
         r#"{"new_effect":"my_effect"}"#,
@@ -1928,6 +1965,7 @@ pub fn schema() -> Value {
         "ok": true,
         "requests": [
             {"cmd": "status"}, {"cmd": "effects"}, {"cmd": "select", "name": "NAME"},
+            {"cmd": "style", "style": "particles|shader"},
             {"cmd": "params", "emitter": "E|null", "filter": "TEXT|null"},
             {"cmd": "get", "paths": ["PATH"]},
             {"cmd": "set", "values": [["PATH", "VALUE"]]},
@@ -1948,13 +1986,14 @@ pub fn schema() -> Value {
             {"cmd": "quick"}, {"cmd": "reset", "path": "PATH|all"},
             {"cmd": "screenshot", "path": "OUT.png", "viewport": true, "crop": [0, 0, 320, 180]},
             {"cmd": "emitter", "op": "on|off|solo|add|duplicate|rename|remove|move", "name": "NAME", "to": "NEW|INDEX|up|down|null", "template": "EMITTER|EFFECT/EMITTER|null", "at": "I|null"},
-            {"cmd": "text", "path": "effect.name|effect.description|effect.provenance|EMITTER.description", "text": "TEXT|null"},
+            {"cmd": "text", "path": "effect.name|effect.description|effect.provenance|effect.family|EMITTER.description", "text": "TEXT|null"},
             {"cmd": "new", "name": "NAME"},
             {"cmd": "control", "op": "add|set|remove", "name": "NAME", "spec": {"rename": null, "title": "T", "description": "D", "unit": "U", "kind": "slider|color", "range": [0.0, 2.0], "default": [1.0], "whole": false, "vary": 0.0, "vary_hue": 0.0, "vary_saturation": 0.0, "targets": [{"path": "PATH", "map": "multiply|divide|set", "scale": 1.0, "offset": 0.0}], "remove_targets": ["PATH"]}},
             {"cmd": "curve", "path": "PATH", "inner": 0, "edit": {"op": "set", "keys": [{"t": 0.0, "value": [1.0], "interp": "linear|null"}]}},
             {"cmd": "curve_copy", "from": "PATH", "to": "PATH"},
             {"cmd": "ron", "emitter": "NAME|null"},
             {"cmd": "apply", "text": "RON", "emitter": "NAME|null"},
+            {"cmd": "run", "requests": ["REQUEST"]},
             {"cmd": "camera", "position": [6.0, 2.0, -1.0], "look_at": [0.0, 0.0, -2.0], "fov": 45.0},
             {"cmd": "act", "action": "ACTION"}, {"cmd": "schema"}, {"cmd": "lights"},
             {"cmd": "seek", "seconds": 1.5},
@@ -1981,6 +2020,45 @@ pub fn plan(s: &EditorState, stats: &Stats, req: Request) -> Plan {
 
 fn apply(actions: Vec<EditorAction>, after: After) -> Result<Plan, String> {
     Ok(Plan::Apply { actions, after })
+}
+
+/// A run's actions (SFX-316): each request planned against the state the ones before it leave
+/// (on a copy), every one an edit; the first that is refused or is not an edit refuses the
+/// run, naming it (1-based). Nothing changes until all of them plan.
+fn plan_run(s: &EditorState, stats: &Stats, requests: Vec<Request>) -> Result<Plan, String> {
+    if requests.is_empty() {
+        return Err("run: no requests".into());
+    }
+    let mut scratch = s.clone();
+    let mut all = Vec::new();
+    for (i, r) in requests.into_iter().enumerate() {
+        let n = i + 1;
+        if matches!(r, Request::Run { .. }) {
+            return Err(format!("request {n}: a run inside a run"));
+        }
+        match plan_inner(&scratch, stats, r).map_err(|e| format!("request {n}: {e}"))? {
+            Plan::Apply { actions, .. } => {
+                if let Some(a) = actions.iter().find(|a| !a.is_edit()) {
+                    return Err(format!(
+                        "request {n}: not an edit ({}; run takes edits only)",
+                        a.name()
+                    ));
+                }
+                for a in &actions {
+                    try_update(&mut scratch, a.clone()).map_err(|e| format!("request {n}: {e}"))?;
+                }
+                all.extend(actions);
+            }
+            Plan::Reply(v) if v["ok"] == false => {
+                return Err(format!(
+                    "request {n}: {}",
+                    v["error"].as_str().unwrap_or("refused")
+                ));
+            }
+            _ => return Err(format!("request {n}: not an edit (run takes edits only)")),
+        }
+    }
+    apply(vec![EditorAction::Group(all)], After::Changed)
 }
 
 /// One action, refused now (nothing changed) when it would be refused.
@@ -2222,6 +2300,9 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
                 "name": n,
                 "description": s.library.get(n).map(|d| d.description.clone()).unwrap_or_default(),
                 "provenance": s.library.get(n).map(|d| d.provenance.clone()).unwrap_or_default(),
+                // SFX-330: which version of which family.
+                "style": s.library.get(n).map(|d| d.style.name()).unwrap_or("particles"),
+                "family": s.library.get(n).map(|d| d.family_name().to_string()).unwrap_or_else(|| n.clone()),
                 "file": s.files.get(n).map(|p| p.display().to_string()),
                 "emitters": s.library.get(n).map(|d| d.emitters.iter().map(|e| json!({
                     "name": e.name, "description": e.description,
@@ -2229,6 +2310,40 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
             })).collect::<Vec<_>>(),
             "selected": s.working.name,
         })),
+        Request::Style { style } => {
+            use bevy_simple_effects::simple_effects::Style;
+            let want = Style::named(&style)
+                .ok_or_else(|| format!("no style `{style}` (particles, shader)"))?;
+            let family = s.working.family_name().to_string();
+            // The shown effect as it is now, the others as the library holds them.
+            let def_of = |n: &str| {
+                if *n == s.working.name {
+                    Some(&s.working)
+                } else {
+                    s.library.get(n)
+                }
+            };
+            let mut has = Vec::new();
+            let mut found = None;
+            for (i, n) in s.names.iter().enumerate() {
+                if let Some(d) = def_of(n)
+                    && d.family_name() == family
+                {
+                    has.push(format!("{} ({})", d.style.name(), n));
+                    if d.style == want && found.is_none() {
+                        found = Some(i);
+                    }
+                }
+            }
+            let i = found.ok_or_else(|| {
+                format!(
+                    "the family `{family}` has no {} version (it has: {})",
+                    want.name(),
+                    has.join(", ")
+                )
+            })?;
+            return apply(vec![A::SelectEffect(i)], After::Changed);
+        }
         Request::Select { name } => {
             let i =
                 s.names.iter().position(|n| *n == name).ok_or_else(|| {
@@ -2367,7 +2482,8 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
                     try_update(&mut s.clone(), action.clone())?;
                     return apply(vec![action], After::Curve { path, inner });
                 }
-                CurveRequest::Set { keys } => CurveEdit::Set {
+                CurveRequest::Set { keys, life } => CurveEdit::Set {
+                    life,
                     keys: keys
                         .into_iter()
                         .map(|k| {
@@ -2540,6 +2656,7 @@ fn plan_inner(s: &EditorState, stats: &Stats, req: Request) -> Result<Plan, Stri
         Request::Apply { text, emitter } => {
             return checked(s, A::ApplyRon { emitter, text }, After::Changed);
         }
+        Request::Run { requests } => return plan_run(s, stats, requests),
         Request::Camera {
             position: None,
             look_at: None,

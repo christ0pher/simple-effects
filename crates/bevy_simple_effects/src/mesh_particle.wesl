@@ -9,7 +9,7 @@ import bevy_pbr::render::mesh_view_bindings::view;
 struct MeshParams {
     // The mesh's scale on its own axes.
     scale: vec3<f32>,
-    // 0 tumble, 1 along the velocity, 2 upright.
+    // 0 tumble, 1 along the velocity, 2 upright, 3 toward the camera.
     orient: u32,
     roughness: f32,
     metallic: f32,
@@ -25,6 +25,30 @@ struct MeshParams {
     rock_scale: f32,
     rock_contrast: f32,
     rock_bumps: f32,
+    // SFX-332: 1 with a displacement, its numbers.
+    displace: u32,
+    displace_amount: f32,
+    displace_end: f32,
+    displace_scale: f32,
+    displace_pan: vec3<f32>,
+    displace_octaves: u32,
+    // 1: each particle its own pattern.
+    displace_seeded: u32,
+    // SFX-338: 1 with a volume (drawn by a shaded mesh), its numbers.
+    volume: u32,
+    volume_steps: u32,
+    volume_density: f32,
+    volume_scale: f32,
+    volume_pan: vec3<f32>,
+    volume_octaves: u32,
+    volume_coverage: f32,
+    volume_end: f32,
+    volume_edge: f32,
+    volume_lod: f32,
+    // 1: each particle its own pattern.
+    volume_seeded: u32,
+    // simple_effects::volume::hold: the share of half the narrowest axis the ball fills.
+    volume_hold: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(92) var<uniform> mesh_params: MeshParams;
@@ -34,6 +58,8 @@ struct MeshVertex {
     @location(1) normal: vec3<f32>,
     // The copy's (the particle's) index.
     @location(2) index: u32,
+    // SFX-326: the mesh's UV (zeros for a mesh without UVs).
+    @location(3) uv: vec2<f32>,
 }
 
 struct MeshParticleOutput {
@@ -47,6 +73,10 @@ struct MeshParticleOutput {
     @location(4) local_normal: vec3<f32>,
     @location(5) @interpolate(flat) rotation: vec4<f32>,
     @location(6) @interpolate(flat) seed: u32,
+    // SFX-326: the mesh's UV, the particle's age and age over its lifetime, and its index.
+    @location(7) uv: vec2<f32>,
+    @location(8) @interpolate(flat) age: vec2<f32>,
+    @location(9) @interpolate(flat) index: u32,
 }
 
 const PI: f32 = 3.14159265358979;
@@ -105,13 +135,26 @@ fn tumble_axis(seed: u32) -> vec3<f32> {
     return vec3(r * cos(phi), r * sin(phi), z);
 }
 
-// simple_effects::mesh_particle::mesh_rotation.
-fn mesh_rotation(rotation: f32, velocity: vec3<f32>, seed: u32) -> vec4<f32> {
+// simple_effects::mesh_particle::velocity_frame: +Y onto `d`, +X kept level.
+fn velocity_frame(d: vec3<f32>) -> vec4<f32> {
+    var yaw = 0.0;
+    if d.x * d.x + d.z * d.z > 1e-12 {
+        yaw = atan2(d.x, d.z);
+    }
+    let pitch = acos(clamp(d.y, -1.0, 1.0));
+    return quat_mul(quat_axis_angle(vec3(0.0, 1.0, 0.0), yaw), quat_axis_angle(vec3(1.0, 0.0, 0.0), pitch));
+}
+
+// simple_effects::mesh_particle::mesh_rotation_seen.
+fn mesh_rotation(rotation: f32, velocity: vec3<f32>, seed: u32, to_eye: vec3<f32>) -> vec4<f32> {
+    if mesh_params.orient == 3u {
+        return quat_mul(quat_arc_from_y(unit_or_up(to_eye)), quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation));
+    }
     if mesh_params.orient == 2u {
         return quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation);
     }
     if mesh_params.orient == 1u {
-        return quat_mul(quat_arc_from_y(unit_or_up(velocity)), quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation));
+        return quat_mul(velocity_frame(unit_or_up(velocity)), quat_axis_angle(vec3(0.0, 1.0, 0.0), rotation));
     }
     return quat_axis_angle(tumble_axis(seed), rotation);
 }
@@ -231,6 +274,68 @@ fn rock_surface(local: vec3<f32>, normal: vec3<f32>, seed: u32) -> vec4<f32> {
     return vec4(shade, bumped);
 }
 
+const DISPLACE_SEED: u32 = 0x44495350u;
+
+// simple_effects::mesh_particle::displace_offset.
+fn displace_offset(seed: u32) -> vec3<f32> {
+    let h0 = particle_hash(seed ^ 0x7f4a7c15u);
+    let h1 = particle_hash(h0);
+    let h2 = particle_hash(h1);
+    return vec3(hash_unit(h0), hash_unit(h1), hash_unit(h2)) * 64.0;
+}
+
+struct Displaced {
+    local: vec3<f32>,
+    normal: vec3<f32>,
+}
+
+// simple_effects::mesh_particle::displace (SFX-332): the point moved along its unit normal by
+// the noise, and the moved surface's normal.
+fn displace(local: vec3<f32>, normal: vec3<f32>, age: f32, age_norm: f32, seed: u32) -> Displaced {
+    var out: Displaced;
+    out.local = local;
+    out.normal = normal;
+    let a = mesh_params.displace_amount * (1.0 + (mesh_params.displace_end - 1.0) * age_norm);
+    // None, or not a finite number (the core's `is_finite`).
+    if a == 0.0 || !(abs(a) <= 3.40282347e38) {
+        return out;
+    }
+    var offset = vec3(0.0);
+    if mesh_params.displace_seeded != 0u {
+        offset = displace_offset(seed);
+    }
+    let q = local * mesh_params.displace_scale - mesh_params.displace_pan * age + offset;
+    var f = 0.0;
+    var g = vec3(0.0);
+    var weights = 0.0;
+    var freq = 1.0;
+    var weight = 1.0;
+    for (var k = 0u; k < clamp(mesh_params.displace_octaves, 1u, 4u); k++) {
+        let n = gradient_noise(q * freq, DISPLACE_SEED);
+        f += weight * n.x;
+        g += n.yzw * (weight * freq);
+        weights += weight;
+        freq *= 2.0;
+        weight *= 0.5;
+    }
+    f = f / weights;
+    g = g * (mesh_params.displace_scale / weights);
+    if abs(f) >= 1.0 {
+        f = clamp(f, -1.0, 1.0);
+        g = vec3(0.0);
+    }
+    out.local = local + normal * (a * f);
+    let tangential = g - normal * dot(g, normal);
+    let bent = normal - a * tangential;
+    let l = length(bent);
+    if l > 0.0 {
+        out.normal = bent / l;
+    } else {
+        out.normal = vec3(0.0);
+    }
+    return out;
+}
+
 // A copy past the live count, or of an empty slot: nothing drawn.
 fn nothing() -> MeshParticleOutput {
     var out: MeshParticleOutput;
@@ -254,12 +359,23 @@ fn vertex(in: MeshVertex) -> MeshParticleOutput {
     }
     // simple_effects::mesh_particle::mesh_vertex.
     let seed = bitcast<u32>(v3.w);
-    let q = mesh_rotation(v3.x, v1.xyz, seed);
+    let q = mesh_rotation(v3.x, v1.xyz, seed, view.world_position - v0.xyz);
     // SFX-197: the particle's own proportions and shade.
     let variation = mesh_variation(seed);
     let scale = mesh_params.scale * variation.xyz;
-    let local = in.position * scale;
-    let local_normal = in.normal / scale;
+    var local = in.position * scale;
+    var local_normal = in.normal / scale;
+    // SFX-332: moved along the normal by the displacement's noise.
+    if mesh_params.displace != 0u {
+        let len = length(local_normal);
+        var unit = vec3(0.0);
+        if len > 0.0 {
+            unit = local_normal / len;
+        }
+        let d = displace(local, unit, v3.y, v0.w, seed);
+        local = d.local;
+        local_normal = d.normal;
+    }
     let world = v0.xyz + quat_rotate(q, local) * v1.w;
     var out: MeshParticleOutput;
     out.world_position = world;
@@ -271,6 +387,9 @@ fn vertex(in: MeshVertex) -> MeshParticleOutput {
     out.local_normal = local_normal;
     out.rotation = q;
     out.seed = seed;
+    out.uv = in.uv;
+    out.age = vec2(v3.y, v0.w);
+    out.index = i;
     return out;
 }
 

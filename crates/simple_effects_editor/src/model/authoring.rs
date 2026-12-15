@@ -267,7 +267,12 @@ pub(super) fn move_to(s: &mut EditorState, name: &str, to: usize) -> Vec<Effect>
 }
 
 /// The texts `set_text` takes, besides `<emitter>.description`.
-pub const TEXTS: &[&str] = &["effect.name", "effect.description", "effect.provenance"];
+pub const TEXTS: &[&str] = &[
+    "effect.name",
+    "effect.description",
+    "effect.provenance",
+    "effect.family",
+];
 
 /// A text of the definition by its path (SFX-104): [`TEXTS`] or `<emitter>.description`.
 pub fn text(def: &EffectDef, path: &str) -> Result<String, String> {
@@ -275,6 +280,8 @@ pub fn text(def: &EffectDef, path: &str) -> Result<String, String> {
         "effect.name" => def.name.clone(),
         "effect.description" => def.description.clone(),
         "effect.provenance" => def.provenance.clone(),
+        // SFX-327: the family (the name of its particles version; empty: its own).
+        "effect.family" => def.family.clone(),
         _ => match path.strip_suffix(".description") {
             Some(e) => def.emitters[index_of(def, e)?].description.clone(),
             // SFX-191: a spawn rule's effect name.
@@ -323,6 +330,12 @@ pub(super) fn set_text(s: &mut EditorState, path: &str, value: &str) -> Vec<Effe
             known.join(", ")
         ));
     }
+    // SFX-327: a family is an effect's name: no spaces around it.
+    if path == "effect.family" && value.trim() != value {
+        return s.refuse(format!(
+            "a family's name has no spaces around it: `{value}`"
+        ));
+    }
     if path == "effect.name" {
         let taken = value != s.working.name && s.library.contains_key(value);
         if value.trim().is_empty() || value.trim() != value {
@@ -339,6 +352,7 @@ pub(super) fn set_text(s: &mut EditorState, path: &str, value: &str) -> Vec<Effe
             "effect.name" => &mut def.name,
             "effect.description" => &mut def.description,
             "effect.provenance" => &mut def.provenance,
+            "effect.family" => &mut def.family,
             _ => match path.strip_suffix(".description") {
                 Some(e) => {
                     let i = index_of(def, e)?;
@@ -528,6 +542,13 @@ pub(super) fn copy_curve(s: &mut EditorState, from: &str, to: &str) -> Vec<Effec
                 ));
             }
         }
+        // SFX-342: a copy the target cannot take (a shade ramp reading another input) is
+        // refused.
+        if let Err(errors) = param::validate(def)
+            && let Some(e) = errors.iter().find(|e| e.path == to)
+        {
+            return Err(format!("`{to}`: {}", e.message));
+        }
         Ok(())
     })
 }
@@ -601,16 +622,17 @@ pub(super) fn apply_ron(s: &mut EditorState, emitter: Option<&str>, text: &str) 
     }
 }
 
-/// SFX-108: the camera placed: finite numbers, a field of view in [`FOV_RANGE`].
-pub(super) fn camera(s: &mut EditorState, place: CameraPlace) -> Vec<Effect> {
+/// What is wrong with a camera placement (SFX-108, SFX-318): a point not finite, a field of
+/// view outside [`FOV_RANGE`], a camera looking at its own position; none for one to take.
+pub fn camera_problem(place: &CameraPlace) -> Option<String> {
     let finite = |v: Option<[f32; 3]>| v.is_none_or(|v| v.iter().all(|c| c.is_finite()));
     if !finite(place.position) || !finite(place.look_at) {
-        return s.refuse("the camera's position and target must be finite".into());
+        return Some("the camera's position and target must be finite".into());
     }
     if let Some(f) = place.fov
         && !FOV_RANGE.contains(&f)
     {
-        return s.refuse(format!(
+        return Some(format!(
             "a field of view of {}..={} degrees, not {f}",
             FOV_RANGE.start(),
             FOV_RANGE.end()
@@ -619,7 +641,15 @@ pub(super) fn camera(s: &mut EditorState, place: CameraPlace) -> Vec<Effect> {
     if let (Some(p), Some(t)) = (place.position, place.look_at)
         && p == t
     {
-        return s.refuse("the camera cannot look at its own position".into());
+        return Some("the camera cannot look at its own position".into());
+    }
+    None
+}
+
+/// SFX-108: the camera placed, unless [`camera_problem`] refuses it.
+pub(super) fn camera(s: &mut EditorState, place: CameraPlace) -> Vec<Effect> {
+    if let Some(problem) = camera_problem(&place) {
+        return s.refuse(problem);
     }
     vec![Effect::PlaceCamera(place)]
 }

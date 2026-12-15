@@ -109,10 +109,20 @@ pub fn build(app: &mut App, shader: Handle<Shader>) {
 struct ShadowShader(Handle<Shader>);
 
 #[derive(Resource)]
-struct ShadowPipeline {
+pub(crate) struct ShadowPipeline {
     layout: BindGroupLayoutDescriptor,
     /// `clear`, `bounds`, `splat`, `march`, `apply`.
     entries: [CachedComputePipelineId; 5],
+}
+
+impl ShadowPipeline {
+    /// Whether the pass's pipelines are compiled (SFX-291: a warming self-shadowing draw waits
+    /// for them).
+    pub(crate) fn compiled(&self, cache: &PipelineCache) -> bool {
+        self.entries
+            .iter()
+            .all(|id| cache.get_compute_pipeline(*id).is_some())
+    }
 }
 
 const ENTRIES: [&str; 5] = ["clear", "bounds", "splat", "march", "apply"];

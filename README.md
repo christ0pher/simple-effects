@@ -55,7 +55,7 @@ game's `Cargo.toml`:
 
 ```toml
 [dependencies]
-bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.2.0" }
+bevy_simple_effects = { git = "https://github.com/christ0pher/simple-effects", tag = "v0.3.0" }
 ```
 
 Add the plugin and spawn an effect by its name:
@@ -87,7 +87,7 @@ More in [Getting started](docs/guide/src/getting-started.md) and
 Install it as a program on your path, and open an effect in a lit scene:
 
 ```sh
-cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.2.0 simple_effects_editor
+cargo install --locked --git https://github.com/christ0pher/simple-effects --tag v0.3.0 simple_effects_editor
 simple_effects_editor --effect thruster_flame --scene pbr
 ```
 
@@ -129,7 +129,7 @@ Each crate's README is its reference. Built on Bevy 0.20.1.
 ## Develop
 
 ```sh
-just check      # everything a pull request must pass: formatting, lints, spec coverage, the guide, the site's pages, all tests
+just check      # everything a pull request must pass: formatting, lints, spec coverage, the guide, the site's pages, all tests, no new duplicate test
 just test-gpu   # offscreen rendering tests (needs a GPU)
 just guide      # the guide (docs/guide, an mdBook) into target/guide
 just gallery    # the site's stills, clips and data (needs a GPU), then its pages

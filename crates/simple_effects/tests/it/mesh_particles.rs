@@ -63,6 +63,9 @@ fn the_default_mesh() {
             scale_jitter: 0.0,
             shade_jitter: 0.0,
             rock: None,
+            displace: None,
+            volume: None,
+            surface: simple_effects::Surface::default(),
         }
     );
     // Every field may be left out of a file.
@@ -112,11 +115,25 @@ fn mesh_parameters_files_and_code() {
         def.emitters[0].appearance.mesh,
         Some(ParticleMesh::default())
     );
+    // SFX-324: the surfaces after the asset, so the older shapes keep their indices.
     assert_eq!(
         MESH_SHAPES,
-        ["cube", "sphere", "tetrahedron", "shard", "asset"]
+        [
+            "cube",
+            "sphere",
+            "tetrahedron",
+            "shard",
+            "asset",
+            "disc",
+            "ring",
+            "tube",
+            "dome",
+            "globe",
+            "torus"
+        ]
     );
-    assert_eq!(MESH_ORIENTS, ["tumble", "velocity", "upright"]);
+    // SFX-325: the camera after the others.
+    assert_eq!(MESH_ORIENTS, ["tumble", "velocity", "upright", "camera"]);
     // The shape is structural (its draws are built anew); the rest is not.
     assert!(param::set(&mut def, "rocks.mesh.shape", 3.0).unwrap());
     assert!(!param::set(&mut def, "rocks.mesh.orient", 1.0).unwrap());
@@ -137,6 +154,9 @@ fn mesh_parameters_files_and_code() {
         scale_jitter: 0.0,
         shade_jitter: 0.0,
         rock: None,
+        displace: None,
+        volume: None,
+        surface: simple_effects::Surface::default(),
     };
     assert_eq!(def.emitters[0].appearance.mesh, Some(want.clone()));
     let list = param::params(&def);
@@ -168,7 +188,8 @@ fn mesh_parameters_files_and_code() {
         "mesh: Some(ParticleMesh { shape: MeshShape::Shard, path: \"models/rock.glb#Mesh0\".into(), \
          scale: Vec3::new(1.0, 3.0, 1.0), orient: MeshOrient::Velocity, roughness: 0.25, \
          metallic: 0.5, emissive: 2.0, opaque: false, scale_jitter: 0.0, shade_jitter: 0.0, \
-         rock: None })"
+         rock: None, displace: None, volume: None, surface: Surface { segments: 48, rings: 16, \
+         inner: 0.6, sweep: 1.0, taper: 0.0 } })"
     ));
     // Off again: gone from the file.
     assert!(param::set(&mut def, "rocks.mesh", 0.0).unwrap());
@@ -592,4 +613,458 @@ proptest! {
         // Bumps tilt the normal, never past its side.
         prop_assert!(n.dot(normal) > 0.0);
     }
+}
+
+// spec: SFX-332
+#[test]
+fn displacement_is_parameters_files_and_code() {
+    use simple_effects::Displace;
+    let mut def = EffectDef::new("t").emitter(emitter_with(Some(ParticleMesh::default())));
+    assert!(!io::to_ron(&def).unwrap().contains("displace"));
+    assert!(param::set(&mut def, "rocks.mesh.displace", 1.0).unwrap());
+    let m = def.emitters[0].appearance.mesh.as_ref().unwrap();
+    assert_eq!(m.displace, Some(Displace::default()));
+    assert_eq!(
+        Displace::default(),
+        Displace {
+            amount: 0.15,
+            end: 1.0,
+            scale: 3.0,
+            octaves: 2,
+            pan: Vec3::new(0.0, 0.6, 0.0),
+            seeded: true,
+        }
+    );
+    for (k, v) in [
+        ("amount", 0.3),
+        ("end", 0.5),
+        ("scale", 5.0),
+        ("octaves", 3.0),
+        ("pan.x", 0.25),
+        ("pan.y", 1.5),
+        ("pan.z", -0.5),
+        ("seeded", 0.0),
+    ] {
+        assert!(
+            !param::set(&mut def, &format!("rocks.mesh.displace.{k}"), v).unwrap(),
+            "{k}"
+        );
+    }
+    let want = Displace {
+        amount: 0.3,
+        end: 0.5,
+        scale: 5.0,
+        octaves: 3,
+        pan: Vec3::new(0.25, 1.5, -0.5),
+        seeded: false,
+    };
+    assert_eq!(
+        def.emitters[0].appearance.mesh.as_ref().unwrap().displace,
+        Some(want)
+    );
+    // The ranges: the octaves are whole, held to 1..=4 as every whole-number parameter.
+    let octaves = |d: &EffectDef| {
+        d.emitters[0]
+            .appearance
+            .mesh
+            .as_ref()
+            .unwrap()
+            .displace
+            .unwrap()
+            .octaves
+    };
+    for (v, held) in [(9.0, 4), (0.0, 1), (2.4, 2), (3.0, 3)] {
+        param::set(&mut def, "rocks.mesh.displace.octaves", v).unwrap();
+        assert_eq!(octaves(&def), held, "{v}");
+    }
+    let list = param::params(&def);
+    for (k, min, max) in [
+        ("mesh.displace.amount", -1.0, 1.0),
+        ("mesh.displace.end", 0.0, 4.0),
+        ("mesh.displace.scale", 0.1, 20.0),
+        ("mesh.displace.pan.x", -10.0, 10.0),
+        ("mesh.displace.pan.y", -10.0, 10.0),
+        ("mesh.displace.pan.z", -10.0, 10.0),
+    ] {
+        let p = list
+            .iter()
+            .find(|p| p.path == format!("rocks.{k}"))
+            .unwrap_or_else(|| panic!("no parameter rocks.{k}"));
+        assert!(!p.title.is_empty() && !p.description.is_empty(), "{k}");
+        assert_eq!(p.kind, param::ParamKind::Float { min, max }, "{k}");
+    }
+    let octaves = list
+        .iter()
+        .find(|p| p.path == "rocks.mesh.displace.octaves")
+        .unwrap();
+    assert_eq!(
+        octaves.kind,
+        param::ParamKind::Int {
+            min: 1,
+            max: 4,
+            hard: true
+        }
+    );
+    for k in [
+        "mesh.displace",
+        "mesh.displace.octaves",
+        "mesh.displace.seeded",
+    ] {
+        let p = list
+            .iter()
+            .find(|p| p.path == format!("rocks.{k}"))
+            .unwrap_or_else(|| panic!("no parameter rocks.{k}"));
+        assert!(!p.title.is_empty() && !p.description.is_empty(), "{k}");
+    }
+    let text = io::to_ron(&def).unwrap();
+    assert!(text.contains("displace: Some(Displace("), "{text}");
+    assert_eq!(io::from_ron(&text).unwrap(), def);
+    // Every field may be left out of a file.
+    let short = text.replace("seeded: false,", "");
+    let read = io::from_ron(&short).unwrap();
+    assert!(
+        read.emitters[0]
+            .appearance
+            .mesh
+            .as_ref()
+            .unwrap()
+            .displace
+            .unwrap()
+            .seeded
+    );
+    assert!(codegen::to_rust(&def).contains(
+        "rock: None, displace: Some(Displace { amount: 0.3, end: 0.5, scale: 5.0, octaves: 3, \
+         pan: Vec3::new(0.25, 1.5, -0.5), seeded: false }), volume: None, surface: Surface {"
+    ));
+    assert!(param::set(&mut def, "rocks.mesh.displace", 0.0).unwrap());
+    assert_eq!(
+        def.emitters[0].appearance.mesh.as_ref().unwrap().displace,
+        None
+    );
+}
+
+/// A displacement of `amount`, otherwise the default.
+fn displacement(amount: f32) -> simple_effects::Displace {
+    simple_effects::Displace {
+        amount,
+        ..Default::default()
+    }
+}
+
+// spec: SFX-332
+#[test]
+fn a_displaced_point_by_its_formula() {
+    use simple_effects::mesh_particle::{DISPLACE_SEED, displace, displace_offset};
+    use simple_effects::noise::gradient_noise;
+    let d = simple_effects::Displace {
+        amount: 0.2,
+        end: 3.0,
+        scale: 2.5,
+        octaves: 2,
+        pan: Vec3::new(0.1, 0.6, -0.2),
+        seeded: true,
+    };
+    let (local, normal) = (Vec3::new(0.31, -0.12, 0.2), Vec3::new(0.6, 0.0, 0.8));
+    let (age, age_norm, seed) = (1.25, 0.25, 77);
+    // The amount: 0.2 at birth, 3 times it at the end, a quarter of the way there.
+    let a = 0.2 * (1.0 + 2.0 * 0.25);
+    let q = local * 2.5 - d.pan * age + displace_offset(seed);
+    let (n0, g0) = gradient_noise(q, DISPLACE_SEED);
+    let (n1, g1) = gradient_noise(q * 2.0, DISPLACE_SEED);
+    let f = (n0 + 0.5 * n1) / 1.5;
+    let g = (g0 + g1) * (2.5 / 1.5);
+    assert!(f.abs() < 1.0);
+    let (p, n) = displace(&d, local, normal, age, age_norm, seed);
+    assert!(close(p, local + normal * (a * f)), "{p}");
+    let want = (normal - a * (g - normal * g.dot(normal))).normalize();
+    assert!(close(n, want), "{n} {want}");
+    // Without a seed's offset every particle moves alike; with it, each its own way.
+    let plain = simple_effects::Displace { seeded: false, ..d };
+    assert_eq!(
+        displace(&plain, local, normal, age, age_norm, 1),
+        displace(&plain, local, normal, age, age_norm, 2)
+    );
+    assert_ne!(
+        displace(&d, local, normal, age, age_norm, 1),
+        displace(&d, local, normal, age, age_norm, 2)
+    );
+    assert_ne!(
+        displace_offset(seed),
+        simple_effects::mesh_particle::rock_offset(seed)
+    );
+    // The scroll: the pattern moves along `pan`; at an age, the point `local` moves as the
+    // point `pan · age / scale` behind it did at birth (a positive y rises).
+    let back = local - plain.pan * 2.0 / plain.scale;
+    let later = displace(&plain, local, normal, 2.0, 0.0, 0).0;
+    let at_birth = displace(
+        &simple_effects::Displace {
+            pan: Vec3::ZERO,
+            ..plain
+        },
+        back,
+        normal,
+        0.0,
+        0.0,
+        0,
+    )
+    .0;
+    assert!(((later - local) - (at_birth - back)).length() < 1e-4);
+    // And not as the point ahead of it did (the other way round).
+    let ahead = local + plain.pan * 2.0 / plain.scale;
+    let wrong = displace(
+        &simple_effects::Displace {
+            pan: Vec3::ZERO,
+            ..plain
+        },
+        ahead,
+        normal,
+        0.0,
+        0.0,
+        0,
+    )
+    .0;
+    assert!(((later - local) - (wrong - ahead)).length() > 1e-3);
+    // No amount: the point and normal as they were, also from `end` at the end of the life.
+    assert_eq!(
+        displace(&displacement(0.0), local, normal, age, age_norm, seed),
+        (local, normal)
+    );
+    let settles = simple_effects::Displace { end: 0.0, ..d };
+    assert_eq!(
+        displace(&settles, local, normal, age, 1.0, seed),
+        (local, normal)
+    );
+    // The octaves are held to 1..=4.
+    for (o, held) in [(0, 1), (9, 4)] {
+        assert_eq!(
+            displace(
+                &simple_effects::Displace { octaves: o, ..d },
+                local,
+                normal,
+                age,
+                0.5,
+                seed
+            ),
+            displace(
+                &simple_effects::Displace { octaves: held, ..d },
+                local,
+                normal,
+                age,
+                0.5,
+                seed
+            )
+        );
+    }
+}
+
+// spec: SFX-332
+#[test]
+fn a_displaced_planes_normal_is_its_surfaces() {
+    use simple_effects::mesh_particle::displace;
+    // A flat sheet facing +Y: the moved point's finite differences give the moved surface's
+    // tangents; the normal returned is square to both.
+    for octaves in 1..=4 {
+        let d = simple_effects::Displace {
+            amount: 0.08,
+            octaves,
+            seeded: false,
+            ..Default::default()
+        };
+        let at = |x: f32, z: f32| displace(&d, Vec3::new(x, 0.0, z), Vec3::Y, 0.7, 0.3, 5).0;
+        let h = 1e-3;
+        for (x, z) in [(0.13, 0.27), (-0.4, 0.05), (0.33, -0.21), (0.02, 0.44)] {
+            let tx = (at(x + h, z) - at(x - h, z)) / (2.0 * h);
+            let tz = (at(x, z + h) - at(x, z - h)) / (2.0 * h);
+            let surface = tz.cross(tx).normalize();
+            let n = displace(&d, Vec3::new(x, 0.0, z), Vec3::Y, 0.7, 0.3, 5).1;
+            assert!(
+                n.dot(surface) > 0.999,
+                "{octaves} at {x},{z}: {n} {surface}"
+            );
+        }
+    }
+}
+
+proptest! {
+    // spec: SFX-332
+    #[test]
+    fn a_vertex_moves_at_most_the_reach_along_its_normal(
+        x in -0.6f32..0.6, y in -0.6f32..0.6, z in -0.6f32..0.6,
+        theta in 0.0f32..TAU, phi in 0.0f32..PI,
+        amount in -1.0f32..1.0, end in 0.0f32..4.0, scale in 0.1f32..20.0, octaves in 1u32..=4,
+        age in 0.0f32..30.0, age_norm in 0.0f32..=1.0, seed in any::<u32>(),
+    ) {
+        use simple_effects::mesh_particle::displace;
+        let d = simple_effects::Displace { amount, end, scale, octaves, ..Default::default() };
+        let normal = Vec3::new(phi.sin() * theta.cos(), phi.cos(), phi.sin() * theta.sin());
+        let local = Vec3::new(x, y, z);
+        let (p, n) = displace(&d, local, normal, age, age_norm, seed);
+        let moved = p - local;
+        prop_assert!(moved.length() <= d.reach() + 1e-5, "{moved} {}", d.reach());
+        // Along the normal only.
+        prop_assert!(moved.cross(normal).length() < 1e-4);
+        prop_assert!(n.is_finite());
+    }
+}
+
+// spec: SFX-332
+#[test]
+fn a_displaced_globe_has_no_cracks_and_the_reach_holds_it() {
+    use simple_effects::Surface;
+    use simple_effects::mesh_particle::displace;
+    use simple_effects::surface;
+    for shape in [
+        MeshShape::Globe,
+        MeshShape::Tube,
+        MeshShape::Torus,
+        MeshShape::Dome,
+    ] {
+        let s = Surface {
+            segments: 24,
+            rings: 12,
+            ..Surface::default()
+        };
+        let mesh = surface::build(shape, &s).unwrap();
+        let d = simple_effects::Displace {
+            amount: 0.2,
+            octaves: 3,
+            ..Default::default()
+        };
+        let moved: Vec<Vec3> = mesh
+            .positions
+            .iter()
+            .zip(&mesh.normals)
+            .map(|(p, n)| displace(&d, *p, *n, 1.3, 0.4, 9).0)
+            .collect();
+        // Copies of one point (a seam's two columns, a pole's ring) move alike.
+        for i in 0..mesh.positions.len() {
+            for j in i + 1..mesh.positions.len() {
+                if (mesh.positions[i] - mesh.positions[j]).length() < 1e-6 {
+                    assert!(
+                        (moved[i] - moved[j]).length() < 1e-5,
+                        "{shape:?}: {i} {j} apart after moving"
+                    );
+                }
+            }
+        }
+        // The mesh's reach holds every moved vertex.
+        let pm = ParticleMesh {
+            shape,
+            surface: s,
+            displace: Some(d),
+            ..ParticleMesh::default()
+        };
+        let reach = pm.reach().unwrap();
+        let without = ParticleMesh {
+            displace: None,
+            volume: None,
+            ..pm.clone()
+        };
+        assert!((reach - without.reach().unwrap() - 0.2).abs() < 1e-6);
+        for m in &moved {
+            assert!(m.length() <= reach + 1e-5, "{shape:?}: {m}");
+        }
+        assert_eq!(
+            particle_reach(Facing::Camera, Some(&pm), 2.0, 0.0),
+            Some(reach * 2.0)
+        );
+    }
+    // `end` above 1 widens the reach to the most it will move.
+    let grows = simple_effects::Displace {
+        amount: -0.1,
+        end: 2.5,
+        ..Default::default()
+    };
+    assert!((grows.reach() - 0.25).abs() < 1e-6);
+}
+
+// spec: SFX-332
+#[test]
+fn the_core_places_a_displaced_mesh() {
+    // `mesh_vertex` moves the vertex in the mesh's frame (after its scale), then turns and
+    // sizes it as before; without a displacement it places it as before.
+    let row = ParticleRow {
+        position: Vec3::new(1.0, 2.0, 3.0),
+        size: 1.5,
+        rotation: 0.4,
+        age: 0.8,
+        age_norm: 0.3,
+        seed: 42,
+        ..ParticleRow::default()
+    };
+    let plain = ParticleMesh {
+        shape: MeshShape::Globe,
+        orient: MeshOrient::Upright,
+        scale: Vec3::new(1.0, 2.0, 1.0),
+        ..ParticleMesh::default()
+    };
+    let d = displacement(0.3);
+    let moved = ParticleMesh {
+        displace: Some(d),
+        ..plain.clone()
+    };
+    let (local, normal) = (Vec3::new(0.0, 0.5, 0.0), Vec3::Y);
+    let (p0, n0) = mesh_vertex(&plain, &row, local, normal);
+    let (p1, n1) = mesh_vertex(&moved, &row, local, normal);
+    let (dl, dn) = simple_effects::mesh_particle::displace(
+        &d,
+        local * plain.scale,
+        normal,
+        row.age,
+        row.age_norm,
+        row.seed,
+    );
+    // Upright: the rotation turns about +Y only, so this point (on the axis) stays on it.
+    assert!(close(p0, row.position + Vec3::new(0.0, 1.0, 0.0) * 1.5));
+    assert!(close(
+        p1,
+        row.position
+            + mesh_rotation(MeshOrient::Upright, row.rotation, row.velocity, row.seed) * dl * 1.5
+    ));
+    assert!(close(n0, Vec3::Y));
+    assert!(close(
+        n1,
+        (mesh_rotation(MeshOrient::Upright, row.rotation, row.velocity, row.seed) * dn).normalize()
+    ));
+    assert!(!close(p0, p1));
+}
+
+// spec: SFX-194
+#[test]
+fn a_velocity_mesh_turns_with_its_velocity_about_the_vertical() {
+    use simple_effects::mesh_particle::velocity_frame;
+    let dirs = [
+        Vec3::Z,
+        Vec3::NEG_Z,
+        Vec3::X,
+        Vec3::new(0.3, 0.8, -0.5).normalize(),
+        Vec3::new(-0.7, -0.2, 0.1).normalize(),
+        Vec3::Y,
+        Vec3::NEG_Y,
+    ];
+    for d in dirs {
+        let q = velocity_frame(d);
+        // +Y onto the direction, +X level.
+        assert!((q * Vec3::Y - d).length() < 1e-5, "{d}");
+        assert!((q * Vec3::X).y.abs() < 1e-5, "{d}");
+        // Turned about the vertical, the direction turns the whole frame with it.
+        if d.x * d.x + d.z * d.z > 1e-6 {
+            for a in [0.4f32, FRAC_PI_2, 2.9, -2.0] {
+                let turn = Quat::from_rotation_y(a);
+                let (p, r) = (velocity_frame(turn * d), turn * q);
+                for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+                    assert!((p * axis - r * axis).length() < 1e-4, "{d} by {a}: {axis}");
+                }
+            }
+        }
+    }
+    // Along +Z it is the shortest turn of +Y, as before the amendment.
+    let old = Quat::from_rotation_arc(Vec3::Y, Vec3::Z);
+    for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+        assert!((velocity_frame(Vec3::Z) * axis - old * axis).length() < 1e-5);
+    }
+    // `mesh_rotation` uses it, after the particle's own turn about +Y.
+    let q = mesh_rotation(MeshOrient::Velocity, 0.7, Vec3::new(0.0, 0.0, 5.0), 1);
+    let want = velocity_frame(Vec3::Z) * Quat::from_axis_angle(Vec3::Y, 0.7);
+    assert!((q * Vec3::X - want * Vec3::X).length() < 1e-5);
 }

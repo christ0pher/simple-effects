@@ -1,0 +1,81 @@
+EmitterDef(
+    name: "core_glow",
+    description: "The orb's core: compact glows at the origin in the effect's own frame with a white-hot centre (the glow look's core and whitening), swelling a little as each fades, so the core flickers faintly. Its brightness follows the intensity (the colour's outer curve). (Cut from the preset magic_projectile's emitter core.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    space: Local,
+    shape: Point,
+    rate: Const(30.0),
+    bursts: [],
+    capacity: 16,
+    lifetime: Const(0.16),
+    lifetime_jitter: 0.3,
+    speed: Const(0.0),
+    speed_jitter: 0.0,
+    inherit_velocity: 0.0,
+    size: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 0.5,
+                interp: Smooth,
+            ),
+            Key(
+                t: 1.0,
+                value: 0.72,
+                interp: Linear,
+            ),
+        ],
+    ),
+    color: Curve2(
+        outer: Intensity,
+        inner: ParticleAgeNorm,
+        curves: [
+            (0.0, [
+                Key(
+                    t: 0.0,
+                    value: Vec4(0.7, 0.55, 2.2, 0.0),
+                    interp: Linear,
+                ),
+                Key(
+                    t: 1.0,
+                    value: Vec4(0.7, 0.55, 2.2, 0.0),
+                    interp: Linear,
+                ),
+            ]),
+            (1.0, [
+                Key(
+                    t: 0.0,
+                    value: Vec4(0.7, 0.55, 2.2, 0.0),
+                    interp: Smooth,
+                ),
+                Key(
+                    t: 0.4,
+                    value: Vec4(0.7, 0.55, 2.2, 0.6),
+                    interp: Smooth,
+                ),
+                Key(
+                    t: 1.0,
+                    value: Vec4(0.5, 0.35, 1.8, 0.0),
+                    interp: Linear,
+                ),
+            ]),
+        ],
+    ),
+    rotation: (0.0, 0.0),
+    spin: (0.0, 0.0),
+    fields: [],
+    custom: [],
+    appearance: Appearance(
+        look: "glow",
+        params: {
+            "core": 2.5,
+            "profile": 0.0,
+            "rim": 0.0,
+            "whiten": 0.8,
+            "width": 0.34,
+        },
+        facing: Camera,
+        blend: Add,
+    ),
+)

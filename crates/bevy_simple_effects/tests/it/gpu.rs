@@ -1,10 +1,14 @@
 //! The flame drawn offscreen (spec simple_effects.md SFX-019, SFX-020, SFX-022), its light
-//! (SFX-027) and its reflection probe (SFX-034). Needs a GPU:
+//! (SFX-027), its reflection probe (SFX-034), the uploads a sleeping draw skips (SFX-284) and a
+//! warm-up's pipelines (SFX-290, SFX-291).
+//! Needs a GPU:
 //! runs with `FL_GPU_TESTS=1` (`just test-gpu`), skips otherwise.
 
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
+use bevy_simple_effects::SimpleEffectsApp;
 use bevy_simple_effects::compat::offscreen::{self, RenderTarget, Screenshot, ScreenshotCaptured};
+use bevy_simple_effects::simple_effects;
 use bevy_simple_effects::{
     EffectInputs, EffectLightSettings, EffectProbe, EffectReflectionProbe, ParticleEffect,
     SimpleEffectsPlugin, face_schedule,
@@ -465,7 +469,7 @@ fn floor_from_above(def: simple_effects::EffectDef, effect: Transform, name: &st
     let (mut app, target) =
         offscreen_app(Transform::from_xyz(0.0, 8.0, 0.0).looking_at(Vec3::ZERO, Vec3::NEG_Z));
     app.insert_resource(GlobalAmbientLight::NONE);
-    bevy_simple_effects::SimpleEffectsApp::register_effect(&mut app, def);
+    app.register_effect(def);
     let mesh = app
         .world_mut()
         .resource_mut::<Assets<Mesh>>()
@@ -2196,4 +2200,354 @@ fn entities_of_a_varied_definition_are_drawn_in_their_variants_and_exact_ones_al
     // Exact: both the definition's orange, whatever their seeds.
     assert!(apart(ea, eb) < 6.0, "exact ones alike: {ea:?} {eb:?}");
     assert!(ea[0] > ea[1] && ea[1] > ea[2], "orange: {ea:?}");
+}
+
+/// The particle buffers Bevy was told were modified, each frame (SFX-284).
+#[derive(Resource, Default)]
+struct Modified(Vec<AssetId<bevy_simple_effects::compat::ShaderBuffer>>);
+
+fn note_modified(
+    mut events: MessageReader<AssetEvent<bevy_simple_effects::compat::ShaderBuffer>>,
+    mut modified: ResMut<Modified>,
+) {
+    for event in events.read() {
+        if let AssetEvent::Modified { id } = event {
+            modified.0.push(*id);
+        }
+    }
+}
+
+/// An offscreen app with `def` placed (seed 1) and the modified buffers noted; the effect.
+fn pulse_app(def: simple_effects::EffectDef) -> (App, Entity) {
+    let (mut app, _) = offscreen_app(side_camera());
+    app.init_resource::<Modified>()
+        .add_systems(Last, note_modified)
+        .register_effect(def.clone());
+    let fx = app
+        .world_mut()
+        .spawn((
+            ParticleEffect::named(def.name).with_seed(1),
+            Transform::IDENTITY,
+        ))
+        .id();
+    offscreen::finish(&mut app);
+    (app, fx)
+}
+
+/// A CPU emitter that bursts every half second, its particles living 0.1 s.
+fn pulse() -> simple_effects::EmitterDef {
+    simple_effects::EmitterDef::new("pulse")
+        .rate(0.0)
+        .burst(simple_effects::Burst {
+            time: 0.0,
+            count: 20,
+            repeat: Some(0.5),
+            ..Default::default()
+        })
+        .lifetime(0.1, 0.0)
+        .speed(1.0, 0.0)
+        .capacity(64)
+}
+
+// spec: SFX-284
+#[test]
+fn a_sleeping_draw_uploads_nothing_and_a_waking_one_once() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    let (mut app, fx) = pulse_app(simple_effects::EffectDef::new("pulse").emitter(pulse()));
+    offscreen::pump(&mut app).unwrap();
+    let draw = app
+        .world()
+        .get::<bevy_simple_effects::EmitterDraws>(fx)
+        .unwrap()
+        .iter()
+        .next()
+        .unwrap();
+    let id = app
+        .world()
+        .get::<bevy_simple_effects::ParticleBuffer>(draw)
+        .unwrap()
+        .buffer
+        .id();
+    let (mut idle, mut busy) = (0, 0);
+    for _ in 0..80 {
+        app.world_mut().resource_mut::<Modified>().0.clear();
+        offscreen::pump(&mut app).unwrap();
+        let count = app
+            .world()
+            .get::<bevy_simple_effects::EffectState>(fx)
+            .unwrap()
+            .0
+            .batches()[0]
+            .count;
+        let sent = app
+            .world()
+            .resource::<Modified>()
+            .0
+            .iter()
+            .filter(|m| **m == id)
+            .count();
+        assert_eq!(
+            sent,
+            usize::from(count > 0),
+            "{count} particles, {sent} uploads"
+        );
+        idle += usize::from(count == 0);
+        busy += usize::from(count > 0);
+    }
+    assert!(idle > 40 && busy > 10, "{idle} idle frames, {busy} busy");
+}
+
+// spec: SFX-284, SFX-179
+#[test]
+fn only_a_draw_drawn_smaller_carries_its_resolution() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    use bevy_simple_effects::compat::low_res::DrawResolution;
+    let mut half = pulse().rate(30.0).lifetime(1.0, 0.0);
+    half.name = "half".into();
+    half.appearance.resolution = simple_effects::Resolution::Half;
+    let mut def = simple_effects::EffectDef::new("halves")
+        .emitter(pulse().rate(30.0).lifetime(1.0, 0.0))
+        .emitter(half);
+    let (mut app, fx) = pulse_app(def.clone());
+    for _ in 0..5 {
+        offscreen::pump(&mut app).unwrap();
+    }
+    let draws: Vec<Entity> = app
+        .world()
+        .get::<bevy_simple_effects::EmitterDraws>(fx)
+        .unwrap()
+        .iter()
+        .collect();
+    let resolution = |app: &App, d: Entity| app.world().get::<DrawResolution>(d).copied();
+    assert_eq!(
+        resolution(&app, draws[0]),
+        None,
+        "full size: none (read as 1)"
+    );
+    assert_eq!(resolution(&app, draws[1]), Some(DrawResolution(2)));
+    // Back to full size: taken away.
+    def.emitters[1].appearance.resolution = simple_effects::Resolution::Full;
+    app.register_effect(def);
+    for _ in 0..3 {
+        offscreen::pump(&mut app).unwrap();
+    }
+    assert_eq!(resolution(&app, draws[1]), None);
+}
+
+/// A burst of glowing particles at 0 that live 2 s, on the CPU and (a second emitter) on the
+/// GPU: what a warm-up compiles and a fire shows at once.
+fn flash() -> simple_effects::EffectDef {
+    let glow = |name: &str| {
+        simple_effects::EmitterDef::new(name)
+            .rate(0.0)
+            .burst(simple_effects::Burst {
+                time: 0.0,
+                count: 200,
+                ..Default::default()
+            })
+            .lifetime(2.0, 0.0)
+            .speed(0.6, 0.0)
+            .size(0.25)
+            .capacity(256)
+    };
+    let mut def = simple_effects::EffectDef::new("flash")
+        .emitter(glow("cpu"))
+        .emitter(glow("gpu").simulation(simple_effects::Simulation::Gpu));
+    def.duration = Some(2.5);
+    def
+}
+
+/// The draws of effect `fx`.
+fn draws_of(app: &App, fx: Entity) -> Vec<Entity> {
+    app.world()
+        .get::<bevy_simple_effects::EmitterDraws>(fx)
+        .map(|d| d.iter().collect())
+        .unwrap_or_default()
+}
+
+// spec: SFX-290, SFX-291
+#[test]
+fn a_warm_up_compiles_the_draws_pipelines_so_the_first_fire_is_drawn() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    use bevy_simple_effects::{
+        EffectIdle, EffectPool, EffectWarmUp, FireEffect, PoolMembers, effects_warm,
+    };
+    let (mut app, target) = offscreen_app(side_camera());
+    app.register_effect(flash());
+    let pool = app.world_mut().spawn(EffectPool::named("flash", 2)).id();
+    offscreen::finish(&mut app);
+    let ready = app.world_mut().register_system(effects_warm);
+    offscreen::pump(&mut app).unwrap();
+    let members: Vec<Entity> = app
+        .world()
+        .get::<PoolMembers>(pool)
+        .unwrap()
+        .iter()
+        .collect();
+    // Warming: idle, yet their draws are drawn (empty).
+    assert!(!app.world_mut().run_system(ready).unwrap());
+    for &m in &members {
+        assert!(app.world().get::<EffectIdle>(m).is_some());
+        for d in draws_of(&app, m) {
+            assert_eq!(
+                app.world().get::<Visibility>(d),
+                Some(&Visibility::Inherited)
+            );
+        }
+    }
+    let mut frames = 1;
+    while !app.world_mut().run_system(ready).unwrap() {
+        offscreen::pump(&mut app).unwrap();
+        frames += 1;
+        assert!(frames < 300, "warm within 300 frames");
+    }
+    eprintln!("warm after {frames} frames");
+    // Warm (the render world runs on its own thread: what it compiled shows in the fire
+    // below): the warm-up gone, and the draws sleep.
+    for &m in &members {
+        assert!(app.world().get::<EffectWarmUp>(m).is_none());
+    }
+    offscreen::pump(&mut app).unwrap();
+    for &m in &members {
+        for d in draws_of(&app, m) {
+            assert_eq!(app.world().get::<Visibility>(d), Some(&Visibility::Hidden));
+        }
+    }
+    // Fired, the very next frame draws it.
+    let dark = capture(&mut app, target.clone(), None);
+    assert_eq!(bright(&dark.0, 20), 0, "nothing drawn while idle");
+    app.world_mut()
+        .trigger(FireEffect::new(pool, Transform::from_xyz(0.0, 0.0, -2.5)));
+    let lit = capture(&mut app, target, Some("warm_fire"));
+    assert!(bright(&lit.0, 20) > 50, "the first fired frame is drawn");
+}
+
+// spec: SFX-290
+#[test]
+fn an_effect_no_camera_sees_stays_warming_and_drawn() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    use bevy::camera::visibility::RenderLayers;
+    use bevy_simple_effects::{EffectIdle, EffectWarmUp};
+    let (mut app, _) = offscreen_app(side_camera());
+    app.register_effect(flash());
+    // On a layer the camera does not see, idle and hidden.
+    let fx = app
+        .world_mut()
+        .spawn((
+            ParticleEffect::named("flash"),
+            EffectWarmUp,
+            EffectIdle,
+            Visibility::Hidden,
+            RenderLayers::layer(5),
+        ))
+        .id();
+    offscreen::finish(&mut app);
+    for _ in 0..30 {
+        offscreen::pump(&mut app).unwrap();
+    }
+    assert!(
+        app.world().get::<EffectWarmUp>(fx).is_some(),
+        "still warming"
+    );
+    let list = draws_of(&app, fx);
+    assert_eq!(list.len(), 2);
+    for d in list {
+        assert_eq!(
+            app.world().get::<Visibility>(d),
+            Some(&Visibility::Inherited)
+        );
+        let warm = app.world().get::<bevy_simple_effects::DrawWarmUp>(d);
+        assert_eq!(warm, Some(&bevy_simple_effects::DrawWarmUp::default()));
+    }
+}
+
+// spec: SFX-291
+#[test]
+fn a_warming_draw_whose_material_is_remade_waits_for_it_again() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    use bevy_simple_effects::{DrawWarmUp, EffectWarmUp, RemakeMaterial};
+    let (mut app, _) = offscreen_app(side_camera());
+    app.register_effect(flash());
+    let fx = app
+        .world_mut()
+        .spawn((ParticleEffect::named("flash"), EffectWarmUp))
+        .id();
+    offscreen::finish(&mut app);
+    let ready = |app: &App, d: Entity| app.world().get::<DrawWarmUp>(d).is_some_and(|w| w.ready);
+    // To the frame whose extraction marked every draw ready (the next update takes the warm-up).
+    let mut frames = 0;
+    loop {
+        offscreen::pump(&mut app).unwrap();
+        frames += 1;
+        assert!(
+            app.world().get::<EffectWarmUp>(fx).is_some(),
+            "not warm yet"
+        );
+        let list = draws_of(&app, fx);
+        if list.len() == 2 && list.iter().all(|&d| ready(&app, d)) {
+            break;
+        }
+        assert!(frames < 300, "ready within 300 frames");
+    }
+    // One draw's material made again: what made it ready was its old material's.
+    let first = draws_of(&app, fx)[0];
+    app.world_mut().entity_mut(first).insert(RemakeMaterial);
+    offscreen::pump(&mut app).unwrap();
+    assert!(
+        app.world().get::<EffectWarmUp>(fx).is_some(),
+        "still warming"
+    );
+    assert_eq!(
+        app.world().get::<DrawWarmUp>(first),
+        Some(&DrawWarmUp::default()),
+        "not ready, and the extraction that read the old caches skipped"
+    );
+    // Warm again once the new material's pipelines are.
+    let mut frames = 0;
+    while app.world().get::<EffectWarmUp>(fx).is_some() {
+        offscreen::pump(&mut app).unwrap();
+        frames += 1;
+        assert!(frames < 300, "warm within 300 frames");
+    }
+}
+
+// spec: SFX-290
+#[test]
+fn a_warm_up_does_not_need_the_effect_in_view() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    use bevy_simple_effects::{EffectPool, effects_warm};
+    // The camera looks away from the origin, where the pool's members stand.
+    let away = Transform::from_xyz(0.0, 0.0, 10.0).looking_at(Vec3::new(0.0, 0.0, 30.0), Vec3::Y);
+    let (mut app, _) = offscreen_app(away);
+    app.register_effect(flash());
+    app.world_mut().spawn(EffectPool::named("flash", 2));
+    offscreen::finish(&mut app);
+    let ready = app.world_mut().register_system(effects_warm);
+    let mut frames = 0;
+    loop {
+        offscreen::pump(&mut app).unwrap();
+        frames += 1;
+        if app.world_mut().run_system(ready).unwrap() {
+            break;
+        }
+        assert!(frames < 300, "warm within 300 frames though out of view");
+    }
 }

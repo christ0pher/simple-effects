@@ -593,7 +593,13 @@ impl EffectsShell<'_, '_> {
             Effect::PlaceCamera(place) => {
                 let position = place.position.map(Vec3::from_array);
                 let look_at = place.look_at.map(Vec3::from_array);
-                self.orbit.place(position, look_at);
+                // SFX-318: one point given where the other already is (a start's `--camera`
+                // at the target it starts with): nothing placed, and said.
+                if !self.orbit.place(position, look_at) {
+                    eprintln!(
+                        "simple_effects_editor: the camera cannot look at its own position;                          it stays where it was"
+                    );
+                }
                 if let Some(fov) = place.fov
                     && let Ok(mut p) = self.projection.single_mut()
                     && let Projection::Perspective(p) = &mut *p

@@ -1,0 +1,138 @@
+EmitterDef(
+    name: "smoke_puff",
+    description: "The smoke: dark puffs pushed out behind the fireball in two waves, still glowing orange from inside for a moment, then rolling, rising and thinning for three seconds. Alpha-blended, lit by the scene and the effect's lights, drawn back to front. (Cut from the preset explosion's emitter smoke.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    shape: Sphere(
+        radius: 0.5,
+        surface: false,
+    ),
+    rate: Const(0.0),
+    bursts: [
+        Burst(
+            time: 0.03,
+            count: 40,
+            repeat: None,
+            count_jitter: 0.15,
+        ),
+        Burst(
+            time: 0.28,
+            count: 18,
+            repeat: None,
+            count_jitter: 0.2,
+        ),
+    ],
+    capacity: 256,
+    lifetime: Const(3.3),
+    lifetime_jitter: 0.25,
+    speed: Curve(
+        input: Intensity,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 2.2,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 5.5,
+                interp: Linear,
+            ),
+        ],
+    ),
+    speed_jitter: 0.5,
+    inherit_velocity: 0.0,
+    size: Curve2(
+        outer: Intensity,
+        inner: ParticleAgeNorm,
+        curves: [
+            (0.0, [
+                Key(
+                    t: 0.0,
+                    value: 0.36,
+                    interp: EaseOut,
+                ),
+                Key(
+                    t: 1.0,
+                    value: 1.24,
+                    interp: Linear,
+                ),
+            ]),
+            (1.0, [
+                Key(
+                    t: 0.0,
+                    value: 0.9,
+                    interp: EaseOut,
+                ),
+                Key(
+                    t: 1.0,
+                    value: 3.1,
+                    interp: Linear,
+                ),
+            ]),
+        ],
+    ),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(1.4, 0.5, 0.1, 0.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 0.04,
+                value: Vec4(0.9, 0.3, 0.07, 0.9),
+                interp: Smooth,
+            ),
+            Key(
+                t: 0.16,
+                value: Vec4(0.2, 0.18, 0.17, 0.9),
+                interp: Smooth,
+            ),
+            Key(
+                t: 0.6,
+                value: Vec4(0.3, 0.29, 0.28, 0.6),
+                interp: Smooth,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(0.38, 0.37, 0.36, 0.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 6.2831855),
+    spin: (-0.5, 0.5),
+    fields: [
+        LinearDrag(2.6),
+        Air(
+            wind: Vec3(0.0, 1.5, 0.0),
+            rate: Const(0.8),
+        ),
+        Noise(
+            strength: Const(1.1),
+            frequency: 0.5,
+            scroll: Vec3(0.0, 0.3, 0.0),
+        ),
+        Plane(
+            point: Vec3(0.0, 0.3, 0.0),
+            normal: Vec3(0.0, 1.0, 0.0),
+            restitution: 0.2,
+        ),
+    ],
+    custom: [],
+    appearance: Appearance(
+        look: "soft_glow",
+        facing: Camera,
+        blend: Alpha,
+        sort: BackToFront,
+        soft: 0.6,
+        lit: 0.85,
+        rounded: 0.7,
+        self_shadow: Some(SelfShadow(
+            density: 0.3,
+            light: Direction(Vec3(0.0, 1.0, 0.0)),
+            cells: 32,
+        )),
+    ),
+)

@@ -14,7 +14,8 @@ An effect costs per emitter, in three places:
   end without fields and the high end with noise (the source names no machine). Effects are
   updated in parallel on Bevy's task pool.
 - **Draws.** Each emitter of each entity is one draw with its own buffer. Many small effects
-  cost draw calls, not particles.
+  cost draw calls, not particles. A draw with nothing to draw costs none: it sleeps (hidden,
+  not uploaded) until its emitter has particles again.
 - **Pixels.** Large soft particles that overlap are bound by the GPU's fill rate: every
   pixel of every quad is blended. A large, dense, additive emitter close to the camera is
   the usual reason for a frame rate that drops.
@@ -98,6 +99,20 @@ The adapter does not set it: your game does, by whatever measure suits it (dista
 size, a quality setting). An effect that looks wrong at a low LOD can shape the factor with
 an emitter's `lod_scale` curve, for example to keep one particle per event at any level.
 
+A particle that lives as long as its effect (the surface of a shader-first effect) would never
+die out. Its emitter takes the level of detail as all or nothing (`lod_mode: Pause`, as the
+shipped shader-first effects do): at any level above 0 it is whole, and at 0 it pauses: its
+particles stop where they are and are not drawn, so the effect can sleep, and they go on from
+there once the level rises.
+
+At a level of detail of 0 an effect emits nothing and its particles die out; then it costs
+almost nothing. Its draws sleep (no draw call, no upload), the drawing systems skip it (it
+carries `EffectAsleep`), a GPU emitter runs no compute pass, and its update is a short step.
+It keeps updating, so it wakes by itself: in the frame the level of detail rises again (or
+a burst or a control brings particles back) it is drawn as before. Hiding an effect's entity
+(its `Visibility`, a hidden parent, Bevy's `Disabled`) hides its draws and lights the same
+way, while it goes on simulating (`Disabled` stops its update too).
+
 ## Lights
 
 An effect's lights become Bevy point and spot lights without shadows. An effect casts at
@@ -105,8 +120,9 @@ most its `light_budget`, which cannot exceed 64. Where the lights of many effect
 one room, they are what costs.
 
 `EffectLightSettings` on an effect's entity switches its lights off or scales them. A light
-that is switched off still exists as an entity; to be rid of a light for good, use a copy of
-the file without that light layer.
+that is switched off (or dark: a finished effect, a layer that follows an emitter switched
+off) still exists as an entity, but it is hidden, so Bevy neither extracts nor clusters it;
+to be rid of a light for good, use a copy of the file without that light layer.
 
 ## Start-up costs
 
@@ -117,9 +133,23 @@ the file without that light layer.
   the CPU. The `snow` preset's 9 seconds (17 000 flakes on the GPU, at full intensity) cost
   9 ms of CPU with the replay, against 790 ms on the CPU (the source names neither machine
   nor build).
-- **Control values** are baked into a definition, 0.4 to 1 ms for a shipped preset in the
-  test profile on the development machine. A bake is made when an entity's values change,
-  never per frame, and entities with equal values share it.
+- **Control values** are baked into a definition: at most 0.6 ms for a shipped preset with
+  a variant's values, in an optimized build on the development machine (most take a few
+  microseconds), and under 1 ms for an explosion of 19 emitters and 61 control targets. A
+  bake is made when an entity's values change, never per frame, and entities with equal
+  values share it. An instance that needed a bake is logged at debug level with the time it
+  took (`bevy_simple_effects: `…` baked, its instance made in … ms`).
+
+## Effects fired again and again
+
+Spawning an effect allocates its instance, an entity, a GPU buffer and a material per
+emitter, and frees them when it finishes; the first of its kind also waits for Bevy to
+compile its pipelines, so it can be drawn a few frames late. For effects fired many times a
+second (muzzle flashes, hits, sparks), keep an `EffectPool` of them: its members are made
+and warmed up while the game loads (`effects_warm` says when every warm-up is done), and
+`FireEffect` restarts an idle one in place, with the same particles a new entity would have.
+A member that finishes goes back to the pool. `EffectWarmUp` warms up any other effect the
+same way.
 
 ## Read on
 

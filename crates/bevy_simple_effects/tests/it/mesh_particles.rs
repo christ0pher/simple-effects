@@ -256,6 +256,17 @@ fn render_one(
     frames: usize,
     name: &str,
 ) -> (Shot, Option<(f32, f32, f32, f32)>) {
+    let points: Vec<(Vec3, Vec3)> = local.iter().map(|v| (*v, Vec3::Y)).collect();
+    render_one_at(def, &points, frames, name)
+}
+
+/// [`render_one`] with each vertex's own normal (a displaced mesh moves along it, SFX-332).
+fn render_one_at(
+    def: EffectDef,
+    local: &[(Vec3, Vec3)],
+    frames: usize,
+    name: &str,
+) -> (Shot, Option<(f32, f32, f32, f32)>) {
     let (mut app, target, cam) = offscreen_app(side());
     app.register_effect(def.clone());
     let fx = app
@@ -269,6 +280,9 @@ fn render_one(
     for _ in 0..frames {
         offscreen::pump(&mut app).unwrap();
     }
+    // Time stands still while the picture is taken, so the particle drawn is the one read
+    // below (its age, and what depends on it, the same).
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO));
     let shot = capture(&mut app, target, name);
     let row = app.world().get::<EffectState>(fx).unwrap().0.batches()[0]
         .rows()
@@ -280,12 +294,12 @@ fn render_one(
     let at = world.get::<GlobalTransform>(cam).unwrap();
     let projected = row.map(|row| {
         let mut b = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        for v in local {
+        for (v, n) in local {
             let (p, _) = mesh_vertex(
                 &mesh,
                 &row,
                 glam::Vec3::from_array(v.to_array()),
-                glam::Vec3::Y,
+                glam::Vec3::from_array(n.to_array()),
             );
             let s = camera
                 .world_to_viewport(at, Vec3::from_array(p.to_array()))
@@ -585,6 +599,25 @@ fn a_mesh_draw_has_its_material_and_copies() {
             rock_scale: 0.0,
             rock_contrast: 0.0,
             rock_bumps: 0.0,
+            displace: 0,
+            displace_amount: 0.0,
+            displace_end: 1.0,
+            displace_scale: 0.0,
+            displace_pan: Vec3::ZERO,
+            displace_octaves: 1,
+            displace_seeded: 0,
+            volume: 0,
+            volume_steps: 1,
+            volume_density: 0.0,
+            volume_scale: 0.0,
+            volume_pan: Vec3::ZERO,
+            volume_octaves: 1,
+            volume_coverage: 0.0,
+            volume_end: 1.0,
+            volume_edge: 0.0,
+            volume_lod: 0.0,
+            volume_seeded: 0,
+            volume_hold: 0.0,
         }
     );
     // Another shape builds the draw anew.
@@ -802,4 +835,107 @@ fn the_rock_pattern_drawn_is_the_cores() {
         .iter()
         .fold((u8::MAX, 0u8), |(a, b), p| (a.min(p.1), b.max(p.1)));
     assert!(hi - lo > 40, "the face is mottled {lo}..{hi}");
+}
+
+// spec: SFX-333
+#[test]
+fn a_displaced_globe_is_drawn_where_the_core_moves_its_vertices() {
+    use bevy_simple_effects::mesh_particles::MeshParams;
+    use bevy_simple_effects::simple_effects::{Displace, Surface, surface};
+    // The uniform holds the displacement's numbers (the octaves held to 1..=4).
+    let numbers = MeshParams::of(&ParticleMesh {
+        displace: Some(Displace {
+            amount: -0.25,
+            end: 2.0,
+            scale: 4.0,
+            octaves: 7,
+            pan: glam::Vec3::new(0.5, 1.0, -2.0),
+            seeded: false,
+        }),
+        ..ParticleMesh::default()
+    });
+    assert_eq!(
+        (
+            numbers.displace,
+            numbers.displace_amount,
+            numbers.displace_end,
+            numbers.displace_scale,
+            numbers.displace_pan,
+            numbers.displace_octaves,
+            numbers.displace_seeded
+        ),
+        (1, -0.25, 2.0, 4.0, Vec3::new(0.5, 1.0, -2.0), 4, 0)
+    );
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    let s = Surface {
+        segments: 48,
+        rings: 24,
+        ..Surface::default()
+    };
+    let built = surface::build(MeshShape::Globe, &s).unwrap();
+    let points: Vec<(Vec3, Vec3)> = built
+        .positions
+        .iter()
+        .zip(&built.normals)
+        .map(|(p, n)| {
+            (
+                Vec3::from_array(p.to_array()),
+                Vec3::from_array(n.to_array()),
+            )
+        })
+        .collect();
+    // Lumps up to most of the globe's radius high, its own pattern per seed, scrolling and
+    // growing over the life: at the age drawn (a third of a second of a two-second life) the
+    // amount and the pattern both differ from birth's, and the age differs from its share, so
+    // the vertex stage's age inputs, `end` and `pan` all show in the outline.
+    let displace = Displace {
+        amount: 0.3,
+        end: 2.5,
+        scale: 1.5,
+        octaves: 2,
+        pan: glam::Vec3::new(0.4, 1.5, -0.3),
+        ..Displace::default()
+    };
+    let mut boxes = Vec::new();
+    for moved in [None, Some(displace)] {
+        let mut cpu_box = None;
+        for sim in [Simulation::Cpu, Simulation::Gpu] {
+            let mesh = ParticleMesh {
+                shape: MeshShape::Globe,
+                orient: MeshOrient::Upright,
+                surface: s,
+                displace: moved,
+                ..ParticleMesh::default()
+            };
+            let what = format!(
+                "globe {} {sim:?}",
+                if moved.is_some() {
+                    "displaced"
+                } else {
+                    "plain"
+                }
+            );
+            let mut def = one(mesh, sim);
+            def.emitters[0].lifetime = Prop::Const(2.0);
+            let ((pixels, w, _), want) = render_one_at(def, &points, 20, &what.replace(' ', "_"));
+            let got = red_box(&pixels, w).unwrap_or_else(|| panic!("{what}: nothing drawn"));
+            if sim == Simulation::Cpu {
+                cpu_box = want;
+            }
+            let want = want
+                .or(cpu_box)
+                .unwrap_or_else(|| panic!("{what}: no particle"));
+            assert_box_matches(got, want, &what);
+            if sim == Simulation::Cpu {
+                boxes.push(want);
+            }
+        }
+    }
+    // The lumps show: the displaced globe's outline is not the plain one's.
+    let (a, b) = (boxes[0], boxes[1]);
+    let apart = (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs() + (a.3 - b.3).abs();
+    assert!(apart > 8.0, "{a:?} {b:?}");
 }

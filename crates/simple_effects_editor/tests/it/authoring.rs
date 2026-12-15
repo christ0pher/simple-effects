@@ -493,7 +493,7 @@ fn a_whole_curve_is_set_and_a_curve_is_copied() {
     let set = |keys: Vec<KeySpec>| A::EditCurve {
         path: "core.size".into(),
         inner: 0,
-        edit: CurveEdit::Set { keys },
+        edit: CurveEdit::Set { keys, life: false },
     };
     let k = |t: f32, v: f32, interp: Option<Interp>| KeySpec {
         t,
@@ -534,6 +534,7 @@ fn a_whole_curve_is_set_and_a_curve_is_copied() {
             path: "glow.size".into(),
             inner: 0,
             edit: CurveEdit::Set {
+                life: false,
                 keys: vec![k(0.0, 1.0, None), k(1.0, 2.0, None)],
             },
         },
@@ -573,6 +574,28 @@ fn a_whole_curve_is_set_and_a_curve_is_copied() {
                 to: to.into(),
             },
         );
+    }
+    // SFX-342: a shade ramp takes a curve over the life only; a copy reading another input is
+    // refused, one over the life is taken.
+    {
+        use bevy_simple_effects::simple_effects::glam::Vec4;
+        use bevy_simple_effects::simple_effects::prop::{Input, Prop};
+        use bevy_simple_effects::simple_effects::{Curve, shade::Shade};
+        s.working.emitters[1].appearance.shade = Some(Shade::default());
+        let curve = |input| Prop::Curve {
+            input,
+            curve: Curve::linear(&[(0.0, Vec4::ONE), (1.0, Vec4::splat(0.5))]),
+        };
+        s.working.emitters[0].color = curve(Input::Intensity);
+        let copy = A::CopyCurve {
+            from: "core.color".into(),
+            to: "glow.shade.ramp".into(),
+        };
+        refused(&mut s, copy.clone());
+        s.working.emitters[0].color = curve(Input::ParticleAgeNorm);
+        one_step(&mut s, copy);
+        let shade = s.working.emitters[1].appearance.shade.as_ref().unwrap();
+        assert_eq!(shade.ramp, curve(Input::ParticleAgeNorm));
     }
 }
 

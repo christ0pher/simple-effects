@@ -3,7 +3,7 @@
 default:
     @just --list
 
-# fmt + clippy + the test layout and workflow lints + the guide + the site's pages + all tests (= devenv test)
+# fmt + clippy + the test layout and workflow lints + the guide + the site's pages + all tests + duplicate tests (= devenv test)
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
@@ -20,6 +20,7 @@ check:
     just guide
     just pages-check
     cargo nextest run --workspace
+    just test-overlap
 
 # the API docs, every warning an error (SFX-199)
 doc:
@@ -44,6 +45,10 @@ pages:
 # fails when a committed page is not what `just pages` writes (SFX-252)
 pages-check:
     scripts/gallery-page.py --check
+
+# the presets' reference numbers again (SFX-308; a test holds the presets to them)
+golden:
+    cargo run -q -p simple_effects_editor -- kit --json --effects-dir crates/bevy_simple_effects/assets/effects golden | jq '.effects' > crates/simple_effects_editor/tests/golden/preset_stats.json
 
 # every test file a module of tests/it/main.rs; no #[cfg(test)] under `[lib] test = false`
 lint-tests:
@@ -80,6 +85,13 @@ spec *ARGS:
 # all tests
 test *ARGS:
     cargo nextest run --workspace {{ARGS}}
+
+# Tests another test already covers, from the call graph (SFX-343..SFX-346): fails on a
+# duplicate xtask/test-overlap-accepted.toml does not accept; the report is in
+# target/test-overlap/candidates.md. `just test-overlap --explain NAME` for one test.
+# tests that duplicate other tests (rust-analyzer's index; cached while no source changes)
+test-overlap *ARGS:
+    cargo xtask test-overlap --check {{ARGS}}
 
 # offscreen rendering tests and screenshots (needs a GPU)
 test-gpu:

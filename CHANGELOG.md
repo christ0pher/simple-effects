@@ -8,6 +8,189 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+### simple_effects (the core, no engine)
+
+- **A cheap bake** (SE34, SFX-348): an instance with control values no longer stalls its first
+  frame. The bake set each control target by a copy and a walk of the whole definition; it
+  now sets them all through `param::set_all`, in place, by walks that go only where the path
+  is, with the same result bit for bit. An explosion of 19 emitters and 61 targets: 37 ms →
+  under 1 ms; `param::get` is as cheap.
+- **`ron` 0.12.3 or newer:** saved effect files write very small and very large numbers with an
+  exponent (`1e-5`, before `0.00001`); files written either way read the same.
+- **Asleep instances** (SE32, SFX-287): `EffectInstance::sleeps` says when an
+  instance has nothing alive and nothing to emit, and its update then takes a short step
+  (the clock, the owed fractions, empty batches; no random number drawn) with the same
+  particles afterwards, bit for bit, as the full step.
+- **A restart with a new seed** (SE33, SFX-289): `EffectInstance::restart_with(seed, values,
+  cache)` makes an instance what a new one of its definition with that seed and those
+  control values would be, bit for bit, in the memory its particle pools and batches already
+  have.
+- **Tools for agents** (AG1..AG5, SFX-300..SFX-315): a catalogue of the building blocks
+  (`kit`: every look, shape, field, facing, blend, … with what it does and its parameters;
+  `kit::suggest`), headless numbers of a run (`stats`: live particles over time, per emitter
+  peaks, full pools, bounds, a fingerprint of what is drawn; `stats::spread`), lints with a
+  reason and a fix each (`lint`), definitions compared by parameter (`diff`), sweeps and seeded
+  variations within the parameters' ranges (`explore`), colour ramps and curve shapes
+  (`ramp`), whole-effect edits by each number's unit (`intent::rescale`, `retime`,
+  `make_loop`, `make_one_shot`; controls follow), recipes and archetypes (`recipe`).
+- **The shade stack** (SH1, SFX-342, SFX-319..SFX-323): `Appearance::shade` draws an emitter with a
+  surface shader described as data instead of its look: uv or polar coordinates, up to four
+  layers of patterns (equalised noise, cells, ridged noise, stripes, hexagons, gradients),
+  each tiled, turned, twisted, panned and flow-distorted, levelled and joined by an op;
+  erosion over the life or by a channel with a glowing edge; radial, edge and intersection
+  masks; posterize steps; a gradient ramp that may change over the life. `shade::evaluate` is
+  what the adapter's shader draws.
+- **Surface shapes** (SH2, SFX-324..SFX-326): mesh particles can be discs, rings and arcs,
+  tubes and cones, domes, globes and tori (`ParticleMesh::surface`, `surface::build`), turned
+  toward the camera (`MeshOrient::Camera`); the shade stack's `mask.fresnel` shows a mesh's
+  rim. On a surface whose `u` goes once around (`surface::wraps`: a ring, tube, dome, globe or
+  torus of a whole sweep) a uv pattern layer neither turned nor twisted repeats along `u` and
+  joins across that seam (`shade::pack_on`; EP22, SFX-319; a torus's `v` seam stays). A struct literal naming every field of `ParticleMesh` or `shade::Mask` needs the new
+  ones.
+- **Vertex displacement** (SH3, SFX-332): `ParticleMesh::displace` (a `Displace`: amount,
+  end, scale, octaves, pan, seeded) moves a mesh particle's vertices along their normals by a
+  scrolling fBm of gradient noise sampled at their place in the mesh's own frame, so a globe
+  shows no seam, and bends the normal by the noise's gradient (`mesh_particle::displace`,
+  applied by `mesh_vertex`); `ParticleMesh::reach` grows by the most it moves. A struct
+  literal naming every field of `ParticleMesh` needs `displace`.
+- **Two styles of an effect** (SH4, SFX-327, SFX-328): `EffectDef::style` (`Particles` or
+  `Shader`) and `EffectDef::family` make a family of an effect's particles version and its
+  shader version; `family::contract` checks that either can stand in for the other. A struct
+  literal naming every field of `EffectDef` needs the two.
+- **An emitter that pauses at a level of detail of 0** (SH6, SFX-347): `EmitterDef::lod_mode`
+  (`LodMode::Scale`, the default, or `Pause`): all or nothing, any factor above 0 counting as
+  1, and at 0 a CPU emitter's particles held where they are, not drawn, not lit, the effect
+  free to sleep (SFX-287 amended). The shader-first presets' surfaces pause, so they no longer
+  stay drawn at 0 nor vanish below 1. A struct literal naming every field of `EmitterDef`
+  needs `lod_mode`.
+
+### bevy_simple_effects (the Bevy 0.20 adapter)
+
+- **Bakes logged** (SE34): an instance whose start needed a bake (values no instance shares
+  yet) is logged at debug level with the time it took, so a stall it makes shows.
+- **Warm-ups and pools** (SE33, SFX-290..SFX-296): `EffectWarmUp` on an effect draws its
+  draws (empty) until every camera that sees them has compiled their pipelines, then is
+  removed (`EffectWarmed` is triggered; the run condition `effects_warm` is true once none is
+  left). `EffectPool` makes idle, warmed-up members of an effect; the entity event
+  `FireEffect` restarts one in place at a transform with a seed, inputs, controls and targets
+  (its draws, buffers and materials kept), with the particles a new entity would have; a
+  finished member goes back to its pool (`EffectIdle`); a full pool grows, restarts its
+  oldest or skips (`PoolFull`). Effects spawned at particle events are fired from a pool that
+  plays the version they ask for (their family's in the spawner's style, SH6) when there is
+  one.
+- **Idle effects cost nothing** (SE32, SFX-283..SFX-286): a draw with no particles, a
+  switched-off emitter or an effect that is hidden or `Disabled` is not drawn, and its buffer
+  is not written; a dark light is hidden; an idle GPU emitter runs no compute pass. No API
+  changed.
+- **Shaded particles and surfaces** (SH1, SH2, SFX-323, SFX-326): `ShadeMaterial` draws a
+  quad emitter's shade stack and `ShadeMeshMaterial` a mesh emitter's, unlit, both sides, with
+  a fresnel rim and an intersection glow where the surface meets the scene (with a
+  `DepthPrepass`); both shaders repeat `simple_effects::shade`, pinned pixel for pixel by GPU
+  tests. Copied meshes carry `UV_0`.
+- **The shader versions** (EP22, SFX-331): eleven presets, a shader version of each particles
+  preset that is a surface in disguise, with its particles version's controls, drawn with the
+  shade stack on surface meshes or on its own bands and holding no more particles:
+  `shield_bubble_shader` (a hexagon net on a globe with a fresnel rim), `portal_shader` (a
+  polar swirl and a striped rim), `vortex_shader`, `void_singularity_shader` (an accretion
+  disc), `emp_dome_shader` (a crackling dome burning away from the top),
+  `area_telegraph_shader` (a fill in steps), `heal_levelup_shader` (a tube of rays and rising
+  bands), `warp_tunnel_shader` (a tunnel of dashed lines), `tractor_beam_shader` (pulses down
+  the beam), `aurora_shader` (curtains of rays) and `cloak_shimmer_shader` (a scanline
+  hologram).
+- **Shader-first effects** (EP23a, SFX-334): `black_hole`, `water_ripple`, `ground_crack`,
+  `dissolve_out`, `hologram` and `force_field_wall`, style `Shader` and each its own family (no
+  particles version), drawn mostly by the shade stack.
+- **Raymarched volumes** (SH5, SFX-336..SFX-339): `ParticleMesh::volume` (a `Volume`: steps,
+  density, scale, octaves, pan, coverage, end, edge, lod, seeded) draws a shaded mesh as a
+  ball of scrolling noise density marched front to back and coloured by the shade stack's ramp
+  (module `volume`: `density`, `chord`, `steps`, `march`, `draws`; `shade::ramp` is public);
+  the shaded mesh particles' fragment repeats it (`MeshParams` has the volume's numbers). Two
+  presets: `fireball` (a ball of flame burning to smoke) and `nebula` (glowing gas among
+  stars). `kit lint` warns of a volume without a shade stack (`volume_unshaded`) or on a
+  shape that holds no ball (`volume_mesh`; `volume::hold` sizes the ball inside the mesh,
+  `volume::draws` is the face turned away from the camera). A struct
+  literal naming every field of `ParticleMesh` or `MeshParams` needs the new ones.
+- **A velocity-oriented mesh keeps its X level** (SFX-194 amended): `MeshOrient::Velocity`
+  turns the mesh's `+Y` onto the velocity with `+X` level (`mesh_particle::velocity_frame`),
+  where it was the shortest turn of `+Y`; the same along `+Z`, but now the mesh turns with the
+  effect about the vertical, so an arc or a pattern aimed along an emitter's axis keeps its
+  place whichever way the effect faces. Meshes aimed along other directions may show turned
+  about their axis (rotationally even ones look the same).
+- **Shader-first effects in both styles** (EP23b, SFX-335): `sword_slash`, `claw_swipe`,
+  `magic_circle`, `energy_orb`, `tornado` and `fire_pillar`, each a particles preset, and their
+  shader versions `sword_slash_shader`, `claw_swipe_shader`, `magic_circle_shader`,
+  `energy_orb_shader`, `tornado_shader` and `fire_pillar_shader`, with the same controls (the
+  swings are ribbons through
+  particles an orbit field sweeps round a circle; their shader versions arcs of rings that
+  burn away).
+- **Shaded puffs** (EP24, SFX-340): `smoke_trail`, `dust_puff`, `toxic_cloud`, `steam_vent`
+  and `death_poof` draw their puffs with a shade stack (panned noise eroded into wisps over the
+  life, a lightness-only ramp that keeps the particle's hue); their particles are as before.
+- **Contact sheets frame shaded surfaces by their reach** (SFX-309): `kit render` (and
+  `stats::spread`) joins the whole box of every shaded mesh emitter's particles, so one large
+  surface is seen whole, not from inside it; a local emitter's particles are framed where they
+  are drawn in the world when the effect moves (`--move`).
+- **Displaced meshes drawn** (SH3, SFX-333): the mesh particles' vertex stage repeats
+  `displace` for lit and shaded meshes (`MeshParams` has the displacement's numbers; a struct
+  literal naming every field needs them); `explosion_shader` (a boiling, eroding fireball
+  globe) and `sandstorm_dust_devil_shader` (a swaying funnel of dust), the shader versions
+  that waited for it.
+- **Playing a style** (SH4, SFX-329): the resource `EffectStyle`, `EffectRegistry::resolve`,
+  `ParticleEffect::with_style` and `resolve_styled`; an effect keeps the style of the version
+  it first played (`PlayedStyle`), and the effects it spawns ask for their versions in it.
+  `ParticleEffect` has a new field, `style` (not reflected). `resolve` now finds a family's
+  version (in the effect's own style, else particles) instead of the registry's entry of that
+  name; it does not read `EffectStyle` or `PlayedStyle` (`resolve_styled` with `style_of`'s
+  answer is what an entity plays).
+
+### simple_effects_editor
+
+- **Nothing typed is lost** (ED1, SFX-288; SFX-104 amended): a text field's edit (a name, a
+  description, an animation's path, a control's texts and target paths) is sent when its
+  field loses the focus as before, and now also when the field goes (its tab or header
+  closed, the windows hidden) and before a file's change or an agent's request that changes
+  the state, as an undo step of its own; such a request waits a frame and is planned with
+  what was typed. An agent's undo or redo leaves the typing as it is; a name refused stays in
+  the field. Before, a text typed in a field that then closed was lost, and an agent's `save`
+  missed it.
+- **The camera from the command line** (ED2, SFX-318; SFX-030 amended): `--camera X,Y,Z`,
+  `--look-at X,Y,Z` and `--fov DEG` (the names `bake` uses) start the editor's camera where
+  `ctl camera` would put it, after everything else the start does, so an offscreen
+  `--screenshot` can show an effect from a given angle without a control server.
+  Placing only the field of view (`ctl camera --fov`) no longer nudges the camera by a
+  rounding error, and a placement that would put the camera at the point it looks at
+  changes nothing (it moved the target before).
+- **`kit` answers in compact text** (AG7, SFX-341; SFX-302 amended): the same data as before in
+  fewer tokens: `key: value` lines, `key[N]: a,b` arrays, tables `key[N]{col,…}:` with a row
+  per record, blocks `key: |` for text with line breaks, strings quoted only where they could
+  be misread, numbers by their `f32`'s shortest digits; `kit_text::encode` and `decode`.
+  **Changed:** a script that reads `kit`'s replies as JSON passes `--json` (as `just golden`
+  does).
+- **Styles** (SH4, SFX-330): `ctl style particles|shader` shows the shown effect's family's
+  version in that style; `ctl effects` and `kit effects` name each effect's style and family;
+  `effect.style` and the text `effect.family` are edited like any parameter and text (a row
+  in the texts). `cli::COMMANDS` is one longer (`[&str; 47]`).
+- **`kit`, the library for agents** (AG1..AG5, SFX-300..SFX-315): `simple_effects_editor kit`
+  answers without a running editor, one JSON line a reply: `caps`, `explain`, `examples`,
+  `find`, `effects`, `check` (errors at FILE:LINE), `lint`, `stats`, `diff`, `golden` (the
+  presets' reference numbers, held by a test; `just golden`), `sweep`, `explore`, `render
+  --sheet` (contact sheets of moments and angles with each tile's pixel numbers, on the GPU),
+  `recipes`, `recipe`, `palettes`, `new --archetype`, `rescale`, `retime`, `loop`,
+  `one_shot`, `guide`. 14 recipes ship in the adapter's `assets/recipes` (built into the
+  binary too). `ctl curve PATH preset NAME` sets a curve from a ramp or shape.
+- **Scripts and snapshots** (AG6, SFX-316, SFX-317): `ctl run FILE|-` applies a file of edit
+  lines as one undo step, all or none (`EditorAction::Group`, edits only); `ctl snapshot
+  save|restore|compare|list` keeps the shown effect and compares against it (`--sheet` draws
+  both). Skill `effect-author` for an agent working alone.
+- **A stack's ramp shows no input to pick** (SFX-342 amended): its inputs (always
+  `particle_age`) are no longer listed as parameters that refuse every other value; `get` and
+  `set` still reach them.
+- **A finished `watch` ends cleanly** (SFX-039 amended): the server closes its writing side and
+  waits for the client, so on Windows the client reads the end of the stream instead of a
+  connection reset.
+
 ## [0.2.0] - 2026-12-05
 
 ### simple_effects (the core, no engine)
