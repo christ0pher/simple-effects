@@ -46,7 +46,7 @@ pub(crate) fn build(app: &mut App, wanted: bool) {
             .after(crate::sorting::pick_sort_view)
             // SFX-283: a seek's zero step hands its particles over before the draws sleep.
             .before(crate::sleep_effects)
-            .before(crate::render::upload_batches)
+            .before(crate::render::gather_batches)
             .before(crate::render::fit_meshes),
     );
 }

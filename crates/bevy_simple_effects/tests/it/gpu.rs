@@ -19,7 +19,7 @@ use std::time::Duration;
 /// A captured image: RGBA8 pixels, width, height.
 type Shot = (Vec<u8>, u32, u32);
 
-fn gpu() -> bool {
+pub(crate) fn gpu() -> bool {
     std::env::var_os("FL_GPU_TESTS").is_some()
 }
 
@@ -60,7 +60,7 @@ fn render_from(
 
 /// An offscreen app with the effects at 60 frames a second over black, and a camera at
 /// `camera` rendering into a 320 × 240 image (returned).
-fn offscreen_app(camera: Transform) -> (App, Handle<Image>) {
+pub(crate) fn offscreen_app(camera: Transform) -> (App, Handle<Image>) {
     let mut app = App::new();
     app.add_plugins((offscreen::plugins(), SimpleEffectsPlugin::default()))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
@@ -81,7 +81,7 @@ fn offscreen_app(camera: Transform) -> (App, Handle<Image>) {
 
 /// The next frame of `target` (pumped until it is back); with `SIMPLE_EFFECTS_SHOTS=DIR` and a
 /// `name` also saved as DIR/NAME.png.
-fn capture(app: &mut App, target: Handle<Image>, name: Option<&str>) -> Shot {
+pub(crate) fn capture(app: &mut App, target: Handle<Image>, name: Option<&str>) -> Shot {
     let shot: Arc<Mutex<Option<Shot>>> = Arc::default();
     let out = shot.clone();
     let mut capture = app.world_mut().spawn(Screenshot::image(target));
@@ -105,7 +105,7 @@ fn capture(app: &mut App, target: Handle<Image>, name: Option<&str>) -> Shot {
 }
 
 /// Pixels whose brightest channel is above `level`.
-fn bright(pixels: &[u8], level: u8) -> usize {
+pub(crate) fn bright(pixels: &[u8], level: u8) -> usize {
     pixels
         .as_chunks::<4>()
         .0
@@ -2204,9 +2204,9 @@ fn entities_of_a_varied_definition_are_drawn_in_their_variants_and_exact_ones_al
 
 /// The particle buffers Bevy was told were modified, each frame (SFX-284).
 #[derive(Resource, Default)]
-struct Modified(Vec<AssetId<bevy_simple_effects::compat::ShaderBuffer>>);
+pub(crate) struct Modified(pub Vec<AssetId<bevy_simple_effects::compat::ShaderBuffer>>);
 
-fn note_modified(
+pub(crate) fn note_modified(
     mut events: MessageReader<AssetEvent<bevy_simple_effects::compat::ShaderBuffer>>,
     mut modified: ResMut<Modified>,
 ) {
@@ -2271,9 +2271,15 @@ fn a_sleeping_draw_uploads_nothing_and_a_waking_one_once() {
         .unwrap()
         .buffer
         .id();
+    let writes = |app: &App| {
+        app.world()
+            .resource::<bevy_simple_effects::compat::shared::SharedUpload>()
+            .frames()
+    };
     let (mut idle, mut busy) = (0, 0);
     for _ in 0..80 {
         app.world_mut().resource_mut::<Modified>().0.clear();
+        let before = writes(&app);
         offscreen::pump(&mut app).unwrap();
         let count = app
             .world()
@@ -2282,18 +2288,13 @@ fn a_sleeping_draw_uploads_nothing_and_a_waking_one_once() {
             .0
             .batches()[0]
             .count;
-        let sent = app
-            .world()
-            .resource::<Modified>()
-            .0
-            .iter()
-            .filter(|m| **m == id)
-            .count();
+        let sent = writes(&app) - before;
         assert_eq!(
             sent,
-            usize::from(count > 0),
+            u64::from(count > 0),
             "{count} particles, {sent} uploads"
         );
+        assert!(!app.world().resource::<Modified>().0.contains(&id));
         idle += usize::from(count == 0);
         busy += usize::from(count > 0);
     }

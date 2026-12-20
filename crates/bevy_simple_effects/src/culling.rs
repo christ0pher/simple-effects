@@ -3,7 +3,7 @@
 
 use crate::compat::{Aabb, NoFrustumCulling};
 use crate::{
-    EffectAsleep, EffectState, EffectWarmUp, EmitterDraw, EmitterDraws, SimpleEffectsSystems,
+    EffectAsleep, EffectState, EffectWarmUp, EmitterDraw, EmitterDrawOf, SimpleEffectsSystems,
 };
 use bevy::prelude::*;
 
@@ -18,6 +18,8 @@ pub(crate) fn build(app: &mut App) {
 
 /// What [`bound_draws`] reads and writes of a draw.
 type BoundDraw = (
+    Entity,
+    &'static EmitterDrawOf,
     &'static EmitterDraw,
     Option<&'static GlobalTransform>,
     Option<&'static mut Aabb>,
@@ -29,30 +31,28 @@ type BoundDraw = (
 /// An asleep effect's draws keep their boxes. SFX-290: a warming effect's draws are not culled
 /// (every camera that sees their layers compiles their pipelines, wherever they stand).
 pub(crate) fn bound_draws(
-    effects: Query<(&EffectState, &EmitterDraws, Has<EffectWarmUp>), Without<EffectAsleep>>,
+    effects: Query<(&EffectState, Has<EffectWarmUp>), Without<EffectAsleep>>,
     mut draws: Query<BoundDraw>,
-    mut commands: Commands,
+    commands: ParallelCommands,
 ) {
-    for (state, list, warming) in &effects {
-        for entity in list.iter() {
-            let Ok((draw, at, aabb, unculled)) = draws.get_mut(entity) else {
-                continue;
+    draws
+        .par_iter_mut()
+        .for_each(|(entity, of, draw, at, aabb, unculled)| {
+            let Ok((state, warming)) = effects.get(of.0) else {
+                return;
             };
-            if warming {
+            let batch = state.0.batches().get(draw.emitter);
+            if warming || batch.is_some_and(|b| b.unbounded) {
                 if !unculled {
-                    commands.entity(entity).insert(NoFrustumCulling);
+                    commands.command_scope(|mut c| {
+                        c.entity(entity).insert(NoFrustumCulling);
+                    });
                 }
-                continue;
+                return;
             }
-            let Some(batch) = state.0.batches().get(draw.emitter) else {
-                continue;
+            let Some(batch) = batch else {
+                return;
             };
-            if batch.unbounded {
-                if !unculled {
-                    commands.entity(entity).insert(NoFrustumCulling);
-                }
-                continue;
-            }
             let place = at.map_or(Vec3::ZERO, GlobalTransform::translation);
             let want = match batch.bounds {
                 Some((lo, hi)) => Aabb::from_min_max(
@@ -67,13 +67,14 @@ pub(crate) fn bound_draws(
                         *aabb = want;
                     }
                 }
-                None => {
-                    commands.entity(entity).insert(want);
-                }
+                None => commands.command_scope(|mut c| {
+                    c.entity(entity).insert(want);
+                }),
             }
             if unculled {
-                commands.entity(entity).remove::<NoFrustumCulling>();
+                commands.command_scope(|mut c| {
+                    c.entity(entity).remove::<NoFrustumCulling>();
+                });
             }
-        }
-    }
+        });
 }

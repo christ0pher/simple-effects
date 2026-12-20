@@ -302,7 +302,8 @@ analytic).
 - **Source:** src/alchemy/alchemy_appearances.cpp:5176 FxParticleAppearance::FxParticleAppearance
 - **Oracle:** derived
 - **Rule:** (Amended by SFX-154: the mesh has the quads its live particles need, the buffer is
-  made uninitialized.) A draw entity has a mesh of `capacity.next_power_of_two()` quads (positions
+  made uninitialized; by SFX-351: the draws simulated on the CPU share one buffer, where the
+  header and particles described here start at the draw's base instead of `vec4` 0.) A draw entity has a mesh of `capacity.next_power_of_two()` quads (positions
   `(corner.x, corner.y, particle index)`, six `u32` indices per quad), identity `Transform`
   (particles are in world space), no frustum culling, no shadows, and a material whose binding 90
   is a storage buffer: vec4 0 holds the live count (`bitcast<f32>` of the `u32`), then the batch
@@ -2755,7 +2756,8 @@ cost of an emitter's capacity.
 
 - **Source:** none (a port addition)
 - **Oracle:** derived
-- **Rule:** Amends SFX-019: a draw's buffer is still made at `capacity.next_power_of_two()`
+- **Rule:** Amends SFX-019: a draw's own buffer (SFX-351: a shared one has no room kept per
+  draw) is still made at `capacity.next_power_of_two()`
   particles (uninitialized, zeroed by the device: a count of 0) and written in place with only
   its header and live particles, but its mesh has `drawn_quads(prev, want, capacity)` quads:
   with `cap = capacity.max(1).next_power_of_two()` and `want` the particles drawn this frame (a
@@ -7298,7 +7300,9 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
 
 - **Source:** bevy_extract 0.20.1 `ExtractComponentPlugin::extract_visible`
 - **Oracle:** property
-- **Rule:** `upload_batches` writes a draw's buffer (and its `DrawSorted`) only while the draw
+- **Rule:** (Amended by SFX-351: of the shared buffer, a sleeping draw has no block in what is
+  written, and a frame in which every draw sleeps writes nothing.) `upload_batches` writes a
+  draw's buffer (and its `DrawSorted`) only while the draw
   does not sleep (SFX-283): a sleeping draw's `Assets<ShaderBuffer>::get_mut` is never called,
   so Bevy sends no `AssetEvent::Modified` for it and neither clones, prepares nor writes its
   buffer; in the frame it wakes it is written with that frame's batch (one `Modified`). A draw
@@ -8771,3 +8775,171 @@ the colour turns of a variant (SFX-274) read and set each hue and saturation the
   targets, `variants: 16`): a bake with its size set 7.1 ms → about 0.3 ms, a cache miss with a
   variant's values 37 ms → under 1 ms (an optimized build).
 - **Tests:** crates/simple_effects/tests/it/set_all.rs
+
+## One buffer for all draws (SE35)
+
+A space battle of 80 ships in the Freelancer port (2026-12-19) ran up to 7 800 small emitters at
+once, with 6 MB of particles in all, and each wrote a storage buffer of its own every frame. A
+write costs the same however little it holds (wgpu makes a staging buffer and a copy for
+each): 2.7 µs in the game (measured over 449 frames, r 0.91 with the number of
+writes), 12 ms a frame in the middle of the fight and 20 to 60 ms at its peak. On an RTX 4090, 7 000
+writes of 800 bytes take 8.8 ms, one write of the same 5.6 MB 0.25 ms. SE35 closes the part of
+SE7's follow-up "one draw call and bind group per emitter" that costs most: the uploads. Every
+draw is still a draw call with a material of its own.
+
+### SFX-350 Where each draw's particles lie in a shared buffer
+
+- **Source:** none (a library addition)
+- **Oracle:** property (each slot reads back the batch pushed for it)
+- **Rule:** `SharedBatches` fills a frame's buffer of `vec4<f32>`s: first a table of
+  `table_vec4s(slots) = slots / 4 + 1` `vec4`s, one `u32` (as an `f32`'s bits) per slot, entry 0
+  always 0; then, one after another in the order they are pushed and with nothing between them,
+  the blocks: a header (the live count's bits, the axis facing's plane normal, SFX-142) and the
+  batch's particles (SFX-014). Entry `s` is the `vec4` slot `s`'s header is at, its *base*; 0
+  for a slot nothing was pushed for, where the table's entry 0 reads as a live count of 0: an
+  empty draw. A block that would end above `most` `vec4`s is not written at all and its slot
+  stays empty. `SharedSlots` gives slots from 1 up, the lowest free one first, so the table has
+  as many entries as there were draws at once. `shared_vec4s(prev, want, most)` is `prev` while
+  `want ≤ prev`, else `max(want, MIN_SHARED_VEC4S).next_power_of_two()` (`MIN_SHARED_VEC4S`
+  65536: 1 MiB), at most `most`: the buffer never shrinks.
+- **Tests:** crates/simple_effects/tests/it/shared.rs
+
+### SFX-351 The draws simulated on the CPU share one buffer, written once a frame
+
+- **Source:** none (a library addition)
+- **Oracle:** property (GPU image test: a draw among others gives the picture it gives alone)
+- **Rule:** Amends SFX-019, SFX-154 and SFX-284. A draw neither simulated on the GPU (SFX-151)
+  nor shadowing itself (SFX-211) takes a slot of the shared buffer (SFX-350) when it is made;
+  its `ParticleBuffer` names the buffer and the slot, its `ParticleParams::slot` tells the
+  shader. The others keep a buffer of their own, which a compute pass reads or writes, with
+  slot 0. The batch of every such draw that does not sleep is laid out, sorted as before
+  (SFX-186), and written to the GPU's buffer once a frame however many draws there are, not at
+  all in a frame without a draw awake (but once after a slot got a new draw, so a warming draw,
+  SFX-290, never shows its slot's last owner).
+  - Two steps: `gather_batches` finds what is drawn and where it lies and grows the buffer when
+    it must, the only change of an asset (`AssetEvent`s only then); `write_batches` copies the
+    particles and touches no asset, so it runs beside Bevy's visibility.
+  - The frame's data is kept in `SharedUpload`, whose memory is used again: the extraction swaps
+    it with the render world's, and the render world writes it with the queue
+    (`SharedBatches::reuse`, `into_memory`: what a frame writes in used memory reads as in new
+    memory).
+  The shader reads through `particle_base()`: 0 for slot 0,
+  else the table's entry; `particle_count`, `particle_plane`, `particle_vec4` and
+  `particle_custom` go through it, so a custom shader that uses them is unchanged (one that
+  reads `particles[…]` itself adds `particle_base()`). The buffer grows when a frame needs
+  more, to at most what the device binds; what does not fit then is not drawn, with one
+  warning. A draw that goes gives its slot back; one whose emitter starts shadowing itself
+  (SFX-079) does too, gets a buffer of its own and keeps it. What is drawn is unchanged.
+- **Tests:** crates/bevy_simple_effects/tests/it/shared_buffer.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+## Emitters that look the same drawn as one, and cheaper particles (SE36)
+
+The same battle with 100 ships on each side: 7 600 draws in view, each its own draw call with a
+material of its own, filled the render thread (30 ms a frame), and simulating 140 000 particles
+cost 7 ms on 8 threads.
+
+### SFX-352 Emitters that look the same may be drawn together
+
+- **Source:** none (a library addition)
+- **Oracle:** property (GPU image test: the merged picture is the picture of the draws alone)
+- **Rule:** Amends SFX-019 and SFX-351. With the resource `MergeDraws(true)` (off by default,
+  read when an effect's draws are made), an emitter drawn with quads, simulated on the CPU and
+  not shadowing itself has no draw entity, only its look's number in its effect's
+  `MergedEmitters`: two emitters have one look when their appearance and the names of their custom
+  channels are equal, what their material is made from (SFX-079).
+  - Each frame the merged emitters of the effects awake that hold a particle and are in an active
+    camera's view (the effect's render layers and the frustum) are gathered by look, render layers and distance step
+    `merged_step(d) = floor(log2(d) * 4)`, `0` for `d` at most 1: four steps to each doubling of
+    the distance. Each gathering is one block of the shared buffer (SFX-350) for one `MergedGroup`
+    entity with the look's mesh and material: one draw call. No particle is left out.
+  - Without an entity an emitter costs nothing to start and end and nothing in Bevy's transform
+    and visibility passes. The effect sleeps (SFX-283) while none of its merged emitters and no
+    draw of its own has anything to draw. One whose appearance changes takes its new look
+    (SFX-079); one that cannot lie among others any more gets a draw of its own.
+  - In a block the emitters lie back to front, a tie by the effect's entity and the emitter; within one, its
+    particles as alone (SFX-186). An axis facing's plane (SFX-142) follows each particle, and a
+    ribbon's last joint is cut (SFX-225), so no band runs on into the next emitter's.
+  - A group sorts among the other draws at the middle of its step (`merged_step_depth`). Blended
+    effects of different looks in one step may therefore change places with each other; additive
+    ones look the same in any order.
+  - `SharedBatches::lay_out` gives every part of every block a place of its own, so the parts are
+    written on the compute pool, in any order, with the result of writing them in turn.
+  - A look nobody has had for 600 frames goes, with its groups. A warming effect (SFX-290) draws
+    its look even when empty.
+- **Tests:** crates/simple_effects/tests/it/shared.rs, crates/bevy_simple_effects/tests/it/merged.rs
+
+### SFX-353 What an emitter's particles share is read once
+
+- **Source:** none (a library addition)
+- **Oracle:** property (each value equals the one read for the particle alone)
+- **Rule:** `Prop::resolve(ctx)` reads everything of a property that does not depend on a
+  particle's own inputs (its normalized age, its speed, its place along a band:
+  `Input::is_particles`); `Resolved::eval(p)` then gives `Prop::eval(p)` for every `p` that differs
+  from `ctx` in those inputs alone. Bit for bit, with one exception: a curve of curves (SFX-004)
+  over a shared outer input whose two inner curves have the same key times and interpolations is
+  blended into one curve first, which may differ by rounding. The packing (SFX-014) reads sizes,
+  colours and custom channels this way. The curl noises share the lattice cell of a point between
+  their three components, bit for bit. So is what a particle is born with before its jitter (its
+  lifetime and speed) read once an update, and an emitter whose rows hold only the fixed columns
+  (no joints, axis, custom channel, tint, wave or mesh) is packed by a loop of its own, bit for
+  bit as by the general one.
+- **Tests:** crates/simple_effects/tests/it/resolved.rs
+
+## Particles drawn from what they were born with (SE37)
+
+The battle of 100 against 100 again: 3 900 effects awake with 15 000 emitters and 150 000
+particles, half of them engine flames. Stepping, packing and uploading every particle every frame
+costs the CPU more than the rest of the frame. Nine in ten of those particles move by gravity,
+drag and wind alone, so their whole life follows from their birth.
+
+### SFX-354 An emitter may be kept as its particles' births
+
+- **Source:** none (a library addition)
+- **Oracle:** property (as many particles, at the places, of the sizes and colours of an instance
+  simulated with `Motion::Closed`, at every frame)
+- **Rule:** `EffectInstance::set_recording(true)` keeps every emitter `record::recordable` names as
+  birth records: where and when (by the effect's age) each particle was born, its direction
+  (octahedral, 16 bits a side), speed, lifetime and seed, 32 bytes.
+  - The births are the simulation's: the same draws of the emitter's generator, at the same times,
+    the same number. Nothing is stepped or packed: the pool and the batch's particles stay empty,
+    the batch's `count` and `bounds` hold. `live`, `live_of`, `is_finished`, `flashed`, `sleeps`,
+    restarts and an emitter switched off are the simulated emitter's. A particle's age is the
+    effect's less its birth's, not a sum of the updates' steps, so where its lifetime ends exactly
+    at an update it may end one update sooner or later than the simulated one.
+  - A particle's motion is the exact one (SFX-180) whatever the emitter's `motion` says; its
+    rotation and spin come from its seed (`record::turn`) and so differ from the simulated
+    particle's.
+  - The bounds hold every quad, and may be larger than the simulated emitter's: the starts' box
+    grown by the farthest travel and the largest size.
+  - Recordable is an emitter of quads (facing the camera, their velocity or an axis) whose fields
+    are gravity, drag and air in a fixed frame (SFX-181), whose size, colour and custom channels
+    each read at most one of a particle's own inputs (its normalized age or speed, the inner one
+    of a curve of curves), and whose particles nothing else reads or changes: no events, effects
+    of its own, trigger, followers, lights, obstacles, mesh, self-shadow, animated shape, pause
+    out of sight or anything the GPU simulation leaves out (SFX-146).
+  - `set_def` that makes an emitter recordable or stops it starts the effect afresh.
+- **Tests:** crates/simple_effects/tests/it/record.rs
+
+### SFX-355 One pass makes every recorded particle
+
+- **Source:** none (a library addition)
+- **Oracle:** property (GPU readback test: every particle is `record::particle`'s; GPU image test:
+  the picture is the simulated emitters')
+- **Rule:** With the resource `RecordBirths(true)` (off by default; it needs `MergeDraws(true)`,
+  SFX-352, and a device with compute shaders, and is off without them) an effect's instance
+  records (SFX-354), and one compute pass a frame, before the cameras draw, writes every recorded
+  particle in view in the batch layout (SFX-014) into a buffer laid out as the shared one
+  (SFX-350). The merged draws (SFX-352) then draw it as they do the others; a look's recorded and
+  simulated emitters are in groups of their own.
+  - A definition's numbers and curves are uploaded once (`record::Table`): the pull of its fields
+    and, per curve, a row of 128 samples with their places, read linearly between the two around
+    the input. The samples are every key of the curve, the value just before a jump, and more
+    where the straight line is farthest off, until it is off by no more than 1/1024 of the curve's
+    highest value (or the row is full): a flash shorter than an even step is drawn. An emitter one
+    of whose curves has more keys than a row holds does not record.
+  - Each frame uploads, per emitter, a *job* (the effect's age and transform, where its particles
+    go, and for each property the one value or the two rows and their blend that its shared inputs
+    give) and 32 bytes per particle; the pass works on 64 particles a workgroup.
+  - An emitter that sorts (SFX-186) has its births written back to front.
+  - Until the pass is compiled the recorded emitters draw nothing.
+- **Tests:** crates/bevy_simple_effects/tests/it/records.rs

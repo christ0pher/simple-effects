@@ -82,6 +82,7 @@ pub mod prop;
 pub mod quick;
 pub mod ramp;
 pub mod recipe;
+pub mod record;
 pub mod ribbon;
 pub use ribbon::RibbonUv;
 pub mod rng;
@@ -91,6 +92,11 @@ pub use shade::{Coords, Erosion, Layer, Mask, Shade, Source};
 pub mod shape;
 pub mod stats;
 pub use self_shadow::{SelfShadow, ShadowLight};
+pub mod shared;
+pub use shared::{
+    MERGED_STEPS, MIN_SHARED_VEC4S, MergedBlock, MergedPart, PartWrite, SharedBatches, SharedSlots,
+    merged_step, merged_step_depth, shared_vec4s, table_vec4s,
+};
 pub mod sort;
 pub use sort::{ParticleSort, SortView};
 pub mod structure;

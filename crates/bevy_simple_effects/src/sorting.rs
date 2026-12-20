@@ -1,5 +1,5 @@
 //! The camera blended particles are sorted for (spec docs/spec.md SFX-187): one a frame, its
-//! view handed to `upload_batches`, which writes the draws whose emitters sort (SFX-186) in
+//! view handed to `write_batches`, which writes the draws whose emitters sort (SFX-186) in
 //! their back-to-front order.
 
 use crate::SimpleEffectsSystems;
@@ -18,7 +18,7 @@ pub struct ParticleSortCamera;
 pub struct ParticleSortView(pub Option<SortView>);
 
 /// Whether a draw's particles were last uploaded back to front (SFX-187): set by
-/// `upload_batches`, a GPU draw's by the frame it hands the compute pass (SFX-188).
+/// `write_batches`, a GPU draw's by the frame it hands the compute pass (SFX-188).
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Reflect)]
 #[reflect(Component, Debug, Default, PartialEq)]
 pub struct DrawSorted(pub bool);
@@ -64,6 +64,24 @@ pub fn camera_sort_view(transform: &GlobalTransform, projection: Option<&Project
     }
 }
 
+/// Where the sort camera stands and looks (SFX-352): the merged draws' distance steps.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct SortPlace(Option<(Vec3, Vec3)>);
+
+impl SortPlace {
+    /// How far `point` lies along the camera's forward, as Bevy sorts transparent draws; 0
+    /// without a camera.
+    pub(crate) fn depth(&self, point: Vec3) -> f32 {
+        self.0.map_or(0.0, |(eye, ahead)| ahead.dot(point - eye))
+    }
+
+    /// The point `depth` in front of the camera.
+    pub(crate) fn at(&self, depth: f32) -> Vec3 {
+        self.0
+            .map_or(Vec3::ZERO, |(eye, ahead)| eye + ahead * depth)
+    }
+}
+
 type SortCamera = (
     Entity,
     &'static Camera,
@@ -74,7 +92,11 @@ type SortCamera = (
 );
 
 /// SFX-187: this frame's sort view, from the camera [`pick_sort_camera`] chooses.
-pub(crate) fn pick_sort_view(cameras: Query<SortCamera>, mut view: ResMut<ParticleSortView>) {
+pub(crate) fn pick_sort_view(
+    cameras: Query<SortCamera>,
+    mut view: ResMut<ParticleSortView>,
+    mut place: ResMut<SortPlace>,
+) {
     let list: Vec<SortCandidate> = cameras
         .iter()
         .map(|(entity, camera, _, _, marked, is_3d)| SortCandidate {
@@ -85,7 +107,12 @@ pub(crate) fn pick_sort_view(cameras: Query<SortCamera>, mut view: ResMut<Partic
             order: camera.order,
         })
         .collect();
-    let want = pick_sort_camera(&list).and_then(|e| {
+    let chosen = pick_sort_camera(&list);
+    place.0 = chosen.and_then(|e| {
+        let (_, _, transform, _, _, _) = cameras.get(e).ok()?;
+        Some((transform.translation(), transform.forward().as_vec3()))
+    });
+    let want = chosen.and_then(|e| {
         let (_, _, transform, projection, _, _) = cameras.get(e).ok()?;
         Some(camera_sort_view(transform, projection))
     });
@@ -98,6 +125,7 @@ pub(crate) fn build(app: &mut App) {
     app.register_type::<ParticleSortCamera>()
         .register_type::<DrawSorted>()
         .init_resource::<ParticleSortView>()
+        .init_resource::<SortPlace>()
         .add_systems(
             PostUpdate,
             pick_sort_view.in_set(SimpleEffectsSystems::Upload),

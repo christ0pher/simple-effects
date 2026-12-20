@@ -162,16 +162,16 @@ fn read(app: &mut App, effect: Entity, e: usize) -> (u32, Vec<f32>) {
     (floats[0].to_bits(), floats[4..].to_vec())
 }
 
-/// Emitter `e`'s whole particle buffer as floats, the header first.
+/// Emitter `e`'s whole particle buffer as floats, the header first; of a draw in the shared
+/// buffer (SFX-351) the buffer from its base on.
 fn read_all(app: &mut App, effect: Entity, e: usize) -> Vec<f32> {
     let draw = draw_of(app, effect, e);
-    let handle = app
-        .world()
-        .get::<ParticleBuffer>(draw)
-        .unwrap()
-        .buffer
-        .clone();
-    read_buffer(app, handle)
+    let buffer = app.world().get::<ParticleBuffer>(draw).unwrap().clone();
+    let data = read_buffer(app, buffer.buffer);
+    match buffer.slot {
+        0 => data,
+        slot => data[data[slot as usize].to_bits() as usize * 4..].to_vec(),
+    }
 }
 
 /// A shader buffer's floats as the GPU holds them.
@@ -804,7 +804,7 @@ fn an_emitter_switched_off_and_a_restart_empty_the_gpu() {
     assert!(live.iter().all(|r| r.age < 0.1));
 }
 
-// spec: SFX-151
+// spec: SFX-151, SFX-351
 #[test]
 fn only_what_can_run_on_the_gpu_does() {
     if !gpu() {
@@ -840,7 +840,7 @@ fn only_what_can_run_on_the_gpu_does() {
         })
         .collect();
     assert_eq!(live[0], live[2], "the same particles are born");
-    // The CPU draws' buffers hold their batches as before.
+    // The CPU draws' batches lie in the buffer they share (SFX-351).
     freeze(&mut app);
     let (count, _) = read(&mut app, fx, 2);
     assert_eq!(count, live[2]);

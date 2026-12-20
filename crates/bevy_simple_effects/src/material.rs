@@ -57,6 +57,10 @@ pub struct ParticleParams {
     pub ribbon_tile: f32,
     /// `1`: the particles shadow each other (SFX-211), their transmittances at binding 93.
     pub self_shadow: u32,
+    /// The draw's slot in the shared particle buffer (SFX-351); 0: binding 90 is the draw's own.
+    pub slot: u32,
+    /// `1`: the draw holds the particles of many emitters that look the same (SFX-352).
+    pub merged: u32,
 }
 
 impl ParticleParams {
@@ -92,6 +96,8 @@ impl ParticleParams {
             ribbon_uv: 0,
             ribbon_tile: 0.0,
             self_shadow: 0,
+            slot: 0,
+            merged: 0,
         }
     }
 
