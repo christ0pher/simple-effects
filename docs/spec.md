@@ -3793,7 +3793,8 @@ Publishing itself is the user's step.
   itself) and pins every action it uses to a full 40-character commit (`uses: owner/repo@<sha>
   # vX.Y.Z`), never a movable tag or branch; `pull_request_target` is not used.
   Amended with REL6: the workflows are `bevy-main.yml`, `ci.yml`, `codeql.yml`, `pages.yml`
-  and `release.yml` (they were the first, the second and the fourth). The jobs that ask for
+  and `release.yml` (they were the first, the second and the fourth), and with REL8 `tag.yml`
+  (SFX-349). The jobs that ask for
   more than the workflow's token are exactly these four, each with exactly these
   permissions: `pages.yml`'s `deploy` (`pages: write`, `id-token: write`), `codeql.yml`'s
   `analyze` (`contents: read`, `security-events: write`), `release.yml`'s `publish`
@@ -5670,7 +5671,8 @@ the forms and `CODEOWNERS` is seen on GitHub, not here.
   (SFX-203).
   **Workflows.** `ci.yml`'s `push` and `pull_request` triggers each name exactly the branches
   `develop` and `main`, and it can be started by hand (SFX-200). `pages.yml` is triggered by a push to `main` and by hand
-  (`workflow_dispatch`), by nothing else, and names no other branch. `bevy-main.yml` has no
+  (`workflow_dispatch`), by nothing else, and names no other branch. `tag.yml` is triggered by
+  a push to `main` and by nothing else (SFX-349). `bevy-main.yml` has no
   `push` or `pull_request` trigger (its schedule runs on the default branch).
   `.github/dependabot.yml` gives every `package-ecosystem` entry `target-branch: develop`, so
   the updates' pull requests go where the work goes.
@@ -5845,12 +5847,13 @@ payload is seen only once it is applied.
   `default_workflow_permissions` `read`, `can_approve_pull_request_reviews` false);
   `actions-fork-approval.json` (`PUT …/actions/permissions/fork-pr-contributor-approval`:
   `approval_policy` `all_external_contributors`); `pages.json` (`POST` or `PUT …/pages`:
-  `build_type` `workflow`); `environment-github-pages.json` and `environment-release.json`
+  `build_type` `workflow`); `environment-github-pages.json`, `environment-release-tag.json`
+  (amended with REL8, SFX-349) and `environment-release.json`
   (`PUT …/environments/NAME`: custom deployment patterns; `release` also with
   `prevent_self_review` false and one reviewer of type `User` whose `id` is the placeholder
   `"MAINTAINER_ID"`, which the script replaces by the numeric id of `OWNER` as it sends the
-  file); `environment-github-pages-policy.json` (the branch `main`) and
-  `environment-release-policy.json` (the tag pattern `v*`), sent to
+  file); `environment-github-pages-policy.json` and `environment-release-tag-policy.json`
+  (the branch `main`) and `environment-release-policy.json` (the tag pattern `v*`), sent to
   `…/deployment-branch-policies`. Without a payload: `PUT …/vulnerability-alerts`, `PUT
   …/automated-security-fixes`, `PUT …/private-vulnerability-reporting`.
   **The rulesets** are under `.github/rulesets/`, each file's `name` its file name, all
@@ -5862,7 +5865,8 @@ payload is seen only once it is applied.
   `always` by the repository role admin, `actor_id` 5 of `RepositoryRole`: the maintainer and
   their agents push units directly); `tags.json` (the tags `refs/tags/v*`: `deletion`,
   `non_fast_forward`, `update`; no bypass); `tags-creation.json` (the same tags: `creation`,
-  bypassed by the admin role, so only it creates a release's tag). A bypass is a ruleset's,
+  bypassed by the admin role and, amended with REL8, by a deploy key, `actor_type` `DeployKey`
+  with an `actor_id` of `null`, so only these create a release's tag). A bypass is a ruleset's,
   not a rule's: that is why what the admin may bypass stands in rulesets of its own.
   **The required checks** of `main.json` and `develop-pull-requests.json` are the same list:
   exactly the names GitHub reports for the jobs of the workflows that run for a pull
@@ -6011,15 +6015,19 @@ payload is seen only once it is applied.
 ### SFX-259 The release checklist and the security policy say what the files do
 
 - **Oracle:** derived
-- **Rule:** `docs/RELEASING.md` is the maintainer's checklist. A release is a signed tag
+- **Rule:** `docs/RELEASING.md` is the maintainer's checklist. A release is a tag
   `vVERSION` on `main` (amended 2026-11-29: the crates are not published to crates.io with
-  it; that is a later section of its own). Its sections, in this order: "A release" (the
+  it; that is a later section of its own; amended 2026-12-16 with REL8: the merge into
+  `main` makes the tag, SFX-349, which was a signed one pushed by hand). Its sections, in this order: "A release" (the
   version and `cargo update --workspace`; the changelog and the texts, the installation
   lines among them, which `just check` holds to the version; the checks; `develop` into
   `main`, by a fast-forward push while the rulesets are not applied and by a pull request
-  whose every check must pass once they are; the signed tag; what `release.yml`'s jobs do,
-  with the publication skipped; `main` back into `develop` after a merge commit); "Signing
-  a tag" (the key told to git, an SSH key with `gpg.format` `ssh` or a GPG key, both with
+  whose every check must pass once they are; the tag, which `tag.yml` makes; what
+  `release.yml`'s jobs do, with the publication skipped; `main` back into `develop` after a
+  merge commit); "The key that tags a release" (a pair made for this alone, its public half a
+  deploy key with write access, its private half the secret `RELEASE_TAG_KEY` of the
+  environment `release-tag`, the files deleted; how it is replaced); "Tagging by hand" (for a
+  release `tag.yml` did not tag; the key told to git, an SSH key with `gpg.format` `ssh` or a GPG key, both with
   `user.signingkey`; `git tag -s` and `git tag -v`, which for an SSH key needs
   `gpg.ssh.allowedSignersFile`; the public key on the GitHub account, an SSH key as a
   signing key, for the tag to show as verified); "Once the repository is public" (`develop`
@@ -6040,10 +6048,12 @@ payload is seen only once it is applied.
   once the script is applied. It names every payload file of SFX-254, and what it says of
   one is what the file holds: `main`, `develop`'s deletion and forced pushes and the tags
   have no bypass, `main` is merged as a merge commit, the admin role bypasses `develop`'s
-  pull requests and the creation of tags, no approving review is required, a fork's
+  pull requests and the creation of tags, which a deploy key may create too, no approving
+  review is required, a fork's
   workflows wait for approval; Dependabot's days are the `cooldown`'s. Of a release it says
   what SFX-258 holds: a release is a tag that the workflow checks and makes a GitHub
-  release of; nothing is published to crates.io while the variable `PUBLISH_TO_CRATES_IO`
+  release of; the merge into `main` is what makes the tag, with the one secret the
+  repository stores, and what that key could do in other hands; nothing is published to crates.io while the variable `PUBLISH_TO_CRATES_IO`
   is not `true`, and it is not set. Under "What it does not enforce" it says so of: reviews
   by a second person; direct pushes to `develop`; a release, which a rule does not gate but
   the maintainer's word (the admin role can tag any commit, a commit can carry another
@@ -8775,6 +8785,45 @@ the colour turns of a variant (SFX-274) read and set each hue and saturation the
   targets, `variants: 16`): a bake with its size set 7.1 ms → about 0.3 ms, a cache miss with a
   variant's values 37 ms → under 1 ms (an optimized build).
 - **Tests:** crates/simple_effects/tests/it/set_all.rs
+
+## The merge is the release (REL8)
+
+A release took three steps after the merge into `main`: a tag signed and pushed by hand, the
+release the tag starts, and `main` back into `develop`. The user (2026-12-16) asked that
+merging the pull request be the release.
+
+### SFX-349 A merge into `main` tags its version
+
+- **Source:** the user's decision; that a merged release pull request makes the release is how
+  release-please, changesets and release-plz work (the idea; nothing of theirs is used)
+- **Oracle:** derived
+- **Rule:** `.github/workflows/tag.yml` runs for a push to `main` and for nothing else, each
+  commit a concurrency group of its own with nothing cancelled. Its one job, `tag`, has the
+  workflow's read-only token and the environment `release-tag`, and two steps after the
+  checkout (which leaves no credentials).
+  *The version, and whether it has its tag*: the version is the workspace's in `Cargo.toml`,
+  read as `release.yml` reads it (SFX-258); none, or one with a character other than letters,
+  digits, `.`, `+` and `-`, fails. When `origin` has the tag `vVERSION` already, on whatever
+  commit, the push released nothing new: the job says so, in a warning and in the run's
+  summary, and succeeds without tagging. Else
+  `CHANGELOG.md` must have the section `## [VERSION]`, or the job fails; then the tag's name is
+  handed to the next step. Tags that cannot be read fail the job.
+  *The tag, pushed with the deploy key*, only when there is a name: it pushes the pushed commit
+  (`$GITHUB_SHA`) to `refs/tags/vVERSION` over SSH, an unsigned, lightweight tag, and writes
+  into the run's summary that `main` goes back into `develop`, with the address that opens that
+  pull request. The key is the secret `RELEASE_TAG_KEY`, read by this step alone: without it
+  the step fails, naming the settings to apply first and the tag to push by hand. It stands in a file only its user reads,
+  under the runner's temporary directory, deleted when the script ends, whether the push succeeded or not;
+  the host must have GitHub's published Ed25519 key, written in the step (nothing is asked of
+  the network, and no other host key is taken, the machine's own list included). Neither step prints the key.
+  The tag starts `release.yml`, which is as it was: a tag pushed by hand does the same.
+  **Why a deploy key**, and not the workflow's token: what the token pushes starts no workflow;
+  GitHub refuses the token a ref to a commit whose workflow files differ from the default
+  branch's; and the rule against creating tags `v*` (SFX-254) cannot name GitHub Actions as a
+  bypass in a repository a person owns. A deploy key is a bypass a ruleset may name. The key is
+  the one stored secret of the workflows (`secrets.` stands once in all of them), and the
+  environment gives it to runs on `main` alone (`environment-release-tag-policy.json`).
+- **Tests:** crates/simple_effects/tests/it/packages.rs
 
 ## One buffer for all draws (SE35)
 
