@@ -897,10 +897,6 @@ test = "simple_effects::it structure::a_rename_moves_the_control_targets"
 reason = "baseline: before the check (2026-12-11), not reviewed yet"
 
 [[candidate]]
-test = "simple_effects::it structure::an_emitter_switched_off_spawns_nothing_and_its_particles_go_at_once"
-reason = "baseline: before the check (2026-12-11), not reviewed yet"
-
-[[candidate]]
 test = "simple_effects::it structure::enabled_is_left_out_of_files_when_on_and_old_files_read_on"
 reason = "baseline: before the check (2026-12-11), not reviewed yet"
 
@@ -1383,6 +1379,42 @@ reason = "the tool's own tests: each builds its own small graph and checks anoth
 [[candidate]]
 test = "xtask::bin/xtask tests::xtask_is_not_published_and_adds_no_crate"
 reason = "the tool's own tests: each builds its own small graph and checks another part of the analysis through `analyze` or `check` (TO1, read 2026-12-11)"
+
+[[candidate]]
+test = "bevy_simple_effects::it gpu_sim::a_gpu_emitter_draws_what_the_cpu_draws"
+reason = "the pixels: a GPU-simulated emitter's picture against the CPU's; the covering test checks which emitters go to the GPU and their counts, and draws nothing"
+
+[[candidate]]
+test = "bevy_simple_effects::it merged::a_member_hidden_by_its_layers_asleep_or_gone_is_not_drawn_and_its_look_is_dropped_later"
+reason = "a member's way out of a merged draw (render layers, asleep, despawned) and its look dropped later; the covering test only warms one up"
+
+[[candidate]]
+test = "bevy_simple_effects::it merged::merged_draws_show_every_particle_as_their_own_draws_do"
+reason = "the pixels of merged draws against each effect's own draws, and how few draws they make; the covering test only warms one up"
+
+[[candidate]]
+test = "simple_effects::it curve_modes::a_weight_outside_0_1_is_held_within_it_when_a_curve_is_built_or_read"
+reason = "weights outside 0..=1, built and read from a file, clamped; the covering property test draws weights within 0..=1 only"
+
+[[candidate]]
+test = "simple_effects::it record::the_box_of_a_recorded_emitter_holds_every_quad"
+reason = "the bounds of a recorded emitter against the simulated one's, frame by frame; the covering test compares counts, the end, restarts and switching off"
+
+[[candidate]]
+test = "simple_effects::it shared::a_block_above_the_most_is_left_out_whole"
+reason = "the buffer's limit: a block over it left out whole, one up to it kept; the covering property test runs without a limit"
+
+[[candidate]]
+test = "simple_effects::it shared::a_merged_band_ends_with_its_last_joint"
+reason = "a ribbon part in a merged block: each band's last joint cut; the covering property test has no ribbons"
+
+[[candidate]]
+test = "simple_effects::it shared::a_merged_block_above_the_most_is_left_out_whole"
+reason = "the buffer's limit for merged blocks: one over it left out whole and the blocks after it kept; the covering property test runs without a limit"
+
+[[candidate]]
+test = "simple_effects::it lint::an_emitter_only_the_intensity_or_a_control_turns_on_is_drawn"
+reason = "an emitter switched on only by the intensity or a control, and the same with controls left out of the lint; the covering test only lints the shipped presets for warnings, and builds neither case nor leaves controls out"
 
 [[group]]
 tests = [
@@ -2057,12 +2089,13 @@ tests = [
     "simple_effects::it lint::a_control_that_changes_nothing",
     "simple_effects::it lint::a_full_pool_of_more_than_one",
     "simple_effects::it lint::below_the_floor",
+    "simple_effects::it lint::an_emitter_only_the_intensity_or_a_control_turns_on_is_drawn",
     "simple_effects::it lint::invisible_unless_it_carries_children",
     "simple_effects::it lint::missing_texts",
     "simple_effects::it lint::nothing_drawn_and_needs_motion",
     "simple_effects::it lint::warnings_come_first",
 ]
-reason = "baseline: before the check (2026-12-11), not reviewed yet"
+reason = "baseline: before the check (2026-12-11), not reviewed yet; one test a lint, each with its own effect (an_emitter_only_the_intensity_or_a_control_turns_on_is_drawn joined it with SE35..SE38: an emitter switched on by the intensity or a control is not reported as nothing drawn)"
 
 [[group]]
 tests = [
@@ -2714,3 +2747,24 @@ tests = [
     "simple_effects::it lod_pause::paused_particles_neither_die_nor_give_events_nor_light_and_hold_their_one_shot",
 ]
 reason = "both run `update` under SFX-347, one on the GPU's slots, the other on the CPU's pause and what it holds back: no shared assertion (SH6, read 2026-12-11)"
+
+[[group]]
+tests = [
+    "bevy_simple_effects::it merged::a_member_hidden_by_its_layers_asleep_or_gone_is_not_drawn_and_its_look_is_dropped_later",
+    "bevy_simple_effects::it merged::merged_draws_show_every_particle_as_their_own_draws_do",
+]
+reason = "two behaviours of merged draws: what they show against the effects' own draws, and how a member leaves them (layers, asleep, despawned); one test would mix two setups"
+
+[[group]]
+tests = [
+    "simple_effects::it resolved::a_resolved_curve_gives_each_particle_the_bits_it_gets_alone",
+    "simple_effects::it resolved::a_resolved_curve_of_curves_differs_by_rounding_at_most",
+]
+reason = "two promises of SFX-353: a curve resolved is bit-identical, a curve of curves differs by rounding at most and is mostly bit-identical"
+
+[[group]]
+tests = [
+    "simple_effects::it shared::a_merged_band_ends_with_its_last_joint",
+    "simple_effects::it shared::a_merged_block_above_the_most_is_left_out_whole",
+]
+reason = "two edge cases of merged blocks: a ribbon's joints cut at each band's end, and a block over the buffer's limit left out whole"
