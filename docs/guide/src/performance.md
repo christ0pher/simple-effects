@@ -13,8 +13,12 @@ An effect costs per emitter, in three places:
   the core's benchmark, a release build, one update costs 40 to 170 ns a particle, the low
   end without fields and the high end with noise (the source names no machine). Effects are
   updated in parallel on Bevy's task pool.
-- **Draws.** Each emitter of each entity is one draw with its own buffer. Many small effects
-  cost draw calls, not particles. A draw with nothing to draw costs none: it sleeps (hidden,
+- **Draws.** Each emitter of each entity is one draw with a material of its own. Many small
+  effects cost draw calls, not particles. The particles of all draws simulated on the CPU lie
+  in one buffer that is uploaded once a frame, so thousands of small draws cost no more
+  uploads than one. With the resource `MergeDraws(true)`, set before the first effect, emitters
+  that look the same and are about as far from the camera are drawn together in one call, with
+  every particle; use it for many copies of small effects. A draw with nothing to draw costs none: it sleeps (hidden,
   not uploaded) until its emitter has particles again.
 - **Pixels.** Large soft particles that overlap are bound by the GPU's fill rate: every
   pixel of every quad is blended. A large, dense, additive emitter close to the camera is
@@ -142,8 +146,8 @@ to be rid of a light for good, use a copy of the file without that light layer.
 
 ## Effects fired again and again
 
-Spawning an effect allocates its instance, an entity, a GPU buffer and a material per
-emitter, and frees them when it finishes; the first of its kind also waits for Bevy to
+Spawning an effect allocates its instance, an entity and a material per emitter (a GPU
+buffer too for one simulated on the GPU or shadowing itself), and frees them when it finishes; the first of its kind also waits for Bevy to
 compile its pipelines, so it can be drawn a few frames late. For effects fired many times a
 second (muzzle flashes, hits, sparks), keep an `EffectPool` of them: its members are made
 and warmed up while the game loads (`effects_warm` says when every warm-up is done), and

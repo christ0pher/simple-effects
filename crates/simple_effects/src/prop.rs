@@ -1,7 +1,7 @@
 //! Animated properties (spec `simple_effects.md` SFX-004, SFX-005): a constant, a curve over one
 //! named input, or a curve of curves over two inputs.
 
-use crate::curve::{Curve, CurveError, Interp, Lerp, Loop, LoopSide};
+use crate::curve::{Curve, CurveError, Interp, Lerp, Loop, LoopSide, Ready};
 
 /// How many free parameters an instance's [`Inputs`](crate::Inputs) carry.
 pub const MAX_PARAMS: usize = 8;
@@ -27,6 +27,17 @@ pub enum Input {
     /// A ribbon joint's place along its band, `0` at the source to `1` at the tail (SFX-183);
     /// `0` for any other emitter.
     Strip,
+}
+
+impl Input {
+    /// Whether it is a particle's own (its age, its speed, its place along a band), not one its
+    /// whole emitter shares in an update.
+    pub fn is_particles(self) -> bool {
+        match self {
+            Input::ParticleAgeNorm | Input::Speed | Input::Strip => true,
+            Input::Intensity | Input::Lod | Input::NodeAge | Input::Param(_) => false,
+        }
+    }
 }
 
 /// The inputs at one evaluation.
@@ -369,25 +380,40 @@ impl<T: Lerp> Curve2<T> {
     /// The value at `(outer, inner)` (SFX-005, SFX-054), the outer value first mapped by the
     /// outer loops (SFX-159).
     pub fn eval(&self, outer: f32, inner: f32) -> T {
+        match self.around(outer) {
+            Around::One(a) => a.eval(inner),
+            Around::Two(a, b, s) => blend_curves(a.eval(inner), b.eval(inner), s, self.blend),
+        }
+    }
+
+    /// The inner curves around `outer` and how far it lies from the first to the second.
+    fn around(&self, outer: f32) -> Around<'_, T> {
+        let (a, b, s) = self.place(outer);
+        let c = &self.curves;
+        if a == b {
+            Around::One(&c[a].1)
+        } else {
+            Around::Two(&c[a].1, &c[b].1, s)
+        }
+    }
+
+    /// [`Curve2::around`] by the curves' places in [`Curve2::curves`]: one twice, with 0, at or
+    /// past an end.
+    pub(crate) fn place(&self, outer: f32) -> (usize, usize, f32) {
         let outer = self.map_outer(outer);
         let c = &self.curves;
         if outer.is_nan() || outer <= c[0].0 {
-            return c[0].1.eval(inner);
+            return (0, 0, 0.0);
         }
         let last = c.len() - 1;
         if outer >= c[last].0 {
-            return c[last].1.eval(inner);
+            return (last, last, 0.0);
         }
         let i = c.partition_point(|(k, _)| *k <= outer) - 1;
-        let (ka, a) = (&c[i].0, &c[i].1);
-        let (kb, b) = (&c[i + 1].0, &c[i + 1].1);
+        let (ka, kb) = (c[i].0, c[i + 1].0);
         let span = kb - ka;
         let s = if span > 0.0 { (outer - ka) / span } else { 1.0 };
-        let (va, vb) = (a.eval(inner), b.eval(inner));
-        let w = self
-            .blend
-            .weight(s, T::rises_outer(va, vb), T::rises_outer(vb, va));
-        T::lerp(va, vb, w)
+        (i, i + 1, s)
     }
 }
 
@@ -442,6 +468,54 @@ impl<T: Lerp> Prop<T> {
         }
     }
 
+    /// The property with everything but a particle's own inputs read from `ctx` once (SFX-353):
+    /// what one emitter's particles share in an update (its intensity, parameters, level of
+    /// detail and age) is the same for all of them, so only [`Resolved::eval`] runs per particle.
+    /// `resolve(ctx).eval(p)` is `eval(p)` for every `p` that differs from `ctx` in the
+    /// particle's inputs alone: bit for bit, but for rounding where a curve of curves blends two
+    /// inner curves with the same key times (their keys are blended once, not their values).
+    pub fn resolve(&self, ctx: &Ctx) -> Resolved<'_, T> {
+        match self {
+            Prop::Const(v) => Resolved::Const(*v),
+            Prop::Curve { input, curve } => {
+                if input.is_particles() {
+                    Ready::of(curve).map_or(Resolved::Curve(*input, curve), |r| {
+                        Resolved::Ready(*input, r)
+                    })
+                } else {
+                    Resolved::Const(curve.eval(ctx.get(*input)))
+                }
+            }
+            Prop::Curve2 {
+                outer,
+                inner,
+                curves,
+            } => {
+                if outer.is_particles() {
+                    return Resolved::Each(self);
+                }
+                if !inner.is_particles() {
+                    return Resolved::Const(self.eval(ctx));
+                }
+                match curves.around(ctx.get(*outer)) {
+                    Around::One(a) => Ready::of(a)
+                        .map_or(Resolved::Curve(*inner, a), |r| Resolved::Ready(*inner, r)),
+                    Around::Two(a, b, s) => {
+                        let by_value =
+                            matches!(curves.blend, Interp::EaseByRise | Interp::EaseByFall);
+                        let w = curves.blend.weight(s, false, false);
+                        (!by_value)
+                            .then(|| Ready::between(a, b, w))
+                            .flatten()
+                            .map_or(Resolved::Blend(*inner, a, b, s, curves.blend), |r| {
+                                Resolved::Ready(*inner, r)
+                            })
+                    }
+                }
+            }
+        }
+    }
+
     /// Whether the value depends on the particle's age (evaluated per particle per frame).
     pub fn reads(&self, input: Input) -> bool {
         match self {
@@ -450,6 +524,57 @@ impl<T: Lerp> Prop<T> {
             Prop::Curve2 { outer, inner, .. } => *outer == input || *inner == input,
         }
     }
+}
+
+/// A property at one emitter's inputs of one update ([`Prop::resolve`], SFX-353).
+#[derive(Debug, Clone, Copy)]
+pub enum Resolved<'a, T> {
+    /// The same for every particle.
+    Const(T),
+    /// A curve over one of the particle's inputs, laid out for reading.
+    Ready(Input, Ready<T>),
+    /// A curve over one of the particle's inputs.
+    Curve(Input, &'a Curve<T>),
+    /// Two curves over it, blended this far from the first to the second.
+    Blend(Input, &'a Curve<T>, &'a Curve<T>, f32, Interp),
+    /// A curve of curves picked by a particle's input: nothing is shared.
+    Each(&'a Prop<T>),
+}
+
+impl<T: Lerp> Resolved<'_, T> {
+    /// The value at one particle's inputs.
+    #[inline]
+    pub fn eval(&self, ctx: &Ctx) -> T {
+        match self {
+            Resolved::Const(v) => *v,
+            Resolved::Ready(input, ready) => ready.eval(ctx.get(*input)),
+            Resolved::Curve(input, curve) => curve.eval(ctx.get(*input)),
+            Resolved::Blend(input, a, b, s, blend) => {
+                let x = ctx.get(*input);
+                blend_curves(a.eval(x), b.eval(x), *s, *blend)
+            }
+            Resolved::Each(prop) => prop.eval(ctx),
+        }
+    }
+}
+
+/// The inner curves an outer value lies between, and how far (SFX-005).
+enum Around<'a, T> {
+    One(&'a Curve<T>),
+    Two(&'a Curve<T>, &'a Curve<T>, f32),
+}
+
+/// Two inner curves' values `s` of the way from the first to the second (SFX-054).
+#[inline]
+fn blend_curves<T: Lerp>(va: T, vb: T, s: f32, blend: Interp) -> T {
+    // Only these two read whether the value rises or falls.
+    let by_value = matches!(blend, Interp::EaseByRise | Interp::EaseByFall);
+    let w = blend.weight(
+        s,
+        by_value && T::rises_outer(va, vb),
+        by_value && T::rises_outer(vb, va),
+    );
+    T::lerp(va, vb, w)
 }
 
 impl<T> From<T> for Prop<T> {

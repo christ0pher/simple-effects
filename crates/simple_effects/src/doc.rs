@@ -1738,6 +1738,14 @@ pub fn base(key: &str) -> Doc {
              few units).",
             "",
         ),
+        "ribbon_lead" => d(
+            "Ribbon to the source",
+            "Whether a ribbon through particles goes on from its newest particle to where that one \
+             was born, in a straight line from the last two: the band then stays attached to a \
+             moving emitter between births. For a ribbon through particles only; a trail is \
+             attached anyway.",
+            "",
+        ),
         "ribbon_uv.per_unit" => d(
             "Tile length",
             "A tiled ribbon's texture repeats once every this many units along the band.",
@@ -1764,8 +1772,8 @@ pub fn base(key: &str) -> Doc {
         ),
         "velocity_axis.anchor" => d(
             "Anchor",
-            "Where a velocity-facing quad sits on its particle: centre (centred on it) or tail \
-             (from the particle forward along its velocity).",
+            "Where a velocity-facing quad sits on its particle: centre (centred on it), tail \
+             (from the particle forward along its velocity) or head (stretched backward only).",
             "",
         ),
         "velocity_axis.end_on_fade" => d(
@@ -1789,6 +1797,18 @@ pub fn base(key: &str) -> Doc {
         "velocity_axis.end_on_fade.scale" => d(
             "End-on fade scale",
             "How fast the end-on fade falls: 1 / (cull − fade) makes it continuous.",
+            "",
+        ),
+        "velocity_axis.length" => d(
+            "Own length",
+            "On: a velocity-facing quad is ratio times its size long, plus stretch·speed, so \
+             its length no longer follows its width and speed alone; off: 1 + stretch·speed \
+             times its size.",
+            "",
+        ),
+        "velocity_axis.length.ratio" => d(
+            "Length ratio",
+            "How many times its size the quad is long.",
             "",
         ),
         "blend" => d(

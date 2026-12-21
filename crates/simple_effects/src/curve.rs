@@ -324,12 +324,11 @@ impl Lerp for Vec3 {
 
 impl Lerp for Vec4 {
     fn lerp(a: Self, b: Self, s: f32) -> Self {
-        Vec4::new(
-            lerp_f32(a.x, b.x, s),
-            lerp_f32(a.y, b.y, s),
-            lerp_f32(a.z, b.z, s),
-            lerp_f32(a.w, b.w, s),
-        )
+        // `lerp_f32` on every component at once (SFX-353).
+        let v = a + (b - a) * s;
+        let (lo, hi) = (a.min(b), a.max(b));
+        let v = Vec4::select(v.cmplt(lo), lo, v);
+        Vec4::select(v.cmpgt(hi), hi, v)
     }
     fn rises(a: Self, b: Self) -> bool {
         ((a.x + a.y) + a.z) + a.w < ((b.x + b.y) + b.z) + b.w
@@ -956,7 +955,13 @@ impl<T: Lerp> Curve<T> {
                 bezier(a.value, b.value, handles, span, u)
             }
             interp => {
-                let s = interp.weight(u, T::rises(a.value, b.value), T::rises(b.value, a.value));
+                // Only these two read whether the value rises or falls.
+                let by_value = matches!(interp, Interp::EaseByRise | Interp::EaseByFall);
+                let s = interp.weight(
+                    u,
+                    by_value && T::rises(a.value, b.value),
+                    by_value && T::rises(b.value, a.value),
+                );
                 T::lerp(a.value, b.value, s)
             }
         }
@@ -983,6 +988,102 @@ impl<T: Lerp> Curve<T> {
             probe(t0 + span * (c as f32 + 0.5) / cells);
         }
         worst
+    }
+}
+
+/// The most segments a [`Ready`] curve holds.
+const READY_SEGMENTS: usize = 6;
+
+/// A curve laid out for reading it once per particle (SFX-353): its segments side by side,
+/// without loops, table or tangents. Only a curve of few keys that blends between them and
+/// clamps outside them has one; [`Ready::eval`] is then [`Curve::eval`] bit for bit.
+#[derive(Debug, Clone, Copy)]
+pub struct Ready<T> {
+    segments: [Segment<T>; READY_SEGMENTS],
+    count: usize,
+    start: f32,
+    first: T,
+    last: T,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Segment<T> {
+    t: f32,
+    next: f32,
+    a: T,
+    b: T,
+    interp: Interp,
+}
+
+impl<T: Lerp> Ready<T> {
+    /// `curve` laid out, if it can be.
+    pub fn of(curve: &Curve<T>) -> Option<Self> {
+        Ready::between(curve, curve, 0.0)
+    }
+
+    /// The curve `w` of the way from `a` to `b` at every point, if both can be laid out and
+    /// have the same key times and interpolations: the blend of the two values is then the
+    /// curve through the blended keys, but for rounding.
+    pub fn between(a: &Curve<T>, b: &Curve<T>, w: f32) -> Option<Self> {
+        let plain =
+            |c: &Curve<T>| c.table.is_none() && c.before == Loop::Clamp && c.after == Loop::Clamp;
+        let (ka, kb) = (&a.keys, &b.keys);
+        // A segment eased by its rise changes its shape with its values.
+        let shaped = |k: &Key<T>| {
+            k.interp.is_blending() && !matches!(k.interp, Interp::EaseByRise | Interp::EaseByFall)
+        };
+        if ka.len() > READY_SEGMENTS + 1
+            || ka.len() != kb.len()
+            || !plain(a)
+            || !plain(b)
+            || !ka
+                .iter()
+                .zip(kb)
+                .all(|(x, y)| x.t == y.t && x.interp == y.interp && shaped(x))
+        {
+            return None;
+        }
+        let same = std::ptr::eq(a, b);
+        let value = |i: usize| {
+            if same {
+                ka[i].value
+            } else {
+                T::lerp(ka[i].value, kb[i].value, w)
+            }
+        };
+        let last = ka.len() - 1;
+        let mut segments = [Segment::default(); READY_SEGMENTS];
+        for (i, s) in segments.iter_mut().enumerate().take(last) {
+            *s = Segment {
+                t: ka[i].t,
+                next: ka[i + 1].t,
+                a: value(i),
+                b: value(i + 1),
+                interp: ka[i].interp,
+            };
+        }
+        Some(Ready {
+            segments,
+            count: last,
+            start: ka[0].t,
+            first: value(0),
+            last: value(last),
+        })
+    }
+
+    /// The value at `x`.
+    #[inline]
+    pub fn eval(&self, x: f32) -> T {
+        if x.is_nan() || x <= self.start {
+            return self.first;
+        }
+        for s in &self.segments[..self.count] {
+            if x < s.next {
+                let u = (x - s.t) / (s.next - s.t);
+                return T::lerp(s.a, s.b, s.interp.shape(u));
+            }
+        }
+        self.last
     }
 }
 

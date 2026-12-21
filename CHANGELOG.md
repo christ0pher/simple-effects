@@ -10,6 +10,19 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ### simple_effects (the core, no engine)
 
+- **Emitters kept as their particles' births** (SE37, SFX-354): `EffectInstance::set_recording`
+  and the module `record`. An emitter whose particles move by gravity, drag and wind alone is
+  neither stepped nor packed on the CPU; a renderer works each particle out from its birth and age.
+- **Cheaper particles** (SE36, SFX-353): what an emitter's particles share (its intensity,
+  parameters and age) is read once an update and not for each particle (`Prop::resolve`), and the
+  curl noises share their lattice cell: 18 to 37 % less time per particle in four measured effects.
+  Ordinary particles are packed by a loop of their own: another 12 to 25 % in engine flames and
+  explosions.
+- **A shared buffer in used memory** (SE36, SFX-351): `SharedBatches::reuse`, `into_memory`.
+- **Where a merged draw's parts lie** (SE36, SFX-352): `SharedBatches::lay_out`, `merged_step`.
+- **Where a shared particle buffer's draws lie** (SE35, SFX-350): `SharedBatches`,
+  `SharedSlots`, `shared_vec4s` and `table_vec4s`, the arithmetic of the adapter's shared
+  buffer, for other renderers too.
 - **A cheap bake** (SE34, SFX-348): an instance with control values no longer stalls its first
   frame. The bake set each control target by a copy and a walk of the whole definition; it
   now sets them all through `param::set_all`, in place, by walks that go only where the path
@@ -88,6 +101,16 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   `Shader`) and `EffectDef::family` make a family of an effect's particles version and its
   shader version; `family::contract` checks that either can stand in for the other. A struct
   literal naming every field of `EffectDef` needs the two.
+- **A velocity quad's own length** (SE38, SFX-356): `VelocityAxis::length` makes a quad
+  `ratio` times its size long, scaled per particle by a custom channel, so its length and its
+  width can each follow a curve. A struct literal naming every field of `VelocityAxis` needs
+  `length`, one of `gpu::Reach` too.
+- **A streak stretched backward only** (SE38, SFX-357): `VelocityAnchor::Head`. An exhaustive
+  `match` on `VelocityAnchor` needs it.
+- **A ribbon of particles that reaches its source** (SE38, SFX-358): `Appearance::ribbon_lead`
+  carries the band on from the newest particle to where that one was born, so it stays attached
+  to a moving emitter between births. A struct literal naming every field of `Appearance` needs
+  `ribbon_lead`.
 - **An emitter that pauses at a level of detail of 0** (SH6, SFX-347): `EmitterDef::lod_mode`
   (`LodMode::Scale`, the default, or `Pause`): all or nothing, any factor above 0 counting as
   1, and at 0 a CPU emitter's particles held where they are, not drawn, not lit, the effect
@@ -97,6 +120,25 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
+- **A velocity quad's own length drawn** (SE38, SFX-356): `ParticleParams` has the new public
+  fields `length_ratio` and `length_vec4`.
+- **Particles made on the GPU from their births** (SE37, SFX-355): with `RecordBirths(true)` beside
+  `MergeDraws(true)`, one compute pass a frame makes the particles of every emitter that can be
+  kept as births, small ones included. Off by default. `ParticleBuffer` has a new public field
+  `recorded`.
+- **Emitters that look the same drawn as one** (SE36, SFX-352): with the resource
+  `MergeDraws(true)` a hundred engines' flames are a few draw calls instead of hundreds, with every
+  particle drawn. Off by default. A merged emitter has no entity (`EmitterDraw`): its effect's
+  `MergedEmitters` names its look, and the effect's render layers say which cameras see it.
+- **The shared buffer is written without new memory** (SE36, SFX-351), beside Bevy's visibility:
+  no asset changes but when the buffer grows.
+- **One upload a frame for all draws** (SE35, SFX-351): the particles of every draw simulated
+  on the CPU lie in one shared buffer written once a frame, instead of a buffer and a write
+  per draw; starting an effect makes no GPU buffer any more. What is drawn is unchanged, and a
+  custom shader that reads through `particle_vec4`, `particle_count` and `particle_custom`
+  needs no change. Changed with it: `ParticleBuffer` and `ParticleParams` have a new public
+  field `slot`, so a struct literal naming every field needs it (0: a buffer of the draw's
+  own), and a custom shader reading `particles[…]` itself adds `particle_base()`.
 - **Bakes logged** (SE34): an instance whose start needed a bake (values no instance shares
   yet) is logged at debug level with the time it took, so a stall it makes shows.
 - **Warm-ups and pools** (SE33, SFX-290..SFX-296): `EffectWarmUp` on an effect draws its

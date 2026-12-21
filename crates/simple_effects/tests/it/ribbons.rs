@@ -211,7 +211,7 @@ fn particle_ribbons_carry_their_place_and_others_read_zero() {
     assert!(close(b.particle(0)[7], 0.7));
 }
 
-// spec: SFX-184, SFX-185, SFX-183
+// spec: SFX-184, SFX-185, SFX-183, SFX-358
 #[test]
 fn strips_and_textures_are_parameters_files_and_code() {
     let mut def = EffectDef::new("t").emitter(ribbon(Strip::Particles));
@@ -257,6 +257,13 @@ fn strips_and_textures_are_parameters_files_and_code() {
         assert!(list.iter().any(|q| q.path == p), "{p}");
     }
     assert!(param::INPUTS.contains(&"strip"));
+    // SFX-358.
+    assert!(!text.contains("ribbon_lead") && !code.contains("ribbon_lead"));
+    assert!(param::set(&mut def, "r.ribbon_lead", 1.0).unwrap());
+    let text = io::to_ron(&def).unwrap();
+    assert!(text.contains("ribbon_lead: true"), "{text}");
+    assert_eq!(io::from_ron(&text).unwrap(), def);
+    assert!(codegen::to_rust(&def).contains("ribbon_lead: true"));
     // Only a ribbon has them.
     let plain = EffectDef::new("t").emitter(EmitterDef::new("q"));
     assert!(!param::params(&plain).iter().any(|q| q.path == "q.strip"));
@@ -405,4 +412,66 @@ fn a_ribbon_with_channels_keeps_its_place_last_and_switching_facing_restarts() {
         }
     ));
     assert_eq!(param::get(&def, "q.size.input"), Some(k));
+}
+
+// spec: SFX-358
+#[test]
+fn a_particle_ribbon_with_a_lead_reaches_its_moving_source() {
+    use simple_effects::ribbon::lead;
+    // Halfway between two births the source is half a step further on.
+    let p = lead((Vec3::X, 0.05), (Vec3::ZERO, 0.15)).unwrap();
+    assert!(p.distance(Vec3::X * 1.5) < 1e-5, "{p}");
+    assert_eq!(lead((Vec3::X, 0.1), (Vec3::ZERO, 0.1)), None);
+
+    let run = |on: bool, capacity: u32| {
+        let mut e = ribbon(Strip::Particles)
+            .rate(Prop::Const(10.0))
+            .lifetime(Prop::Const(1.0), 0.0)
+            .speed(Prop::Const(0.0), 0.0)
+            .capacity(capacity);
+        e.size = Prop::Curve {
+            input: Input::ParticleAgeNorm,
+            curve: Curve::linear(&[(0.0, 1.0), (1.0, 0.0)]),
+        };
+        e.appearance.ribbon_lead = on;
+        let mut fx = EffectInstance::new(Arc::new(EffectDef::new("t").emitter(e)), 1);
+        let mut seen = Vec::new();
+        for k in 1..=60 {
+            let x = k as f32 * 0.5;
+            let at = Affine3A::from_translation(Vec3::X * x);
+            fx.update(1.0 / 60.0, &Inputs::default(), at);
+            seen.push((x, rows(&fx)));
+        }
+        seen
+    };
+    let (off, on) = (run(false, 64), run(true, 64));
+    let mut gap = 0.0f32;
+    for ((x, a), (_, b)) in off.iter().zip(&on) {
+        if a.len() < 2 {
+            assert_eq!(a, b);
+            continue;
+        }
+        // The same particles, then the lead at the source, as large as the newest one.
+        assert_eq!(b.len(), a.len() + 1);
+        for (p, q) in a.iter().zip(b) {
+            assert_eq!((p.0, p.1, p.2), (q.0, q.1, q.2));
+        }
+        let (newest, tip) = (a[a.len() - 1], b[b.len() - 1]);
+        assert!((tip.0.x - x).abs() < 0.05, "{} {x}", tip.0.x);
+        assert_eq!((tip.1, tip.2), (newest.1, newest.2));
+        gap = gap.max(x - newest.0.x);
+    }
+    assert!(
+        gap > 2.0,
+        "without it the band ends behind the source: {gap}"
+    );
+    // A full pool: the oldest particle gives its row.
+    for ((_, a), (x, b)) in run(false, 4).iter().zip(&run(true, 4)) {
+        assert!(b.len() <= 4);
+        if a.len() == 4 {
+            assert_eq!(b.len(), 4);
+            assert_eq!(b[0].0, a[1].0);
+            assert!((b[3].0.x - x).abs() < 4.0);
+        }
+    }
 }

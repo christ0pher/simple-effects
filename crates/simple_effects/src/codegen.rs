@@ -1059,6 +1059,10 @@ fn appearance(w: &mut W, a: &Appearance) {
             &format!("RibbonUv::Tile {{ per_unit: {} }}", f(per_unit)),
         ),
     }
+    // SFX-358: written when on.
+    if a.ribbon_lead {
+        w.field("ribbon_lead", "true");
+    }
     if a.resolution != crate::Resolution::Full {
         w.field("resolution", &format!("Resolution::{:?}", a.resolution));
     }
@@ -1098,6 +1102,7 @@ fn appearance(w: &mut W, a: &Appearance) {
         let anchor = match x.anchor {
             VelocityAnchor::Centre => "Centre",
             VelocityAnchor::Tail => "Tail",
+            VelocityAnchor::Head => "Head",
         };
         let fade = match x.end_on_fade {
             None => "None".to_string(),
@@ -1108,10 +1113,18 @@ fn appearance(w: &mut W, a: &Appearance) {
                 f(e.scale)
             ),
         };
+        let length = match x.length {
+            None => "None".to_string(),
+            Some(l) => format!(
+                "Some(QuadLength {{ ratio: {}, channel: {:?} }})",
+                f(l.ratio),
+                l.channel
+            ),
+        };
         w.field(
             "velocity_axis",
             &format!(
-                "VelocityAxis {{ world: {}, anchor: VelocityAnchor::{anchor}, end_on_fade: {fade} }}",
+                "VelocityAxis {{ world: {}, anchor: VelocityAnchor::{anchor}, end_on_fade: {fade}, length: {length} }}",
                 x.world
             ),
         );
@@ -1273,6 +1286,7 @@ fn appearance(w: &mut W, a: &Appearance) {
         || a.resolution == crate::Resolution::Full
         || a.sort == crate::ParticleSort::Off
         || a.ribbon_uv == crate::ribbon::RibbonUv::Profile
+        || !a.ribbon_lead
         || a.mesh.is_none()
         || a.self_shadow.is_none()
         || a.shade.is_none()

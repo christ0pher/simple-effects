@@ -78,23 +78,41 @@ type Warming = (
     Allow<bevy::ecs::entity_disabling::Disabled>,
 );
 
+/// What [`warm_effects`] reads of an effect.
+type WarmParts = (
+    Entity,
+    &'static EffectState,
+    Option<&'static EmitterDraws>,
+    Option<&'static crate::MergedEmitters>,
+);
+
 /// SFX-290: a warming effect with its instance and its draws is warm when every draw is ready
 /// (SFX-291; at once without rendering): its [`EffectWarmUp`] and its draws' [`DrawWarmUp`] are
 /// removed and [`EffectWarmed`] triggered. A draw without [`DrawWarmUp`] gets one; a draw whose
 /// material is made again this frame (SFX-079) is not ready, and settling.
 fn warm_effects(
     by_pipelines: Res<WarmByPipelines>,
-    effects: Query<(Entity, &EffectState, Option<&EmitterDraws>), Warming>,
+    effects: Query<WarmParts, Warming>,
     draws: Query<(Option<&DrawWarmUp>, Has<RemakeMaterial>)>,
+    mut looks: Option<ResMut<crate::merged::MergedLooks>>,
     mut commands: Commands,
 ) {
-    for (entity, state, list) in &effects {
-        let list: Vec<Entity> = list.iter().flat_map(|l| l.iter()).collect();
+    for (entity, state, list, merged) in &effects {
+        let mut list: Vec<Entity> = list.iter().flat_map(|l| l.iter()).collect();
+        let merged = merged.map_or(&[][..], |m| &m.0);
         // The draws are made with the instance; a definition with no emitter has none.
-        if list.len() != state.0.def().emitters.len() {
+        if list.len() + merged.len() != state.0.def().emitters.len() {
             continue;
         }
         let mut ready = true;
+        // SFX-352: a merged emitter is warm when the draw of its look is.
+        if let Some(looks) = &mut looks {
+            for m in merged {
+                let group = looks.warm(m.look);
+                ready &= group.is_some();
+                list.extend(group);
+            }
+        }
         if by_pipelines.0 {
             for &draw in &list {
                 match draws.get(draw) {

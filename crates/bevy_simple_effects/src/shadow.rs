@@ -55,7 +55,7 @@ pub(crate) fn build(app: &mut App, render: bool) {
         PostUpdate,
         gather_shadows
             .in_set(SimpleEffectsSystems::Upload)
-            .after(crate::render::upload_batches),
+            .after(crate::render::gather_batches),
     );
 }
 
