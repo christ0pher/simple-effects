@@ -1,0 +1,60 @@
+/// `shaded`, written by `simple_effects::codegen::to_rust`. Needs:
+/// `use simple_effects::glam::{Vec3, Vec4};`
+/// `use simple_effects::*;`
+pub fn def() -> EffectDef {
+    EffectDef {
+        name: "shaded".into(),
+        description: String::new(),
+        emitters: vec![
+            EmitterDef {
+                name: "puff".into(),
+                description: String::new(),
+                offset: Vec3::new(0.0, 0.0, 0.0),
+                shape: Shape::Point,
+                rate: Prop::Const(10.0),
+                bursts: Vec::new(),
+                capacity: 64,
+                lifetime: Prop::Const(1.0),
+                lifetime_jitter: 0.0,
+                speed: Prop::Const(1.0),
+                speed_jitter: 0.0,
+                inherit_velocity: 0.0,
+                size: Prop::Const(1.0),
+                color: Prop::Const(Vec4::new(1.0, 1.0, 1.0, 1.0)),
+                rotation: (0.0, 0.0),
+                spin: (0.0, 0.0),
+                fields: Vec::new(),
+                custom: Vec::new(),
+                appearance: Appearance {
+                    look: "soft_glow".into(),
+                    facing: Facing::Camera,
+                    blend: Blend::Add,
+                    shade: Some(shade::Shade {
+                        coords: shade::Coords::Polar,
+                        layers: vec![
+                            shade::Layer { source: shade::Source::Noise, op: shade::Op::Multiply, scale: simple_effects::glam::Vec2::new(3.0, 3.0),                  rotate: 0.0, twist: 0.0, pan: simple_effects::glam::Vec2::new(0.1, -0.3), flow: 0.0, low: 0.0, high: 1.0 },
+                            shade::Layer { source: shade::Source::Cells, op: shade::Op::Screen, scale: simple_effects::glam::Vec2::new(4.0, 2.0),                  rotate: 0.1, twist: 0.5, pan: simple_effects::glam::Vec2::new(0.0, 0.2), flow: 0.3, low: 0.1, high: 0.9 },
+                        ],
+                        seeded: true,
+                        erosion: Some(shade::Erosion { from: 0.0, to: 1.0, ease: shade::Ease::EaseOut, softness: 0.1,                  edge: 0.05, edge_color: Vec4::new(4.0, 1.6, 0.4, 1.0), solid: true }),
+                        mask: shade::Mask { radial: 0.6, edge: 0.2, intersect: 0.3, fresnel: 2.0, fresnel_floor: 0.25 },
+                        steps: 5,
+                        ramp: Prop::Curve {
+                            input: Input::ParticleAgeNorm,
+                            curve: Curve::new(vec![
+                                Key::with(0.0, Vec4::new(0.0, 0.0, 0.0, 1.0), Interp::Linear),
+                                Key::with(1.0, Vec4::new(4.0, 2.0, 0.5, 1.0), Interp::Linear),
+                            ]),
+                        },
+                    }),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ],
+        duration: None,
+        lights: Vec::new(),
+        light_budget: 32,
+        ..Default::default()
+    }
+}

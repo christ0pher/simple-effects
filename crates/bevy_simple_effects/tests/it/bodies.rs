@@ -225,3 +225,35 @@ fn a_rebuilt_instance_starts_with_new_bodies() {
         .collect();
     assert_eq!(now.iter().map(|(_, b)| b.id).collect::<Vec<_>>(), ids);
 }
+
+// spec: SFX-293
+#[test]
+fn an_idle_effect_s_bodies_go_and_none_come_back() {
+    let mut app = app(true);
+    let fx = place(&mut app, motes(Some(ParticleBodies::default())));
+    for _ in 0..20 {
+        app.update();
+    }
+    assert!(!bodies(&mut app).is_empty(), "bodies while it runs");
+    let pool = app
+        .world()
+        .get::<EffectState>(fx)
+        .unwrap()
+        .0
+        .pool(0)
+        .clone();
+    app.world_mut()
+        .entity_mut(fx)
+        .insert(bevy_simple_effects::EffectIdle);
+    for _ in 0..10 {
+        app.update();
+        assert!(bodies(&mut app).is_empty(), "none made again for it");
+    }
+    assert!(
+        app.world()
+            .get::<EffectBodies>(fx)
+            .is_none_or(|b| b.is_empty())
+    );
+    // Its particles stay as they were: nothing moves them.
+    assert_eq!(app.world().get::<EffectState>(fx).unwrap().0.pool(0), &pool);
+}

@@ -35,14 +35,18 @@ pub mod files;
 pub mod gpu;
 pub mod looks;
 pub mod material;
+pub mod merged;
 pub mod mesh_particles;
 pub mod meshes;
 pub mod obstacles;
+pub mod pool;
 pub mod probe;
+pub mod records;
 mod render;
 pub mod shadow;
 pub mod sorting;
 pub mod spawns;
+pub mod warm;
 
 /// Avian, with the `avian` feature (SFX-216): the copy this crate is built with.
 #[cfg(feature = "avian")]
@@ -53,29 +57,36 @@ pub use files::{
     EffectLoader, KnownLooks,
 };
 pub use gpu::{EffectsGpu, GpuDraw, GpuSimulationReady};
-pub use looks::{DistortionMaterial, EffectTextures, LookMaterial, LookUniform};
+pub use looks::{
+    DistortionMaterial, EffectTextures, LookMaterial, LookUniform, ShadeMaterial, ShadeUniform,
+};
 pub use material::{
     EFFECT_ORDER_STEP, EFFECT_SLOTS, EMITTER_ORDER_STEP, MaterialMaker, PARTICLE_SHADER,
     ParticleBase, ParticleMaterial, ParticleParams, default_maker, extension_maker,
     extension_maker_with,
 };
+pub use merged::{MergeDraws, MergedEmitter, MergedEmitters, MergedGroup};
 pub use meshes::{EmitterMeshes, FilledMeshes};
 pub use obstacles::{EffectObstacle, OBSTACLE_REACH, ObstacleShape3d, ObstacleTrack};
+pub use pool::{EffectIdle, EffectPool, FireEffect, PoolFull, PoolMembers, PooledIn};
 pub use probe::{
     ALL_FACES, EffectProbe, EffectProbeCamera, EffectReflectionProbe, ProbeAnchor, ProbeSystems,
     ReflectionProbeOf, ReflectionProbeParts, face_schedule,
 };
+pub use records::RecordBirths;
 pub use render::{DrawnQuads, ParticleBuffer};
 pub use simple_effects;
+pub use simple_effects::Style;
 pub use sorting::{DrawSorted, ParticleSortCamera, ParticleSortView};
 pub use spawns::{DespawnWhenFinished, EffectDepth, MAX_SPAWN_DEPTH, MAX_SPAWNED_EFFECTS};
+pub use warm::{DrawWarmUp, EffectWarmUp, EffectWarmed, effects_warm};
 
 use bevy::asset::AssetPath;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use simple_effects::{
     BakeCache, ControlIssueKind, ControlValue, ControlValues, EffectDef, EffectInstance,
-    EmitterDef, Inputs, LightKind, MAX_PARAMS, MAX_TARGETS, Targets,
+    EmitterDef, Inputs, LightKind, MAX_PARAMS, MAX_TARGETS, Targets, family,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -152,14 +163,18 @@ impl Plugin for SimpleEffectsPlugin {
             .register_type::<EffectLights>()
             .register_type::<EffectLightSettings>()
             .register_type::<EmitterMeshes>()
+            .register_type::<EffectAsleep>()
             .insert_resource(EffectsRender(self.render))
             // SFX-089: the mesh shapes follow their meshes (also in apps without mesh assets).
             .add_message::<AssetEvent<compat::Mesh>>()
             // SFX-190: the particle events.
             .add_message::<ParticleEventMessage>()
             .init_resource::<EffectRegistry>()
+            .init_resource::<EffectStyle>()
             .init_resource::<EffectBakes>()
             .init_resource::<DrawSlots>()
+            .init_resource::<RecordBirths>()
+            .register_type::<RecordBirths>()
             .configure_sets(
                 PostUpdate,
                 (SimpleEffectsSystems::Update, SimpleEffectsSystems::Upload)
@@ -184,6 +199,7 @@ impl Plugin for SimpleEffectsPlugin {
                 PostUpdate,
                 (
                     gpu::sync_backend,
+                    records::sync_records,
                     refresh_effects,
                     apply_controls,
                     meshes::fill_mesh_shapes,
@@ -196,6 +212,14 @@ impl Plugin for SimpleEffectsPlugin {
                 )
                     .chain()
                     .in_set(SimpleEffectsSystems::Update),
+            )
+            // SFX-283, SFX-285: the draws and lights that sleep, hidden before Bevy propagates
+            // visibility, so one that wakes is drawn this frame.
+            .add_systems(
+                PostUpdate,
+                sleep_effects
+                    .in_set(SimpleEffectsSystems::Upload)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             );
         if self.render {
             render::build(app);
@@ -208,6 +232,9 @@ impl Plugin for SimpleEffectsPlugin {
         shadow::build(app, self.render);
         // SFX-216: moving obstacles.
         obstacles::build(app);
+        // SFX-290..SFX-296: warm-ups and pools.
+        warm::build(app);
+        pool::build(app);
         // SFX-220: particles as Avian bodies.
         #[cfg(feature = "avian")]
         bodies::build(app);
@@ -223,7 +250,9 @@ impl Plugin for SimpleEffectsPlugin {
 
     fn finish(&self, app: &mut App) {
         gpu::finish(app);
+        records::finish(app);
         shadow::finish(app);
+        warm::finish(app);
     }
 }
 
@@ -241,7 +270,24 @@ pub struct ParticleEffect {
     /// An effect file: the effect runs its definition (built once it is loaded, updated when
     /// it is reloaded), whatever the registry holds under its name.
     pub asset: Option<Handle<EffectAsset>>,
+    /// The version of `name`'s family to play (SFX-329); `None`: the style of the version it
+    /// first played ([`PlayedStyle`]), else the app's [`EffectStyle`]. Not reflected (the core's
+    /// `Style` has no `Reflect`): a reflected copy plays the app's style.
+    #[reflect(ignore)]
+    pub style: Option<Style>,
 }
+
+/// The style the app prefers to play its effects in (SFX-329): a [`ParticleEffect`] placed by
+/// name plays its family's version in this style when the registry holds one. Changing it
+/// does not swap effects already running.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EffectStyle(pub Style);
+
+/// The style of the version an effect first played (SFX-329), so a change of [`EffectStyle`]
+/// or a version registered later does not swap it; remove it to pick again at the next build.
+/// Effects it spawns (SFX-191) ask for their families' versions in it.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayedStyle(pub Style);
 
 impl ParticleEffect {
     /// The registered effect `name` with seed 0.
@@ -250,6 +296,7 @@ impl ParticleEffect {
             name: name.into(),
             seed: 0,
             asset: None,
+            style: None,
         }
     }
 
@@ -259,6 +306,7 @@ impl ParticleEffect {
             name: String::new(),
             seed: 0,
             asset: Some(handle),
+            style: None,
         }
     }
 
@@ -270,6 +318,12 @@ impl ParticleEffect {
 
     pub fn with_seed(mut self, seed: u64) -> Self {
         self.seed = seed;
+        self
+    }
+
+    /// Plays the version of its family in `style`, whatever the app prefers (SFX-329).
+    pub fn with_style(mut self, style: Style) -> Self {
+        self.style = Some(style);
         self
     }
 }
@@ -506,6 +560,14 @@ pub struct EmitterDraw {
     pub live: u32,
 }
 
+/// An effect whose draws all sleep (SFX-283): each draws nothing (no particle, its emitter
+/// switched off) or the effect is not shown (hidden, under a hidden parent, `Disabled`); also
+/// one without draws. Set each frame in [`SimpleEffectsSystems::Upload`]; the systems that only
+/// concern drawing skip it. Its instance still updates, so it wakes by itself.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Reflect)]
+#[reflect(Component, Debug, Default, PartialEq)]
+pub struct EffectAsleep;
+
 /// An effect's sort slot among the effects at its place (SFX-155): the count of effects made
 /// before it, modulo `EFFECT_SLOTS`.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
@@ -514,6 +576,15 @@ pub(crate) struct DrawSlot(pub u32);
 /// How many effects have been made (SFX-155).
 #[derive(Resource, Debug, Default)]
 pub(crate) struct DrawSlots(u32);
+
+impl DrawSlots {
+    /// The next effect's slot.
+    fn take(&mut self) -> DrawSlot {
+        let slot = DrawSlot(self.0 % material::EFFECT_SLOTS);
+        self.0 = self.0.wrapping_add(1);
+        slot
+    }
+}
 
 /// The effect entity an emitter's draw belongs to.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Reflect)]
@@ -598,6 +669,26 @@ impl EffectRegistry {
 
     pub fn get(&self, name: &str) -> Option<&Arc<EffectDef>> {
         self.effects.get(name)
+    }
+
+    /// The version in `style` of the family `name` (SFX-329). A registered effect whose
+    /// family is not its own name (a shader version asked for by its own name) is itself;
+    /// otherwise `name` is a family's name: its registered effect in that style, else `name`
+    /// itself, else the family's other version, else none.
+    pub fn resolve(&self, name: &str, style: Style) -> Option<&Arc<EffectDef>> {
+        let own = self.effects.get(name);
+        if own.is_some_and(|d| d.style == style || d.family_name() != name) {
+            return own;
+        }
+        let family = name;
+        let in_family = |s: Style| {
+            self.effects
+                .values()
+                .find(|d| d.style == s && d.family_name() == family)
+        };
+        in_family(style)
+            .or(own)
+            .or_else(|| family::STYLE_LIST.iter().find_map(|s| in_family(*s)))
     }
 
     /// The effects' names in name order.
@@ -685,16 +776,34 @@ impl SimpleEffectsApp for App {
 }
 
 /// The definition a [`ParticleEffect`] runs: its file's when it names one (none until loaded),
-/// else the registry's under its name (SFX-017, SFX-079).
+/// else the registry's version of its name's family in its own style, else particles (SFX-017,
+/// SFX-079, SFX-329). [`resolve_styled`] with the style an entity plays in.
 pub fn resolve(
     effect: &ParticleEffect,
     registry: &EffectRegistry,
     assets: Option<&Assets<EffectAsset>>,
 ) -> Option<Arc<EffectDef>> {
+    resolve_styled(effect, effect.style.unwrap_or_default(), registry, assets)
+}
+
+/// The definition a [`ParticleEffect`] runs in `style` (SFX-329): its file's when it names one,
+/// else [`EffectRegistry::resolve`] of its name.
+pub fn resolve_styled(
+    effect: &ParticleEffect,
+    style: Style,
+    registry: &EffectRegistry,
+    assets: Option<&Assets<EffectAsset>>,
+) -> Option<Arc<EffectDef>> {
     match &effect.asset {
         Some(handle) => assets?.get(handle).map(|a| a.def.clone()),
-        None => registry.get(&effect.name).cloned(),
+        None => registry.resolve(&effect.name, style).cloned(),
     }
+}
+
+/// The style `effect` plays in (SFX-329): its own, else the one of the version it first played,
+/// else the app's.
+pub fn style_of(effect: &ParticleEffect, played: Option<&PlayedStyle>, app: &EffectStyle) -> Style {
+    effect.style.or(played.map(|p| p.0)).unwrap_or(app.0)
 }
 
 /// What [`build_effect`] reads of an effect: its draws, lights, render layers, control values
@@ -706,6 +815,7 @@ type EffectParts = (
     Option<&'static compat::RenderLayers>,
     Option<&'static EffectControls>,
     Option<&'static EffectDepth>,
+    Option<&'static PlayedStyle>,
 );
 
 /// SFX-017: a (re)inserted [`ParticleEffect`] gets a fresh instance and one draw per emitter.
@@ -715,13 +825,16 @@ fn build_effect(
     effects: Query<EffectParts>,
     registry: Res<EffectRegistry>,
     assets: Option<Res<Assets<EffectAsset>>>,
+    app_style: Res<EffectStyle>,
     gpu: Res<EffectsGpu>,
+    births: Res<RecordBirths>,
     mut bakes: ResMut<EffectBakes>,
     mut slots: ResMut<DrawSlots>,
+    mut merge: merged::Merge,
     mut commands: Commands,
 ) {
     let entity = insert.entity;
-    let Ok((effect, draws, lights, layers, controls, depth)) = effects.get(entity) else {
+    let Ok((effect, draws, lights, layers, controls, depth, played)) = effects.get(entity) else {
         return;
     };
     if let Some(draws) = draws {
@@ -739,7 +852,9 @@ fn build_effect(
     commands
         .entity(entity)
         .despawn_related::<bodies::EffectBodies>();
-    let Some(def) = resolve(effect, &registry, assets.as_deref()) else {
+    // SFX-329: the style it plays in, kept from its first build.
+    let style = style_of(effect, played, &app_style);
+    let Some(def) = resolve_styled(effect, style, &registry, assets.as_deref()) else {
         if effect.asset.is_none() {
             warn!(
                 "bevy_simple_effects: no effect named `{}` (built once it is registered)",
@@ -749,16 +864,41 @@ fn build_effect(
         commands.entity(entity).remove::<EffectState>();
         return;
     };
+    if played.is_none() && effect.asset.is_none() {
+        commands.entity(entity).insert(PlayedStyle(def.style));
+    }
     let name = def.name.clone();
     // SFX-237: with the entity's own control values, the bake shared with its like.
     let values = controls.map(EffectControls::to_core).unwrap_or_default();
     let bakes = &mut *bakes;
     bakes.report(&def, &values, depth.is_some_and(|d| d.0 > 0));
+    // SFX-348: an instance that needed a bake (a definition and values no instance shares
+    // yet) is logged with the time it took, bake included, so a stall it makes shows.
+    let (made, started) = (bakes.cache.bakes(), bevy::platform::time::Instant::now());
     let mut instance =
         EffectInstance::with_controls_in(def.clone(), effect.seed, values, &mut bakes.cache);
+    if bakes.cache.bakes() > made {
+        debug!(
+            "bevy_simple_effects: `{name}` baked, its instance made in {:.3} ms",
+            started.elapsed().as_secs_f64() * 1000.0
+        );
+    }
     // SFX-151: with a backend, the emitters that can run on the GPU do.
     instance.set_gpu(gpu.0);
-    commands.entity(entity).insert(EffectState(instance));
+    // SFX-354: and those drawn from their births are.
+    instance.set_recording(births.0);
+    // SFX-352: the emitters drawn among others of their look have no draw of their own.
+    let merged: Vec<MergedEmitter> = (0..def.emitters.len())
+        .filter_map(|e| merge.look(&instance, e))
+        .collect();
+    let mut built = commands.entity(entity);
+    if merged.is_empty() {
+        built
+            .remove::<MergedEmitters>()
+            .insert(EffectState(instance));
+    } else {
+        built.insert((EffectState(instance), MergedEmitters(merged.clone())));
+    }
     // SFX-027, SFX-031, SFX-041: one light entity per sample, a point or a spot by the
     // definition (never by the particles); dark until the first update places and lights it.
     for (k, kind) in def.light_kinds().into_iter().enumerate() {
@@ -783,24 +923,38 @@ fn build_effect(
         };
     }
     // SFX-155: the effect's sort slot, by the order effects are made.
-    let slot = DrawSlot(slots.0 % material::EFFECT_SLOTS);
-    slots.0 = slots.0.wrapping_add(1);
-    for (i, emitter) in def.emitters.iter().enumerate() {
-        let mut draw = commands.spawn((
-            slot,
-            Name::new(format!("{name}/{}", emitter.name)),
-            EmitterDraw {
-                effect: name.clone(),
-                emitter: i,
-                capacity: emitter.capacity,
-                live: 0,
-            },
-            EmitterDrawOf(entity),
-        ));
-        // SFX-134: the draws are seen by the cameras that see the effect.
-        if let Some(layers) = layers {
-            draw.insert(layers.clone());
+    let slot = slots.take();
+    for i in 0..def.emitters.len() {
+        if !merged.iter().any(|m| m.emitter == i) {
+            spawn_draw((entity, &def, i), slot, layers, &mut commands);
         }
+    }
+}
+
+/// The draw of emitter `e` of the effect entity's definition `def`.
+fn spawn_draw(
+    (effect, def, e): (Entity, &EffectDef, usize),
+    slot: DrawSlot,
+    layers: Option<&compat::RenderLayers>,
+    commands: &mut Commands,
+) {
+    let Some(emitter) = def.emitters.get(e) else {
+        return;
+    };
+    let mut draw = commands.spawn((
+        slot,
+        Name::new(format!("{}/{}", def.name, emitter.name)),
+        EmitterDraw {
+            effect: def.name.clone(),
+            emitter: e,
+            capacity: emitter.capacity,
+            live: 0,
+        },
+        EmitterDrawOf(effect),
+    ));
+    // SFX-134: the draws are seen by the cameras that see the effect.
+    if let Some(layers) = layers {
+        draw.insert(layers.clone());
     }
 }
 
@@ -814,17 +968,21 @@ pub fn draws_fit(old: &EffectDef, new: &EffectDef) -> bool {
         && old.light_kinds() == new.light_kinds()
         && old.emitters.iter().zip(&new.emitters).all(|(a, b)| {
             a.appearance.look == b.appearance.look
+                    // SFX-323: a shade stack draws with a material of its own.
+                    && a.appearance.shade.is_some() == b.appearance.shade.is_some()
                     // SFX-195: a mesh's source is its draw's mesh.
                     && a.appearance.mesh.as_ref().map(mesh_source)
                         == b.appearance.mesh.as_ref().map(mesh_source)
         })
 }
 
-/// What a mesh draw copies (SFX-195): its shape, and its path for an asset only.
-fn mesh_source(m: &simple_effects::ParticleMesh) -> (simple_effects::MeshShape, &str) {
+/// What a mesh draw copies (SFX-195, SFX-324): its shape, its path for an asset only, a
+/// surface's numbers.
+fn mesh_source(m: &simple_effects::ParticleMesh) -> (simple_effects::MeshShape, &str, [u32; 5]) {
+    let key = crate::mesh_particles::surface_key(m);
     match m.shape {
-        simple_effects::MeshShape::Asset => (m.shape, m.path.as_str()),
-        shape => (shape, ""),
+        simple_effects::MeshShape::Asset => (m.shape, m.path.as_str(), key),
+        shape => (shape, "", key),
     }
 }
 
@@ -838,8 +996,8 @@ type RefreshParts = (
     Entity,
     &'static ParticleEffect,
     &'static mut EffectState,
-    Option<&'static EmitterDraws>,
     Option<&'static EffectDepth>,
+    Option<&'static PlayedStyle>,
 );
 
 /// SFX-026: an effect whose definition changed (the registry's, or its file's) takes the new
@@ -847,12 +1005,15 @@ type RefreshParts = (
 /// changed get their materials made again), else it is built anew (as a re-insert).
 /// SFX-017, SFX-079: an effect placed under a name nobody had registered, or of a file not yet
 /// loaded, is built once it is.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn refresh_effects(
     registry: Res<EffectRegistry>,
     assets: Option<Res<Assets<EffectAsset>>>,
     mut effects: Query<RefreshParts>,
-    waiting: Query<(Entity, &ParticleEffect), Without<EffectState>>,
+    waiting: Query<(Entity, &ParticleEffect, Option<&PlayedStyle>), Without<EffectState>>,
+    app_style: Res<EffectStyle>,
     mut bakes: ResMut<EffectBakes>,
+    remaking: Remaking,
     mut commands: Commands,
 ) {
     if !registry.is_changed() && !assets.as_ref().is_some_and(|a| a.is_changed()) {
@@ -860,13 +1021,15 @@ pub(crate) fn refresh_effects(
     }
     let bakes = bakes.bypass_change_detection();
     let assets = assets.as_deref();
-    for (entity, effect) in &waiting {
-        if resolve(effect, &registry, assets).is_some() {
+    for (entity, effect, played) in &waiting {
+        let style = style_of(effect, played, &app_style);
+        if resolve_styled(effect, style, &registry, assets).is_some() {
             commands.entity(entity).insert(effect.clone());
         }
     }
-    for (entity, effect, mut state, draws, depth) in &mut effects {
-        let Some(def) = resolve(effect, &registry, assets) else {
+    for (entity, effect, mut state, depth, played) in &mut effects {
+        let style = style_of(effect, played, &app_style);
+        let Some(def) = resolve_styled(effect, style, &registry, assets) else {
             continue;
         };
         if Arc::ptr_eq(state.0.def(), &def) {
@@ -883,26 +1046,57 @@ pub(crate) fn refresh_effects(
                 commands.entity(entity).insert(effect.clone());
                 continue;
             }
-            remake_changed(&before, state.0.running(), draws, &mut commands);
+            remaking.changed(entity, &before, state.0.running(), &mut commands);
         } else {
             commands.entity(entity).insert(effect.clone());
         }
     }
 }
 
-/// Marks the draws whose emitter's appearance differs between two running definitions: their
-/// materials are made again (SFX-079).
-fn remake_changed(
-    before: &EffectDef,
-    after: &EffectDef,
-    draws: Option<&EmitterDraws>,
-    commands: &mut Commands,
-) {
-    for (i, draw) in draws.iter().flat_map(|d| d.iter()).enumerate() {
-        if before.emitters.get(i).map(|e| &e.appearance)
-            != after.emitters.get(i).map(|e| &e.appearance)
-        {
-            commands.entity(draw).insert(RemakeMaterial);
+/// What [`remake_changed`] marks.
+#[derive(bevy::ecs::system::SystemParam)]
+struct Remaking<'w, 's> {
+    lists: Query<
+        'w,
+        's,
+        (
+            Option<&'static EmitterDraws>,
+            Option<&'static MergedEmitters>,
+        ),
+    >,
+    draws: Query<'w, 's, &'static EmitterDraw>,
+}
+
+impl Remaking<'_, '_> {
+    /// Marks the draws of `effect` whose emitter's appearance differs between two running
+    /// definitions: their materials are made again (SFX-079), and its merged emitters' looks
+    /// found again (SFX-352).
+    fn changed(
+        &self,
+        effect: Entity,
+        before: &EffectDef,
+        after: &EffectDef,
+        commands: &mut Commands,
+    ) {
+        let Ok((draws, merged)) = self.lists.get(effect) else {
+            return;
+        };
+        // SFX-323: the custom channels' names in order too (a shade stack's `erode` is found
+        // by its name); their values reach the shader with the particles.
+        let same = |i: usize| match (before.emitters.get(i), after.emitters.get(i)) {
+            (Some(a), Some(b)) => {
+                a.appearance == b.appearance
+                    && (a.custom.iter().map(|c| &c.name)).eq(b.custom.iter().map(|c| &c.name))
+            }
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        for draw in draws.iter().flat_map(|d| d.iter()) {
+            if self.draws.get(draw).is_ok_and(|d| !same(d.emitter)) {
+                commands.entity(draw).insert(RemakeMaterial);
+            }
+        }
+        if merged.is_some_and(|m| m.0.iter().any(|m| !same(m.emitter))) {
+            commands.entity(effect).insert(merged::Remerge);
         }
     }
 }
@@ -913,7 +1107,6 @@ type ControlledParts = (
     &'static ParticleEffect,
     &'static EffectControls,
     &'static mut EffectState,
-    Option<&'static EmitterDraws>,
     Option<&'static EffectDepth>,
 );
 
@@ -924,13 +1117,14 @@ type ControlledParts = (
 pub(crate) fn apply_controls(
     mut effects: Query<ControlledParts, Changed<EffectControls>>,
     mut bakes: ResMut<EffectBakes>,
+    remaking: Remaking,
     mut commands: Commands,
 ) {
     if effects.is_empty() {
         return;
     }
     let bakes = bakes.bypass_change_detection();
-    for (entity, effect, controls, mut state, draws, depth) in &mut effects {
+    for (entity, effect, controls, mut state, depth) in &mut effects {
         // A new entity without values (the required component, just added); SFX-276: `exact`
         // is a value too.
         if controls.values.is_empty()
@@ -953,7 +1147,7 @@ pub(crate) fn apply_controls(
             commands.entity(entity).insert(effect.clone());
             continue;
         }
-        remake_changed(&before, state.0.running(), draws, &mut commands);
+        remaking.changed(entity, &before, state.0.running(), &mut commands);
     }
 }
 
@@ -1033,16 +1227,20 @@ fn any_up(dir: Vec3) -> Vec3 {
 
 /// SFX-018: every instance by the frame's delta, its inputs and its global transform, on the
 /// task pool (no instance reads another); SFX-151: each with the app's backend; SFX-237: each
-/// with its targets, a followed entity's place read from its (propagated) transform.
+/// with its targets, a followed entity's place read from its (propagated) transform. SFX-293: not
+/// an idle one.
 pub(crate) fn update_effects(
     time: Res<Time>,
     gpu: Res<EffectsGpu>,
-    mut effects: Query<(
-        &mut EffectState,
-        &EffectInputs,
-        Option<&EffectTargets>,
-        &GlobalTransform,
-    )>,
+    mut effects: Query<
+        (
+            &mut EffectState,
+            &EffectInputs,
+            Option<&EffectTargets>,
+            &GlobalTransform,
+        ),
+        Without<EffectIdle>,
+    >,
     places: Query<&GlobalTransform>,
 ) {
     let dt = time.delta_secs();
@@ -1061,34 +1259,151 @@ pub(crate) fn update_effects(
         });
 }
 
-/// SFX-018: each draw's live count is its emitter's; SFX-102: the draw of an emitter switched
-/// off is hidden (no draw call).
+/// SFX-018: each draw's live count is its emitter's.
 fn mirror_counts(
-    effects: Query<(&EffectState, &EmitterDraws)>,
-    mut draws: Query<(&mut EmitterDraw, Option<&mut Visibility>)>,
+    effects: Query<&EffectState>,
+    mut draws: Query<(&mut EmitterDraw, &EmitterDrawOf)>,
 ) {
-    for (state, list) in &effects {
-        let def = state.0.running();
-        for draw in list.iter() {
-            let Ok((mut draw, visibility)) = draws.get_mut(draw) else {
-                continue;
-            };
-            // SFX-151: a GPU emitter's held slots.
-            let live = state.0.live_of(draw.emitter) as u32;
-            if draw.live != live {
-                draw.live = live;
+    draws.par_iter_mut().for_each(|(mut draw, of)| {
+        let Ok(state) = effects.get(of.0) else {
+            return;
+        };
+        // SFX-151: a GPU emitter's held slots.
+        let live = state.0.live_of(draw.emitter) as u32;
+        if draw.live != live {
+            draw.live = live;
+        }
+    });
+}
+
+/// Whether an effect is shown (SFX-283): not `Disabled`, and its own `Visibility` (absent:
+/// `Inherited`) `Visible`, or `Inherited` with no parent or a parent `InheritedVisibility` says
+/// is visible (`parent`: as Bevy last propagated it).
+pub fn effect_shown(disabled: bool, own: Option<&Visibility>, parent: Option<bool>) -> bool {
+    !disabled
+        && match own {
+            Some(Visibility::Hidden) => false,
+            Some(Visibility::Visible) => true,
+            _ => parent.unwrap_or(true),
+        }
+}
+
+/// What [`sleep_effects`] reads of an effect, `Disabled` ones included.
+type SleepParts = (
+    Entity,
+    &'static EffectState,
+    Option<&'static EmitterDraws>,
+    Option<&'static MergedEmitters>,
+    Option<&'static Visibility>,
+    Option<&'static ChildOf>,
+    Has<bevy::ecs::entity_disabling::Disabled>,
+    Has<EffectAsleep>,
+    Has<EffectIdle>,
+    Has<EffectWarmUp>,
+);
+
+/// What [`sleep_effects`] reads of a light.
+type SleepLight = (
+    &'static EffectLightOf,
+    &'static mut Visibility,
+    Option<&'static compat::PointLight>,
+    Option<&'static compat::SpotLight>,
+);
+
+/// Whether emitter `e` draws something (SFX-283): a particle or a joint (a GPU emitter's held
+/// slots, SFX-151), not switched off (SFX-102) or paused (SFX-347).
+fn emitter_awake(state: &EffectInstance, e: usize) -> bool {
+    let held = if state.paused(e) { 0 } else { state.live_of(e) };
+    let count = state
+        .batches()
+        .get(e)
+        .map_or(0, |b| b.count as usize)
+        .max(held);
+    count > 0 && state.running().emitters.get(e).is_none_or(|e| e.enabled)
+}
+
+/// SFX-283: each draw hidden while it sleeps (nothing to draw: no particle or joint, a GPU
+/// emitter's held slots, its emitter switched off, SFX-102; or its effect not shown), shown
+/// otherwise; the effect [`EffectAsleep`] while all of them sleep. SFX-285: each light hidden
+/// while it is dark or its effect is not shown. Runs after the GPU frames (a seek's zero step)
+/// and before Bevy's `VisibilityPropagate`, so a draw that wakes is drawn this frame. The effects,
+/// the draws and the lights each on the task pool: no one reads what another is given.
+#[allow(clippy::type_complexity)]
+pub(crate) fn sleep_effects(
+    effects: Query<
+        SleepParts,
+        (
+            bevy::ecs::query::Allow<bevy::ecs::entity_disabling::Disabled>,
+            Without<EmitterDraw>,
+            Without<EffectLightOf>,
+        ),
+    >,
+    parents: Query<
+        &InheritedVisibility,
+        bevy::ecs::query::Allow<bevy::ecs::entity_disabling::Disabled>,
+    >,
+    mut draws: Query<(&EmitterDraw, &EmitterDrawOf, &mut Visibility), Without<EffectLightOf>>,
+    mut lights: Query<SleepLight, Without<EmitterDraw>>,
+    commands: ParallelCommands,
+) {
+    let shown = |effect: Entity| {
+        let (_, state, _, _, own, child_of, disabled, _, idle, warming) =
+            effects.get(effect).ok()?;
+        let parent = child_of.and_then(|c| parents.get(c.parent()).ok().map(|v| v.get()));
+        // SFX-293: an idle effect is not shown.
+        let shown = !idle && effect_shown(disabled, own, parent);
+        Some((state, shown, warming))
+    };
+    draws.par_iter_mut().for_each(|(draw, of, mut visibility)| {
+        let Some((state, shown, warming)) = shown(of.0) else {
+            return;
+        };
+        // SFX-290: a warming effect's draws are drawn, empty or not.
+        let awake = warming || (shown && emitter_awake(&state.0, draw.emitter));
+        visibility.set_if_neq(if awake {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    });
+    let draws = draws.as_readonly();
+    effects
+        .par_iter()
+        .for_each(|(entity, _, list, merged, _, _, _, asleep, _, _)| {
+            // SFX-352: a merged emitter has no draw to hide; its effect's sleep does it.
+            let merged = merged.is_some_and(|m| {
+                let Some((state, shown, warming)) = shown(entity) else {
+                    return false;
+                };
+                warming || (shown && m.0.iter().any(|m| emitter_awake(&state.0, m.emitter)))
+            });
+            let sleeps = !merged
+                && !list
+                    .iter()
+                    .flat_map(|l| l.iter())
+                    .filter_map(|d| draws.get(d).ok())
+                    .any(|(_, _, v)| *v != Visibility::Hidden);
+            if sleeps != asleep {
+                commands.command_scope(|mut c| {
+                    if sleeps {
+                        c.entity(entity).try_insert(EffectAsleep);
+                    } else {
+                        c.entity(entity).try_remove::<EffectAsleep>();
+                    }
+                });
             }
-            let on = def.emitters.get(draw.emitter).is_none_or(|e| e.enabled);
-            let want = if on {
+        });
+    lights
+        .par_iter_mut()
+        .for_each(|(of, mut visibility, point, spot)| {
+            let Some((_, shown, _)) = shown(of.0) else {
+                return;
+            };
+            let intensity = point.map_or(0.0, |p| p.intensity) + spot.map_or(0.0, |p| p.intensity);
+            visibility.set_if_neq(if shown && intensity > 0.0 {
                 Visibility::Inherited
             } else {
                 Visibility::Hidden
-            };
-            if let Some(mut v) = visibility
-                && *v != want
-            {
-                *v = want;
-            }
-        }
-    }
+            });
+        });
 }

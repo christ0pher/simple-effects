@@ -1298,6 +1298,7 @@ fn the_velocity_axis_is_left_out_of_files_when_default_and_reads_its_ron_form() 
             scale: 8.0,
             ..EndOnFade::default()
         }),
+        length: None,
     };
     assert_eq!(def.emitters[0].appearance.velocity_axis, want);
     for path in [
@@ -1327,6 +1328,7 @@ fn the_velocity_axis_is_left_out_of_files_when_default_and_reads_its_ron_form() 
             fade: f32::from_bits(0x3f5d_b3d7),
             scale: f32::from_bits(0x4106_b33d),
         }),
+        length: None,
     };
     // The plain file without it, the short form put before its facing.
     let plain = {
@@ -1354,6 +1356,109 @@ fn the_velocity_axis_is_left_out_of_files_when_default_and_reads_its_ron_form() 
     // Switched off, the fade is gone.
     param::set(&mut def, "e.velocity_axis.end_on_fade", 0.0).unwrap();
     assert_eq!(def.emitters[0].appearance.velocity_axis.end_on_fade, None);
+}
+
+// spec: SFX-356, SFX-357
+#[test]
+fn a_head_anchored_streak_is_a_round_sprite_stretched_backward_by_its_speed_across_the_view() {
+    use simple_effects::glam::Vec3;
+    use simple_effects::{
+        Facing, QuadLength, VelocityAnchor, VelocityAxis, VelocityQuad, quad_reach_long,
+        velocity_quad,
+    };
+    let axis = VelocityAxis {
+        anchor: VelocityAnchor::Head,
+        length: Some(QuadLength::of(1.0)),
+        ..Default::default()
+    };
+    let (pos, size, stretch) = (Vec3::new(1.0, 2.0, 3.0), 2.0, 0.1);
+    for (vel, across) in [
+        (Vec3::new(30.0, 0.0, 0.0), 30.0),
+        // 30 of its 50 across the view, the rest toward the camera.
+        (Vec3::new(30.0, 0.0, 40.0), 30.0),
+    ] {
+        let camera = pos + Vec3::Z * 100.0;
+        let VelocityQuad::Quad {
+            centre,
+            side,
+            along,
+            ..
+        } = velocity_quad(pos, vel, size, stretch, camera, axis)
+        else {
+            panic!("no quad");
+        };
+        let front = (centre + along * 0.5 - pos).x;
+        let back = (centre - along * 0.5 - pos).x;
+        assert!((side.length() - size).abs() < 1e-5);
+        assert!((front - size / 2.0).abs() < 1e-5, "{front}");
+        assert!(
+            (back + size / 2.0 + stretch * across).abs() < 1e-5,
+            "{back}"
+        );
+        let reach = quad_reach_long(Facing::Velocity { stretch }, Some(1.0), size, vel.length());
+        assert!(reach >= -back);
+    }
+    let mut def = EffectDef::new("v")
+        .emitter(EmitterDef::new("e").appearance("streak", Facing::Velocity { stretch }));
+    param::set(&mut def, "e.velocity_axis.anchor", 2.0).unwrap();
+    assert_eq!(
+        def.emitters[0].appearance.velocity_axis.anchor,
+        VelocityAnchor::Head
+    );
+    let ron = simple_effects::io::to_ron(&def).unwrap();
+    assert_eq!(simple_effects::io::from_ron(&ron).unwrap(), def);
+    assert!(simple_effects::codegen::to_rust(&def).contains("VelocityAnchor::Head"));
+}
+
+// spec: SFX-356
+#[test]
+fn a_velocity_quads_own_length_follows_its_ratio_and_not_its_speed_times_its_size() {
+    use simple_effects::glam::Vec3;
+    use simple_effects::{
+        Facing, QuadLength, VelocityAxis, VelocityQuad, quad_reach_long, velocity_quad,
+    };
+    let axis = VelocityAxis {
+        world: true,
+        length: Some(QuadLength::of(3.0)),
+        ..Default::default()
+    };
+    let long = |size: f32, speed: f32, stretch: f32| {
+        let vel = Vec3::new(0.0, 0.0, -speed);
+        let camera = Vec3::new(50.0, 0.0, 0.0);
+        match velocity_quad(Vec3::ZERO, vel, size, stretch, camera, axis) {
+            VelocityQuad::Quad { along, side, .. } => {
+                assert!((side.length() - size).abs() < 1e-6);
+                along.length()
+            }
+            q => panic!("{q:?}"),
+        }
+    };
+    // Three sizes long at any speed; the stretch adds length per unit of speed.
+    assert_eq!((long(2.0, 1.0, 0.0), long(2.0, 40.0, 0.0)), (6.0, 6.0));
+    assert_eq!(long(2.0, 4.0, 0.5), 8.0);
+    // The bound holds the tail-anchored quad's far corner, and is the old one without a length.
+    let f = Facing::Velocity { stretch: 0.5 };
+    assert_eq!(quad_reach_long(f, Some(3.0), 2.0, 4.0), 9.0);
+    assert_eq!(
+        quad_reach_long(f, None, 2.0, 4.0),
+        simple_effects::quad_reach(f, 2.0, 4.0)
+    );
+    // Its parameters, file and snippet.
+    let mut def = EffectDef::new("v").emitter(EmitterDef::new("e").appearance("streak", f));
+    param::set(&mut def, "e.velocity_axis.length", 1.0).unwrap();
+    param::set(&mut def, "e.velocity_axis.length.ratio", 3.0).unwrap();
+    let l = &mut def.emitters[0].appearance.velocity_axis.length;
+    assert_eq!(*l, Some(QuadLength::of(3.0)));
+    l.as_mut().unwrap().channel = Some(1);
+    let ron = simple_effects::io::to_ron(&def).unwrap();
+    assert_eq!(simple_effects::io::from_ron(&ron).unwrap(), def);
+    let rust = simple_effects::codegen::to_rust(&def);
+    assert!(
+        rust.contains("length: Some(QuadLength { ratio: 3.0, channel: Some(1) })"),
+        "{rust}"
+    );
+    param::set(&mut def, "e.velocity_axis.length", 0.0).unwrap();
+    assert!(def.emitters[0].appearance.velocity_axis.is_default());
 }
 
 // spec: SFX-192, SFX-066

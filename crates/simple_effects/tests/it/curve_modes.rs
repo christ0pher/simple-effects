@@ -857,3 +857,34 @@ fn retail_computed_slopes_are_explicit_tangents() {
     assert_eq!(step.eval(0.9), 0.0);
     assert_eq!(step.eval(2.9), 2.0);
 }
+
+// spec: SFX-051
+#[test]
+fn a_weight_outside_0_1_is_held_within_it_when_a_curve_is_built_or_read() {
+    let key = |w: f32| {
+        Key::with(0.0, 0.0f32, Interp::Bezier)
+            .with_tangents(Tangents::new(1.0, 1.0).weights(-0.5, w))
+    };
+    let built = Curve::new(vec![key(1.5), Key::new(1.0, 1.0f32)]);
+    let t = built.keys()[0].tangents.unwrap();
+    assert_eq!((t.in_weight, t.out_weight), (0.0, 1.0));
+    // A file's 1.5 reads as 1, and the curve evaluates as with 1 (the weight was clamped there).
+    let def = |c: Curve<f32>| {
+        EffectDef::new("weights")
+            .emitter(EmitterDef::new("core").size(Prop::curve(Input::ParticleAgeNorm, c)))
+    };
+    let text = io::to_ron(&def(built.clone()))
+        .unwrap()
+        .replace("out_weight: 1.0", "out_weight: 1.5");
+    assert!(text.contains("out_weight: 1.5"), "{text}");
+    let Prop::Curve { curve: read, .. } = io::from_ron(&text).unwrap().emitters[0].size.clone()
+    else {
+        panic!("not a curve")
+    };
+    assert!(read == built);
+    let one = Curve::new(vec![key(1.0), Key::new(1.0, 1.0f32)]);
+    for p in 0..=20 {
+        let x = p as f32 / 20.0;
+        assert_eq!(read.eval(x).to_bits(), one.eval(x).to_bits());
+    }
+}

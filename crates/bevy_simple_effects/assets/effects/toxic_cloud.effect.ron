@@ -1,11 +1,11 @@
 EffectDef(
     name: "toxic_cloud",
     description: "A lingering cloud of poison gas, looping until it is despawned: round, lit, sickly puffs heaving slowly over an area, a faint glow of the poison inside them, bubbles rising off the ground and popping into droplets, a low mist creeping at its feet and a dim light in its colour. The effect's origin is the middle of the area on the ground, its +Y up; the cloud covers a circle of `radius` units (2.5 by default, per entity through EffectControls) and stands about two units tall. Toxic is round: round puffs, bubbles. EffectInputs::intensity is the cloud's thickness (0..1): the puffs', the glow's and the mist's alpha, the bubbles and the light, all none at 0, so the game fades the cloud out by bringing the intensity down to 0 over a second or two (every alpha follows it at once) and then despawns it. It starts full (a prewarm of 4.5 s). Every emitter is in the world (space: World): the cloud stays where it was left. The puffs are alpha-blended, lit, sorted and soft; the glow, the mist, the bubbles and the droplets additive. About 130 particles at the default radius, 5 draws and one light. Controls: color, radius, light.",
-    provenance: "original: made for EP19 (the elements pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    provenance: "original: made for EP19 (the elements pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library. EP24 drew its puffs with a shade stack (noise layers eroded over the life; the technique is common knowledge of the craft).",
     emitters: [
         EmitterDef(
             name: "cloud",
-            description: "The cloud: lit, round puffs born on a disc of 2.125 units round the effect's +Y 0.6 units up, drifting off at 0.1 to 0.3 units a second within 1.2 radians of +Y, held by the air (field 0: rising at 0.08 units a second, at 0.6 a second) and stirred by slow turbulence (field 1), swelling from 1.2 to 2.4 units and fading in and out over 2.4 to 4 seconds; sickly, alpha-blended, lit by the scene, sorted back to front and soft where they meet the ground. Its alpha is the intensity (the colour's outer curve: none at 0), so the cloud fades with it. 22 a second at the default radius (the `radius` control scales the rate, the disc and the size). In the world (space: World): a cloud stays where it was left.",
+            description: "The cloud: lit, round puffs born on a disc of 2.125 units round the effect's +Y 0.6 units up, drifting off at 0.1 to 0.3 units a second within 1.2 radians of +Y, held by the air (field 0: rising at 0.08 units a second, at 0.6 a second) and stirred by slow turbulence (field 1), swelling from 1.2 to 2.4 units and fading in and out over 2.4 to 4 seconds; sickly, alpha-blended, lit by the scene, sorted back to front and soft where they meet the ground. Its alpha is the intensity (the colour's outer curve: none at 0), so the cloud fades with it. 22 a second at the default radius (the `radius` control scales the rate, the disc and the size). In the world (space: World): a cloud stays where it was left. Each cloud is drawn by a shade stack (EP24): a slow noise times drifting, flowing cells, its thin parts eroded away over its life.",
             offset: Vec3(0.0, 0.6, 0.0),
             orientation: Vec3(90.0, 0.0, 0.0),
             shape: Disc(
@@ -110,6 +110,51 @@ EffectDef(
                 soft: 0.4,
                 lit: 0.6,
                 rounded: 0.6,
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(2.0, 2.0),
+                            pan: Vec2(0.02, 0.06),
+                            high: 0.6,
+                        ),
+                        Layer(
+                            source: Cells,
+                            scale: Vec2(3.0, 3.0),
+                            pan: Vec2(0.0, 0.08),
+                            flow: 0.3,
+                            low: -1.0,
+                        ),
+                    ],
+                    erosion: Some(Erosion(
+                        from: 0.0,
+                        to: 0.65,
+                        ease: Smooth,
+                        softness: 0.3,
+                        edge: 0.0,
+                        edge_color: Vec4(4.0, 1.6, 0.4, 1.0),
+                    )),
+                    ramp: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.7, 0.7, 0.7, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.4,
+                                value: Vec4(0.9, 0.9, 0.9, 0.8),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(1.15, 1.15, 1.15, 1.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                )),
             ),
         ),
         EmitterDef(

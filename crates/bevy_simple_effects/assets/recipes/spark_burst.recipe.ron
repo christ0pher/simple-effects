@@ -1,0 +1,82 @@
+EmitterDef(
+    name: "spark_burst",
+    description: "The arrival burst's sparks: 24 short streaks thrown out in every direction from a sphere of 0.12 units at the arrival (the offset follows target 0) with the flash, at 3.5 to 6.5 units a second with the intensity (jitter 0.35), stopped by a drag of 5 a second and gone within 0.21 to 0.43 seconds. In the effect's space (space: Local). (Cut from the preset dash_blink's emitter arrive_sparks.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    space: Local,
+    shape: Sphere(
+        radius: 0.12,
+        surface: true,
+    ),
+    rate: Const(0.0),
+    bursts: [
+        Burst(
+            time: 0.1,
+            count: 24,
+            repeat: None,
+        ),
+    ],
+    capacity: 96,
+    lifetime: Const(0.32),
+    lifetime_jitter: 0.35,
+    speed: Curve(
+        input: Intensity,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 3.5,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 6.5,
+                interp: Linear,
+            ),
+        ],
+    ),
+    speed_jitter: 0.35,
+    inherit_velocity: 0.0,
+    size: Const(0.05),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(1.53, 2.58, 3.0, 1.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 0.4,
+                value: Vec4(0.54, 1.44, 1.8, 0.9),
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(0.3, 0.8, 1.0, 0.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 0.0),
+    spin: (0.0, 0.0),
+    fields: [
+        LinearDrag(5.0),
+    ],
+    custom: [],
+    appearance: Appearance(
+        look: "streak",
+        params: {
+            "head": 2.0,
+            "width": 9.0,
+        },
+        facing: Velocity(
+            stretch: 0.5,
+        ),
+        blend: Add,
+    ),
+    follow: [
+        Follow(
+            point: Offset,
+            target: 0,
+        ),
+    ],
+)

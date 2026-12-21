@@ -1,0 +1,349 @@
+EffectDef(
+    name: "fireball",
+    description: "A fireball from one raymarched volume: a ball of rolling flame swells out of a flash, burns from white-hot through orange to dark smoke and thins to wisps within 1.8 seconds, flinging sparks. Shader-first (a volume, SH5). Its origin is the ball's centre, in the air (previewed 2.2 units up, its ball clear of the floor). Controls: size, billow, sparks.",
+    provenance: "original: made for SH5 (the raymarched volume) from one or a few volume globes, a flash and sparks, tuned by eye from contact sheets; the technique (noise density marched front to back, coloured by a gradient) is common knowledge of the craft (after Inigo Quilez's articles on volumetric clouds); no data or numbers copied from anywhere.",
+    emitters: [
+        EmitterDef(
+            name: "fire",
+            description: "The fireball: one ball of rolling flame that swells from 1 to 4.2 units across in its 1.8 seconds (fast at first), its billows rising through it; white-hot and yellow at first, then orange, then dark smoke with a few embers, thinning to a few wisps as it goes (a volume: 32 steps through four octaves of noise, a ragged edge 0.7 of its radius deep, its coverage falling to 0.15 of itself).",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 1,
+            lifetime: Const(1.8),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 1.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 0.2,
+                        value: 3.2,
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 4.2,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Const(Vec4(1.0, 1.0, 1.0, 1.0)),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Camera,
+                blend: Alpha,
+                mesh: Some(ParticleMesh(
+                    shape: Globe,
+                    scale: Vec3(1.0, 1.0, 1.0),
+                    orient: Upright,
+                    roughness: 0.6,
+                    metallic: 0.0,
+                    emissive: 0.0,
+                    opaque: false,
+                    volume: Some(Volume(
+                        steps: 32,
+                        density: 12.0,
+                        scale: 2.2,
+                        octaves: 4,
+                        pan: Vec3(0.0, 1.4, 0.0),
+                        coverage: 1.0,
+                        end: 0.15,
+                        edge: 0.7,
+                        lod: 25.0,
+                        seeded: true,
+                    )),
+                    surface: Surface(
+                        segments: 32,
+                        rings: 16,
+                        inner: 0.6,
+                        sweep: 1.0,
+                        taper: 0.0,
+                    ),
+                )),
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Solid,
+                            scale: Vec2(3.0, 3.0),
+                        ),
+                    ],
+                    ramp: Curve2(
+                        outer: ParticleAgeNorm,
+                        inner: ParticleAgeNorm,
+                        curves: [
+                            (0.0, [
+                                Key(
+                                    t: 0.0,
+                                    value: Vec4(1.6, 0.6, 0.12, 0.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 0.5,
+                                    value: Vec4(3.2, 1.8, 0.5, 1.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 1.0,
+                                    value: Vec4(4.0, 3.4, 2.0, 1.0),
+                                    interp: Linear,
+                                ),
+                            ]),
+                            (0.3, [
+                                Key(
+                                    t: 0.0,
+                                    value: Vec4(0.9, 0.25, 0.05, 0.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 0.5,
+                                    value: Vec4(2.2, 0.8, 0.18, 1.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 1.0,
+                                    value: Vec4(3.2, 1.8, 0.6, 1.0),
+                                    interp: Linear,
+                                ),
+                            ]),
+                            (0.65, [
+                                Key(
+                                    t: 0.0,
+                                    value: Vec4(0.12, 0.1, 0.09, 0.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 0.5,
+                                    value: Vec4(0.3, 0.17, 0.1, 1.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 1.0,
+                                    value: Vec4(1.2, 0.45, 0.12, 1.0),
+                                    interp: Linear,
+                                ),
+                            ]),
+                            (1.0, [
+                                Key(
+                                    t: 0.0,
+                                    value: Vec4(0.08, 0.08, 0.08, 0.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 0.5,
+                                    value: Vec4(0.16, 0.15, 0.14, 1.0),
+                                    interp: Linear,
+                                ),
+                                Key(
+                                    t: 1.0,
+                                    value: Vec4(0.24, 0.22, 0.2, 1.0),
+                                    interp: Linear,
+                                ),
+                            ]),
+                        ],
+                    ),
+                )),
+            ),
+        ),
+        EmitterDef(
+            name: "flash",
+            description: "The flash: a bright glow swelling from 3 to 5 units across at the burst, gone within a quarter of a second.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Point,
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 1,
+                    repeat: None,
+                ),
+            ],
+            capacity: 1,
+            lifetime: Const(0.25),
+            lifetime_jitter: 0.0,
+            speed: Const(0.0),
+            speed_jitter: 0.0,
+            inherit_velocity: 0.0,
+            size: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: 3.0,
+                        interp: EaseOut,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: 5.0,
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 2.0, 1.0, 0.9),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(2.0, 0.8, 0.2, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Camera,
+                blend: Add,
+            ),
+        ),
+        EmitterDef(
+            name: "sparks",
+            description: "The sparks: 50 burning bits flung out of the ball at the burst, falling and going out within a second. The control `sparks` scales how many.",
+            offset: Vec3(0.0, 0.0, 0.0),
+            space: Local,
+            shape: Sphere(
+                radius: 0.3,
+                surface: false,
+            ),
+            rate: Const(0.0),
+            bursts: [
+                Burst(
+                    time: 0.0,
+                    count: 50,
+                    repeat: None,
+                ),
+            ],
+            capacity: 120,
+            lifetime: Const(0.7),
+            lifetime_jitter: 0.4,
+            speed: Const(7.0),
+            speed_jitter: 0.5,
+            inherit_velocity: 0.0,
+            size: Const(0.05),
+            color: Curve(
+                input: ParticleAgeNorm,
+                curve: [
+                    Key(
+                        t: 0.0,
+                        value: Vec4(3.0, 1.8, 0.8, 1.0),
+                        interp: Linear,
+                    ),
+                    Key(
+                        t: 1.0,
+                        value: Vec4(1.4, 0.4, 0.1, 0.0),
+                        interp: Linear,
+                    ),
+                ],
+            ),
+            rotation: (0.0, 0.0),
+            spin: (0.0, 0.0),
+            fields: [
+                LinearDrag(2.0),
+                Gravity(Vec3(0.0, -5.0, 0.0)),
+            ],
+            custom: [],
+            appearance: Appearance(
+                look: "glow",
+                facing: Velocity(
+                    stretch: 0.05,
+                ),
+                blend: Add,
+            ),
+        ),
+    ],
+    duration: Some(2.0),
+    preview_height: 2.2,
+    lights: [],
+    light_budget: 32,
+    controls: [
+        Control(
+            name: "size",
+            title: "Size",
+            description: "The fireball's size: its ball, flash and sparks (effect.quick.size).",
+            unit: "×",
+            kind: Slider(
+                min: 0.25,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "effect.quick.size",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "billow",
+            title: "Billow",
+            description: "How fast the flames roll up through the ball (fire.mesh.volume.pan.y); 0 holds the pattern still.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 3.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "fire.mesh.volume.pan.y",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+        Control(
+            name: "sparks",
+            title: "Sparks",
+            description: "How many sparks are flung out (sparks.quick.density); 0 flings none.",
+            unit: "×",
+            kind: Slider(
+                min: 0.0,
+                max: 2.0,
+                default: 1.0,
+                value: 1.0,
+            ),
+            targets: [
+                ControlTarget(
+                    path: "sparks.quick.density",
+                    mode: Multiply,
+                    scale: 1.0,
+                    offset: 0.0,
+                ),
+            ],
+        ),
+    ],
+    style: Shader,
+)

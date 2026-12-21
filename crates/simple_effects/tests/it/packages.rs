@@ -210,7 +210,8 @@ fn workflows() -> Vec<(String, String)> {
 fn workflows_are_read_only_by_default_and_pin_every_action_to_a_commit() {
     let all = workflows();
     let names: Vec<_> = all.iter().map(|(n, _)| n.as_str()).collect();
-    // Amended with REL6: CodeQL and the release workflow joined the three.
+    // Amended with REL6: CodeQL and the release workflow joined the three; with REL8 the one
+    // that tags a release.
     assert_eq!(
         names,
         [
@@ -218,7 +219,8 @@ fn workflows_are_read_only_by_default_and_pin_every_action_to_a_commit() {
             "ci.yml",
             "codeql.yml",
             "pages.yml",
-            "release.yml"
+            "release.yml",
+            "tag.yml"
         ]
     );
     for (name, text) in &all {
@@ -1705,10 +1707,24 @@ fn tagline(text: &str) -> &str {
 }
 
 /// A table of the gallery script: the `case` lines of its function `name`, each one's
-/// pattern (a preset's name, or `*` for the others) and the words it echoes.
+/// pattern (a preset's name, or `*` for the others) and the words it echoes. The function
+/// picks by its argument, or by its argument without `_shader` (a shader version is seen as
+/// its family's particles version: `shot`, SFX-281); comments may stand before the `case`.
 fn script_table(script: &str, name: &str) -> Vec<(String, Vec<String>)> {
-    let open = format!("\n{name}() {{\n    case \"$1\" in\n");
-    between(script, &open, "    esac\n}\n")
+    let body = between(script, &format!("\n{name}() {{\n"), "    esac\n}\n");
+    let cases = ["    case \"$1\" in\n", "    case \"${1%_shader}\" in\n"];
+    let from = cases
+        .iter()
+        .find_map(|case| body.find(case).map(|at| at + case.len()))
+        .unwrap_or_else(|| panic!("{name}: no case on its argument"));
+    let before = &body[..from];
+    assert!(
+        before
+            .lines()
+            .all(|l| l.trim_start().starts_with('#') || l.trim_start().starts_with("case ")),
+        "{name}: {before}"
+    );
+    body[from..]
         .lines()
         .map(|line| {
             let (pattern, echo) = line
@@ -2951,9 +2967,20 @@ fn the_data_file_holds_what_the_effect_files_and_the_script_say() {
         assert_eq!(whole("capacity"), capacity, "{name}");
         assert!(whole("particles") <= capacity, "{name}");
         assert!(whole("lights") <= def.light_budget, "{name}");
+        // A shader version is seen as its family's particles version (SFX-281, SFX-331); a
+        // shader-first effect with no family (SFX-334) as itself.
+        let seen = match def.style {
+            simple_effects::Style::Shader if def.family.is_empty() => name,
+            simple_effects::Style::Shader => {
+                assert!(script.contains("case \"${1%_shader}\" in"), "{name}");
+                assert_eq!(name, format!("{}_shader", def.family), "{name}");
+                def.family.as_str()
+            }
+            simple_effects::Style::Particles => name,
+        };
         let (_, shot) = shots
             .iter()
-            .find(|(pattern, _)| pattern == name || pattern == "*")
+            .find(|(pattern, _)| pattern == seen || pattern == "*")
             .unwrap();
         let [at, _, _, motion, _] = shot.as_slice() else {
             panic!("{name}: {shot:?}");
@@ -3350,6 +3377,11 @@ fn ci_runs_for_develop_and_main_the_pages_for_main_and_dependabot_targets_develo
             ("workflow_dispatch".to_string(), Vec::new()),
         ]
     );
+    // What reaches main is tagged (amended with REL8, SFX-349).
+    assert_eq!(
+        triggers(&workflow("tag.yml")),
+        [("push".to_string(), vec!["branches: [main]".to_string()])]
+    );
     // The early warning runs by its schedule (on the default branch) and by hand.
     let warning = triggers(&workflow("bevy-main.yml"));
     let names: Vec<&str> = warning.iter().map(|(name, _)| name.as_str()).collect();
@@ -3477,7 +3509,7 @@ fn contributing_says_how_a_change_is_made_with_commands_that_exist() {
         ]
     );
 
-    // Every command it shows is a recipe; the checks' block shows these five.
+    // Every command it shows is a recipe; the checks' block shows these six.
     let just = read(&root().join("justfile"));
     let recipes = recipes(&just);
     for known in ["check", "test-gpu", "editor-ctl", "gallery", "guide-serve"] {
@@ -3501,7 +3533,17 @@ fn contributing_says_how_a_change_is_made_with_commands_that_exist() {
         .filter_map(|l| l.strip_prefix("just "))
         .map(|l| l.split(' ').next().unwrap())
         .collect();
-    assert_eq!(shown, ["check", "test-gpu", "spec", "guide", "pages"]);
+    assert_eq!(
+        shown,
+        [
+            "check",
+            "test-gpu",
+            "test-overlap",
+            "spec",
+            "guide",
+            "pages"
+        ]
+    );
 
     // The environment: devenv, or the pinned toolchain and the tools devenv provides, the
     // guide's mdBook at the justfile's version.
@@ -4135,7 +4177,7 @@ fn every_job_runs_on_a_fixed_image_within_a_time_limit() {
             assert!(!line.contains("-latest"), "{name}: {line}");
         }
     }
-    assert_eq!(seen, 16, "the jobs of the five workflows");
+    assert_eq!(seen, 18, "the jobs of the six workflows");
     for (name, text) in workflows() {
         // A job that fails must fail: a required check is not let through.
         assert!(!text.contains("continue-on-error"), "{name}");
@@ -5170,6 +5212,7 @@ fn the_rulesets_require_exactly_the_jobs_the_workflows_report() {
             "packages as crates.io gets them",
             "cargo-deny",
             "workflow linters",
+            "duplicate tests",
             "main receives releases only",
             "analyze (actions)",
             "analyze (rust)",
@@ -5271,6 +5314,8 @@ fn the_payloads_are_the_settings_the_rule_names() {
             "environment-github-pages-policy.json",
             "environment-github-pages.json",
             "environment-release-policy.json",
+            "environment-release-tag-policy.json",
+            "environment-release-tag.json",
             "environment-release.json",
             "pages.json",
             "repository.json",
@@ -5284,6 +5329,11 @@ fn the_payloads_are_the_settings_the_rule_names() {
         "[{\"actor_id\": 5, \"actor_type\": \"RepositoryRole\", \"bypass_mode\": \"always\"}]",
     );
     assert_eq!(admin.list()[0].get("actor_id"), &Json::Number(ADMIN_ROLE));
+    // Amended with REL8: a release's tag is pushed with a deploy key (SFX-349).
+    let admin_and_deploy_key = Json::parse(
+        "[{\"actor_id\": 5, \"actor_type\": \"RepositoryRole\", \"bypass_mode\": \"always\"}, \
+         {\"actor_id\": null, \"actor_type\": \"DeployKey\", \"bypass_mode\": \"always\"}]",
+    );
     let nobody = Json::List(Vec::new());
     for (name, target, reference, rules, bypass) in [
         (
@@ -5324,7 +5374,7 @@ fn the_payloads_are_the_settings_the_rule_names() {
             "tag",
             "refs/tags/v*",
             vec!["creation"],
-            &admin,
+            &admin_and_deploy_key,
         ),
     ] {
         let ruleset = payload(&format!("rulesets/{name}.json"));
@@ -5422,6 +5472,12 @@ fn the_payloads_are_the_settings_the_rule_names() {
     assert_eq!(settings("environment-github-pages"), patterns);
     assert_eq!(
         settings("environment-github-pages-policy"),
+        Json::parse("{\"name\": \"main\", \"type\": \"branch\"}")
+    );
+    // The key that tags a release is main's alone (SFX-349).
+    assert_eq!(settings("environment-release-tag"), patterns);
+    assert_eq!(
+        settings("environment-release-tag-policy"),
         Json::parse("{\"name\": \"main\", \"type\": \"branch\"}")
     );
     assert_eq!(
@@ -5679,7 +5735,7 @@ fn the_settings_script_changes_nothing_unless_it_is_told_to_apply() {
         }
         assert!(dry.printed.contains("a dry run: nothing is changed"));
         assert!(dry.printed.ends_with("nothing was changed.\n"));
-        assert_eq!(dry.would().len(), 19, "{:#?}", dry.would());
+        assert_eq!(dry.would().len(), 21, "{:#?}", dry.would());
         assert!(!dry.printed.contains("sending:"));
         assert!(dry.sent().is_empty());
 
@@ -5901,7 +5957,7 @@ fn the_settings_script_refuses_what_is_not_ready_and_stops_where_a_read_fails() 
             "deployment-branch-policies could not be read: Bad Gateway (HTTP 502); taken as \
              not there in this dry run)"
         ));
-        assert_eq!(dry.would().len(), 19);
+        assert_eq!(dry.would().len(), 21);
     }
 }
 
@@ -5954,6 +6010,7 @@ fn the_settings_script_updates_what_is_there_and_reads_it_back() {
              /vulnerability-alerts|0|\n\
              /environments/github-pages/deployment-branch-policies --jq|0|7 branch develop\\n8 branch main\n\
              /environments/release/deployment-branch-policies --jq|0|9 tag v*\n\
+             /environments/release-tag/deployment-branch-policies --jq|0|10 branch main\n\
              /rulesets?per_page=100 --jq .[] |0|11 active main\\n12 active another\\n13 active tags\\n14 disabled old\n\
              /rulesets/11 --jq|{}\n\
              /rulesets/13 --jq|{}\n",
@@ -6102,7 +6159,7 @@ fn the_workflows_scripts_install_and_fetch_only_what_the_rule_names() {
             count("pages.yml"),
             count("release.yml")
         ],
-        [1, 5, 0, 1, 1]
+        [1, 6, 0, 1, 1]
     );
     // Everything else: the two toolchains, actionlint's archive, crates.io's index.
     let others: Vec<(&str, &str)> = found
@@ -6310,6 +6367,247 @@ fn the_release_publishes_only_the_versions_the_index_does_not_have() {
     assert_eq!(written, "");
 }
 
+// spec: SFX-349
+#[test]
+fn a_push_to_main_tags_its_version_with_the_one_stored_key() {
+    let text = read(&root().join(".github/workflows/tag.yml"));
+    assert_eq!(
+        triggers(&text),
+        [("push".to_string(), vec!["branches: [main]".to_string()])]
+    );
+    assert!(
+        text.contains(
+            "\nconcurrency:\n  group: tag-${{ github.sha }}\n  cancel-in-progress: false\n"
+        )
+    );
+    let all = jobs(&text);
+    assert_eq!(all.len(), 1);
+    let (id, job) = &all[0];
+    assert_eq!(id, "tag");
+    assert_eq!(job_value(job, "environment"), Some("release-tag"));
+    assert_eq!(job_value(job, "if"), None);
+    assert!(job_permissions(job).is_empty());
+    // The checkout and two scripts; nothing is compiled.
+    assert_eq!(job.matches("uses: ").count(), 1);
+    let scripts = run_scripts(job);
+    assert_eq!(scripts.len(), 2);
+    assert!(!job.contains("cargo "));
+    // The version is read as release.yml reads it, and the section looked for the same way.
+    let release = read(&root().join(".github/workflows/release.yml"));
+    for same in [
+        "sed -n 's/^version = \"\\(.*\\)\"$/\\1/p' Cargo.toml)\n",
+        "if ! grep -q \"^## \\[$version\\]\" CHANGELOG.md; then\n",
+    ] {
+        assert!(scripts[0].contains(same), "tag.yml: {same}");
+        assert!(release.contains(same), "release.yml: {same}");
+    }
+    // The second step, with the key, only where the first handed on a name.
+    let with_key = job
+        .find("      - name: The tag, pushed with the deploy key\n        if: steps.version.outputs.tag != ''\n")
+        .expect("the step with the key and its condition");
+    let expressions: Vec<&str> = job[with_key..]
+        .lines()
+        .filter(|l| l.contains("${{"))
+        .map(str::trim)
+        .collect();
+    assert_eq!(
+        expressions,
+        [
+            "RELEASE_TAG_KEY: ${{ secrets.RELEASE_TAG_KEY }}",
+            "TAG: ${{ steps.version.outputs.tag }}",
+        ]
+    );
+    assert!(!job[..with_key].contains("${{"));
+    // The one secret of all the workflows.
+    let secrets: Vec<String> = workflows()
+        .iter()
+        .flat_map(|(name, text)| {
+            text.lines()
+                .filter(|l| l.contains("secrets."))
+                .map(|l| format!("{name}: {}", l.trim()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert_eq!(
+        secrets,
+        ["tag.yml: RELEASE_TAG_KEY: ${{ secrets.RELEASE_TAG_KEY }}"]
+    );
+}
+
+/// A step of `tag.yml` run as GitHub runs it, in a directory with the files given and a
+/// stand-in for `git` first on the path. The stand-in answers `ls-remote` from `remote` (the
+/// text `fail` is a remote that cannot be read), and for a `push` records its arguments, the
+/// `GIT_SSH_COMMAND` and the two files that names with the key's mode.
+#[cfg(unix)]
+struct TagStep {
+    status: i32,
+    printed: String,
+    /// The line for the next step.
+    output: String,
+    summary: String,
+    calls: String,
+    /// The files left in the runner's temporary directory.
+    left: Vec<String>,
+}
+
+#[cfg(unix)]
+fn tag_step(number: usize, files: &[(&str, &str)], remote: &str, env: &[(&str, &str)]) -> TagStep {
+    let text = read(&root().join(".github/workflows/tag.yml"));
+    let dir = run_dir("tag-step");
+    let temp = dir.join("runner-temp");
+    std::fs::create_dir(&temp).unwrap();
+    std::fs::write(dir.join("step.sh"), &run_scripts(&text)[number]).unwrap();
+    for empty in ["output.txt", "summary.txt", "calls.txt"] {
+        std::fs::write(dir.join(empty), "").unwrap();
+    }
+    std::fs::write(dir.join("remote.txt"), remote).unwrap();
+    for (name, content) in files {
+        std::fs::write(dir.join(name), content).unwrap();
+    }
+    stand_in(
+        &dir,
+        "git",
+        "#!/bin/sh\n\
+         printf '%s\\n' \"$*\" >> calls.txt\n\
+         case \"$1\" in\n\
+         ls-remote)\n\
+         if [ \"$(cat remote.txt)\" = fail ]; then echo 'fatal: no answer' >&2; exit 128; fi\n\
+         cat remote.txt ;;\n\
+         push)\n\
+         printf '%s\\n' \"$GIT_SSH_COMMAND\" >> calls.txt\n\
+         ls -l \"$RUNNER_TEMP/release-tag-key\" | cut -c1-10 >> calls.txt\n\
+         cat \"$RUNNER_TEMP/release-tag-key\" \"$RUNNER_TEMP/release-tag-hosts\" >> calls.txt\n\
+         exit \"${PUSH_STATUS:-0}\" ;;\n\
+         esac\n",
+    );
+    let path = format!(
+        "{}:{}",
+        dir.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let output = std::process::Command::new("bash")
+        .args(["-e", "step.sh"])
+        .current_dir(&dir)
+        .env("PATH", path)
+        .env("RUNNER_TEMP", &temp)
+        .env("GITHUB_OUTPUT", dir.join("output.txt"))
+        .env("GITHUB_STEP_SUMMARY", dir.join("summary.txt"))
+        .env("GITHUB_REPOSITORY", "owner/repo")
+        .env("GITHUB_SHA", "0123abcd")
+        .envs(env.iter().copied())
+        .output()
+        .expect("bash runs the step");
+    let step = TagStep {
+        status: output.status.code().unwrap_or(-1),
+        printed: format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ),
+        output: read(&dir.join("output.txt")),
+        summary: read(&dir.join("summary.txt")),
+        calls: read(&dir.join("calls.txt")),
+        left: folder(&temp),
+    };
+    std::fs::remove_dir_all(&dir).unwrap();
+    step
+}
+
+// spec: SFX-349
+#[cfg(unix)]
+#[test]
+fn only_a_version_without_a_tag_is_tagged_and_the_key_is_not_left_behind() {
+    let manifest = "[workspace.package]\nversion = \"1.2.3\"\n\n[workspace.dependencies]\n\
+                    a = { path = \"a\", version = \"1.2.3\" }\n";
+    let changelog = "# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-12-16\n\n- A thing.\n";
+    let version = |manifest: &str, changelog: &str, remote: &str| {
+        tag_step(
+            0,
+            &[("Cargo.toml", manifest), ("CHANGELOG.md", changelog)],
+            remote,
+            &[],
+        )
+    };
+    // A version without a tag, with its section: its tag's name is handed on.
+    let new = version(manifest, changelog, "");
+    assert_eq!(new.status, 0, "{}", new.printed);
+    assert_eq!(new.output, "tag=v1.2.3\n");
+    assert_eq!(new.calls, "ls-remote --tags origin refs/tags/v1.2.3\n");
+    // Tagged already: no failure, and nothing handed on.
+    let old = version(manifest, changelog, "89ab\trefs/tags/v1.2.3\n");
+    assert_eq!(old.status, 0, "{}", old.printed);
+    assert_eq!(old.output, "");
+    assert!(old.printed.contains("::warning::v1.2.3 is tagged already"));
+    assert!(
+        old.summary
+            .starts_with("Nothing is released: v1.2.3 is tagged already.")
+    );
+    // No section, no version, a version that is no tag's name, a remote that does not
+    // answer: failures, nothing handed on.
+    for (manifest, changelog, remote) in [
+        (manifest, "## [Unreleased]\n\n## [1.2.2] - 2026-12-01\n", ""),
+        ("[workspace]\n", changelog, ""),
+        ("version = \"1.2.3 x\"\n", changelog, ""),
+        ("version = \"1.2.3\"\nversion = \"1.2.4\"\n", changelog, ""),
+        (manifest, changelog, "fail"),
+    ] {
+        let refused = version(manifest, changelog, remote);
+        assert_ne!(refused.status, 0, "{manifest}{changelog}{remote}");
+        assert_eq!(refused.output, "", "{manifest}{changelog}{remote}");
+    }
+
+    // The push: this commit to that tag, over SSH with the key and GitHub's host key alone.
+    let key = "-----BEGIN A KEY-----\nabc\n-----END A KEY-----";
+    let env = [("TAG", "v1.2.3"), ("RELEASE_TAG_KEY", key)];
+    let pushed = tag_step(1, &[], "", &env);
+    assert_eq!(pushed.status, 0, "{}", pushed.printed);
+    let calls: Vec<&str> = pushed.calls.lines().collect();
+    assert_eq!(
+        calls[0],
+        "push ssh://github.com/owner/repo.git 0123abcd:refs/tags/v1.2.3"
+    );
+    for option in [
+        "ssh -l git -i '",
+        "/release-tag-key' -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes ",
+        "-o GlobalKnownHostsFile=/dev/null ",
+        "-o UserKnownHostsFile='",
+    ] {
+        assert!(calls[1].contains(option), "{}", calls[1]);
+    }
+    // Only its user reads the key, which is whole, its last line ended.
+    assert_eq!(calls[2], "-rw-------");
+    assert_eq!(calls[3..6].join("\n"), key);
+    assert!(calls[6].starts_with("github.com ssh-ed25519 "));
+    assert_eq!(calls.len(), 7);
+    assert!(
+        pushed
+            .summary
+            .contains("https://github.com/owner/repo/compare/develop...main?expand=1")
+    );
+    // A push that is refused fails the step, and says nothing of a tag.
+    let refused = tag_step(1, &[], "", &[env[0], env[1], ("PUSH_STATUS", "1")]);
+    assert_ne!(refused.status, 0);
+    assert_eq!(refused.summary, "");
+    // Either way the key is gone and was not printed.
+    for step in [&pushed, &refused] {
+        assert_eq!(step.left, Vec::<String>::new());
+        assert!(!step.printed.contains("abc"), "{}", step.printed);
+    }
+    // Without the secret (an empty text): said, with the tag to make by hand; no push.
+    let without = tag_step(1, &[], "", &[env[0], ("RELEASE_TAG_KEY", "")]);
+    assert_eq!(without.status, 1);
+    // The settings before the key: only they keep the secret to main.
+    in_order(
+        "tag.yml without the key",
+        &without.printed,
+        &[
+            "apply scripts/github-settings.sh, then add the key",
+            "push v1.2.3 by hand",
+        ],
+    );
+    assert_eq!(without.calls, "");
+}
+
 /// A Markdown text's lines inside fenced blocks and outside them, where a block may stand
 /// indented in a list (its lines come without their indentation).
 fn fenced_in_lists(text: &str) -> (Vec<String>, Vec<String>) {
@@ -6350,7 +6648,8 @@ fn releasing_names_commands_and_files_that_exist() {
         headings,
         [
             "## A release",
-            "## Signing a tag",
+            "## The key that tags a release",
+            "## Tagging by hand",
             "## Once the repository is public",
             "## What the rules mean for the work",
             "## Publishing to crates.io, later",
@@ -6368,10 +6667,11 @@ fn releasing_names_commands_and_files_that_exist() {
             "no recipe `just {command}`"
         );
     }
-    // A release is a signed tag; crates.io is a later step of its own.
+    // The merge is the release (SFX-349); crates.io is a later step of its own.
     assert!(unwrapped(&text).contains(
-        "A release is a signed tag `vX.Y.Z` on `main`. The tag starts \
-         [release.yml](../.github/workflows/release.yml), which checks it, builds every crate \
+        "Merging the release's pull request into `main` is the release. \
+         [tag.yml](../.github/workflows/tag.yml) puts the tag `vX.Y.Z` on the merge, and the \
+         tag starts [release.yml](../.github/workflows/release.yml), which checks it, builds every crate \
          from its package and makes the GitHub release. The crates are not published to \
          crates.io with it"
     ));
@@ -6396,17 +6696,17 @@ fn releasing_names_commands_and_files_that_exist() {
             "git push origin main",
             // Once they are: a pull request.
             "open a pull request from `develop` into `main`",
-            "5. **The tag**",
-            "git tag -s vX.Y.Z",
-            "git tag -v vX.Y.Z",
-            "git push origin vX.Y.Z",
+            "**Merge it: that is the release**",
+            "5. **The tag** is made by `tag.yml`",
             "6. **The workflow**",
             "*the tag is a release of main*",
             "*every crate builds from its package*",
             "*publish to crates.io*",
             "*the GitHub release*",
             "7. **Back to `develop`**",
-            "git merge main",
+            // What GitHub has, not a local main nothing has updated.
+            "git fetch origin\n",
+            "git merge origin/main\n",
         ],
     );
     let said = unwrapped(release);
@@ -6435,12 +6735,36 @@ fn releasing_names_commands_and_files_that_exist() {
     // The version's section as the workflow looks for it, and as the changelog has one.
     assert!(workflow.contains("grep -q \"^## \\[$version\\]\" CHANGELOG.md"));
 
-    // Signing: the key told to git (SSH or GPG), a tag made and verified, the key on GitHub.
-    let signing = section(&text, "## Signing a tag");
+    // The deploy key: made after the settings are there, under the names the workflow and
+    // the payloads have, and left nowhere but in the environment.
+    let tagging = read(&root().join(".github/workflows/tag.yml"));
+    let key = section(&text, "## The key that tags a release");
     in_order(
-        "Signing a tag",
+        "The key that tags a release",
+        key,
+        &[
+            "scripts/github-settings.sh … --apply",
+            "ssh-keygen -t ed25519 ",
+            "gh repo deploy-key add release-tag-key.pub ",
+            "--allow-write",
+            "gh secret set RELEASE_TAG_KEY --env release-tag ",
+            "< release-tag-key\n",
+            "rm release-tag-key release-tag-key.pub\n",
+        ],
+    );
+    assert!(tagging.contains("${{ secrets.RELEASE_TAG_KEY }}"));
+    assert!(tagging.contains("    environment: release-tag\n"));
+
+    // By hand: the tag made and verified, the key told to git (SSH or GPG), the key on GitHub.
+    let signing = section(&text, "## Tagging by hand");
+    in_order(
+        "Tagging by hand",
         signing,
         &[
+            "git fetch origin\n",
+            "git tag -s vX.Y.Z -m \"simple-effects X.Y.Z\" origin/main\n",
+            "git tag -v vX.Y.Z",
+            "git push origin vX.Y.Z",
             "git config gpg.format ssh\n",
             "git config user.signingkey ~/.ssh/KEY.pub\n",
             "git config --unset gpg.format\n",
@@ -6497,12 +6821,19 @@ fn releasing_names_commands_and_files_that_exist() {
         let in_tree = [".github/", "scripts/", "docs/", "crates/"]
             .iter()
             .any(|dir| path.starts_with(dir))
-            || ["Cargo.toml", "CHANGELOG.md", "release.yml", "AGENTS.md"].contains(&path);
+            || [
+                "Cargo.toml",
+                "CHANGELOG.md",
+                "release.yml",
+                "tag.yml",
+                "AGENTS.md",
+            ]
+            .contains(&path);
         if in_tree {
-            let path = if path == "release.yml" {
-                ".github/workflows/release.yml"
-            } else {
-                path
+            let path = match path {
+                "release.yml" => ".github/workflows/release.yml",
+                "tag.yml" => ".github/workflows/tag.yml",
+                path => path,
             };
             assert!(root().join(path).exists(), "RELEASING.md names `{path}`");
             named += 1;
@@ -6559,7 +6890,7 @@ fn releasing_names_commands_and_files_that_exist() {
         "Publishing to crates.io, later",
         later,
         &[
-            "before\nits tag is pushed",
+            "after a release and with its tag checked out (`git fetch\norigin --tags`",
             "1. **Each crate's first version, by hand.**",
             "`cargo login`",
             "cargo publish -p ",
@@ -6575,7 +6906,7 @@ fn releasing_names_commands_and_files_that_exist() {
             "gh variable set PUBLISH_TO_CRATES_IO --body true --repo christ0pher/simple-effects",
             "6. **The texts.**",
             "(SFX-199)",
-            "7. The tag, as in step 5 of a release.",
+            "7. The next release, as above: from it on the workflow publishes",
         ],
     );
     assert!(workflow.contains("    environment: release\n"));
@@ -6712,7 +7043,8 @@ fn the_security_policy_says_what_the_payloads_hold() {
     // A release is a tag; nothing is published while the variable the workflow reads is
     // not `true`.
     assert!(protects.contains(
-        "A release is a signed tag. `release.yml` checks it (its commit is on `main`, it is \
+        "A release is a tag on `main`. `tag.yml` makes it when a merge brings `main` a version \
+         that has no tag. `release.yml` checks it (its commit is on `main`, it is \
          the workspace's version, the changelog has that version), builds every crate from \
          its package and makes the GitHub release. It publishes nothing to crates.io while \
          the repository's variable `PUBLISH_TO_CRATES_IO` is not `true`, and the variable is \
@@ -6722,6 +7054,16 @@ fn the_security_policy_says_what_the_payloads_hold() {
         read(&root().join(".github/workflows/release.yml"))
             .contains("    if: vars.PUBLISH_TO_CRATES_IO == 'true'\n")
     );
+
+    // The one stored secret, main's alone (SFX-349), and what it could do elsewhere.
+    assert!(protects.contains(
+        "One secret is stored: the deploy key that pushes a release's tag (`RELEASE_TAG_KEY`). \
+         One step of one workflow, `tag.yml`, reads it"
+    ));
+    assert!(
+        protects.contains("The key that pushes a release's tag is given to runs on `main` only")
+    );
+    assert!(said("tags-creation").contains("by the admin role or by a deploy key only"));
 
     // And of the workflows: the four jobs that ask for more, the job with the identity
     // that compiles nothing, the two jobs without the lock file, the two toolchains that
@@ -6773,6 +7115,7 @@ fn the_security_policy_says_what_the_payloads_hold() {
             "`develop` can be pushed to directly by the maintainer",
             "A release is the maintainer's word, not a rule's.",
             "Nothing here holds against the maintainer's own account or token.",
+            "The key that tags a release.",
             "Signatures.",
             "The first version of each crate",
             "The GPU tests",
@@ -6784,6 +7127,13 @@ fn the_security_policy_says_what_the_payloads_hold() {
     // A release: the admin role tags any commit, the workflow as it is here refuses a tag
     // that is not on main, and the last gate is the maintainer's own approval.
     for want in [
+        "Merging a new version into `main` releases it",
+        "push branches other than `main` and `develop`",
+        "It cannot move or delete a tag, push to `main` or `develop`, or approve a publication. \
+         But a branch can carry a workflow of its own that asks for a token with more than reading",
+        "treat a lost key as write access to everything here but the account",
+        "the tag does not wait for `main`'s own run of CI",
+        "The tags `tag.yml` makes are not signed",
         "The admin role may put a tag `v*` on any commit",
         "refuses a tag whose commit is not on `main` and publishes only when the variable says \
          so, but a commit can carry another workflow of that name, without either",

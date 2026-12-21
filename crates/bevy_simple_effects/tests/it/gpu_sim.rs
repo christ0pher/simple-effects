@@ -162,16 +162,16 @@ fn read(app: &mut App, effect: Entity, e: usize) -> (u32, Vec<f32>) {
     (floats[0].to_bits(), floats[4..].to_vec())
 }
 
-/// Emitter `e`'s whole particle buffer as floats, the header first.
+/// Emitter `e`'s whole particle buffer as floats, the header first; of a draw in the shared
+/// buffer (SFX-351) the buffer from its base on.
 fn read_all(app: &mut App, effect: Entity, e: usize) -> Vec<f32> {
     let draw = draw_of(app, effect, e);
-    let handle = app
-        .world()
-        .get::<ParticleBuffer>(draw)
-        .unwrap()
-        .buffer
-        .clone();
-    read_buffer(app, handle)
+    let buffer = app.world().get::<ParticleBuffer>(draw).unwrap().clone();
+    let data = read_buffer(app, buffer.buffer);
+    match buffer.slot {
+        0 => data,
+        slot => data[data[slot as usize].to_bits() as usize * 4..].to_vec(),
+    }
 }
 
 /// A shader buffer's floats as the GPU holds them.
@@ -804,7 +804,7 @@ fn an_emitter_switched_off_and_a_restart_empty_the_gpu() {
     assert!(live.iter().all(|r| r.age < 0.1));
 }
 
-// spec: SFX-151
+// spec: SFX-151, SFX-351
 #[test]
 fn only_what_can_run_on_the_gpu_does() {
     if !gpu() {
@@ -840,7 +840,7 @@ fn only_what_can_run_on_the_gpu_does() {
         })
         .collect();
     assert_eq!(live[0], live[2], "the same particles are born");
-    // The CPU draws' buffers hold their batches as before.
+    // The CPU draws' batches lie in the buffer they share (SFX-351).
     freeze(&mut app);
     let (count, _) = read(&mut app, fx, 2);
     assert_eq!(count, live[2]);
@@ -1784,4 +1784,63 @@ fn a_gpu_emitter_with_its_entity_s_values_and_target_is_its_cpu_twin() {
         "up toward the authored centre: {at_plain:?}"
     );
     assert!(green < 0.5 && green_plain > 0.9, "{green} {green_plain}");
+}
+
+// spec: SFX-286, SFX-283
+#[test]
+fn an_idle_gpu_draw_runs_nothing_and_wakes_as_the_cpu_does() {
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    // 200 at once every second living at most 0.5 s.
+    let e = smoke()
+        .rate(0.0)
+        .burst(Burst {
+            time: 0.0,
+            count: 200,
+            repeat: Some(1.0),
+            ..Default::default()
+        })
+        .lifetime(0.3, 0.2)
+        .field(Field::LinearDrag(1.0));
+    let def = effect(e);
+    let mut app = sim_app(SimpleEffectsPlugin::default());
+    let fx = place(&mut app, &def);
+    let draw = {
+        offscreen::pump(&mut app).unwrap();
+        draw_of(&app, fx, 0)
+    };
+    let id = app.world().get::<ParticleBuffer>(draw).unwrap().buffer.id();
+    let frame = |app: &App| {
+        let frames = &app
+            .world()
+            .resource::<bevy_simple_effects::compat::simulate::SimFrames>()
+            .0;
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].buffer, id);
+        frames[0].idle
+    };
+    let hidden = |app: &App| app.world().get::<Visibility>(draw) == Some(&Visibility::Hidden);
+    let (mut idle, mut ran) = (0, 0);
+    for _ in 0..110 {
+        offscreen::pump(&mut app).unwrap();
+        let live = app.world().get::<EffectState>(fx).unwrap().0.live_of(0);
+        let step = app
+            .world()
+            .get::<EffectState>(fx)
+            .unwrap()
+            .0
+            .gpu_frame(0)
+            .map(|f| (f.step.slots, f.spawns.len(), f.reset))
+            .unwrap();
+        // Idle exactly when the step visits no slot and spawns nothing; asleep while none held.
+        assert_eq!(frame(&app), step == (0, 0, false), "{step:?}");
+        assert_eq!(hidden(&app), live == 0);
+        idle += usize::from(frame(&app));
+        ran += usize::from(!frame(&app));
+    }
+    assert!(idle > 40 && ran > 20, "{idle} idle, {ran} run");
+    // The GPU held nothing while idle, and woke with what the CPU holds after the next bursts.
+    assert_eq!(compare(&def, 130, false, 1.0, 2e-3), 200);
 }

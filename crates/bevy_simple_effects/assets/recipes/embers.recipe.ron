@@ -1,0 +1,87 @@
+EmitterDef(
+    name: "embers",
+    description: "Embers: small bright sparks thrown out of the body's box at 0.4 to 1.2 units a second, carried up by the hot air (field 0, air rising at 1.2 units a second) and tossed about (field 1, turbulence), cooling from yellow to red within 0.77 to 1.43 seconds. In the world (space: World), with none of the body's velocity: an ember hangs where it was shed, so a body that moves leaves a line of them as long as the way it goes in their lifetime (2.1 units at a walk of 1.5 units a second, 8.6 at a run of 6). 8 a second at intensity 0, 26 at 1. (Cut from the preset burning's emitter embers.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    shape: Box(
+        half_extents: Vec3(0.35, 0.71999997, 0.35),
+        aim: Outward,
+    ),
+    rate: Curve(
+        input: Intensity,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 8.0,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 26.0,
+                interp: Linear,
+            ),
+        ],
+    ),
+    bursts: [],
+    capacity: 220,
+    lifetime: Const(1.1),
+    lifetime_jitter: 0.3,
+    speed: Const(0.8),
+    speed_jitter: 0.5,
+    inherit_velocity: 0.0,
+    size: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 0.04,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 0.018,
+                interp: Linear,
+            ),
+        ],
+    ),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(4.5, 2.4, 0.7, 1.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 0.6,
+                value: Vec4(2.2, 0.7, 0.12, 1.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(0.7, 0.1, 0.02, 0.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 0.0),
+    spin: (0.0, 0.0),
+    fields: [
+        Air(
+            wind: Vec3(0.0, 1.2, 0.0),
+            rate: Const(1.0),
+        ),
+        Noise(
+            strength: Const(2.2),
+            frequency: 1.4,
+            scroll: Vec3(0.0, 0.5, 0.0),
+        ),
+    ],
+    custom: [],
+    appearance: Appearance(
+        look: "soft_glow",
+        facing: Velocity(
+            stretch: 0.05,
+        ),
+        blend: Add,
+    ),
+)

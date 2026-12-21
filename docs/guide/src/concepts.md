@@ -141,7 +141,9 @@ rains. It acts only through the curves that read it.
 
 The **LOD** (level of detail) is there to make a far or unimportant effect cheaper. It
 scales every emission count, so at 0.5 an emitter makes about half its particles, and curves
-can read it too. An emitter can replace the plain factor by a curve of its own (`lod_scale`).
+can read it too. An emitter can replace the plain factor by a curve of its own (`lod_scale`),
+or take it as all or nothing (`lod_mode: Pause`): above 0 it emits as at full detail, and at 0
+it pauses, its particles held where they are and not drawn.
 
 ## CPU and GPU simulation
 

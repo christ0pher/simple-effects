@@ -1,0 +1,83 @@
+EmitterDef(
+    name: "distortion_haze",
+    description: "The heat haze: a few large, unseen particles rising above the flames that bend the picture behind them (the distortion look: a drifting wobble, no colour of their own). Their alpha is how strongly they bend, rising and falling over each particle's life; haze.look.strength is the most they shift the picture, in their half sizes. The control `haze` scales it, down to none. (Cut from the preset campfire's emitter haze.)",
+    offset: Vec3(0.0, 0.0, 0.0),
+    orientation: Vec3(90.0, 0.0, 0.0),
+    shape: Cone(
+        half_angle: 0.2,
+        radius: 0.3,
+    ),
+    rate: Curve(
+        input: Intensity,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 4.0,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 8.0,
+                interp: Linear,
+            ),
+        ],
+    ),
+    bursts: [],
+    capacity: 32,
+    lifetime: Const(1.6),
+    lifetime_jitter: 0.2,
+    speed: Const(0.9),
+    speed_jitter: 0.2,
+    inherit_velocity: 0.0,
+    size: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: 0.9,
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: 1.9,
+                interp: Linear,
+            ),
+        ],
+    ),
+    color: Curve(
+        input: ParticleAgeNorm,
+        curve: [
+            Key(
+                t: 0.0,
+                value: Vec4(1.0, 1.0, 1.0, 0.0),
+                interp: Linear,
+            ),
+            Key(
+                t: 0.3,
+                value: Vec4(1.0, 1.0, 1.0, 0.9),
+                interp: Linear,
+            ),
+            Key(
+                t: 1.0,
+                value: Vec4(1.0, 1.0, 1.0, 0.0),
+                interp: Linear,
+            ),
+        ],
+    ),
+    rotation: (0.0, 6.2831855),
+    spin: (0.0, 0.0),
+    fields: [],
+    custom: [],
+    appearance: Appearance(
+        look: "distortion",
+        params: {
+            "noise": 1.0,
+            "radial": 0.0,
+            "scale": 2.5,
+            "speed": 1.5,
+            "strength": 0.04,
+        },
+        facing: Camera,
+        blend: Add,
+    ),
+)

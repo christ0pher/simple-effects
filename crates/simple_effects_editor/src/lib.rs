@@ -44,15 +44,19 @@ pub mod export;
 pub mod floor;
 pub mod fps;
 pub mod gizmos;
+pub mod kit;
+pub mod kit_text;
 pub mod model;
 pub mod particles;
 pub mod scene;
+pub mod sheet;
 pub mod ui;
 
 pub use config::{
     Aa, EditorConfig, FloorConfig, FpsCap, Motion, ProbeConfig, RenderConfig, SceneView,
 };
 pub use control::Source;
+pub use model::drafts::Drafts;
 pub use model::{EditorAction, EditorState, Effect};
 
 use bevy::diagnostic::FrameTimeDiagnosticsPlugin;
@@ -152,21 +156,26 @@ impl Orbit {
     }
 
     /// The camera at `position` looking at `target`, each kept as it is when not given
-    /// (SFX-108); the pitch within [`MAX_PITCH`].
-    pub fn place(&mut self, position: Option<Vec3>, target: Option<Vec3>) {
-        let position = position.unwrap_or_else(|| self.position());
-        if let Some(t) = target {
-            self.target = t;
+    /// (SFX-108); the pitch within [`MAX_PITCH`]. Neither given: the orbit as it is (not one
+    /// rebuilt from its own position, which rounds). `false`, and nothing changed, for a camera
+    /// that would stand at the point it looks at (SFX-318).
+    pub fn place(&mut self, position: Option<Vec3>, target: Option<Vec3>) -> bool {
+        if position.is_none() && target.is_none() {
+            return true;
         }
-        let d = position - self.target;
+        let position = position.unwrap_or_else(|| self.position());
+        let target = target.unwrap_or(self.target);
+        let d = position - target;
         let distance = d.length();
         if !(distance.is_finite() && distance > 0.0) {
-            return;
+            return false;
         }
+        self.target = target;
         let dir = d / distance;
         self.distance = distance;
         self.pitch = dir.y.clamp(-1.0, 1.0).asin().clamp(-MAX_PITCH, MAX_PITCH);
         self.yaw = dir.x.atan2(dir.z);
+        true
     }
 }
 
@@ -215,6 +224,7 @@ impl Plugin for EditorPlugin {
             if !app.is_plugin_added::<FrameTimeDiagnosticsPlugin>() {
                 app.add_plugins(FrameTimeDiagnosticsPlugin::default());
             }
+            app.init_resource::<ui::UiScratch>();
             app.add_systems(EguiPrimaryContextPass, ui::panels)
                 .add_systems(Last, fps::limit_frame.after(capture))
                 .add_systems(
@@ -300,6 +310,10 @@ impl Plugin for EditorPlugin {
             actions.send(EditorAction::SelectKey(c.key));
         }
         actions.send(EditorAction::Refresh);
+        // SFX-318: the camera last, so nothing the start changes moves it off its place.
+        if c.camera != model::CameraPlace::default() {
+            actions.send(EditorAction::SetCamera(c.camera));
+        }
         // SFX-037: the control server, its first stdout line its address.
         if let Some(addr) = &c.control {
             match control::server::ControlServer::bind(addr) {
@@ -520,7 +534,10 @@ pub fn apply_actions(
     watchers: Option<ResMut<control::server::Watchers>>,
     files: Option<ResMut<EffectFiles>>,
     frame: Option<Res<bevy::diagnostic::FrameCount>>,
+    scratch: Option<ResMut<ui::UiScratch>>,
 ) {
+    let mut scratch = scratch;
+    let mut drafts = scratch.as_deref_mut().map(ui::UiScratch::drafts);
     let mut watchers = watchers;
     let mut files = files;
     let mut runner = Runner {
@@ -531,14 +548,26 @@ pub fn apply_actions(
         frame: frame.map_or(0, |f| u64::from(f.0)),
     };
     for (action, source) in std::mem::take(&mut actions.0) {
+        if source != Source::User {
+            send_drafts(&mut runner, &mut model.0, drafts.as_deref_mut());
+        }
         runner.run(&mut model.0, action, source);
     }
     let Some(mut inbox) = inbox else {
         return;
     };
+    // SFX-288: requests held for the drafts: the drafts now, the requests next frame.
+    if std::mem::take(&mut inbox.send_drafts) {
+        send_drafts(&mut runner, &mut model.0, drafts.as_deref_mut());
+    }
     for (plan, reply) in std::mem::take(&mut inbox.pending) {
         match plan {
             control::protocol::Plan::Apply { actions, after } => {
+                // SFX-288: an undo or a redo (the only requests not held for the drafts)
+                // changes the state under them.
+                if let Some(d) = drafts.as_deref_mut() {
+                    d.hold();
+                }
                 // All or none against the state as it is now: the frame's user actions and the
                 // earlier requests may have changed it since the request was planned.
                 if let Err(why) = control::protocol::check(&model.0, &actions) {
@@ -570,6 +599,31 @@ pub fn apply_actions(
             _ => {}
         }
     }
+}
+
+/// SFX-288: the windows' drafts sent before another source acts, as the user's, closed as an
+/// undo step of their own; a refused one stays a draft.
+fn send_drafts(
+    runner: &mut Runner<'_, '_, '_>,
+    model: &mut EditorState,
+    drafts: Option<&mut Drafts>,
+) {
+    let Some(drafts) = drafts else {
+        return;
+    };
+    let taken = drafts.take();
+    if taken.is_empty() {
+        return;
+    }
+    for (key, draft) in taken {
+        if runner
+            .run(model, draft.action.clone(), Source::User)
+            .is_some()
+        {
+            drafts.restore(key, draft);
+        }
+    }
+    model::update(model, EditorAction::Commit);
 }
 
 /// SFX-084: the effects directory's loaded, changed and failed files into the core, as

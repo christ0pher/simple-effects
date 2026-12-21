@@ -7,6 +7,7 @@ use crate::gpu::GpuState;
 use crate::pool::{Particle, ParticlePool};
 use crate::prop::{Ctx, MAX_PARAMS};
 use crate::quick::{BakeCache, Control, ControlValues, Quick};
+use crate::record::Records;
 use crate::rng::Rng;
 use crate::target::{MAX_TARGETS, Targets};
 use glam::{Affine3A, Quat, Vec3};
@@ -98,6 +99,58 @@ pub struct EffectDef {
         )
     )]
     pub variants: u32,
+    /// Which version of its family this is (SFX-327): its particles (the default, left out of
+    /// files) or a shader-first one.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Style::is_particles")
+    )]
+    pub style: Style,
+    /// The family's name (SFX-327): the name of the effect's particles version, which a game
+    /// asks for; empty (the default, left out of files) is the effect's own name.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "String::is_empty")
+    )]
+    pub family: String,
+}
+
+/// The two styles an effect can come in (SFX-327): particles, or a shader-first version that
+/// draws the same thing mostly with shaded surfaces (`Appearance::shade`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum Style {
+    #[default]
+    Particles,
+    Shader,
+}
+
+impl Style {
+    /// Its index in [`crate::family::STYLES`].
+    pub fn index(self) -> usize {
+        match self {
+            Style::Particles => 0,
+            Style::Shader => 1,
+        }
+    }
+
+    /// Its name in the parameter tree and over `ctl` (`particles`, `shader`).
+    pub fn name(self) -> &'static str {
+        crate::family::STYLES[self.index()]
+    }
+
+    /// The style of that name.
+    pub fn named(name: &str) -> Option<Style> {
+        crate::family::STYLE_LIST
+            .iter()
+            .copied()
+            .find(|s| s.name() == name)
+    }
+
+    /// The default, left out of files.
+    pub fn is_particles(&self) -> bool {
+        *self == Style::Particles
+    }
 }
 
 #[cfg(feature = "serde")]
@@ -147,6 +200,10 @@ struct EffectDefFile {
     controls: Vec<Control>,
     #[serde(default = "default_variants")]
     variants: u32,
+    #[serde(default)]
+    style: Style,
+    #[serde(default)]
+    family: String,
 }
 
 #[cfg(feature = "serde")]
@@ -167,6 +224,8 @@ impl From<EffectDefFile> for EffectDef {
             quick: f.quick,
             controls: f.controls,
             variants: f.variants,
+            style: f.style,
+            family: f.family,
         }
     }
 }
@@ -186,6 +245,29 @@ impl EffectDef {
             quick: Quick::NEUTRAL,
             controls: Vec::new(),
             variants: crate::quick::DEFAULT_VARIANTS,
+            style: Style::Particles,
+            family: String::new(),
+        }
+    }
+
+    /// Which version of its family this is (SFX-327).
+    pub fn style(mut self, style: Style) -> Self {
+        self.style = style;
+        self
+    }
+
+    /// The family it belongs to: the name of its particles version (SFX-327).
+    pub fn family(mut self, family: impl Into<String>) -> Self {
+        self.family = family.into();
+        self
+    }
+
+    /// Its family's name: `family`, or its own name when that is empty (SFX-327).
+    pub fn family_name(&self) -> &str {
+        if self.family.is_empty() {
+            &self.name
+        } else {
+            &self.family
         }
     }
 
@@ -358,6 +440,8 @@ struct EmitterState {
     /// The slots of an emitter simulated on the GPU (SFX-147); none: the pool holds its
     /// particles.
     gpu: Option<GpuState>,
+    /// The births of an emitter kept as records (SFX-354); none: the pool holds its particles.
+    records: Option<Records>,
     /// A trail's records (SFX-184): its origin (in its particles' space) and the instance's age
     /// then, oldest first.
     trail: std::collections::VecDeque<(Vec3, f32, u32)>,
@@ -371,11 +455,16 @@ struct EmitterState {
     /// (SFX-270), and the trigger they were counted for.
     trigger_seen: u64,
     trigger_rule: Option<crate::emitter::Trigger>,
+    /// Paused in the last update (SFX-347): its particles were left as they are, not drawn.
+    paused: bool,
 }
 
 impl EmitterState {
     /// Room for new particles.
     fn room(&self) -> usize {
+        if let Some(r) = &self.records {
+            return r.room();
+        }
         match &self.gpu {
             Some(g) => g.slots.room(),
             None => self.pool.room(),
@@ -384,6 +473,9 @@ impl EmitterState {
 
     /// Live particles.
     fn held(&self) -> usize {
+        if let Some(r) = &self.records {
+            return r.live();
+        }
         match &self.gpu {
             Some(g) => g.slots.live() as usize,
             None => self.pool.len(),
@@ -441,6 +533,8 @@ pub struct EffectInstance {
     gpu: bool,
     /// Per emitter of `run`, [`crate::gpu::effective`].
     effective: Vec<bool>,
+    /// Whether an adapter draws emitters from birth records (SFX-354).
+    recording: bool,
     /// The last update's events (SFX-189).
     events: Vec<ParticleEvent>,
     /// The last update's effect spawns (SFX-191).
@@ -570,13 +664,46 @@ impl EffectInstance {
         controls: ControlValues,
         varied: ControlValues,
     ) -> Self {
+        EffectInstance::fresh_in(
+            def,
+            run,
+            burst_scale,
+            seed,
+            controls,
+            varied,
+            Vec::new(),
+            Vec::new(),
+        )
+    }
+
+    /// [`Self::fresh`], emitter `e`'s pool and batch data in `pools[e]` and `data[e]`'s memory
+    /// where they are given (SFX-289).
+    #[allow(clippy::too_many_arguments)]
+    fn fresh_in(
+        def: Arc<EffectDef>,
+        run: Arc<EffectDef>,
+        burst_scale: Vec<f32>,
+        seed: u64,
+        controls: ControlValues,
+        varied: ControlValues,
+        pools: Vec<ParticlePool>,
+        data: Vec<Vec<f32>>,
+    ) -> Self {
+        let mut pools = pools.into_iter();
+        let mut data = data.into_iter();
         let variant = crate::quick::variant(&def, seed, &controls);
         let emitters = def
             .emitters
             .iter()
             .enumerate()
             .map(|(e, d)| EmitterState {
-                pool: ParticlePool::new(d.capacity as usize),
+                pool: match pools.next() {
+                    Some(mut pool) => {
+                        pool.reset(d.capacity as usize);
+                        pool
+                    }
+                    None => ParticlePool::new(d.capacity as usize),
+                },
                 rng: Rng::new(seed, e as u64),
                 owed: 0.0,
                 owed_distance: 0.0,
@@ -588,7 +715,9 @@ impl EffectInstance {
                 spawn_rules: Vec::new(),
                 trigger_seen: 0,
                 trigger_rule: None,
+                paused: false,
                 gpu: None,
+                records: None,
             })
             .collect();
         let effective = (0..run.emitters.len())
@@ -604,14 +733,22 @@ impl EffectInstance {
                 axis: d.appearance.facing.has_extra(),
                 capacity: d.capacity,
                 count: 0,
-                data: Vec::with_capacity(
-                    d.capacity as usize
+                data: {
+                    let floats = d.capacity as usize
                         * crate::batch::BatchLayout {
                             custom: d.custom.len(),
                             axis: d.appearance.facing.has_extra(),
                         }
-                        .stride_floats(),
-                ),
+                        .stride_floats();
+                    match data.next() {
+                        Some(mut kept) => {
+                            kept.clear();
+                            kept.reserve_exact(floats);
+                            kept
+                        }
+                        None => Vec::with_capacity(floats),
+                    }
+                },
                 bounds: None,
                 unbounded: false,
             })
@@ -634,6 +771,7 @@ impl EffectInstance {
             spawns: Vec::new(),
             gpu: false,
             effective,
+            recording: false,
             obstacles: Vec::new(),
             bodies: false,
             epoch: 0,
@@ -649,12 +787,14 @@ impl EffectInstance {
     /// the next epoch.
     fn start_afresh(&mut self, def: Arc<EffectDef>, run: Arc<EffectDef>, burst_scale: Vec<f32>) {
         let (gpu, bodies, epoch, targets) = (self.gpu, self.bodies, self.epoch, self.targets);
+        let recording = self.recording;
         // SFX-214: the obstacles stay until set again.
         let obstacles = std::mem::take(&mut self.obstacles);
         let controls = std::mem::take(&mut self.controls);
         let varied = std::mem::take(&mut self.varied);
         *self = EffectInstance::fresh(def, run, burst_scale, self.seed, controls, varied);
         self.gpu = gpu;
+        self.set_recording(recording);
         self.obstacles = obstacles;
         // SFX-219: the caller still moves the bodies; their ids start again.
         self.bodies = bodies;
@@ -668,6 +808,28 @@ impl EffectInstance {
         let (def, run) = (self.def.clone(), self.run.clone());
         let burst_scale = std::mem::take(&mut self.burst_scale);
         self.start_afresh(def, run, burst_scale);
+    }
+
+    /// Starts again as [`Self::with_controls_in`] makes an instance of its definition with
+    /// `seed` and `values` (SFX-289): its variant rolled from the new seed, the bake of the
+    /// values through `cache`; keeping what [`Self::restart`] keeps (its backend, obstacles,
+    /// bodies and targets; the next epoch) and its particle pools' and batches' memory.
+    pub fn restart_with(&mut self, seed: u64, values: ControlValues, cache: &mut BakeCache) {
+        let def = self.def.clone();
+        let varied = crate::quick::varied(&def, seed, &values);
+        let (run, burst_scale) = cache.get(&def, &varied);
+        let (gpu, bodies, epoch, targets) = (self.gpu, self.bodies, self.epoch, self.targets);
+        let recording = self.recording;
+        let obstacles = std::mem::take(&mut self.obstacles);
+        let pools = self.emitters.drain(..).map(|e| e.pool).collect();
+        let data = self.batches.drain(..).map(|b| b.data).collect();
+        *self = EffectInstance::fresh_in(def, run, burst_scale, seed, values, varied, pools, data);
+        self.gpu = gpu;
+        self.set_recording(recording);
+        self.obstacles = obstacles;
+        self.bodies = bodies;
+        self.epoch = epoch + 1;
+        self.targets = targets;
     }
 
     /// Its own values for the definition's controls (SFX-232).
@@ -755,7 +917,8 @@ impl EffectInstance {
     /// (a `Local` emitter's through the transform of the last update), oldest first; empty
     /// unless its particles are the caller's to move.
     pub fn bodies(&self, e: usize) -> Vec<crate::BodyParticle> {
-        if !self.held(e) {
+        // SFX-347: a paused emitter hands none (its particles are left as they are).
+        if !self.held(e) || self.paused(e) {
             return Vec::new();
         }
         let pool = &self.emitters[e].pool;
@@ -773,7 +936,7 @@ impl EffectInstance {
     /// velocities (SFX-219); ids not live are left out. Returns how many it set; none unless
     /// the emitter's particles are the caller's to move.
     pub fn move_bodies(&mut self, e: usize, moved: &[crate::BodyParticle]) -> usize {
-        if !self.held(e) {
+        if !self.held(e) || self.paused(e) {
             return 0;
         }
         let from = guarded_inverse(self.to_world(e));
@@ -858,10 +1021,35 @@ impl EffectInstance {
         }
     }
 
+    /// Says whether an adapter draws the emitters that can be kept as birth records from them
+    /// (SFX-354, [`crate::record::recordable`]), whose pools and batches' particles then stay
+    /// empty. Their particles go when it changes; set it before the first update.
+    pub fn set_recording(&mut self, on: bool) {
+        self.recording = on;
+        for (e, state) in self.emitters.iter_mut().enumerate() {
+            let record = on && crate::record::recordable(&self.run, e);
+            if record != state.records.is_some() {
+                state.pool.clear();
+                state.records =
+                    record.then(|| Records::new(self.run.emitters[e].capacity as usize));
+            }
+        }
+    }
+
+    /// Whether an adapter draws emitters from birth records (SFX-354).
+    pub fn recording(&self) -> bool {
+        self.recording
+    }
+
+    /// Emitter `e`'s birth records after the last update; none when it is simulated.
+    pub fn records(&self, e: usize) -> Option<&Records> {
+        self.emitters.get(e)?.records.as_ref()
+    }
+
     /// Whether emitter `e` is simulated on the GPU: the instance has a backend and the emitter
     /// asks for the GPU with nothing keeping it on the CPU (SFX-146).
     pub fn on_gpu(&self, e: usize) -> bool {
-        self.gpu && self.effective.get(e).copied().unwrap_or(false)
+        self.gpu && self.effective.get(e).copied().unwrap_or(false) && self.records(e).is_none()
     }
 
     /// What the adapter runs for emitter `e` after the last update (SFX-148); none for an
@@ -899,8 +1087,15 @@ impl EffectInstance {
         let effective: Vec<bool> = (0..run.emitters.len())
             .map(|e| crate::gpu::effective(&run, e))
             .collect();
+        // SFX-354: so does one that makes an emitter's records possible or impossible.
+        let records_stay = !self.recording
+            || self
+                .emitters
+                .iter()
+                .enumerate()
+                .all(|(e, s)| s.records.is_some() == crate::record::recordable(&run, e));
         // SFX-146: a control that moves an emitter between the CPU and the GPU starts afresh too.
-        if self.def.same_layout(&def) && effective == self.effective {
+        if self.def.same_layout(&def) && effective == self.effective && records_stay {
             // SFX-169: an emitter whose emission mode changes counts from now.
             let age = self.age as f64;
             for (state, (old, new)) in self
@@ -923,6 +1118,9 @@ impl EffectInstance {
                 .iter_mut()
                 .zip(old_run.emitters.iter().zip(&self.run.emitters))
             {
+                if let Some(r) = &mut state.records {
+                    r.redefined();
+                }
                 if let Some(g) = &mut state.gpu {
                     g.invalidate();
                     // SFX-175: particles moved by other fields: no box until they are gone.
@@ -1011,6 +1209,12 @@ impl EffectInstance {
         self.emitters.iter().map(EmitterState::held).sum()
     }
 
+    /// Whether emitter `e` was paused in the last update (SFX-347): its particles held as they
+    /// are and not drawn.
+    pub fn paused(&self, e: usize) -> bool {
+        self.emitters.get(e).is_some_and(|s| s.paused)
+    }
+
     /// Emitter `e`'s live particles: its pool's, or its held slots (SFX-147).
     pub fn live_of(&self, e: usize) -> usize {
         self.emitters.get(e).map_or(0, EmitterState::held)
@@ -1040,8 +1244,31 @@ impl EffectInstance {
     /// game's obstacles and with the bodies moved by the core (SFX-228); what those steps
     /// report (events, effect spawns) is dropped. With a backend, the GPU plays the steps of
     /// the emitters whose step stays the same through them (SFX-229).
+    ///
+    /// SFX-287: an asleep instance (nothing held, nothing to emit) takes a short path with the
+    /// same result.
     pub fn update(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A) {
+        self.update_by(dt, inputs, transform, true);
+    }
+
+    /// [`Self::update`] always by the full step, never the asleep instance's short path
+    /// (SFX-287): for the tests that prove the two equal.
+    #[doc(hidden)]
+    pub fn update_full(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A) {
+        self.update_by(dt, inputs, transform, false);
+    }
+
+    /// [`Self::update`], saying whether it took the asleep instance's short path (SFX-287): for
+    /// the tests that prove it is taken.
+    #[doc(hidden)]
+    pub fn update_slept(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A) -> bool {
+        self.update_by(dt, inputs, transform, true)
+    }
+
+    /// The update; whether it took the short path.
+    fn update_by(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A, short: bool) -> bool {
         let dt = if dt.is_finite() && dt > 0.0 { dt } else { 0.0 };
+        let mut slept = false;
         let steps = if self.started {
             0
         } else {
@@ -1058,6 +1285,8 @@ impl EffectInstance {
             self.bodies = bodies;
             self.obstacles = obstacles;
             self.advance(dt, inputs, transform, Phase::After(steps));
+        } else if short && self.asleep_step(dt, inputs, transform) {
+            slept = true;
         } else {
             self.advance(dt, inputs, transform, Phase::Plain);
         }
@@ -1066,6 +1295,7 @@ impl EffectInstance {
         if steps > 0 {
             self.flashed = true;
         }
+        slept
     }
 
     /// One step of [`Self::update`], `dt` already not negative and finite. A prewarm's step
@@ -1080,7 +1310,13 @@ impl EffectInstance {
             .emitters
             .iter()
             .zip(&self.effective)
-            .map(|(d, effective)| self.gpu && *effective && (!unseen || crate::gpu::steady(d)))
+            .zip(&self.emitters)
+            .map(|((d, effective), state)| {
+                self.gpu
+                    && *effective
+                    && state.records.is_none()
+                    && (!unseen || crate::gpu::steady(d))
+            })
             .collect();
         let prev = self.prev.unwrap_or(transform);
         let (s0, r0, t0) = frame_parts(prev);
@@ -1199,8 +1435,13 @@ impl EffectInstance {
             if let Some(g) = &mut state.gpu {
                 g.begin();
             }
+            // SFX-347: paused or not, this update's (set below for an emitter that steps).
+            state.paused = false;
             if !def.enabled {
                 state.pool.clear();
+                if let Some(r) = &mut state.records {
+                    r.clear();
+                }
                 // SFX-147: every slot free, and the GPU's emptied.
                 if let Some(g) = &mut state.gpu {
                     g.empty();
@@ -1223,6 +1464,12 @@ impl EffectInstance {
                 state.owed = 0.0;
                 continue;
             }
+            // SFX-347: paused at a factor of 0, its particles are left as they are.
+            let paused = def.lod_mode == crate::emitter::LodMode::Pause
+                && state.gpu.is_none()
+                && !slotted[e]
+                && def.count_factor(lod, &ctx) == 0.0;
+            state.paused = paused;
             let had = state.held() > 0;
             let (fr, mo) = if def.space == Space::Local {
                 (&local_frame, &local_motion)
@@ -1231,7 +1478,7 @@ impl EffectInstance {
             };
             // SFX-219: the caller's particles stay where it put them in the world while a
             // `Local` emitter's frame moves: into the new frame from the last one.
-            if held[e] && def.space == Space::Local && prev != transform {
+            if held[e] && def.space == Space::Local && prev != transform && !paused {
                 let m = guarded_inverse(transform) * prev;
                 let pool = &mut state.pool;
                 for i in 0..pool.len() {
@@ -1240,8 +1487,13 @@ impl EffectInstance {
                 }
             }
             // SFX-147: a GPU emitter's slots age; the GPU steps its particles.
+            // SFX-354: recorded particles only end.
+            if let Some(r) = &mut state.records {
+                r.advance(age1);
+            }
             match &mut state.gpu {
                 Some(g) => g.slots.advance(dt),
+                None if paused => {}
                 None => step_particles(
                     &mut state.pool,
                     def,
@@ -1256,7 +1508,7 @@ impl EffectInstance {
             // on the CPU before the handover) reports its bursts only.
             let on_gpu = slotted[e];
             // SFX-189, SFX-191: the deaths.
-            if def.gathers(crate::emitter::SpawnOn::Death) && !on_gpu {
+            if def.gathers(crate::emitter::SpawnOn::Death) && !on_gpu && !paused {
                 let pool = &state.pool;
                 for i in 0..pool.len() {
                     if pool.age[i] >= pool.lifetime[i] {
@@ -1266,7 +1518,7 @@ impl EffectInstance {
             }
             // SFX-141: the deaths and the intervals passed, for the children of this emitter.
             for (c, parent) in parents.iter().enumerate() {
-                if *parent != Some(e) {
+                if *parent != Some(e) || paused {
                     continue;
                 }
                 let pool = &state.pool;
@@ -1309,6 +1561,8 @@ impl EffectInstance {
                     &ctx,
                 );
             }
+            // What every particle born in this update starts with, before its jitter.
+            let born = (def.lifetime.eval(&ctx), def.speed.eval(&ctx));
             // SFX-008: bursts at their times in (age0, age1] ([age0, age1] on the first update).
             for (b, burst) in def.bursts.iter().enumerate().filter(|_| !alchemy) {
                 // SFX-115: a firing's random numbers, from the seed and its place alone.
@@ -1355,7 +1609,7 @@ impl EffectInstance {
                             if def.live_room(state.held(), &ctx) == 0 {
                                 break;
                             }
-                            emit(state, def, mo, 1.0, age1 - t, &ctx);
+                            emit(state, def, mo, 1.0, age1 - t, born);
                         }
                         // SFX-189, SFX-191: the firing, with what it emitted.
                         if def.gathers(crate::emitter::SpawnOn::Burst) {
@@ -1378,13 +1632,7 @@ impl EffectInstance {
             // update (SFX-006).
             let emitting = duration.is_none_or(|d| age0 < d);
             if emitting && dt > 0.0 {
-                let owe = |rate: f32, amount: f32, owed: &mut f32| {
-                    let want = rate.max(0.0) * factor * amount + *owed;
-                    let want = if want.is_finite() { want } else { 0.0 };
-                    let whole = want.floor();
-                    *owed = want - whole;
-                    whole as usize
-                };
+                let owe = |rate: f32, amount: f32, owed: &mut f32| owe(rate, factor, amount, owed);
                 // SFX-169: an alchemy emitter's rate is counted from its last emit, above.
                 let by_time = if alchemy {
                     0
@@ -1397,7 +1645,7 @@ impl EffectInstance {
                     let n = by_time.min(room);
                     for k in 0..n {
                         let frac = (k + 1) as f32 / n as f32;
-                        emit(state, def, mo, frac, dt * (1.0 - frac), &ctx);
+                        emit(state, def, mo, frac, dt * (1.0 - frac), born);
                     }
                 } else {
                     // SFX-090: a particle wherever the distance owed reaches a whole one, so a
@@ -1419,7 +1667,7 @@ impl EffectInstance {
                     fracs.sort_by(f32::total_cmp);
                     fracs.truncate(room);
                     for frac in fracs {
-                        emit(state, def, mo, frac, dt * (1.0 - frac), &ctx);
+                        emit(state, def, mo, frac, dt * (1.0 - frac), born);
                     }
                 }
             }
@@ -1495,6 +1743,7 @@ impl EffectInstance {
                 .collect();
             let born_from = state.pool.len();
             let held_before = state.held();
+            let born = (def.lifetime.eval(&ctx), def.speed.eval(&ctx));
             'events: for ev in &spawns {
                 let (position, velocity) = match (from, def.space) {
                     (Space::Local, Space::World) => (
@@ -1526,7 +1775,7 @@ impl EffectInstance {
                     if state.room() == 0 || def.live_room(state.held(), &ctx) == 0 {
                         break 'events;
                     }
-                    emit(state, def, &m, 1.0, 0.0, &ctx);
+                    emit(state, def, &m, 1.0, 0.0, born);
                 }
             }
             flashed |= state.held() > held_before;
@@ -1658,12 +1907,112 @@ impl EffectInstance {
         self.sample_lights(transform, &ctx, finished, dt);
     }
 
+    /// Whether this update of the instance is an asleep instance's (SFX-287): started, not just
+    /// redefined, without lights, every emitter either switched off (and not kept by a GPU
+    /// backend) or holding nothing on the CPU with nothing to emit: no alchemy, no joints, no
+    /// burst events, and a count factor of exactly 0 unless the step is 0 or the duration over.
+    #[doc(hidden)]
+    pub fn sleeps(&self, dt: f32, inputs: &Inputs, transform: Affine3A) -> bool {
+        let dt = if dt.is_finite() && dt > 0.0 { dt } else { 0.0 };
+        self.quiet(dt, inputs, transform).is_some()
+    }
+
+    /// What an asleep instance's update reads, when this update (`dt` not negative and finite)
+    /// is one ([`Self::sleeps`]); the cheap tests first.
+    fn quiet(&self, dt: f32, inputs: &Inputs, transform: Affine3A) -> Option<Quiet> {
+        if !self.started || self.redefined || !self.run.lights.is_empty() {
+            return None;
+        }
+        let quiet = Quiet::of(self, dt, inputs, transform);
+        for (e, (def, state)) in self.run.emitters.iter().zip(&self.emitters).enumerate() {
+            // SFX-146, SFX-148: slots (or a handover into them) are the full step's.
+            if state.gpu.is_some()
+                || (self.gpu
+                    && state.records.is_none()
+                    && self.effective.get(e).copied().unwrap_or(false))
+            {
+                return None;
+            }
+            if def.enabled
+                && ((state.held() > 0 && !quiet.pauses(def))
+                    || joints_only(def)
+                    || def.emission == crate::emitter::Emission::Alchemy
+                    || def.gathers(crate::emitter::SpawnOn::Burst))
+            {
+                return None;
+            }
+        }
+        self.run
+            .emitters
+            .iter()
+            .zip(&self.emitters)
+            .filter(|(def, _)| def.enabled)
+            .all(|(def, state)| {
+                // SFX-008: a burst fires only in a step, before the duration's end.
+                (quiet.dt == 0.0 || quiet.past || def.count_factor(quiet.lod, &quiet.ctx) == 0.0)
+                    && quiet.owed(def, state).is_some()
+            })
+            .then_some(quiet)
+    }
+
+    /// SFX-287: the step of an asleep instance, when [`Self::sleeps`] (else `false`, nothing
+    /// changed). What [`Self::advance`] would change, changed as it would: the clock, the last
+    /// frame, the owed fractions by the same arithmetic, the switched-off emitters' reset
+    /// (SFX-102); empty events, spawns, batches and lights. No random number is drawn. (The
+    /// children's trigger counts and the spawn rules' counts, which a full step restarts when the
+    /// rules changed, stay: a change of rules is a redefinition, which takes the full step.)
+    fn asleep_step(&mut self, dt: f32, inputs: &Inputs, transform: Affine3A) -> bool {
+        let Some(quiet) = self.quiet(dt, inputs, transform) else {
+            return false;
+        };
+        let age1 = self.age + dt;
+        for (def, state) in self.run.emitters.iter().zip(&mut self.emitters) {
+            state.paused = false;
+            if !def.enabled {
+                // SFX-102, SFX-169: as the full step resets an emitter switched off.
+                state.pool.clear();
+                state.owed = 0.0;
+                state.owed_distance = 0.0;
+                state.last_emit = age1 as f64;
+                state.last_pos = None;
+                state.trail.clear();
+            } else {
+                state.trail.clear();
+                // SFX-347: its particles left as they are.
+                state.paused = quiet.pauses(def);
+                if let Some((by_time, by_distance)) = quiet.owed(def, state) {
+                    state.owed = by_time;
+                    state.owed_distance = by_distance;
+                }
+            }
+        }
+        // SFX-014, SFX-174: every batch empty, as packing an empty pool leaves it.
+        for (batch, def) in self.batches.iter_mut().zip(&self.run.emitters) {
+            let ribbon = matches!(def.appearance.facing, crate::emitter::Facing::Ribbon { .. });
+            batch.data.clear();
+            batch.count = 0;
+            batch.axis = def.appearance.facing.is_perp() || ribbon;
+            batch.unbounded = def.appearance.screen_size;
+            batch.bounds = None;
+        }
+        self.events.clear();
+        self.spawns.clear();
+        self.flashed = false;
+        self.lights.clear();
+        self.age = age1;
+        self.started = true;
+        self.prev = Some(transform);
+        true
+    }
+
     /// SFX-031, SFX-040..SFX-045: every layer's lights.
     fn sample_lights(&mut self, transform: Affine3A, ctx: &Ctx, finished: bool, dt: f32) {
         if self.run.lights.is_empty() {
             self.lights.clear();
             return;
         }
+        // SFX-347: no light samples a paused emitter's particles.
+        let empty = ParticlePool::default();
         let views: Vec<crate::light::EmitterView<'_>> = self
             .run
             .emitters
@@ -1672,7 +2021,7 @@ impl EffectInstance {
             .zip(&self.batches)
             .map(|((def, st), batch)| crate::light::EmitterView {
                 def,
-                pool: &st.pool,
+                pool: if st.paused { &empty } else { &st.pool },
                 batch,
             })
             .collect();
@@ -1707,10 +2056,27 @@ impl EffectInstance {
         animated: &[Option<EmitterDef>],
         joints_alone: bool,
     ) {
+        let empty = ParticlePool::default();
         for (e, def) in self.run.emitters.iter().enumerate() {
             // SFX-165: this update's animated numbers (a beam's end among them).
             let def = animated.get(e).and_then(Option::as_ref).unwrap_or(def);
             if joints_alone && !joints_only(def) {
+                continue;
+            }
+            // SFX-354: its particles are the adapter's to make.
+            if let Some(r) = &mut self.emitters[e].records {
+                let batch = &mut self.batches[e];
+                batch.data.clear();
+                batch.axis = false;
+                batch.bounds = r.settle(def, ctx, frame.transform);
+                batch.count = r.live() as u32;
+                batch.unbounded = def.appearance.screen_size
+                    || batch
+                        .bounds
+                        .is_some_and(|(lo, hi)| !(lo.is_finite() && hi.is_finite()));
+                if batch.unbounded {
+                    batch.bounds = None;
+                }
                 continue;
             }
             let local = def.space == Space::Local;
@@ -1820,11 +2186,36 @@ impl EffectInstance {
             } else {
                 None
             };
-            let pool = &self.emitters[e].pool;
+            // SFX-347: a paused emitter's particles are not drawn.
+            let pool = if self.emitters[e].paused {
+                &empty
+            } else {
+                &self.emitters[e].pool
+            };
             let batch = &mut self.batches[e];
             let perp = def.appearance.facing.is_perp();
             let wave_frame = if local { local_frame } else { frame };
-            let count = joints.as_ref().map_or(pool.len(), Vec::len);
+            // SFX-358: the band goes on to where its newest particle was born; a full pool's
+            // oldest particle then gives its row.
+            let lead = match pool.len() {
+                n if n > 1 && ribbon && joints.is_none() && def.appearance.ribbon_lead => {
+                    crate::ribbon::lead(
+                        (pool.position[n - 1], pool.age[n - 1]),
+                        (pool.position[n - 2], pool.age[n - 2]),
+                    )
+                }
+                _ => None,
+            };
+            let first = usize::from(lead.is_some() && pool.len() >= def.capacity as usize);
+            let count = joints
+                .as_ref()
+                .map_or(pool.len() - first + usize::from(lead.is_some()), Vec::len);
+            // The particle row `i` draws, and where.
+            let of = |i: usize| (i + first).min(pool.len().saturating_sub(1));
+            let at = |i: usize| match lead {
+                Some(p) if i + 1 == count => p,
+                _ => pool.position[of(i)],
+            };
             batch.data.clear();
             batch.count = count as u32;
             batch.axis = perp || ribbon;
@@ -1842,7 +2233,7 @@ impl EffectInstance {
                     _ => 0.0,
                 };
                 let ps: Vec<Vec3> = (0..count)
-                    .map(|i| world(joints.as_ref().map_or_else(|| pool.position[i], |j| j[i].p)))
+                    .map(|i| world(joints.as_ref().map_or_else(|| at(i), |j| j[i].p)))
                     .collect();
                 // SFX-225: a cut ends a run (only a jittered beam's strips carry one).
                 let cuts: Vec<bool> = joints
@@ -1855,24 +2246,56 @@ impl EffectInstance {
             let mut bounds: Option<(Vec3, Vec3)> = None;
             let mut unreached = false;
             let mut c = *ctx;
-            for i in 0..count {
+            // SFX-353: what the emitter's particles share is read once.
+            let size_of = def.size.resolve(ctx);
+            let color_of = def.color.resolve(ctx);
+            let customs: Vec<_> = def.custom.iter().map(|x| x.value.resolve(ctx)).collect();
+            let stride = batch.layout().stride_floats();
+            batch.data.reserve(count * stride);
+            // Most emitters' particles have nothing but their size and colour over their age.
+            let plain = joints.is_none()
+                && !perp
+                && !ribbon
+                && customs.is_empty()
+                && def.appearance.mesh.is_none()
+                && def.blackbody.amount == 0.0
+                && def.palette.amount == 0.0
+                && def.wave.is_off();
+            if plain {
+                let place = local.then_some(&frame.transform);
+                let facing = def.appearance.facing;
+                bounds = pack_plain(
+                    pool,
+                    place,
+                    (facing, def.appearance.velocity_axis.length.map(|l| l.ratio)),
+                    &size_of,
+                    &color_of,
+                    def.speed_range,
+                    c,
+                    batch,
+                );
+            }
+            for i in 0..if plain { 0 } else { count } {
                 let (p0, v0, age, lifetime, seed, rotation) = match &joints {
                     Some(j) => (j[i].p, Vec3::ZERO, j[i].age, j[i].life, j[i].seed, 0.0),
-                    None => (
-                        pool.position[i],
-                        pool.velocity[i],
-                        pool.age[i],
-                        pool.lifetime[i],
-                        pool.seed[i],
-                        pool.rotation[i] + pool.spin[i] * pool.age[i],
-                    ),
+                    None => {
+                        let k = of(i);
+                        (
+                            at(i),
+                            pool.velocity[k],
+                            pool.age[k],
+                            pool.lifetime[k],
+                            pool.seed[k],
+                            pool.rotation[k] + pool.spin[k] * pool.age[k],
+                        )
+                    }
                 };
                 let age_norm = (age / lifetime).clamp(0.0, 1.0);
                 c.particle_age_norm = age_norm;
                 c.particle_speed = Ctx::speed_fraction(v0.length(), def.speed_range);
                 c.strip = strip.get(i).map_or(0.0, |x| x.0);
-                let mut size = def.size.eval(&c);
-                let mut color = def.color.eval(&c);
+                let mut size = size_of.eval(&c);
+                let mut color = color_of.eval(&c);
                 // SFX-224: a branch is thinner and dimmer than its beam.
                 let joint = joints.as_ref().map(|j| j[i]);
                 if let Some(j) = joint
@@ -1921,8 +2344,8 @@ impl EffectInstance {
                     lifetime,
                     f32::from_bits(seed),
                 ]);
-                for channel in &def.custom {
-                    let x = channel.value.eval(&c);
+                for channel in &customs {
+                    let x = channel.eval(&c);
                     batch.data.extend_from_slice(&[x.x, x.y, x.z, x.w]);
                 }
                 if perp {
@@ -1942,12 +2365,21 @@ impl EffectInstance {
                 }
                 // SFX-174: the box of the quads.
                 // SFX-194: a mesh's reach; an asset mesh is unbounded.
-                let Some(reach) = crate::mesh_particle::particle_reach(
-                    def.appearance.facing,
-                    def.appearance.mesh.as_ref(),
-                    size,
-                    v.length(),
-                ) else {
+                let long = def.appearance.velocity_axis.length.map(|l| l.ratio);
+                let Some(reach) = (match &def.appearance.mesh {
+                    None => Some(crate::emitter::quad_reach_long(
+                        def.appearance.facing,
+                        long,
+                        size,
+                        v.length(),
+                    )),
+                    mesh => crate::mesh_particle::particle_reach(
+                        def.appearance.facing,
+                        mesh.as_ref(),
+                        size,
+                        v.length(),
+                    ),
+                }) else {
                     unreached = true;
                     continue;
                 };
@@ -1972,6 +2404,66 @@ impl EffectInstance {
             batch.bounds = bounds;
         }
     }
+}
+
+/// The particles of an emitter whose rows hold nothing but the fixed columns (no joints, axis,
+/// custom channel, tint, wave or mesh), packed as [`EffectInstance::pack`] packs them, bit for
+/// bit; `place` a `Local` emitter's frame. Returns the box of their quads (SFX-174).
+#[allow(clippy::too_many_arguments)]
+fn pack_plain(
+    pool: &ParticlePool,
+    place: Option<&Affine3A>,
+    (facing, long): (crate::emitter::Facing, Option<f32>),
+    size_of: &crate::prop::Resolved<'_, f32>,
+    color_of: &crate::prop::Resolved<'_, glam::Vec4>,
+    speed_range: (f32, f32),
+    mut c: Ctx,
+    batch: &mut RenderBatch,
+) -> Option<(Vec3, Vec3)> {
+    let n = pool.len();
+    let (position, velocity) = (&pool.position[..n], &pool.velocity[..n]);
+    let (ages, lifetimes) = (&pool.age[..n], &pool.lifetime[..n]);
+    let (rotation, spin, seeds) = (&pool.rotation[..n], &pool.spin[..n], &pool.seed[..n]);
+    let mut bounds: Option<(Vec3, Vec3)> = None;
+    batch.data.resize(n * 16, 0.0);
+    let (rows, _) = batch.data.as_chunks_mut::<16>();
+    for (i, row) in rows.iter_mut().enumerate() {
+        let (mut p, mut v, age, lifetime) = (position[i], velocity[i], ages[i], lifetimes[i]);
+        let mut speed = v.length();
+        c.particle_age_norm = (age / lifetime).clamp(0.0, 1.0);
+        c.particle_speed = Ctx::speed_fraction(speed, speed_range);
+        let size = size_of.eval(&c);
+        let color = color_of.eval(&c);
+        if let Some(m) = place {
+            p = m.transform_point3(p);
+            v = m.transform_vector3(v);
+            speed = v.length();
+        }
+        *row = [
+            p.x,
+            p.y,
+            p.z,
+            c.particle_age_norm,
+            v.x,
+            v.y,
+            v.z,
+            size,
+            color.x,
+            color.y,
+            color.z,
+            color.w,
+            rotation[i] + spin[i] * age,
+            age,
+            lifetime,
+            f32::from_bits(seeds[i]),
+        ];
+        let half = Vec3::splat(crate::emitter::quad_reach_long(facing, long, size, speed));
+        bounds = Some(match bounds {
+            None => (p - half, p + half),
+            Some((lo, hi)) => (lo.min(p - half), hi.max(p + half)),
+        });
+    }
+    bounds
 }
 
 /// A trail's or beam's joint as it is packed (SFX-184, SFX-224): drawn as a particle at `p` of
@@ -2000,6 +2492,89 @@ impl Joint {
             brightness: 1.0,
         }
     }
+}
+
+/// What an asleep instance's update reads (SFX-287): its level of detail and context as
+/// [`EffectInstance::advance`] makes them, whether it still emits continuously, and the distance
+/// its frame travelled.
+struct Quiet {
+    lod: f32,
+    ctx: Ctx,
+    /// The continuous rate and the distance owe particles (a step, before the duration's end).
+    emitting: bool,
+    /// The duration is over: nothing emits whatever the level of detail (false for a NaN one,
+    /// whose bursts never stop).
+    past: bool,
+    dt: f32,
+    travelled: f32,
+}
+
+impl Quiet {
+    fn of(fx: &EffectInstance, dt: f32, inputs: &Inputs, transform: Affine3A) -> Self {
+        let age0 = fx.age;
+        let prev = fx.prev.unwrap_or(transform);
+        Quiet {
+            lod: if inputs.lod.is_nan() {
+                0.0
+            } else {
+                inputs.lod.clamp(0.0, 1.0)
+            },
+            ctx: Ctx {
+                intensity: inputs.intensity,
+                lod: inputs.lod,
+                node_age: age0 + dt,
+                particle_age_norm: 0.0,
+                particle_speed: 0.0,
+                params: inputs.params,
+                strip: 0.0,
+            },
+            emitting: dt > 0.0 && fx.run.duration.is_none_or(|d| age0 < d),
+            past: fx.run.duration.is_some_and(|d| age0 >= d),
+            dt,
+            // As `frame_parts` gives the translations.
+            travelled: Vec3::from(transform.translation).distance(Vec3::from(prev.translation)),
+        }
+    }
+
+    /// Whether an enabled emitter on the CPU pauses in this update (SFX-347).
+    fn pauses(&self, def: &EmitterDef) -> bool {
+        def.lod_mode == crate::emitter::LodMode::Pause
+            && def.count_factor(self.lod, &self.ctx) == 0.0
+    }
+
+    /// An enabled emitter's owed fractions after the update, by the full step's arithmetic;
+    /// `None` when it would emit after all.
+    fn owed(&self, def: &EmitterDef, state: &EmitterState) -> Option<(f32, f32)> {
+        let (mut by_time, mut by_distance) = (state.owed, state.owed_distance);
+        if self.emitting {
+            let factor = def.count_factor(self.lod, &self.ctx);
+            let n = owe(def.rate.eval(&self.ctx), factor, self.dt, &mut by_time);
+            let m = if def.per_distance == crate::prop::Prop::Const(0.0) {
+                0
+            } else {
+                owe(
+                    def.per_distance.eval(&self.ctx),
+                    factor,
+                    self.travelled,
+                    &mut by_distance,
+                )
+            };
+            if n + m > 0 {
+                return None;
+            }
+        }
+        Some((by_time, by_distance))
+    }
+}
+
+/// SFX-007, SFX-090: the whole particles `rate · factor · amount` and the fraction owed come to;
+/// the new fraction into `owed` (a non-finite sum owes nothing).
+fn owe(rate: f32, factor: f32, amount: f32, owed: &mut f32) -> usize {
+    let want = rate.max(0.0) * factor * amount + *owed;
+    let want = if want.is_finite() { want } else { 0.0 };
+    let whole = want.floor();
+    *owed = want - whole;
+    whole as usize
 }
 
 /// Whether `def` draws its own joints (a ribbon's trail or beam, SFX-184) instead of particles.
@@ -2291,6 +2866,18 @@ fn emit_at(
         return;
     }
     let own = (m.r1 * dir_local).normalize_or_zero() * speed;
+    // SFX-354: where it would have been born to be `own · age` from its start now.
+    if let Some(r) = &mut state.records {
+        r.push(
+            def,
+            start - inherit * age,
+            own + inherit,
+            age,
+            lifetime,
+            seed,
+        );
+        return;
+    }
     // SFX-180: a closed particle's own part moves by its flow over its age.
     let (position, velocity) = if crate::closed::is_closed(def) {
         let (p, v) = crate::closed::state_at(def, start, own, seed, age);
@@ -2310,7 +2897,14 @@ fn emit_at(
     });
 }
 
-fn emit(state: &mut EmitterState, def: &EmitterDef, m: &Motion, frac: f32, age: f32, ctx: &Ctx) {
+fn emit(
+    state: &mut EmitterState,
+    def: &EmitterDef,
+    m: &Motion,
+    frac: f32,
+    age: f32,
+    (lifetime, speed): (f32, f32),
+) {
     let rng = &mut state.rng;
     let (p_local, dir_local) = def.shape.sample(rng);
     // SFX-167: the shape turned about the emitter's origin (none: the samples as they are).
@@ -2320,20 +2914,29 @@ fn emit(state: &mut EmitterState, def: &EmitterDef, m: &Motion, frac: f32, age: 
         let q = def.orientation_quat();
         (q * p_local, q * dir_local)
     };
-    let lifetime = def.lifetime.eval(ctx) * (1.0 + def.lifetime_jitter * rng.signed());
-    let speed = def.speed.eval(ctx) * (1.0 + def.speed_jitter * rng.signed());
+    let lifetime = lifetime * (1.0 + def.lifetime_jitter * rng.signed());
+    let speed = speed * (1.0 + def.speed_jitter * rng.signed());
     let rotation = rng.range(def.rotation.0, def.rotation.1);
     let spin = rng.range(def.spin.0, def.spin.1);
     let seed = rng.next_u32();
     if lifetime.is_nan() || lifetime <= 0.0 || age >= lifetime {
         return;
     }
-    let rot = m.r0.slerp(m.r1, frac);
+    // A `Local` emitter's frame does not turn.
+    let rot = if m.r0 == Quat::IDENTITY && m.r1 == Quat::IDENTITY {
+        Quat::IDENTITY
+    } else {
+        m.r0.slerp(m.r1, frac)
+    };
     let translation = m.t0.lerp(m.t1, frac);
     let scale = m.s0.lerp(m.s1, frac);
     let start = translation + rot * (scale * (def.offset + p_local));
     let dir = (rot * dir_local).normalize_or_zero();
     let velocity = dir * speed + m.velocity * def.inherit_velocity;
+    if let Some(r) = &mut state.records {
+        r.push(def, start, velocity, age, lifetime, seed);
+        return;
+    }
     // SFX-180: a closed particle born during the update moves by its flow over its age.
     let (position, velocity) = if crate::closed::is_closed(def) {
         crate::closed::state_at(def, start, velocity, seed, age)

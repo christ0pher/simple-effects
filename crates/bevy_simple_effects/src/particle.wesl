@@ -2,8 +2,9 @@
 // Module `bevy_simple_effects::particle`: custom fragment shaders import it.
 //
 // Bindings 90, 91 and 93 of the material group are the base's; an extension owns 0..=89.
-// Binding 90 holds vec4 0 = (bitcast<f32>(live count), the axis facing's plane normal), then the particles as
-// simple_effects' batch layout: `stride` vec4s each (position + age_norm, velocity + size,
+// Binding 90 holds every draw's particles (SFX-351), read through `particle_base` and the functions
+// below it: a draw's header (bitcast<f32>(live count), the axis facing's plane normal), then its
+// particles as simple_effects' batch layout: `stride` vec4s each (position + age_norm, velocity + size,
 // colour, rotation + age + lifetime + seed bits, then the custom channels, then a perp facing's
 // axis (SFX-145) or a ribbon's (s, d, cut, 0): its length along the band, the joint's distance,
 // and 1 where no band joins the previous joint (a jittered beam's branches, SFX-225)).
@@ -19,7 +20,7 @@ struct ParticleParams {
     facing: u32,
     // 0: additive; 1: premultiplied alpha; 2: alpha blend.
     blend: u32,
-    // Facing 1: the length is size · (1 + stretch · |v|). Facing 2: the longest link. Facing 4:
+    // Facing 1: the length is size · (1 + stretch · |v|), or velocity_mode's bit 3. Facing 2: the longest link. Facing 4:
     // the edge-on fade (0 off).
     stretch: f32,
     // Soft particles' fade distance (SFX-124); 0 off.
@@ -34,7 +35,9 @@ struct ParticleParams {
     near_start: f32,
     near_length: f32,
     // The velocity facing's axis (SFX-156..SFX-158): bit 0 along the world velocity, bit 1
-    // anchored at the tail, bit 2 the end-on fade with its cull, fade and scale.
+    // anchored at the tail, bit 2 the end-on fade with its cull, fade and scale, bit 3 a length of
+    // its own (SFX-356): size · length_ratio · x + stretch · |v|, bit 4 stretched backward only
+    // (SFX-357).
     velocity_mode: u32,
     end_cull: f32,
     end_fade: f32,
@@ -45,6 +48,14 @@ struct ParticleParams {
     ribbon_tile: f32,
     // SFX-211: 1 when the particles shadow each other (binding 93 holds their transmittances).
     self_shadow: u32,
+    // SFX-351: the draw's slot in the shared particle buffer; 0: the buffer is the draw's own.
+    slot: u32,
+    // SFX-352: 1 when the draw holds many emitters' particles; facing 3's normal is then each
+    // particle's last vec4.
+    merged: u32,
+    length_ratio: f32,
+    // The particle's vec4 whose x scales the length; 0: none.
+    length_vec4: u32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(90) var<storage, read> particles: array<vec4<f32>>;
@@ -69,14 +80,33 @@ struct ParticleVertexOutput {
     @location(5) shadow: f32,
 }
 
+// simple_effects::shared (SFX-350): the vec4 of the draw's header, its particles after it. In the
+// shared buffer the table at its start says where (0, a live count of 0, when the draw has
+// nothing this frame); a draw's own buffer starts with it.
+fn particle_base() -> u32 {
+    let slot = particle_params.slot;
+    if slot == 0u {
+        return 0u;
+    }
+    return bitcast<u32>(particles[slot / 4u][slot % 4u]);
+}
+
 // The live particles this frame.
 fn particle_count() -> u32 {
-    return bitcast<u32>(particles[0].x);
+    return bitcast<u32>(particles[particle_base()].x);
 }
 
 // An axis facing's plane normal in the world (SFX-142).
 fn particle_plane() -> vec3<f32> {
-    return particles[0].yzw;
+    return particles[particle_base()].yzw;
+}
+
+// The plane normal of particle `i` (SFX-352): its own in a merged draw, else the header's.
+fn particle_plane_of(i: u32) -> vec3<f32> {
+    if particle_params.merged == 0u {
+        return particle_plane();
+    }
+    return particle_vec4(i, particle_params.stride - 1u).xyz;
 }
 
 // simple_effects::axis_basis: an axis quad's right and up for its plane's normal.
@@ -189,7 +219,7 @@ fn particle_adds(out: vec4<f32>) -> bool {
 
 // vec4 `k` of particle `i` (0..3 the standard fields, 4.. the custom channels).
 fn particle_vec4(i: u32, k: u32) -> vec4<f32> {
-    return particles[1u + i * particle_params.stride + k];
+    return particles[particle_base() + 1u + i * particle_params.stride + k];
 }
 
 // Custom channel `c` of particle `i`.
@@ -249,6 +279,18 @@ fn particle_soft(frag: vec4<f32>) -> f32 {
     return k;
 }
 
+// SFX-322: how far the scene lies behind the fragment (view depth, world units) from the view's
+// depth prepass, as simple_effects::shade::ShadeInput::gap; 1e38 (none) without one.
+fn particle_gap(frag: vec4<f32>) -> f32 {
+    var g = 1e38;
+    @if(DEPTH_PREPASS) {
+        let scene = bevy_pbr::render::view_transformations::depth_ndc_to_view_z(bevy_pbr::prepass::utils::prepass_depth(frag, 0u));
+        let here = bevy_pbr::render::view_transformations::depth_ndc_to_view_z(frag.z);
+        g = here - scene;
+    }
+    return g;
+}
+
 // Bevy's PBR lighting (apply_pbr_lighting) of a white, fully rough, non-metallic surface
 // without reflectance at the fragment with normal `n`, seen along `n`; `indirect` 0 leaves out the ambient and
 // environment light (Bevy's diffuse occlusion), 1 takes them in.
@@ -281,7 +323,7 @@ fn particle_axes(i: u32, world: vec3<f32>) -> mat3x3<f32> {
     var toward = normalize(view.world_position - world);
     if particle_params.facing == 3u {
         // SFX-142: the plane's axes, its normal on the camera's side.
-        let basis = particle_axis_basis(particle_plane());
+        let basis = particle_axis_basis(particle_plane_of(i));
         right = basis[0];
         up = basis[1];
         let n = cross(right, up);
@@ -458,7 +500,7 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
     var up = view.world_from_view[1].xyz;
     var fade = 1.0;
     if particle_params.facing == 3u {
-        let basis = particle_axis_basis(particle_plane());
+        let basis = particle_axis_basis(particle_plane_of(i));
         right = basis[0];
         up = basis[1];
     } else if particle_params.facing == 4u {
@@ -487,7 +529,14 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
                 fade = fade * k * k;
             }
         }
-        let len = size * (1.0 + particle_params.stretch * length(v1.xyz));
+        var len = size * (1.0 + particle_params.stretch * length(v1.xyz));
+        if (mode & 8u) != 0u {
+            var x = 1.0;
+            if particle_params.length_vec4 != 0u {
+                x = particle_vec4(i, particle_params.length_vec4).x;
+            }
+            len = size * particle_params.length_ratio * x;
+        }
         var dir = vec3(0.0);
         var side = vec3(0.0);
         var quad = false;
@@ -502,6 +551,9 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
             }
             side = cr / l;
             quad = true;
+            if (mode & 8u) != 0u {
+                len += particle_params.stretch * length(v1.xyz);
+            }
         } else {
             let to_camera = normalize(view.world_position - center);
             let v = v1.xyz - to_camera * dot(v1.xyz, to_camera);
@@ -510,6 +562,9 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
                 dir = v / speed;
                 side = normalize(cross(dir, to_camera));
                 quad = true;
+                if (mode & 8u) != 0u {
+                    len += particle_params.stretch * speed;
+                }
             }
         }
         if quad {
@@ -517,6 +572,8 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
             axis_x = side * size;
             if (mode & 2u) != 0u {
                 middle = center + axis_y * 0.5;
+            } else if (mode & 16u) != 0u {
+                middle = center + (dir * size - axis_y) * 0.5;
             }
         }
     }

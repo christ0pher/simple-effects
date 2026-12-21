@@ -541,8 +541,11 @@ pub struct Reach {
     pub wind: f32,
     pub size: f32,
     pub facing: Facing,
-    /// SFX-194: a mesh particle's extent times its largest scale (its reach per unit of size);
-    /// `None` for quads.
+    /// SFX-356: a velocity quad's own length per unit of size ([`crate::QuadLength::ratio`]).
+    pub length: Option<f32>,
+    /// SFX-194, SFX-332: a mesh particle's reach per unit of size
+    /// ([`ParticleMesh::reach`](crate::ParticleMesh::reach): its extent times its largest
+    /// scale, plus how far its displacement moves a vertex); `None` for quads.
     pub mesh: Option<f32>,
 }
 
@@ -551,7 +554,7 @@ impl Reach {
     pub fn particle(&self, speed: f32) -> f32 {
         match self.mesh {
             Some(k) => k * self.size,
-            None => crate::emitter::quad_reach(self.facing, self.size, speed),
+            None => crate::emitter::quad_reach_long(self.facing, self.length, self.size, speed),
         }
     }
 
@@ -596,6 +599,7 @@ impl Reach {
             wind,
             size,
             facing: def.appearance.facing,
+            length: def.appearance.velocity_axis.length.map(|l| l.ratio),
             mesh,
         };
         (gravity.is_finite() && wind.is_finite() && size.is_finite()).then_some(reach)

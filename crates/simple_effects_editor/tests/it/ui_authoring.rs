@@ -267,6 +267,51 @@ fn the_texts_and_an_emitters_name_and_description_are_sent_when_typed() {
     );
 }
 
+// spec: SFX-288
+#[test]
+fn what_is_typed_is_shown_and_sent_when_its_field_goes() {
+    let (mut s, mut h) = advanced();
+    let before = s.working.description.clone();
+    let w = field(&h, Role::MultilineTextInput, "description", &before);
+    h.focus(&s, &w);
+    h.push(egui::Event::Text("x".into()));
+    assert!(h.frame(&s).iter().all(|a| matches!(a, A::Commit)));
+    // While it has the focus the field shows the draft, not the value.
+    let typed = format!("{before}x");
+    field(&h, Role::MultilineTextInput, "description", &typed);
+    assert_eq!(h.scratch.drafts().text("effect.description"), Some(&*typed));
+    // The dock shows another tab (an agent's `view`, or a key): the field is not drawn, so
+    // its draft is sent at the end of that frame, once.
+    s.dock_tab = DockTab::View;
+    let out = h.frame(&s);
+    assert_eq!(
+        out.iter()
+            .filter(|a| !matches!(a, A::Commit))
+            .collect::<Vec<_>>(),
+        [&A::SetText {
+            path: "effect.description".into(),
+            text: typed.clone()
+        }],
+    );
+    assert!(h.scratch.drafts().is_empty());
+    assert!(h.frame(&s).iter().all(|a| matches!(a, A::Commit)));
+    // The windows hidden (`ui` off) send an emitter's name being typed.
+    let (mut s, mut h) = advanced_on(DockTab::Emitters, 1);
+    let w = field(&h, Role::TextInput, "name", "glow");
+    h.focus(&s, &w);
+    h.push(egui::Event::Text("y".into()));
+    h.frame(&s);
+    s.ui = false;
+    let out = h.frame(&s);
+    assert!(
+        out.contains(&A::RenameEmitter {
+            from: "glow".into(),
+            to: "glowy".into()
+        }),
+        "{out:?}"
+    );
+}
+
 /// The `SetControl` of `name` among `out`.
 fn set_control(out: &[A], name: &str) -> Control {
     out.iter()

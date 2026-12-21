@@ -77,7 +77,7 @@ fn body_parts(b: &ParticleBodies) -> (Collider, Restitution, Friction, Collision
 /// velocity back to its particle.
 fn bodies_in(
     physics: Option<Res<Time<Physics>>>,
-    mut effects: Query<(&mut EffectState, Option<&EffectBodies>)>,
+    mut effects: Query<(&mut EffectState, Option<&EffectBodies>), Without<crate::EffectIdle>>,
     bodies: Query<(&ParticleBody, &Position, &LinearVelocity)>,
 ) {
     let on = physics.is_some();
@@ -111,7 +111,7 @@ fn bodies_in(
 /// SFX-220: one body per live particle of each emitter with bodies: made for the newborn, gone
 /// for the dead (and for another epoch, emitter or option), its velocity its particle's.
 fn bodies_out(
-    effects: Query<(Entity, &EffectState, Option<&EffectBodies>)>,
+    effects: Query<(Entity, &EffectState, Option<&EffectBodies>), Without<crate::EffectIdle>>,
     mut bodies: Query<(&ParticleBody, &mut LinearVelocity)>,
     mut commands: Commands,
 ) {

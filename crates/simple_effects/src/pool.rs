@@ -146,6 +146,23 @@ impl ParticlePool {
         self.id.clear();
     }
 
+    /// The pool [`Self::new`] makes of `capacity`, in this pool's memory (SFX-289): emptied, its
+    /// ids counting from 0 again; its arrays keep what they hold room for.
+    pub fn reset(&mut self, capacity: usize) {
+        self.clear();
+        self.capacity = capacity;
+        self.next_id = 0;
+        self.position.reserve_exact(capacity);
+        self.velocity.reserve_exact(capacity);
+        self.age.reserve_exact(capacity);
+        self.lifetime.reserve_exact(capacity);
+        self.rotation.reserve_exact(capacity);
+        self.spin.reserve_exact(capacity);
+        self.seed.reserve_exact(capacity);
+        self.axis.reserve_exact(capacity);
+        self.id.reserve_exact(capacity);
+    }
+
     /// The index of the live particle with `id` (SFX-219), found by its ascending order.
     pub fn index_of(&self, id: u64) -> Option<usize> {
         self.id.binary_search(&id).ok()

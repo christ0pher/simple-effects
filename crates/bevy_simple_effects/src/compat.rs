@@ -14,6 +14,7 @@ pub use bevy::light::{
     ParallaxCorrection, PointLight, SpotLight,
 };
 pub use bevy::material::AlphaMode;
+pub use bevy::mesh::VertexBufferLayout;
 pub use bevy::mesh::{
     Indices, Mesh, Mesh3d, MeshVertexAttribute, MeshVertexBufferLayoutRef, PrimitiveTopology,
     VertexAttributeValues, VertexFormat,
@@ -25,6 +26,7 @@ pub use bevy::pbr::{
 pub use bevy::render::render_resource::{
     AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
 };
+pub use bevy::render::renderer::RenderDevice;
 pub use bevy::render::storage::ShaderBuffer;
 pub use bevy::shader::ShaderRef;
 
@@ -89,6 +91,27 @@ pub fn particle_buffer(capacity: u32, stride: usize) -> ShaderBuffer {
     )
 }
 
+/// The buffer the draws simulated on the CPU share (SFX-351), of `size` `vec4`s: only the
+/// device's, its data goes there on its own way ([`shared::SharedUpload`]).
+pub fn shared_buffer(size: u64) -> ShaderBuffer {
+    ShaderBuffer {
+        label: "simple_effects shared particles".into(),
+        ..ShaderBuffer::with_size(size * 16, RenderAssetUsages::default())
+    }
+}
+
+/// The most `vec4`s a storage buffer the device binds holds (SFX-351); WebGPU's default limit
+/// without a device.
+pub fn most_bound_vec4s(device: Option<&RenderDevice>) -> u64 {
+    let bytes = device.map_or(128 << 20, |d| {
+        let limits = d.limits();
+        limits
+            .max_storage_buffer_binding_size
+            .min(limits.max_buffer_size)
+    });
+    bytes / 16
+}
+
 /// Writes `batch` into `buffer`: the header (live count, then an axis facing's plane normal in
 /// the world, SFX-142) and the live particles, nothing more (SFX-154: Bevy uploads only the data
 /// written, `16 + count · stride · 16` bytes). The buffer keeps its size, so Bevy writes the data
@@ -105,8 +128,11 @@ pub fn write_particles(buffer: &mut ShaderBuffer, batch: &RenderBatch, size: u64
 
 pub mod distortion;
 pub mod low_res;
+pub mod records;
 pub mod self_shadow;
+pub mod shared;
 pub mod simulate;
+pub mod warm;
 
 /// A GPU emitter's storage buffer (SFX-151): the same size as [`particle_buffer`], never
 /// written by the CPU (zeroed by the device when made: a live count of 0); the compute pass

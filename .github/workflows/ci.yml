@@ -64,7 +64,7 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       # The guide (SFX-251), as pages.yml builds it: the same mdBook, a WARN or ERROR line or
       # mdBook's own failure fails the step.
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: mdbook@0.5.4
       - name: The guide
@@ -80,7 +80,8 @@ jobs:
       matrix:
         os: [ubuntu-26.04, macos-26, windows-2025]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # Windows compiles for about 40 minutes when there is no cache.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,7 +93,7 @@ jobs:
         with:
           # A failed or cancelled run still keeps what it compiled.
           cache-on-failure: true
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest@0.9.146
       # Every failure of a run, not only the first.
@@ -133,7 +134,7 @@ jobs:
         with:
           key: ${{ matrix.versions }}
           cache-on-failure: true
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest@0.9.146
       - run: cargo nextest run --workspace --no-fail-fast
@@ -184,7 +185,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd # v2.1.3
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check
 
@@ -202,7 +203,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: zizmor@1.30.1
       - name: actionlint
@@ -223,6 +224,27 @@ jobs:
       # Without shellcheck and pyflakes: their versions would be the runner image's.
       - name: actionlint over the workflows
         run: actionlint -shellcheck= -pyflakes=
+
+  # Tests that duplicate other tests (SFX-343..SFX-346): rust-analyzer (a component
+  # rust-toolchain.toml names, so rustup installs it with the toolchain) indexes the
+  # workspace, and a strong candidate or a merge group that xtask/test-overlap-accepted.toml
+  # does not accept fails the job (`just test-overlap` runs the same). Bevy's libraries:
+  # rust-analyzer runs the build scripts.
+  test-overlap:
+    name: duplicate tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bevy's system libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # A failed or cancelled run still keeps what it compiled.
+          cache-on-failure: true
+      - run: cargo run --locked -q -p xtask -- test-overlap --check
 
   # main receives releases only (SFX-253): a pull request into main comes from this
   # repository's develop, or from one of its branches named release/... or hotfix/....

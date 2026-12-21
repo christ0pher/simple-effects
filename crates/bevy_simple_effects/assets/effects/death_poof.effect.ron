@@ -1,7 +1,7 @@
 EffectDef(
     name: "death_poof",
     description: "A character dissolving (a death, a player knocked out of the round), one shot that is over within about two seconds: the body's outline bursting into light, a flash at the middle of the body, a puff of soft light, streaks thrown out, a ring running out over the ground and the body coming apart into motes that drift outward, rise on the air and fade, with a short light. Hide the character's model as it starts. The effect's origin is the character's feet, its +Y up; the body is 1.8 units tall and 0.35 in radius by default (the controls `height` and `radius` fit it to another body, per entity through EffectControls). Spawn it where the character was, on its own entity with DespawnWhenFinished; every emitter lives in the effect's space (space: Local). EffectInputs::intensity is how violent the end is (0..1): the flash's size, the streaks' speed and the light; the motes, the puff and the ring stay. Additive, unlit; one light at the middle of the body. About 115 particles (and a band of 9 joints), 6 draws and one light. Controls: height, radius, color, amount, light.",
-    provenance: "original: made for EP12 (the movement and hits pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library.",
+    provenance: "original: made for EP12 (the movement and hits pack) as a file, played offscreen in the editor over its control server and tuned by eye from screenshots in the PBR and the point-lit scene; a generic genre idea, with no data, numbers or names copied from any game, film or effect library. EP24 drew its puffs with a shade stack (noise layers eroded over the life; the technique is common knowledge of the craft).",
     emitters: [
         EmitterDef(
             name: "flash",
@@ -282,7 +282,7 @@ EffectDef(
         ),
         EmitterDef(
             name: "puff",
-            description: "The puff: 10 soft glows born in the body's box (0.86 radii to each side, 0.78 of its height), drifting outward at about 0.6 units a second, slowed by a drag of 2.5 a second, swelling from 0.5 to 1.1 units and fading within 0.6 to 1 second. In the effect's space (space: Local).",
+            description: "The puff: 10 soft glows born in the body's box (0.86 radii to each side, 0.78 of its height), drifting outward at about 0.6 units a second, slowed by a drag of 2.5 a second, swelling from 0.5 to 1.1 units and fading within 0.6 to 1 second. In the effect's space (space: Local). The puff is drawn by a shade stack (EP24): a noise swirled about its centre times a finer flowing one, burning away from its thin parts over its life.",
             offset: Vec3(0.0, 0.9, 0.0),
             space: Local,
             shape: Box(
@@ -348,6 +348,52 @@ EffectDef(
                 look: "soft_glow",
                 facing: Camera,
                 blend: Add,
+                shade: Some(Shade(
+                    layers: [
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(2.5, 2.5),
+                            twist: 0.6,
+                            pan: Vec2(0.0, 0.15),
+                            high: 0.6,
+                        ),
+                        Layer(
+                            source: Noise,
+                            scale: Vec2(6.0, 6.0),
+                            pan: Vec2(0.1, 0.3),
+                            flow: 0.3,
+                            low: -0.8,
+                        ),
+                    ],
+                    erosion: Some(Erosion(
+                        from: 0.0,
+                        to: 0.8,
+                        ease: EaseIn,
+                        softness: 0.2,
+                        edge: 0.0,
+                        edge_color: Vec4(4.0, 1.6, 0.4, 1.0),
+                    )),
+                    ramp: Curve(
+                        input: ParticleAgeNorm,
+                        curve: [
+                            Key(
+                                t: 0.0,
+                                value: Vec4(0.8, 0.8, 0.8, 0.0),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 0.4,
+                                value: Vec4(1.3, 1.3, 1.3, 0.8),
+                                interp: Linear,
+                            ),
+                            Key(
+                                t: 1.0,
+                                value: Vec4(1.9, 1.9, 1.9, 1.0),
+                                interp: Linear,
+                            ),
+                        ],
+                    ),
+                )),
             ),
         ),
         EmitterDef(
