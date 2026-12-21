@@ -2195,7 +2195,27 @@ impl EffectInstance {
             let batch = &mut self.batches[e];
             let perp = def.appearance.facing.is_perp();
             let wave_frame = if local { local_frame } else { frame };
-            let count = joints.as_ref().map_or(pool.len(), Vec::len);
+            // SFX-358: the band goes on to where its newest particle was born; a full pool's
+            // oldest particle then gives its row.
+            let lead = match pool.len() {
+                n if n > 1 && ribbon && joints.is_none() && def.appearance.ribbon_lead => {
+                    crate::ribbon::lead(
+                        (pool.position[n - 1], pool.age[n - 1]),
+                        (pool.position[n - 2], pool.age[n - 2]),
+                    )
+                }
+                _ => None,
+            };
+            let first = usize::from(lead.is_some() && pool.len() >= def.capacity as usize);
+            let count = joints
+                .as_ref()
+                .map_or(pool.len() - first + usize::from(lead.is_some()), Vec::len);
+            // The particle row `i` draws, and where.
+            let of = |i: usize| (i + first).min(pool.len().saturating_sub(1));
+            let at = |i: usize| match lead {
+                Some(p) if i + 1 == count => p,
+                _ => pool.position[of(i)],
+            };
             batch.data.clear();
             batch.count = count as u32;
             batch.axis = perp || ribbon;
@@ -2213,7 +2233,7 @@ impl EffectInstance {
                     _ => 0.0,
                 };
                 let ps: Vec<Vec3> = (0..count)
-                    .map(|i| world(joints.as_ref().map_or_else(|| pool.position[i], |j| j[i].p)))
+                    .map(|i| world(joints.as_ref().map_or_else(|| at(i), |j| j[i].p)))
                     .collect();
                 // SFX-225: a cut ends a run (only a jittered beam's strips carry one).
                 let cuts: Vec<bool> = joints
@@ -2247,7 +2267,7 @@ impl EffectInstance {
                 bounds = pack_plain(
                     pool,
                     place,
-                    facing,
+                    (facing, def.appearance.velocity_axis.length.map(|l| l.ratio)),
                     &size_of,
                     &color_of,
                     def.speed_range,
@@ -2258,14 +2278,17 @@ impl EffectInstance {
             for i in 0..if plain { 0 } else { count } {
                 let (p0, v0, age, lifetime, seed, rotation) = match &joints {
                     Some(j) => (j[i].p, Vec3::ZERO, j[i].age, j[i].life, j[i].seed, 0.0),
-                    None => (
-                        pool.position[i],
-                        pool.velocity[i],
-                        pool.age[i],
-                        pool.lifetime[i],
-                        pool.seed[i],
-                        pool.rotation[i] + pool.spin[i] * pool.age[i],
-                    ),
+                    None => {
+                        let k = of(i);
+                        (
+                            at(i),
+                            pool.velocity[k],
+                            pool.age[k],
+                            pool.lifetime[k],
+                            pool.seed[k],
+                            pool.rotation[k] + pool.spin[k] * pool.age[k],
+                        )
+                    }
                 };
                 let age_norm = (age / lifetime).clamp(0.0, 1.0);
                 c.particle_age_norm = age_norm;
@@ -2342,12 +2365,21 @@ impl EffectInstance {
                 }
                 // SFX-174: the box of the quads.
                 // SFX-194: a mesh's reach; an asset mesh is unbounded.
-                let Some(reach) = crate::mesh_particle::particle_reach(
-                    def.appearance.facing,
-                    def.appearance.mesh.as_ref(),
-                    size,
-                    v.length(),
-                ) else {
+                let long = def.appearance.velocity_axis.length.map(|l| l.ratio);
+                let Some(reach) = (match &def.appearance.mesh {
+                    None => Some(crate::emitter::quad_reach_long(
+                        def.appearance.facing,
+                        long,
+                        size,
+                        v.length(),
+                    )),
+                    mesh => crate::mesh_particle::particle_reach(
+                        def.appearance.facing,
+                        mesh.as_ref(),
+                        size,
+                        v.length(),
+                    ),
+                }) else {
                     unreached = true;
                     continue;
                 };
@@ -2381,7 +2413,7 @@ impl EffectInstance {
 fn pack_plain(
     pool: &ParticlePool,
     place: Option<&Affine3A>,
-    facing: crate::emitter::Facing,
+    (facing, long): (crate::emitter::Facing, Option<f32>),
     size_of: &crate::prop::Resolved<'_, f32>,
     color_of: &crate::prop::Resolved<'_, glam::Vec4>,
     speed_range: (f32, f32),
@@ -2425,7 +2457,7 @@ fn pack_plain(
             lifetime,
             f32::from_bits(seeds[i]),
         ];
-        let half = Vec3::splat(crate::emitter::quad_reach(facing, size, speed));
+        let half = Vec3::splat(crate::emitter::quad_reach_long(facing, long, size, speed));
         bounds = Some(match bounds {
             None => (p - half, p + half),
             Some((lo, hi)) => (lo.min(p - half), hi.max(p + half)),

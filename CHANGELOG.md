@@ -101,6 +101,16 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
   `Shader`) and `EffectDef::family` make a family of an effect's particles version and its
   shader version; `family::contract` checks that either can stand in for the other. A struct
   literal naming every field of `EffectDef` needs the two.
+- **A velocity quad's own length** (SE38, SFX-356): `VelocityAxis::length` makes a quad
+  `ratio` times its size long, scaled per particle by a custom channel, so its length and its
+  width can each follow a curve. A struct literal naming every field of `VelocityAxis` needs
+  `length`, one of `gpu::Reach` too.
+- **A streak stretched backward only** (SE38, SFX-357): `VelocityAnchor::Head`. An exhaustive
+  `match` on `VelocityAnchor` needs it.
+- **A ribbon of particles that reaches its source** (SE38, SFX-358): `Appearance::ribbon_lead`
+  carries the band on from the newest particle to where that one was born, so it stays attached
+  to a moving emitter between births. A struct literal naming every field of `Appearance` needs
+  `ribbon_lead`.
 - **An emitter that pauses at a level of detail of 0** (SH6, SFX-347): `EmitterDef::lod_mode`
   (`LodMode::Scale`, the default, or `Pause`): all or nothing, any factor above 0 counting as
   1, and at 0 a CPU emitter's particles held where they are, not drawn, not lit, the effect
@@ -110,6 +120,8 @@ the API). Each feature names its unit in [docs/STATUS.md](docs/STATUS.md) and it
 
 ### bevy_simple_effects (the Bevy 0.20 adapter)
 
+- **A velocity quad's own length drawn** (SE38, SFX-356): `ParticleParams` has the new public
+  fields `length_ratio` and `length_vec4`.
 - **Particles made on the GPU from their births** (SE37, SFX-355): with `RecordBirths(true)` beside
   `MergeDraws(true)`, one compute pass a frame makes the particles of every emitter that can be
   kept as births, small ones included. Off by default. `ParticleBuffer` has a new public field

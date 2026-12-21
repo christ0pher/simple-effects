@@ -97,6 +97,15 @@ pub fn strip_cut(p: &[Vec3], cut: &[bool], max_link: f32) -> Vec<(f32, f32)> {
     out
 }
 
+/// Where a band of particles goes on to before its newest one (SFX-358, pure): `newest` and
+/// `before` are the last two particles' positions and ages; the point is as far beyond the newest
+/// as the two lie apart in the time since its birth, so a source moving evenly is there now.
+/// `None` when the two are of one age.
+pub fn lead(newest: (Vec3, f32), before: (Vec3, f32)) -> Option<Vec3> {
+    let apart = before.1 - newest.1;
+    (apart > 0.0).then(|| newest.0 + (newest.0 - before.0) * (newest.1 / apart))
+}
+
 /// What a ribbon's texture coordinate along the band is (SFX-185).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]

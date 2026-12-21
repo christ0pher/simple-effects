@@ -20,7 +20,7 @@ struct ParticleParams {
     facing: u32,
     // 0: additive; 1: premultiplied alpha; 2: alpha blend.
     blend: u32,
-    // Facing 1: the length is size · (1 + stretch · |v|). Facing 2: the longest link. Facing 4:
+    // Facing 1: the length is size · (1 + stretch · |v|), or velocity_mode's bit 3. Facing 2: the longest link. Facing 4:
     // the edge-on fade (0 off).
     stretch: f32,
     // Soft particles' fade distance (SFX-124); 0 off.
@@ -35,7 +35,9 @@ struct ParticleParams {
     near_start: f32,
     near_length: f32,
     // The velocity facing's axis (SFX-156..SFX-158): bit 0 along the world velocity, bit 1
-    // anchored at the tail, bit 2 the end-on fade with its cull, fade and scale.
+    // anchored at the tail, bit 2 the end-on fade with its cull, fade and scale, bit 3 a length of
+    // its own (SFX-356): size · length_ratio · x + stretch · |v|, bit 4 stretched backward only
+    // (SFX-357).
     velocity_mode: u32,
     end_cull: f32,
     end_fade: f32,
@@ -51,6 +53,9 @@ struct ParticleParams {
     // SFX-352: 1 when the draw holds many emitters' particles; facing 3's normal is then each
     // particle's last vec4.
     merged: u32,
+    length_ratio: f32,
+    // The particle's vec4 whose x scales the length; 0: none.
+    length_vec4: u32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(90) var<storage, read> particles: array<vec4<f32>>;
@@ -524,7 +529,14 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
                 fade = fade * k * k;
             }
         }
-        let len = size * (1.0 + particle_params.stretch * length(v1.xyz));
+        var len = size * (1.0 + particle_params.stretch * length(v1.xyz));
+        if (mode & 8u) != 0u {
+            var x = 1.0;
+            if particle_params.length_vec4 != 0u {
+                x = particle_vec4(i, particle_params.length_vec4).x;
+            }
+            len = size * particle_params.length_ratio * x;
+        }
         var dir = vec3(0.0);
         var side = vec3(0.0);
         var quad = false;
@@ -539,6 +551,9 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
             }
             side = cr / l;
             quad = true;
+            if (mode & 8u) != 0u {
+                len += particle_params.stretch * length(v1.xyz);
+            }
         } else {
             let to_camera = normalize(view.world_position - center);
             let v = v1.xyz - to_camera * dot(v1.xyz, to_camera);
@@ -547,6 +562,9 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
                 dir = v / speed;
                 side = normalize(cross(dir, to_camera));
                 quad = true;
+                if (mode & 8u) != 0u {
+                    len += particle_params.stretch * speed;
+                }
             }
         }
         if quad {
@@ -554,6 +572,8 @@ fn vertex(in: Vertex) -> ParticleVertexOutput {
             axis_x = side * size;
             if (mode & 2u) != 0u {
                 middle = center + axis_y * 0.5;
+            } else if (mode & 16u) != 0u {
+                middle = center + (dir * size - axis_y) * 0.5;
             }
         }
     }

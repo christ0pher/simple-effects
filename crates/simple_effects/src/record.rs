@@ -13,7 +13,7 @@
 use crate::closed::{Pull, flow};
 use crate::curve::{Curve, Interp, Lerp};
 use crate::effect::EffectDef;
-use crate::emitter::{EmitterDef, Facing, FieldSpace, LodMode, Space, quad_reach};
+use crate::emitter::{EmitterDef, Facing, FieldSpace, LodMode, Space, quad_reach_long};
 use crate::field::response;
 use crate::gpu::Unsupported;
 use crate::prop::{Ctx, Input, Prop};
@@ -526,8 +526,13 @@ impl Records {
             Read::One(v) => v.x.abs(),
             Read::Rows { .. } => *self.largest.get_or_insert_with(|| largest_size(&def.size)),
         };
-        let reach =
-            self.travel * scale + quad_reach(def.appearance.facing, largest, self.fastest * scale);
+        let reach = self.travel * scale
+            + quad_reach_long(
+                def.appearance.facing,
+                def.appearance.velocity_axis.length.map(|l| l.ratio),
+                largest,
+                self.fastest * scale,
+            );
         let (c, h) = ((lo + hi) * 0.5, (hi - lo) * 0.5);
         let c = self.pack.transform_point3(c);
         let h = Vec3::from(m.x_axis.abs() * h.x + m.y_axis.abs() * h.y + m.z_axis.abs() * h.z)

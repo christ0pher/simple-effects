@@ -78,6 +78,18 @@ pub fn quad_reach(facing: Facing, size: f32, speed: f32) -> f32 {
     }
 }
 
+/// [`quad_reach`] with the velocity facing's own length (SFX-356): `length` its
+/// [`QuadLength::ratio`], a bound while the channel stays within `0..=1`.
+pub fn quad_reach_long(facing: Facing, length: Option<f32>, size: f32, speed: f32) -> f32 {
+    match (facing, length) {
+        (Facing::Velocity { stretch }, Some(ratio)) => {
+            let s = size.abs();
+            (s * ratio).abs() + (stretch * speed).abs() + 0.5 * s
+        }
+        _ => quad_reach(facing, size, speed),
+    }
+}
+
 impl Facing {
     /// Whether the facing carries each particle's axis in the batch (SFX-145): the perp facing.
     pub fn is_perp(&self) -> bool {
@@ -380,6 +392,14 @@ pub struct Appearance {
         serde(default, skip_serializing_if = "crate::prop::is_default")
     )]
     pub ribbon_uv: crate::ribbon::RibbonUv,
+    /// Whether a ribbon through particles goes on from its newest one to where that one was born
+    /// (SFX-358, [`crate::ribbon::lead`]), so it stays attached to a moving source between
+    /// births; `false` (the default) is left out of files.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "crate::prop::is_default")
+    )]
+    pub ribbon_lead: bool,
     /// The size the draw is rendered at (SFX-177); `Full` (the default) is left out of files.
     #[cfg_attr(
         feature = "serde",
@@ -491,6 +511,37 @@ pub struct VelocityAxis {
     pub anchor: VelocityAnchor,
     /// The fade as the velocity turns toward or away from the camera (SFX-158); `None`: off.
     pub end_on_fade: Option<EndOnFade>,
+    /// The quad's length given by itself, whatever the speed (SFX-356); `None`: by the facing's
+    /// stretch alone.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub length: Option<QuadLength>,
+}
+
+/// A velocity-facing quad's length (SFX-356): `size · ratio · x + stretch · |v|` (with the
+/// projected axis `|v|` is the speed across the view), `x` the first
+/// number of the particle's custom channel `channel` (1 without one), so the length can have a
+/// curve of its own over the particle's life. Keep `x` within `0..=1`: `ratio` then bounds the
+/// length for culling.
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct QuadLength {
+    /// How many times its size the quad is long.
+    pub ratio: f32,
+    /// The index of the custom channel that scales it (SFX-014); past the emitter's channels:
+    /// as `None`.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub channel: Option<u32>,
+}
+
+impl QuadLength {
+    /// `ratio` times the size, for every particle alike.
+    pub fn of(ratio: f32) -> Self {
+        QuadLength {
+            ratio,
+            channel: None,
+        }
+    }
 }
 
 impl VelocityAxis {
@@ -509,6 +560,9 @@ pub enum VelocityAnchor {
     Centre,
     /// From the particle forward along its velocity: the particle at the quad's tail.
     Tail,
+    /// From half the quad's width before the particle back along its velocity: a round sprite
+    /// stretched backward only (SFX-357).
+    Head,
 }
 
 /// A velocity-facing quad's fade as its velocity turns end-on to the camera (SFX-158), over
@@ -581,12 +635,15 @@ pub(crate) fn unit_or_up(v: Vec3) -> Vec3 {
 /// 1. with an end-on fade, `c = |v̂ · d̂|` (`v̂`, `d̂ = (pos − camera)` normalized, `+Y` when not
 ///    longer than [`VELOCITY_TINY`]): `c > cull` draws nothing, `c > fade` gives `alpha =
 ///    ((cull − c) · scale)²`, else 1;
-/// 2. the length `size · (1 + stretch · |vel|)`, the width `size`;
+/// 2. the length `size · (1 + stretch · |vel|)`, or with a [`QuadLength`] `size · ratio +
+///    stretch · |v|` (SFX-356; `v` below with the projected axis, else `vel`; a channel's `x` is
+///    the caller's: `ratio · x`), the width `size`;
 /// 3. world axis: `along = v̂ · length`, `side = normalize(v̂ × (camera − pos)) · size`, nothing
 ///    when that cross product is not longer than [`VELOCITY_TINY`]; projected (as always): the
 ///    velocity across the view `v = vel − t (vel · t)`, `t = normalize(camera − pos)`; above
 ///    `1e−5` long `along = v̂ · length`, `side = normalize(v̂ × t) · size`, else the square;
-/// 4. the centre `pos`, or `pos + along / 2` anchored at the tail.
+/// 4. the centre `pos`, or `pos + along / 2` anchored at the tail, or `pos + (size · v̂ − along) / 2`
+///    at the head (SFX-357).
 pub fn velocity_quad(
     pos: Vec3,
     vel: Vec3,
@@ -606,15 +663,18 @@ pub fn velocity_quad(
             alpha = k * k;
         }
     }
-    let length = size * (1.0 + stretch * vel.length());
-    let (dir, side) = if axis.world {
+    let length = |across: f32| match axis.length {
+        Some(l) => size * l.ratio + stretch * across,
+        None => size * (1.0 + stretch * vel.length()),
+    };
+    let (dir, side, length) = if axis.world {
         let dir = unit_or_up(vel);
         let cross = dir.cross(camera - pos);
         let l = cross.length();
         if l.is_nan() || l <= VELOCITY_TINY {
             return VelocityQuad::Nothing;
         }
-        (dir, cross / l)
+        (dir, cross / l, length(vel.length()))
     } else {
         let t = (camera - pos).normalize();
         let v = vel - t * vel.dot(t);
@@ -623,12 +683,13 @@ pub fn velocity_quad(
             return VelocityQuad::Square { alpha };
         }
         let dir = v / speed;
-        (dir, dir.cross(t).normalize())
+        (dir, dir.cross(t).normalize(), length(speed))
     };
     let along = dir * length;
     let centre = match axis.anchor {
         VelocityAnchor::Centre => pos,
         VelocityAnchor::Tail => pos + along * 0.5,
+        VelocityAnchor::Head => pos + (dir * size - along) * 0.5,
     };
     VelocityQuad::Quad {
         centre,
@@ -712,6 +773,7 @@ impl Default for Appearance {
             resolution: Resolution::Full,
             sort: crate::sort::ParticleSort::Off,
             ribbon_uv: crate::ribbon::RibbonUv::Profile,
+            ribbon_lead: false,
             soft: 0.0,
             texture: String::new(),
             texture2: String::new(),

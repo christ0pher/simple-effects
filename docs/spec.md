@@ -2816,7 +2816,7 @@ cost of an emitter's capacity.
 - **Rule:** `VelocityAxis::anchor`: `Centre` (the default) centres the quad on its particle;
   `Tail` puts the particle at its back end, `centre = pos + along / 2` (from the particle
   forward along its velocity), for both axes; the camera-facing square stays centred.
-  Parameter `<emitter>.velocity_axis.anchor` (choice `centre`, `tail`).
+  Parameter `<emitter>.velocity_axis.anchor` (choice `centre`, `tail`, `head`: SFX-357).
 - **Tests:** crates/simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/gpu.rs
 
 ### SFX-158 A velocity quad's end-on fade
@@ -8943,3 +8943,47 @@ drag and wind alone, so their whole life follows from their birth.
   - An emitter that sorts (SFX-186) has its births written back to front.
   - Until the pass is compiled the recorded emitters draw nothing.
 - **Tests:** crates/bevy_simple_effects/tests/it/records.rs
+
+## A velocity quad's own length (SE38)
+
+### SFX-356 A velocity-facing quad can have a length of its own
+
+- **Source:** src/alchemy/alchemy_appearances.cpp:1977 FxRectAppearance::FillGeometry
+- **Oracle:** derived
+- **Rule:** `VelocityAxis::length: Option<QuadLength { ratio, channel }>` (`None`, the default,
+  left out of files): with one, a velocity-facing quad is `size · ratio · x + stretch · |v|` long
+  instead of `size · (1 + stretch · |v|)` (`|v|` with the projected axis the speed across the
+  view, SFX-156's `v`), `x` the first number of the particle's custom channel
+  `channel` (SFX-014; `1` without one and for an index past the emitter's channels). Its width,
+  axis, anchor and end-on fade stay SFX-156..SFX-158's. So a quad's length and width can each have
+  a curve of their own, whatever the speed. The emitter's box (SFX-173..SFX-175, SFX-354) takes
+  `ratio` as the bound (`quad_reach_long`): keep `x` within `0..=1`. Parameters
+  `<emitter>.velocity_axis.length` (toggle; on: ratio 1) and `.length.ratio` (`0..50`); the
+  channel is kept, not edited.
+- **Tests:** crates/simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-357 A velocity quad stretched backward only
+
+- **Source:** src/alchemy/alchemy_appearances.cpp:1366 FxBasicAppearance::FillQuadGeometry FUN_06216550
+- **Oracle:** derived
+- **Rule:** `VelocityAnchor::Head`: the quad's front end lies half its width before the particle and
+  the rest behind it, `centre = pos + (size · v̂ − along) / 2`, for both axes; the camera-facing
+  square stays centred. With `QuadLength::of(1)` and the projected axis it is alchemy's
+  motion-blurred sprite: the round sprite at the particle, stretched back by `stretch` times the
+  speed across the view.
+- **Tests:** crates/simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-358 A ribbon of particles reaches its source
+
+- **Source:** src/alchemy/alchemy_appearances.cpp:4390 FLBeamAppearance::FillRibbon
+- **Oracle:** derived
+- **Rule:** `Appearance::ribbon_lead: bool` (`false`, the default, left out of files): a
+  `Facing::Ribbon` through particles (`Strip::Particles`) with at least two of them gets one joint
+  more after its newest, at `ribbon::lead(newest, before) = p₁ + (p₁ − p₂) · a₁ / (a₂ − a₁)` (`p₁`,
+  `a₁` the newest particle's position and age, `p₂`, `a₂` the one before it), where a source moving
+  evenly is now: the band stays attached between births instead of ending up to one birth's way
+  behind. The joint is the newest particle's in everything else (velocity, age, seed, so colour and
+  size). None when the two have one age. `max_link`, the place along the band (SFX-183) and the box
+  (SFX-173) take it as any joint. The drawn rows stay within the capacity: with a full pool the
+  oldest particle is not drawn. Parameter `<emitter>.ribbon_lead` (toggle), with `doc`.
+- **Tests:** crates/simple_effects/tests/it/ribbons.rs

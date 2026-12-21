@@ -20,7 +20,7 @@ use crate::batch::MAX_CUSTOM;
 use crate::curve::{Curve, Interp, Key, Lerp, Loop};
 use crate::effect::EffectDef;
 use crate::emitter::{
-    Blend, Burst, EmitterDef, EndOnFade, Facing, Simulation, Space, VelocityAnchor,
+    Blend, Burst, EmitterDef, EndOnFade, Facing, QuadLength, Simulation, Space, VelocityAnchor,
 };
 use crate::field::{Bounds, Field};
 use crate::light::{
@@ -211,7 +211,7 @@ pub const MAX_SPAWN_RULES: u32 = 8;
 /// The orders an emitter's particles are drawn in (SFX-186).
 pub const SORTS: &[&str] = &["off", "back_to_front"];
 /// Where a velocity-facing quad sits on its particle (SFX-157).
-pub const ANCHORS: &[&str] = &["centre", "tail"];
+pub const ANCHORS: &[&str] = &["centre", "tail", "head"];
 pub const SPREADS: &[&str] = &[
     "point",
     "axis",
@@ -2462,6 +2462,12 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
         if let RibbonUv::Tile { per_unit } = &mut e.appearance.ribbon_uv {
             w.float(format!("{n}.ribbon_uv.per_unit"), (0.01, 10.0), per_unit);
         }
+        // SFX-358: the band through particles goes on to where they are born.
+        w.toggle(
+            format!("{n}.ribbon_lead"),
+            true,
+            &mut e.appearance.ribbon_lead,
+        );
     }
     w.float(format!("{n}.soft"), (0.0, 2.0), &mut e.appearance.soft);
     w.float(format!("{n}.lit"), (0.0, 1.0), &mut e.appearance.lit);
@@ -2492,9 +2498,14 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
         let anchor = match axis.anchor {
             VelocityAnchor::Centre => 0,
             VelocityAnchor::Tail => 1,
+            VelocityAnchor::Head => 2,
         };
         if let Some(k) = w.choice(format!("{n}.velocity_axis.anchor"), ANCHORS, anchor, false) {
-            axis.anchor = [VelocityAnchor::Centre, VelocityAnchor::Tail][k];
+            axis.anchor = [
+                VelocityAnchor::Centre,
+                VelocityAnchor::Tail,
+                VelocityAnchor::Head,
+            ][k];
         }
         let mut fading = axis.end_on_fade.is_some();
         if w.toggle(format!("{n}.velocity_axis.end_on_fade"), true, &mut fading) {
@@ -2509,6 +2520,22 @@ fn emitter(w: &mut Walker, n: &str, e: &mut EmitterDef) {
             w.float(format!("{p}.cull"), (0.0, 1.0), &mut f.cull);
             w.float(format!("{p}.fade"), (0.0, 1.0), &mut f.fade);
             w.float(format!("{p}.scale"), (0.0, 50.0), &mut f.scale);
+        }
+        // SFX-356: the channel is kept, not edited.
+        let mut long = axis.length.is_some();
+        if w.toggle(format!("{n}.velocity_axis.length"), true, &mut long) {
+            axis.length = match (long, axis.length) {
+                (true, Some(l)) => Some(l),
+                (true, None) => Some(QuadLength::of(1.0)),
+                (false, _) => None,
+            };
+        }
+        if let Some(l) = &mut axis.length {
+            w.float(
+                format!("{n}.velocity_axis.length.ratio"),
+                (0.0, 50.0),
+                &mut l.ratio,
+            );
         }
     }
     let blend = match e.appearance.blend {
