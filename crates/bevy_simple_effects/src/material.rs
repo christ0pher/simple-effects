@@ -57,6 +57,14 @@ pub struct ParticleParams {
     pub ribbon_tile: f32,
     /// `1`: the particles shadow each other (SFX-211), their transmittances at binding 93.
     pub self_shadow: u32,
+    /// The draw's slot in the shared particle buffer (SFX-351); 0: binding 90 is the draw's own.
+    pub slot: u32,
+    /// `1`: the draw holds the particles of many emitters that look the same (SFX-352).
+    pub merged: u32,
+    /// A velocity quad's own length per unit of size (SFX-356).
+    pub length_ratio: f32,
+    /// The `vec4` of a particle whose `x` scales it; 0: none.
+    pub length_vec4: u32,
 }
 
 impl ParticleParams {
@@ -92,6 +100,10 @@ impl ParticleParams {
             ribbon_uv: 0,
             ribbon_tile: 0.0,
             self_shadow: 0,
+            slot: 0,
+            merged: 0,
+            length_ratio: 0.0,
+            length_vec4: 0,
         }
     }
 
@@ -109,7 +121,18 @@ impl ParticleParams {
     pub fn with_velocity_axis(mut self, axis: simple_effects::VelocityAxis) -> Self {
         self.velocity_mode = u32::from(axis.world)
             | (u32::from(axis.anchor == simple_effects::VelocityAnchor::Tail) << 1)
-            | (u32::from(axis.end_on_fade.is_some()) << 2);
+            | (u32::from(axis.end_on_fade.is_some()) << 2)
+            | (u32::from(axis.length.is_some()) << 3)
+            | (u32::from(axis.anchor == simple_effects::VelocityAnchor::Head) << 4);
+        if let Some(l) = axis.length {
+            self.length_ratio = l.ratio;
+            // The channels follow the four standard `vec4`s.
+            self.length_vec4 = l
+                .channel
+                .map(|c| 4 + c)
+                .filter(|c| *c < self.stride)
+                .unwrap_or(0);
+        }
         let f = axis.end_on_fade.unwrap_or(simple_effects::EndOnFade {
             cull: 0.0,
             fade: 0.0,

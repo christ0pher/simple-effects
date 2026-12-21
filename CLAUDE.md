@@ -22,7 +22,7 @@ library, its shape, route (b) drawing).
 | Crate | Role |
 |---|---|
 | `crates/simple_effects` | the core, plain Rust (`glam`, `serde`/`ron` behind features), no engine: curves (eases, Hermite/Bézier, loops, baked tables), properties (constant, curve over an input, curve of curves), emitters (shapes, rate/per-distance/bursts, capacity), fields, the stable-order SoA pool with PCG32, packed render batches and their WESL layout, what a GPU-simulated emitter keeps and hands the GPU (`gpu`: slots, spawns, tables, the step; SFX-146..SFX-150), the parameter tree (`param`, `doc`), RON io and Rust code generation, light definitions, looks (incl. the `shape` marks, SE23), controls with per-instance values and spreads (`quick`: SE22, SE29 whole-number sliders, SE30 variance) |
-| `crates/bevy_simple_effects` | the Bevy adapter: `SimpleEffectsPlugin` (`headless()` without rendering), `ParticleEffect` by name/file, `EffectInputs`, the `EffectRegistry` and built-in presets, effect files as assets with hot reload (`EffectFilesPlugin`), one draw entity per emitter from a storage buffer, `ParticleBase` + `LookMaterial` (`src/looks/*.wesl`) and custom extension shaders, the compute pass that simulates `simulation: Gpu` emitters (`src/gpu.rs`, `src/compat/simulate.rs`, `src/simulate.wesl`; SFX-151), effect lights, the reflection probe; the presets in `assets/effects/*.effect.ron` |
+| `crates/bevy_simple_effects` | the Bevy adapter: `SimpleEffectsPlugin` (`headless()` without rendering), `ParticleEffect` by name/file, `EffectInputs`, the `EffectRegistry` and built-in presets, effect files as assets with hot reload (`EffectFilesPlugin`), one draw entity per emitter from a storage buffer (one shared by the draws simulated on the CPU, SFX-351), `ParticleBase` + `LookMaterial` (`src/looks/*.wesl`) and custom extension shaders, the compute pass that simulates `simulation: Gpu` emitters (`src/gpu.rs`, `src/compat/simulate.rs`, `src/simulate.wesl`; SFX-151), effect lights, the reflection probe; the presets in `assets/effects/*.effect.ron` |
 | `crates/simple_effects_editor` | the editor (the only crate with egui, `bevy_egui` 0.43.1): functional core `model` (`EditorState`, `EditorAction` → `update` → `Effect`s) and shell (egui windows, keys, `apply_actions`); the control server for agents (`--control ADDR`, `simple_effects_editor ctl …`, JSON lines over TCP); [AGENTS.md](crates/simple_effects_editor/AGENTS.md) is its command reference |
 | `xtask` | the repository's tools, not published: `cargo xtask test-overlap` (tests another test already covers, from rust-analyzer's index and the `// spec:` rules; ported from flx; `--check` against `xtask/test-overlap-accepted.toml`) |
 
@@ -175,6 +175,7 @@ Run them as units (`effects-unit`), one at a time, in the order the user picks.
   install lines in the READMEs, the guide, the site and AGENTS.md name the tag, and a test
   holds them to the workspace version (SFX-199).
 - **Release and GitHub settings:** [docs/RELEASING.md](docs/RELEASING.md) is the checklist;
+  merging a new version into `main` is the release (`tag.yml` tags it, SFX-349);
   `scripts/github-settings.sh OWNER/REPO` prints what it would set on GitHub (rulesets, security
   settings, environments; payloads in `.github/rulesets/` and `.github/settings/`) and changes
   something only with `--apply`, which is the user's to run (SFX-254).

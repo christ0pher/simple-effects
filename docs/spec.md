@@ -302,7 +302,8 @@ analytic).
 - **Source:** src/alchemy/alchemy_appearances.cpp:5176 FxParticleAppearance::FxParticleAppearance
 - **Oracle:** derived
 - **Rule:** (Amended by SFX-154: the mesh has the quads its live particles need, the buffer is
-  made uninitialized.) A draw entity has a mesh of `capacity.next_power_of_two()` quads (positions
+  made uninitialized; by SFX-351: the draws simulated on the CPU share one buffer, where the
+  header and particles described here start at the draw's base instead of `vec4` 0.) A draw entity has a mesh of `capacity.next_power_of_two()` quads (positions
   `(corner.x, corner.y, particle index)`, six `u32` indices per quad), identity `Transform`
   (particles are in world space), no frustum culling, no shadows, and a material whose binding 90
   is a storage buffer: vec4 0 holds the live count (`bitcast<f32>` of the `u32`), then the batch
@@ -2755,7 +2756,8 @@ cost of an emitter's capacity.
 
 - **Source:** none (a port addition)
 - **Oracle:** derived
-- **Rule:** Amends SFX-019: a draw's buffer is still made at `capacity.next_power_of_two()`
+- **Rule:** Amends SFX-019: a draw's own buffer (SFX-351: a shared one has no room kept per
+  draw) is still made at `capacity.next_power_of_two()`
   particles (uninitialized, zeroed by the device: a count of 0) and written in place with only
   its header and live particles, but its mesh has `drawn_quads(prev, want, capacity)` quads:
   with `cap = capacity.max(1).next_power_of_two()` and `want` the particles drawn this frame (a
@@ -2814,7 +2816,7 @@ cost of an emitter's capacity.
 - **Rule:** `VelocityAxis::anchor`: `Centre` (the default) centres the quad on its particle;
   `Tail` puts the particle at its back end, `centre = pos + along / 2` (from the particle
   forward along its velocity), for both axes; the camera-facing square stays centred.
-  Parameter `<emitter>.velocity_axis.anchor` (choice `centre`, `tail`).
+  Parameter `<emitter>.velocity_axis.anchor` (choice `centre`, `tail`, `head`: SFX-357).
 - **Tests:** crates/simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/gpu.rs
 
 ### SFX-158 A velocity quad's end-on fade
@@ -3791,7 +3793,8 @@ Publishing itself is the user's step.
   itself) and pins every action it uses to a full 40-character commit (`uses: owner/repo@<sha>
   # vX.Y.Z`), never a movable tag or branch; `pull_request_target` is not used.
   Amended with REL6: the workflows are `bevy-main.yml`, `ci.yml`, `codeql.yml`, `pages.yml`
-  and `release.yml` (they were the first, the second and the fourth). The jobs that ask for
+  and `release.yml` (they were the first, the second and the fourth), and with REL8 `tag.yml`
+  (SFX-349). The jobs that ask for
   more than the workflow's token are exactly these four, each with exactly these
   permissions: `pages.yml`'s `deploy` (`pages: write`, `id-token: write`), `codeql.yml`'s
   `analyze` (`contents: read`, `security-events: write`), `release.yml`'s `publish`
@@ -5668,7 +5671,8 @@ the forms and `CODEOWNERS` is seen on GitHub, not here.
   (SFX-203).
   **Workflows.** `ci.yml`'s `push` and `pull_request` triggers each name exactly the branches
   `develop` and `main`, and it can be started by hand (SFX-200). `pages.yml` is triggered by a push to `main` and by hand
-  (`workflow_dispatch`), by nothing else, and names no other branch. `bevy-main.yml` has no
+  (`workflow_dispatch`), by nothing else, and names no other branch. `tag.yml` is triggered by
+  a push to `main` and by nothing else (SFX-349). `bevy-main.yml` has no
   `push` or `pull_request` trigger (its schedule runs on the default branch).
   `.github/dependabot.yml` gives every `package-ecosystem` entry `target-branch: develop`, so
   the updates' pull requests go where the work goes.
@@ -5843,12 +5847,13 @@ payload is seen only once it is applied.
   `default_workflow_permissions` `read`, `can_approve_pull_request_reviews` false);
   `actions-fork-approval.json` (`PUT …/actions/permissions/fork-pr-contributor-approval`:
   `approval_policy` `all_external_contributors`); `pages.json` (`POST` or `PUT …/pages`:
-  `build_type` `workflow`); `environment-github-pages.json` and `environment-release.json`
+  `build_type` `workflow`); `environment-github-pages.json`, `environment-release-tag.json`
+  (amended with REL8, SFX-349) and `environment-release.json`
   (`PUT …/environments/NAME`: custom deployment patterns; `release` also with
   `prevent_self_review` false and one reviewer of type `User` whose `id` is the placeholder
   `"MAINTAINER_ID"`, which the script replaces by the numeric id of `OWNER` as it sends the
-  file); `environment-github-pages-policy.json` (the branch `main`) and
-  `environment-release-policy.json` (the tag pattern `v*`), sent to
+  file); `environment-github-pages-policy.json` and `environment-release-tag-policy.json`
+  (the branch `main`) and `environment-release-policy.json` (the tag pattern `v*`), sent to
   `…/deployment-branch-policies`. Without a payload: `PUT …/vulnerability-alerts`, `PUT
   …/automated-security-fixes`, `PUT …/private-vulnerability-reporting`.
   **The rulesets** are under `.github/rulesets/`, each file's `name` its file name, all
@@ -5860,7 +5865,8 @@ payload is seen only once it is applied.
   `always` by the repository role admin, `actor_id` 5 of `RepositoryRole`: the maintainer and
   their agents push units directly); `tags.json` (the tags `refs/tags/v*`: `deletion`,
   `non_fast_forward`, `update`; no bypass); `tags-creation.json` (the same tags: `creation`,
-  bypassed by the admin role, so only it creates a release's tag). A bypass is a ruleset's,
+  bypassed by the admin role and, amended with REL8, by a deploy key, `actor_type` `DeployKey`
+  with an `actor_id` of `null`, so only these create a release's tag). A bypass is a ruleset's,
   not a rule's: that is why what the admin may bypass stands in rulesets of its own.
   **The required checks** of `main.json` and `develop-pull-requests.json` are the same list:
   exactly the names GitHub reports for the jobs of the workflows that run for a pull
@@ -6009,15 +6015,19 @@ payload is seen only once it is applied.
 ### SFX-259 The release checklist and the security policy say what the files do
 
 - **Oracle:** derived
-- **Rule:** `docs/RELEASING.md` is the maintainer's checklist. A release is a signed tag
+- **Rule:** `docs/RELEASING.md` is the maintainer's checklist. A release is a tag
   `vVERSION` on `main` (amended 2026-11-29: the crates are not published to crates.io with
-  it; that is a later section of its own). Its sections, in this order: "A release" (the
+  it; that is a later section of its own; amended 2026-12-16 with REL8: the merge into
+  `main` makes the tag, SFX-349, which was a signed one pushed by hand). Its sections, in this order: "A release" (the
   version and `cargo update --workspace`; the changelog and the texts, the installation
   lines among them, which `just check` holds to the version; the checks; `develop` into
   `main`, by a fast-forward push while the rulesets are not applied and by a pull request
-  whose every check must pass once they are; the signed tag; what `release.yml`'s jobs do,
-  with the publication skipped; `main` back into `develop` after a merge commit); "Signing
-  a tag" (the key told to git, an SSH key with `gpg.format` `ssh` or a GPG key, both with
+  whose every check must pass once they are; the tag, which `tag.yml` makes; what
+  `release.yml`'s jobs do, with the publication skipped; `main` back into `develop` after a
+  merge commit); "The key that tags a release" (a pair made for this alone, its public half a
+  deploy key with write access, its private half the secret `RELEASE_TAG_KEY` of the
+  environment `release-tag`, the files deleted; how it is replaced); "Tagging by hand" (for a
+  release `tag.yml` did not tag; the key told to git, an SSH key with `gpg.format` `ssh` or a GPG key, both with
   `user.signingkey`; `git tag -s` and `git tag -v`, which for an SSH key needs
   `gpg.ssh.allowedSignersFile`; the public key on the GitHub account, an SSH key as a
   signing key, for the tag to show as verified); "Once the repository is public" (`develop`
@@ -6038,10 +6048,12 @@ payload is seen only once it is applied.
   once the script is applied. It names every payload file of SFX-254, and what it says of
   one is what the file holds: `main`, `develop`'s deletion and forced pushes and the tags
   have no bypass, `main` is merged as a merge commit, the admin role bypasses `develop`'s
-  pull requests and the creation of tags, no approving review is required, a fork's
+  pull requests and the creation of tags, which a deploy key may create too, no approving
+  review is required, a fork's
   workflows wait for approval; Dependabot's days are the `cooldown`'s. Of a release it says
   what SFX-258 holds: a release is a tag that the workflow checks and makes a GitHub
-  release of; nothing is published to crates.io while the variable `PUBLISH_TO_CRATES_IO`
+  release of; the merge into `main` is what makes the tag, with the one secret the
+  repository stores, and what that key could do in other hands; nothing is published to crates.io while the variable `PUBLISH_TO_CRATES_IO`
   is not `true`, and it is not set. Under "What it does not enforce" it says so of: reviews
   by a second person; direct pushes to `develop`; a release, which a rule does not gate but
   the maintainer's word (the admin role can tag any commit, a commit can carry another
@@ -7298,7 +7310,9 @@ at 2.2–2.6 ms a frame and 1.2–1.5 ms with nearly all of them empty.)
 
 - **Source:** bevy_extract 0.20.1 `ExtractComponentPlugin::extract_visible`
 - **Oracle:** property
-- **Rule:** `upload_batches` writes a draw's buffer (and its `DrawSorted`) only while the draw
+- **Rule:** (Amended by SFX-351: of the shared buffer, a sleeping draw has no block in what is
+  written, and a frame in which every draw sleeps writes nothing.) `upload_batches` writes a
+  draw's buffer (and its `DrawSorted`) only while the draw
   does not sleep (SFX-283): a sleeping draw's `Assets<ShaderBuffer>::get_mut` is never called,
   so Bevy sends no `AssetEvent::Modified` for it and neither clones, prepares nor writes its
   buffer; in the frame it wakes it is written with that frame's batch (one `Modified`). A draw
@@ -8771,3 +8785,254 @@ the colour turns of a variant (SFX-274) read and set each hue and saturation the
   targets, `variants: 16`): a bake with its size set 7.1 ms → about 0.3 ms, a cache miss with a
   variant's values 37 ms → under 1 ms (an optimized build).
 - **Tests:** crates/simple_effects/tests/it/set_all.rs
+
+## The merge is the release (REL8)
+
+A release took three steps after the merge into `main`: a tag signed and pushed by hand, the
+release the tag starts, and `main` back into `develop`. The user (2026-12-16) asked that
+merging the pull request be the release.
+
+### SFX-349 A merge into `main` tags its version
+
+- **Source:** the user's decision; that a merged release pull request makes the release is how
+  release-please, changesets and release-plz work (the idea; nothing of theirs is used)
+- **Oracle:** derived
+- **Rule:** `.github/workflows/tag.yml` runs for a push to `main` and for nothing else, each
+  commit a concurrency group of its own with nothing cancelled. Its one job, `tag`, has the
+  workflow's read-only token and the environment `release-tag`, and two steps after the
+  checkout (which leaves no credentials).
+  *The version, and whether it has its tag*: the version is the workspace's in `Cargo.toml`,
+  read as `release.yml` reads it (SFX-258); none, or one with a character other than letters,
+  digits, `.`, `+` and `-`, fails. When `origin` has the tag `vVERSION` already, on whatever
+  commit, the push released nothing new: the job says so, in a warning and in the run's
+  summary, and succeeds without tagging. Else
+  `CHANGELOG.md` must have the section `## [VERSION]`, or the job fails; then the tag's name is
+  handed to the next step. Tags that cannot be read fail the job.
+  *The tag, pushed with the deploy key*, only when there is a name: it pushes the pushed commit
+  (`$GITHUB_SHA`) to `refs/tags/vVERSION` over SSH, an unsigned, lightweight tag, and writes
+  into the run's summary that `main` goes back into `develop`, with the address that opens that
+  pull request. The key is the secret `RELEASE_TAG_KEY`, read by this step alone: without it
+  the step fails, naming the settings to apply first and the tag to push by hand. It stands in a file only its user reads,
+  under the runner's temporary directory, deleted when the script ends, whether the push succeeded or not;
+  the host must have GitHub's published Ed25519 key, written in the step (nothing is asked of
+  the network, and no other host key is taken, the machine's own list included). Neither step prints the key.
+  The tag starts `release.yml`, which is as it was: a tag pushed by hand does the same.
+  **Why a deploy key**, and not the workflow's token: what the token pushes starts no workflow;
+  GitHub refuses the token a ref to a commit whose workflow files differ from the default
+  branch's; and the rule against creating tags `v*` (SFX-254) cannot name GitHub Actions as a
+  bypass in a repository a person owns. A deploy key is a bypass a ruleset may name. The key is
+  the one stored secret of the workflows (`secrets.` stands once in all of them), and the
+  environment gives it to runs on `main` alone (`environment-release-tag-policy.json`).
+- **Tests:** crates/simple_effects/tests/it/packages.rs
+
+## One buffer for all draws (SE35)
+
+A space battle of 80 ships in the Freelancer port (2026-12-19) ran up to 7 800 small emitters at
+once, with 6 MB of particles in all, and each wrote a storage buffer of its own every frame. A
+write costs the same however little it holds (wgpu makes a staging buffer and a copy for
+each): 2.7 µs in the game (measured over 449 frames, r 0.91 with the number of
+writes), 12 ms a frame in the middle of the fight and 20 to 60 ms at its peak. On an RTX 4090, 7 000
+writes of 800 bytes take 8.8 ms, one write of the same 5.6 MB 0.25 ms. SE35 closes the part of
+SE7's follow-up "one draw call and bind group per emitter" that costs most: the uploads. Every
+draw is still a draw call with a material of its own.
+
+### SFX-350 Where each draw's particles lie in a shared buffer
+
+- **Source:** none (a library addition)
+- **Oracle:** property (each slot reads back the batch pushed for it)
+- **Rule:** `SharedBatches` fills a frame's buffer of `vec4<f32>`s: first a table of
+  `table_vec4s(slots) = slots / 4 + 1` `vec4`s, one `u32` (as an `f32`'s bits) per slot, entry 0
+  always 0; then, one after another in the order they are pushed and with nothing between them,
+  the blocks: a header (the live count's bits, the axis facing's plane normal, SFX-142) and the
+  batch's particles (SFX-014). Entry `s` is the `vec4` slot `s`'s header is at, its *base*; 0
+  for a slot nothing was pushed for, where the table's entry 0 reads as a live count of 0: an
+  empty draw. A block that would end above `most` `vec4`s is not written at all and its slot
+  stays empty. `SharedSlots` gives slots from 1 up, the lowest free one first, so the table has
+  as many entries as there were draws at once. `shared_vec4s(prev, want, most)` is `prev` while
+  `want ≤ prev`, else `max(want, MIN_SHARED_VEC4S).next_power_of_two()` (`MIN_SHARED_VEC4S`
+  65536: 1 MiB), at most `most`: the buffer never shrinks.
+- **Tests:** crates/simple_effects/tests/it/shared.rs
+
+### SFX-351 The draws simulated on the CPU share one buffer, written once a frame
+
+- **Source:** none (a library addition)
+- **Oracle:** property (GPU image test: a draw among others gives the picture it gives alone)
+- **Rule:** Amends SFX-019, SFX-154 and SFX-284. A draw neither simulated on the GPU (SFX-151)
+  nor shadowing itself (SFX-211) takes a slot of the shared buffer (SFX-350) when it is made;
+  its `ParticleBuffer` names the buffer and the slot, its `ParticleParams::slot` tells the
+  shader. The others keep a buffer of their own, which a compute pass reads or writes, with
+  slot 0. The batch of every such draw that does not sleep is laid out, sorted as before
+  (SFX-186), and written to the GPU's buffer once a frame however many draws there are, not at
+  all in a frame without a draw awake (but once after a slot got a new draw, so a warming draw,
+  SFX-290, never shows its slot's last owner).
+  - Two steps: `gather_batches` finds what is drawn and where it lies and grows the buffer when
+    it must, the only change of an asset (`AssetEvent`s only then); `write_batches` copies the
+    particles and touches no asset, so it runs beside Bevy's visibility.
+  - The frame's data is kept in `SharedUpload`, whose memory is used again: the extraction swaps
+    it with the render world's, and the render world writes it with the queue
+    (`SharedBatches::reuse`, `into_memory`: what a frame writes in used memory reads as in new
+    memory).
+  The shader reads through `particle_base()`: 0 for slot 0,
+  else the table's entry; `particle_count`, `particle_plane`, `particle_vec4` and
+  `particle_custom` go through it, so a custom shader that uses them is unchanged (one that
+  reads `particles[…]` itself adds `particle_base()`). The buffer grows when a frame needs
+  more, to at most what the device binds; what does not fit then is not drawn, with one
+  warning. A draw that goes gives its slot back; one whose emitter starts shadowing itself
+  (SFX-079) does too, gets a buffer of its own and keeps it. What is drawn is unchanged.
+- **Tests:** crates/bevy_simple_effects/tests/it/shared_buffer.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+## Emitters that look the same drawn as one, and cheaper particles (SE36)
+
+The same battle with 100 ships on each side: 7 600 draws in view, each its own draw call with a
+material of its own, filled the render thread (30 ms a frame), and simulating 140 000 particles
+cost 7 ms on 8 threads.
+
+### SFX-352 Emitters that look the same may be drawn together
+
+- **Source:** none (a library addition)
+- **Oracle:** property (GPU image test: the merged picture is the picture of the draws alone)
+- **Rule:** Amends SFX-019 and SFX-351. With the resource `MergeDraws(true)` (off by default,
+  read when an effect's draws are made), an emitter drawn with quads, simulated on the CPU and
+  not shadowing itself has no draw entity, only its look's number in its effect's
+  `MergedEmitters`: two emitters have one look when their appearance and the names of their custom
+  channels are equal, what their material is made from (SFX-079).
+  - Each frame the merged emitters of the effects awake that hold a particle and are in an active
+    camera's view (the effect's render layers and the frustum) are gathered by look, render layers and distance step
+    `merged_step(d) = floor(log2(d) * 4)`, `0` for `d` at most 1: four steps to each doubling of
+    the distance. Each gathering is one block of the shared buffer (SFX-350) for one `MergedGroup`
+    entity with the look's mesh and material: one draw call. No particle is left out.
+  - Without an entity an emitter costs nothing to start and end and nothing in Bevy's transform
+    and visibility passes. The effect sleeps (SFX-283) while none of its merged emitters and no
+    draw of its own has anything to draw. One whose appearance changes takes its new look
+    (SFX-079); one that cannot lie among others any more gets a draw of its own.
+  - In a block the emitters lie back to front, a tie by the effect's entity and the emitter; within one, its
+    particles as alone (SFX-186). An axis facing's plane (SFX-142) follows each particle, and a
+    ribbon's last joint is cut (SFX-225), so no band runs on into the next emitter's.
+  - A group sorts among the other draws at the middle of its step (`merged_step_depth`). Blended
+    effects of different looks in one step may therefore change places with each other; additive
+    ones look the same in any order.
+  - `SharedBatches::lay_out` gives every part of every block a place of its own, so the parts are
+    written on the compute pool, in any order, with the result of writing them in turn.
+  - A look nobody has had for 600 frames goes, with its groups. A warming effect (SFX-290) draws
+    its look even when empty.
+- **Tests:** crates/simple_effects/tests/it/shared.rs, crates/bevy_simple_effects/tests/it/merged.rs
+
+### SFX-353 What an emitter's particles share is read once
+
+- **Source:** none (a library addition)
+- **Oracle:** property (each value equals the one read for the particle alone)
+- **Rule:** `Prop::resolve(ctx)` reads everything of a property that does not depend on a
+  particle's own inputs (its normalized age, its speed, its place along a band:
+  `Input::is_particles`); `Resolved::eval(p)` then gives `Prop::eval(p)` for every `p` that differs
+  from `ctx` in those inputs alone. Bit for bit, with one exception: a curve of curves (SFX-004)
+  over a shared outer input whose two inner curves have the same key times and interpolations is
+  blended into one curve first, which may differ by rounding. The packing (SFX-014) reads sizes,
+  colours and custom channels this way. The curl noises share the lattice cell of a point between
+  their three components, bit for bit. So is what a particle is born with before its jitter (its
+  lifetime and speed) read once an update, and an emitter whose rows hold only the fixed columns
+  (no joints, axis, custom channel, tint, wave or mesh) is packed by a loop of its own, bit for
+  bit as by the general one.
+- **Tests:** crates/simple_effects/tests/it/resolved.rs
+
+## Particles drawn from what they were born with (SE37)
+
+The battle of 100 against 100 again: 3 900 effects awake with 15 000 emitters and 150 000
+particles, half of them engine flames. Stepping, packing and uploading every particle every frame
+costs the CPU more than the rest of the frame. Nine in ten of those particles move by gravity,
+drag and wind alone, so their whole life follows from their birth.
+
+### SFX-354 An emitter may be kept as its particles' births
+
+- **Source:** none (a library addition)
+- **Oracle:** property (as many particles, at the places, of the sizes and colours of an instance
+  simulated with `Motion::Closed`, at every frame)
+- **Rule:** `EffectInstance::set_recording(true)` keeps every emitter `record::recordable` names as
+  birth records: where and when (by the effect's age) each particle was born, its direction
+  (octahedral, 16 bits a side), speed, lifetime and seed, 32 bytes.
+  - The births are the simulation's: the same draws of the emitter's generator, at the same times,
+    the same number. Nothing is stepped or packed: the pool and the batch's particles stay empty,
+    the batch's `count` and `bounds` hold. `live`, `live_of`, `is_finished`, `flashed`, `sleeps`,
+    restarts and an emitter switched off are the simulated emitter's. A particle's age is the
+    effect's less its birth's, not a sum of the updates' steps, so where its lifetime ends exactly
+    at an update it may end one update sooner or later than the simulated one.
+  - A particle's motion is the exact one (SFX-180) whatever the emitter's `motion` says; its
+    rotation and spin come from its seed (`record::turn`) and so differ from the simulated
+    particle's.
+  - The bounds hold every quad, and may be larger than the simulated emitter's: the starts' box
+    grown by the farthest travel and the largest size.
+  - Recordable is an emitter of quads (facing the camera, their velocity or an axis) whose fields
+    are gravity, drag and air in a fixed frame (SFX-181), whose size, colour and custom channels
+    each read at most one of a particle's own inputs (its normalized age or speed, the inner one
+    of a curve of curves), and whose particles nothing else reads or changes: no events, effects
+    of its own, trigger, followers, lights, obstacles, mesh, self-shadow, animated shape, pause
+    out of sight or anything the GPU simulation leaves out (SFX-146).
+  - `set_def` that makes an emitter recordable or stops it starts the effect afresh.
+- **Tests:** crates/simple_effects/tests/it/record.rs
+
+### SFX-355 One pass makes every recorded particle
+
+- **Source:** none (a library addition)
+- **Oracle:** property (GPU readback test: every particle is `record::particle`'s; GPU image test:
+  the picture is the simulated emitters')
+- **Rule:** With the resource `RecordBirths(true)` (off by default; it needs `MergeDraws(true)`,
+  SFX-352, and a device with compute shaders, and is off without them) an effect's instance
+  records (SFX-354), and one compute pass a frame, before the cameras draw, writes every recorded
+  particle in view in the batch layout (SFX-014) into a buffer laid out as the shared one
+  (SFX-350). The merged draws (SFX-352) then draw it as they do the others; a look's recorded and
+  simulated emitters are in groups of their own.
+  - A definition's numbers and curves are uploaded once (`record::Table`): the pull of its fields
+    and, per curve, a row of 128 samples with their places, read linearly between the two around
+    the input. The samples are every key of the curve, the value just before a jump, and more
+    where the straight line is farthest off, until it is off by no more than 1/1024 of the curve's
+    highest value (or the row is full): a flash shorter than an even step is drawn. An emitter one
+    of whose curves has more keys than a row holds does not record.
+  - Each frame uploads, per emitter, a *job* (the effect's age and transform, where its particles
+    go, and for each property the one value or the two rows and their blend that its shared inputs
+    give) and 32 bytes per particle; the pass works on 64 particles a workgroup.
+  - An emitter that sorts (SFX-186) has its births written back to front.
+  - Until the pass is compiled the recorded emitters draw nothing.
+- **Tests:** crates/bevy_simple_effects/tests/it/records.rs
+
+## A velocity quad's own length (SE38)
+
+### SFX-356 A velocity-facing quad can have a length of its own
+
+- **Source:** src/alchemy/alchemy_appearances.cpp:1977 FxRectAppearance::FillGeometry
+- **Oracle:** derived
+- **Rule:** `VelocityAxis::length: Option<QuadLength { ratio, channel }>` (`None`, the default,
+  left out of files): with one, a velocity-facing quad is `size · ratio · x + stretch · |v|` long
+  instead of `size · (1 + stretch · |v|)` (`|v|` with the projected axis the speed across the
+  view, SFX-156's `v`), `x` the first number of the particle's custom channel
+  `channel` (SFX-014; `1` without one and for an index past the emitter's channels). Its width,
+  axis, anchor and end-on fade stay SFX-156..SFX-158's. So a quad's length and width can each have
+  a curve of their own, whatever the speed. The emitter's box (SFX-173..SFX-175, SFX-354) takes
+  `ratio` as the bound (`quad_reach_long`): keep `x` within `0..=1`. Parameters
+  `<emitter>.velocity_axis.length` (toggle; on: ratio 1) and `.length.ratio` (`0..50`); the
+  channel is kept, not edited.
+- **Tests:** crates/simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-357 A velocity quad stretched backward only
+
+- **Source:** src/alchemy/alchemy_appearances.cpp:1366 FxBasicAppearance::FillQuadGeometry FUN_06216550
+- **Oracle:** derived
+- **Rule:** `VelocityAnchor::Head`: the quad's front end lies half its width before the particle and
+  the rest behind it, `centre = pos + (size · v̂ − along) / 2`, for both axes; the camera-facing
+  square stays centred. With `QuadLength::of(1)` and the projected axis it is alchemy's
+  motion-blurred sprite: the round sprite at the particle, stretched back by `stretch` times the
+  speed across the view.
+- **Tests:** crates/simple_effects/tests/it/authoring.rs, crates/bevy_simple_effects/tests/it/gpu.rs
+
+### SFX-358 A ribbon of particles reaches its source
+
+- **Source:** src/alchemy/alchemy_appearances.cpp:4390 FLBeamAppearance::FillRibbon
+- **Oracle:** derived
+- **Rule:** `Appearance::ribbon_lead: bool` (`false`, the default, left out of files): a
+  `Facing::Ribbon` through particles (`Strip::Particles`) with at least two of them gets one joint
+  more after its newest, at `ribbon::lead(newest, before) = p₁ + (p₁ − p₂) · a₁ / (a₂ − a₁)` (`p₁`,
+  `a₁` the newest particle's position and age, `p₂`, `a₂` the one before it), where a source moving
+  evenly is now: the band stays attached between births instead of ending up to one birth's way
+  behind. The joint is the newest particle's in everything else (velocity, age, seed, so colour and
+  size). None when the two have one age. `max_link`, the place along the band (SFX-183) and the box
+  (SFX-173) take it as any joint. The drawn rows stay within the capacity: with a full pool the
+  oldest particle is not drawn. Parameter `<emitter>.ribbon_lead` (toggle), with `doc`.
+- **Tests:** crates/simple_effects/tests/it/ribbons.rs

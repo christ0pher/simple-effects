@@ -12,7 +12,7 @@ use bevy_simple_effects::simple_effects::glam::{Affine3A, Quat, Vec3};
 use bevy_simple_effects::simple_effects::param::{self, Param, ParamKind};
 use bevy_simple_effects::simple_effects::{EffectDef, EffectInstance, Inputs, MAX_PARAMS};
 use bevy_simple_effects::{
-    EffectRegistry, EffectState, EmitterDraw, RemakeMaterial, SimpleEffectsPlugin,
+    EffectRegistry, EffectState, EmitterDraw, ParticleParams, RemakeMaterial, SimpleEffectsPlugin,
 };
 use simple_effects_editor::config::EditorConfig;
 use simple_effects_editor::scene::EffectCopy;
@@ -1499,6 +1499,11 @@ fn every_appearance_value_reaches_the_gpu_material() {
     /// rendered at (SFX-179: the draw's component the render world reads, not the material's),
     /// whether its particles were uploaded sorted (SFX-187) and its self-shadow pass's numbers
     /// (SFX-211: the frame the render world's pass reads).
+    // Where its particles lie in the shared buffer (SFX-351) is no part of the look: a draw that
+    // once shadowed itself keeps a buffer of its own.
+    fn look_of(params: ParticleParams) -> ParticleParams {
+        ParticleParams { slot: 0, ..params }
+    }
     fn materials(app: &mut App) -> BTreeMap<usize, String> {
         let mut q = app.world_mut().query::<(
             &EmitterDraw,
@@ -1547,7 +1552,12 @@ fn every_appearance_value_reaches_the_gpu_material() {
                             w.resource::<Assets<MeshParticleMaterial>>()
                                 .get(&m.0)
                                 .map(|m| {
-                                    format!("mesh {:?} {:?} {:?}", m.params, m.mesh, m.alpha_mode)
+                                    format!(
+                                        "mesh {:?} {:?} {:?}",
+                                        look_of(m.params),
+                                        m.mesh,
+                                        m.alpha_mode
+                                    )
                                 })
                         }),
                         // SFX-323: a shade stack's material, on a quad or on a mesh (SFX-326).
@@ -1557,7 +1567,9 @@ fn every_appearance_value_reaches_the_gpu_material() {
                                 .map(|m| {
                                     format!(
                                         "shade {:?} {:?} {:?}",
-                                        m.base.params, m.base.alpha_mode, m.extension.shade
+                                        look_of(m.base.params),
+                                        m.base.alpha_mode,
+                                        m.extension.shade
                                     )
                                 })
                         }),
@@ -1567,7 +1579,10 @@ fn every_appearance_value_reaches_the_gpu_material() {
                                 .map(|m| {
                                     format!(
                                         "shade mesh {:?} {:?} {:?} {:?}",
-                                        m.shade, m.params, m.mesh, m.alpha_mode
+                                        m.shade,
+                                        look_of(m.params),
+                                        m.mesh,
+                                        m.alpha_mode
                                     )
                                 })
                         }),
@@ -1578,21 +1593,25 @@ fn every_appearance_value_reaches_the_gpu_material() {
                                 .map(|m| {
                                     format!(
                                         "distortion {:?} {:?} {:?}",
-                                        m.base.params, m.base.alpha_mode, m.extension.look
+                                        look_of(m.base.params),
+                                        m.base.alpha_mode,
+                                        m.extension.look
                                     )
                                 })
                         }),
                         (Some(b), _) => w
                             .resource::<Assets<ParticleBase>>()
                             .get(&b.0)
-                            .map(|m| format!("base {:?} {:?}", m.params, m.alpha_mode)),
+                            .map(|m| format!("base {:?} {:?}", look_of(m.params), m.alpha_mode)),
                         (_, Some(l)) => w
                             .resource::<Assets<ParticleMaterial<LookMaterial>>>()
                             .get(&l.0)
                             .map(|m| {
                                 format!(
                                     "look {:?} {:?} {:?}",
-                                    m.base.params, m.base.alpha_mode, m.extension.look
+                                    look_of(m.base.params),
+                                    m.base.alpha_mode,
+                                    m.extension.look
                                 )
                             }),
                         _ => None,

@@ -5,8 +5,8 @@
 use crate::spawns::EffectDepth;
 use crate::warm::EffectWarmUp;
 use crate::{
-    EffectBakes, EffectControls, EffectInputs, EffectState, EffectTargets, EmitterDraws,
-    ParticleEffect, SimpleEffectsSystems, compat, draws_fit,
+    EffectBakes, EffectControls, EffectInputs, EffectState, EffectTargets, ParticleEffect,
+    SimpleEffectsSystems, compat, draws_fit,
 };
 use bevy::prelude::*;
 
@@ -183,7 +183,6 @@ type Member = (
     &'static mut EffectState,
     Has<EffectIdle>,
     &'static mut Fired,
-    Option<&'static EmitterDraws>,
 );
 
 /// SFX-294: a member restarted in place (or one grown, or the oldest restarted, or nothing).
@@ -196,6 +195,7 @@ fn fire(
     )>,
     mut members: Query<Member, With<PooledIn>>,
     mut bakes: ResMut<EffectBakes>,
+    remaking: crate::Remaking,
     mut commands: Commands,
 ) {
     let event = fire.event();
@@ -207,13 +207,13 @@ fn fire(
     let idle = list.iter().copied().find(|&m| {
         members
             .get(m)
-            .is_ok_and(|(_, idle, fired, _)| idle && !fired.0)
+            .is_ok_and(|(_, idle, fired)| idle && !fired.0)
     });
     let chosen = idle.or_else(|| match pool.when_full {
         PoolFull::Oldest => {
             let mut oldest: Option<(Entity, f32)> = None;
             for &m in &list {
-                if let Ok((state, idle, fired, _)) = members.get(m)
+                if let Ok((state, idle, fired)) = members.get(m)
                     && (!idle || fired.0)
                 {
                     let age = state.0.age();
@@ -247,7 +247,7 @@ fn fire(
         }
         return;
     };
-    let Ok((mut state, _, mut fired, draws)) = members.get_mut(member) else {
+    let Ok((mut state, _, mut fired)) = members.get_mut(member) else {
         return;
     };
     fired.0 = true;
@@ -282,7 +282,7 @@ fn fire(
             .insert(pool.effect.clone().with_seed(event.seed));
         return;
     }
-    crate::remake_changed(&before, state.0.running(), draws, &mut commands);
+    remaking.changed(member, &before, state.0.running(), &mut commands);
 }
 
 /// SFX-293, SFX-295: a member made idle (finished, or by the game) is free to fire again and

@@ -63,6 +63,17 @@ pub fn order(batch: &RenderBatch, view: SortView) -> Vec<u32> {
     keyed.into_iter().map(|(_, i)| i).collect()
 }
 
+/// The order of particles at `places`, the farthest first (equal keys by index), as [`order`]'s.
+pub fn order_of(places: &[Vec3], view: SortView) -> Vec<u32> {
+    let mut keyed: Vec<(f32, u32)> = places
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (view.key(*p), i as u32))
+        .collect();
+    keyed.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    keyed.into_iter().map(|(_, i)| i).collect()
+}
+
 /// `batch` with its particles in [`order`] (each particle's `vec4`s moved whole).
 pub fn sorted(batch: &RenderBatch, view: SortView) -> RenderBatch {
     let stride = batch.layout().stride_floats();

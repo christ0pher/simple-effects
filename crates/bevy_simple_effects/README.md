@@ -336,11 +336,14 @@ control `shimmer`), `ship_explosion`, `missile_explosion` and `mine_explosion` (
   LOD, eight free parameters; read every frame), `EffectControls` (the entity's own values for
   its effect's named controls) and `EffectTargets` (points in the world its effect reaches
   for). See [Per entity: controls and targets](#per-entity-controls-and-targets).
-- Each draw has a storage buffer of `capacity.next_power_of_two()` particles (written in place
-  with only its header and live particles each frame), a mesh of the quads its live particles
+- The draws simulated on the CPU share one storage buffer, written once a frame with only their
+  headers and live particles, however many draws there are (`ParticleBuffer` names a draw's
+  slot in it); a draw simulated on the GPU or shadowing itself has a buffer of its own. Each
+  draw has a mesh of the quads its live particles
   need (`DrawnQuads`: a power of two of at least 64, grown at once, shrunk below a quarter;
-  `simple_effects::drawn_quads`) and a material whose binding 90 is the particles (vec4 0: live
-  count, then the batch layout of `simple_effects::batch`) and 91 the `ParticleParams`. The
+  `simple_effects::drawn_quads`) and a material whose binding 90 is the particles (read them
+  through `particle_count`, `particle_vec4` and `particle_custom`, which find the draw's place
+  in the buffer; the layout is `simple_effects::batch`'s) and 91 the `ParticleParams`. The
   default material is unlit and additive; values above 1 bloom. Fragments that add nothing to
   the image are discarded (`particle_adds`, for custom fragment shaders too).
 - Draws out of view are culled (SFX-176): each draw's `Aabb` is its emitter's box

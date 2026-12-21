@@ -19,7 +19,7 @@ use std::time::Duration;
 /// A captured image: RGBA8 pixels, width, height.
 type Shot = (Vec<u8>, u32, u32);
 
-fn gpu() -> bool {
+pub(crate) fn gpu() -> bool {
     std::env::var_os("FL_GPU_TESTS").is_some()
 }
 
@@ -60,7 +60,7 @@ fn render_from(
 
 /// An offscreen app with the effects at 60 frames a second over black, and a camera at
 /// `camera` rendering into a 320 × 240 image (returned).
-fn offscreen_app(camera: Transform) -> (App, Handle<Image>) {
+pub(crate) fn offscreen_app(camera: Transform) -> (App, Handle<Image>) {
     let mut app = App::new();
     app.add_plugins((offscreen::plugins(), SimpleEffectsPlugin::default()))
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(
@@ -81,7 +81,7 @@ fn offscreen_app(camera: Transform) -> (App, Handle<Image>) {
 
 /// The next frame of `target` (pumped until it is back); with `SIMPLE_EFFECTS_SHOTS=DIR` and a
 /// `name` also saved as DIR/NAME.png.
-fn capture(app: &mut App, target: Handle<Image>, name: Option<&str>) -> Shot {
+pub(crate) fn capture(app: &mut App, target: Handle<Image>, name: Option<&str>) -> Shot {
     let shot: Arc<Mutex<Option<Shot>>> = Arc::default();
     let out = shot.clone();
     let mut capture = app.world_mut().spawn(Screenshot::image(target));
@@ -105,7 +105,7 @@ fn capture(app: &mut App, target: Handle<Image>, name: Option<&str>) -> Shot {
 }
 
 /// Pixels whose brightest channel is above `level`.
-fn bright(pixels: &[u8], level: u8) -> usize {
+pub(crate) fn bright(pixels: &[u8], level: u8) -> usize {
     pixels
         .as_chunks::<4>()
         .0
@@ -961,6 +961,17 @@ fn streaks(
     camera: Transform,
     name: &str,
 ) -> Shot {
+    streaks_with(axis, 2.0, None, camera, name)
+}
+
+/// [`streaks`] with the facing's `stretch` and a custom channel of value `x`.
+fn streaks_with(
+    axis: bevy_simple_effects::simple_effects::VelocityAxis,
+    stretch: f32,
+    x: Option<f32>,
+    camera: Transform,
+    name: &str,
+) -> Shot {
     use bevy_simple_effects::simple_effects::{EffectDef, EmitterDef, Facing, Shape};
     let (mut app, target) = offscreen_app(camera);
     let mut e = EmitterDef::new("e")
@@ -974,7 +985,10 @@ fn streaks(
         .lifetime(100.0, 0.0)
         .speed(1.0, 0.0)
         .size(0.3)
-        .appearance("soft_glow", Facing::Velocity { stretch: 2.0 });
+        .appearance("soft_glow", Facing::Velocity { stretch });
+    if let Some(x) = x {
+        e = e.custom("length", bevy::math::Vec4::new(x, 0.0, 0.0, 0.0));
+    }
     e.appearance.velocity_axis = axis;
     bevy_simple_effects::SimpleEffectsApp::register_effect(
         &mut app,
@@ -1043,6 +1057,88 @@ fn a_streak_along_its_world_velocity_draws_a_sliver_end_on_and_its_full_length_s
         bright_column(&tailed.0, tailed.1),
     );
     assert!(t > c + 3.0, "centred at column {c}, tail-anchored at {t}");
+}
+
+// spec: SFX-357
+#[test]
+fn a_head_anchored_streak_reaches_back_from_where_the_round_sprite_ends() {
+    use bevy_simple_effects::simple_effects::{QuadLength, VelocityAnchor, VelocityAxis};
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    let side_on =
+        Transform::from_xyz(6.0, 0.0, -0.2).looking_at(Vec3::new(0.0, 0.0, -0.2), Vec3::Y);
+    let axis = |anchor, ratio| VelocityAxis {
+        anchor,
+        length: Some(QuadLength::of(ratio)),
+        ..Default::default()
+    };
+    let ends = |shot: &Shot| {
+        let lit = |x: &u32| columns(&shot.0, shot.1, *x, *x + 1) > 0;
+        (
+            (0..shot.1).find(lit).unwrap(),
+            (0..shot.1).rev().find(lit).unwrap(),
+        )
+    };
+    let draw = |axis, stretch, name| ends(&streaks_with(axis, stretch, None, side_on, name));
+    let round = draw(axis(VelocityAnchor::Centre, 1.0), 0.0, "streaks_head_round");
+    let centred = draw(
+        axis(VelocityAnchor::Centre, 1.0),
+        0.5,
+        "streaks_head_centred",
+    );
+    let head = draw(axis(VelocityAnchor::Head, 1.0), 0.5, "streaks_head");
+    assert!(
+        centred.0 + 3 < round.0 && centred.1 > round.1 + 3,
+        "{centred:?} {round:?}"
+    );
+    // One end stays the round sprite's, the other reaches twice as far as the centred one's.
+    let near = |a: u32, b: u32| a.abs_diff(b) <= 3;
+    assert!(
+        near(head.0, round.0) ^ near(head.1, round.1),
+        "{head:?} {round:?}"
+    );
+    assert!(
+        near(head.1 - head.0, centred.1 - centred.0),
+        "{head:?} {centred:?}"
+    );
+}
+
+// spec: SFX-356
+#[test]
+fn a_streaks_own_length_draws_as_the_stretch_of_the_same_length_and_a_channel_scales_it() {
+    use bevy_simple_effects::simple_effects::{QuadLength, VelocityAxis};
+    if !gpu() {
+        eprintln!("skipped: set FL_GPU_TESTS=1");
+        return;
+    }
+    let side_on =
+        Transform::from_xyz(6.0, 0.0, -0.2).looking_at(Vec3::new(0.0, 0.0, -0.2), Vec3::Y);
+    let world = VelocityAxis {
+        world: true,
+        ..Default::default()
+    };
+    let own = |ratio: f32, channel: Option<u32>| VelocityAxis {
+        length: Some(QuadLength { ratio, channel }),
+        ..world
+    };
+    let draw = |axis, stretch, x, name| streaks_with(axis, stretch, x, side_on, name).0;
+    // 1 + 2 · |v| at the speed 1 is three sizes.
+    let stretched = draw(world, 2.0, None, "streaks_long_stretch");
+    assert_eq!(
+        draw(own(3.0, None), 0.0, None, "streaks_long_own"),
+        stretched
+    );
+    // The channel's x scales the ratio; a channel the emitter lacks does not.
+    let half = draw(own(6.0, Some(0)), 0.0, Some(0.5), "streaks_long_channel");
+    assert_eq!(half, stretched);
+    assert_eq!(
+        draw(own(3.0, Some(2)), 0.0, None, "streaks_long_lacks"),
+        stretched
+    );
+    let short = draw(own(1.0, None), 0.0, None, "streaks_long_square");
+    assert!(bright(&short, 20) * 3 < bright(&stretched, 20) * 2);
 }
 
 /// Whether any of `effect`'s draws is visible in a view this frame.
@@ -2204,9 +2300,9 @@ fn entities_of_a_varied_definition_are_drawn_in_their_variants_and_exact_ones_al
 
 /// The particle buffers Bevy was told were modified, each frame (SFX-284).
 #[derive(Resource, Default)]
-struct Modified(Vec<AssetId<bevy_simple_effects::compat::ShaderBuffer>>);
+pub(crate) struct Modified(pub Vec<AssetId<bevy_simple_effects::compat::ShaderBuffer>>);
 
-fn note_modified(
+pub(crate) fn note_modified(
     mut events: MessageReader<AssetEvent<bevy_simple_effects::compat::ShaderBuffer>>,
     mut modified: ResMut<Modified>,
 ) {
@@ -2271,9 +2367,15 @@ fn a_sleeping_draw_uploads_nothing_and_a_waking_one_once() {
         .unwrap()
         .buffer
         .id();
+    let writes = |app: &App| {
+        app.world()
+            .resource::<bevy_simple_effects::compat::shared::SharedUpload>()
+            .frames()
+    };
     let (mut idle, mut busy) = (0, 0);
     for _ in 0..80 {
         app.world_mut().resource_mut::<Modified>().0.clear();
+        let before = writes(&app);
         offscreen::pump(&mut app).unwrap();
         let count = app
             .world()
@@ -2282,18 +2384,13 @@ fn a_sleeping_draw_uploads_nothing_and_a_waking_one_once() {
             .0
             .batches()[0]
             .count;
-        let sent = app
-            .world()
-            .resource::<Modified>()
-            .0
-            .iter()
-            .filter(|m| **m == id)
-            .count();
+        let sent = writes(&app) - before;
         assert_eq!(
             sent,
-            usize::from(count > 0),
+            u64::from(count > 0),
             "{count} particles, {sent} uploads"
         );
+        assert!(!app.world().resource::<Modified>().0.contains(&id));
         idle += usize::from(count == 0);
         busy += usize::from(count > 0);
     }
