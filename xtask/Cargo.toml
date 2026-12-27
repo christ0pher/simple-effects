@@ -14,7 +14,7 @@ quick-xml = "0.41"
 serde.workspace = true
 serde_json.workspace = true
 toml = "1.1"
-walkdir = "2.5"
+walkdir = "3.1"
 
 [lints]
 workspace = true
